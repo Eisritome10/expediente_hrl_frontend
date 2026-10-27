@@ -9,7 +9,6 @@ import { useModalitiesList } from '@/hooks/useModalities'
 import { useProtocol } from '@/hooks/useProtocols'
 import { useResearchersList } from '@/hooks/useResearchers'
 import { useResearchLinesByType } from '@/hooks/useResearchLines'
-import { useStudyDesignsList } from '@/hooks/useStudyDesigns'
 import type { ProtocolFormValues } from '@/schemas/protocol.schema'
 
 const CATALOG_LIMIT = 100
@@ -46,7 +45,6 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
   const institutions = useInstitutionsList({ page: 1, limit: CATALOG_LIMIT })
   const faculties = useInstitutionFaculties(values.institucionId || null, { enabled: Boolean(values.facultadId) })
   const destinations = useDestinationsList({ page: 1, limit: CATALOG_LIMIT })
-  const studyDesigns = useStudyDesignsList({ page: 1, limit: CATALOG_LIMIT })
   const modalities = useModalitiesList({ page: 1, limit: CATALOG_LIMIT })
   const agreements = useAgreementsList({ limit: CATALOG_LIMIT })
   const lineasHrl = useResearchLinesByType('HRL')
@@ -67,10 +65,6 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
   const facultyLabel = faculties.data?.find((item) => item.id === values.facultadId)?.name ?? ''
   const destinationLabels = values.destinoIds
     .map((id) => destinations.data?.data.find((item) => item.id === id)?.description)
-    .filter(Boolean)
-    .join(', ')
-  const studyDesignLabels = values.studyDesignIds
-    .map((id) => studyDesigns.data?.data.find((item) => item.id === id)?.name)
     .filter(Boolean)
     .join(', ')
   const modalityLabel = modalities.data?.data.find((item) => item.id === values.modalidadId)?.name ?? ''
@@ -105,7 +99,7 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
         />
         <SummaryRow label="Fecha de recepción" value={values.fechaRecepcion} />
         <SummaryRow label="Título" value={values.titulo} />
-        <SummaryRow label="Diseño del estudio" value={studyDesignLabels} />
+        <SummaryRow label="Diseño del estudio" value={values.disenoEstudio} />
         <SummaryRow label="Lugar de ejecución" value={values.lugarEjecucion} />
         <SummaryRow label="Institucional" value={values.esInstitucional ? 'Sí' : 'No'} />
         <SummaryRow label="Destinos (memos)" value={destinationLabels} />

@@ -7,8 +7,6 @@ import { MultiCombobox, type ComboboxOption } from '@/components/ui/MultiCombobo
 import { Switch } from '@/components/ui/Switch'
 import { useDestinationsList } from '@/hooks/useDestinations'
 import { useInstitutionsList } from '@/hooks/useInstitutions'
-import { useStudyDesignsList } from '@/hooks/useStudyDesigns'
-import { StudyDesignFormDialog } from '@/pages/study-designs/StudyDesignFormDialog'
 import { DestinationFormDialog } from '@/pages/destinations/DestinationFormDialog'
 import { normalizeAlnum, type ProtocolFormValues } from '@/schemas/protocol.schema'
 
@@ -30,14 +28,12 @@ export function ExpedienteStep() {
     formState: { errors },
   } = useFormContext<ProtocolFormValues>()
 
-  const [openStudyDesignDialog, setOpenStudyDesignDialog] = useState(false)
   const [openDestinationDialog, setOpenDestinationDialog] = useState(false)
 
   const esInstitucional = watch('esInstitucional')
 
   const institutions = useInstitutionsList({ page: 1, limit: CATALOG_LIMIT })
   const destinations = useDestinationsList({ page: 1, limit: CATALOG_LIMIT })
-  const studyDesigns = useStudyDesignsList({ page: 1, limit: CATALOG_LIMIT })
 
   const hospitalRegional = institutions.data?.data.find((institution) =>
     normalizeAlnum(institution.name).includes('hospitalregional'),
@@ -46,11 +42,6 @@ export function ExpedienteStep() {
   const destinationOptions: ComboboxOption[] = (destinations.data?.data ?? []).map((destination) => ({
     id: destination.id,
     label: destination.description,
-  }))
-
-  const studyDesignOptions: ComboboxOption[] = (studyDesigns.data?.data ?? []).map((studyDesign) => ({
-    id: studyDesign.id,
-    label: studyDesign.name,
   }))
 
   useEffect(() => {
@@ -104,21 +95,12 @@ export function ExpedienteStep() {
         <Textarea id="titulo" placeholder="Título completo del proyecto de investigación" error={errors.titulo?.message} {...register('titulo')} />
       </FormField>
 
-      <FormField label="Diseño del estudio" htmlFor="studyDesignIds" error={errors.studyDesignIds?.message} required>
-        <Controller
-          name="studyDesignIds"
-          control={control}
-          render={({ field }) => (
-            <MultiCombobox
-              options={studyDesignOptions}
-              value={field.value}
-              onChange={field.onChange}
-              loading={studyDesigns.isPending}
-              placeholder="Agregar diseño de estudio"
-              label="diseños de estudio"
-              onCreateNew={() => setOpenStudyDesignDialog(true)}
-            />
-          )}
+      <FormField label="Diseño del estudio" htmlFor="disenoEstudio" error={errors.disenoEstudio?.message} required>
+        <Textarea
+          id="disenoEstudio"
+          placeholder="Ej: CUANTITATIVO, OBSERVACIONAL, TRANSVERSAL Y PROSPECTIVO..."
+          error={errors.disenoEstudio?.message}
+          {...register('disenoEstudio')}
         />
       </FormField>
 
@@ -171,7 +153,6 @@ export function ExpedienteStep() {
 
       {createPortal(
         <>
-          <StudyDesignFormDialog open={openStudyDesignDialog} onClose={() => setOpenStudyDesignDialog(false)} studyDesign={null} />
           <DestinationFormDialog open={openDestinationDialog} onClose={() => setOpenDestinationDialog(false)} destination={null} />
         </>,
         document.body,

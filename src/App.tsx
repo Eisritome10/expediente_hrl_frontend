@@ -10,7 +10,6 @@ import { ResearchersListPage } from '@/pages/researchers/ResearchersListPage'
 import { InstitutionsListPage } from '@/pages/institutions/InstitutionsListPage'
 import { DestinationsListPage } from '@/pages/destinations/DestinationsListPage'
 import { ModalitiesListPage } from '@/pages/modalities/ModalitiesListPage'
-import { StudyDesignsListPage } from '@/pages/study-designs/StudyDesignsListPage'
 import { AgreementsListPage } from '@/pages/agreements/AgreementsListPage'
 import { ProtocolsListPage } from '@/pages/protocols/ProtocolsListPage'
 import { ProtocolWizardPage } from '@/pages/protocols/ProtocolWizardPage'
@@ -44,7 +43,6 @@ export function App() {
             <Route path="/instituciones" element={<InstitutionsListPage />} />
             <Route path="/destinos" element={<DestinationsListPage />} />
             <Route path="/modalidades" element={<ModalitiesListPage />} />
-            <Route path="/disenos-estudio" element={<StudyDesignsListPage />} />
             <Route path="/convenios" element={<AgreementsListPage />} />
             <Route path="/lineas-investigacion" element={<ResearchLinesListPage />} />
             <Route path="/usuarios" element={<UsersListPage />} />

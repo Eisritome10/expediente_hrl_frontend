@@ -6,7 +6,6 @@ import {
   BuildingsIcon,
   PaperPlaneTiltIcon,
   FlaskIcon,
-  MicroscopeIcon,
   HandshakeIcon,
   TreeStructureIcon,
   UserGearIcon,
@@ -48,7 +47,6 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   { label: 'Usuarios', to: '/usuarios', icon: UserGearIcon, group: 'people', keywords: ['cuentas', 'roles', 'acceso'] },
   { label: 'Destinos', to: '/destinos', icon: PaperPlaneTiltIcon, group: 'catalogs' },
   { label: 'Modalidades', to: '/modalidades', icon: FlaskIcon, group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'] },
-  { label: 'Diseños de estudio', to: '/disenos-estudio', icon: MicroscopeIcon, group: 'catalogs', keywords: ['metodologia'] },
   { label: 'Convenios', to: '/convenios', icon: HandshakeIcon, group: 'catalogs', keywords: ['exoneracion'] },
   { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: TreeStructureIcon, group: 'catalogs', keywords: ['meta 2030', 'hrl'] },
 ]

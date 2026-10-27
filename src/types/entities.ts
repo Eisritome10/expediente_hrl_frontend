@@ -87,19 +87,6 @@ export interface CreateModalityInput {
 
 export type UpdateModalityInput = Partial<CreateModalityInput>
 
-export interface StudyDesign {
-  id: string
-  name: string
-  createdAt: string
-  updatedAt: string
-}
-
-export interface CreateStudyDesignInput {
-  name: string
-}
-
-export type UpdateStudyDesignInput = Partial<CreateStudyDesignInput>
-
 export type LineType = 'HRL' | 'META_2030'
 
 export interface ResearchLine {
@@ -266,7 +253,7 @@ export interface Protocol {
   institucion: ProtocolRelatedEntity | null
   facultad: ProtocolRelatedEntity | null
   destinos: ProtocolRelatedEntity[]
-  disenosEstudio: ProtocolRelatedEntity[]
+  disenoEstudio: string
   lineaHrl: ProtocolRelatedEntity
   lineaMeta2030: ProtocolRelatedEntity
   modalidad: ProtocolRelatedModality
@@ -314,7 +301,7 @@ export interface CreateProtocolInput {
   institucionId?: string
   facultadId?: string
   destinoIds?: string[]
-  studyDesignIds?: string[]
+  disenoEstudio: string
   lineaHrlId: string
   lineaMeta2030Id: string
   modalidadId: string

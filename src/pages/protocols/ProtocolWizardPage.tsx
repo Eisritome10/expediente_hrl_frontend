@@ -58,7 +58,7 @@ function toCreateProtocolInput(values: ProtocolFormValues): CreateProtocolInput 
     institucionId: emptyToUndefined(values.institucionId),
     facultadId: emptyToUndefined(values.facultadId),
     destinoIds: values.destinoIds,
-    studyDesignIds: values.studyDesignIds,
+    disenoEstudio: values.disenoEstudio.trim().toUpperCase(),
     lineaHrlId: values.lineaHrlId,
     lineaMeta2030Id: values.lineaMeta2030Id,
     modalidadId: values.modalidadId,

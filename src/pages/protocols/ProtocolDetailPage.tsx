@@ -186,7 +186,7 @@ export function ProtocolDetailPage() {
             <h2 className="mb-1 text-sm font-semibold text-text">Expediente</h2>
             <dl className="divide-y divide-border">
               <Row label="Título" value={protocol.titulo} />
-              <Row label="Diseño del estudio" value={protocol.disenosEstudio?.map((d) => d.name).join(', ') ?? ''} />
+              <Row label="Diseño del estudio" value={protocol.disenoEstudio} />
               <Row label="Lugar de ejecución" value={protocol.lugarEjecucion} />
               <Row label="Fecha de recepción" value={protocol.fechaRecepcion.slice(0, 10)} />
               <Row label="Institucional" value={protocol.esInstitucional ? 'Sí' : 'No'} />
