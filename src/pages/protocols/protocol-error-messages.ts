@@ -17,8 +17,6 @@ export function getProtocolErrorMessage(error: unknown): string {
         return 'La línea de investigación seleccionada no corresponde al tipo esperado.'
       case 'AGREEMENT_NOT_FOUND':
         return 'El convenio seleccionado no existe o fue dado de baja.'
-      case 'STUDY_DESIGN_NOT_FOUND':
-        return 'Uno de los diseños de estudio seleccionados ya no es válido.'
       case 'PROTOCOLO_INVESTIGADOR_DUPLICADO':
         return 'Un investigador no puede figurar en más de un rol dentro del mismo protocolo.'
       case 'PROTOCOLO_REVISION_HC_INCOMPLETA':

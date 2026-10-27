@@ -46,7 +46,11 @@ export const protocolFormSchema = z
     institucionId: z.string(),
     facultadId: z.string(),
     destinoIds: z.array(z.string()),
-    studyDesignIds: z.array(z.string()).min(1, 'Selecciona al menos un diseño de estudio.'),
+    disenoEstudio: z
+      .string()
+      .trim()
+      .min(1, 'El diseño de estudio es requerido')
+      .max(500, 'Máximo 500 caracteres'),
     modalidadId: z.string().min(1, 'Selecciona una modalidad.'),
     propositoRevision: z
       .string()
@@ -167,7 +171,7 @@ export const protocolStepFields: Record<string, (keyof ProtocolFormValues)[]> = 
     'lugarEjecucion',
     'esInstitucional',
     'destinoIds',
-    'studyDesignIds',
+    'disenoEstudio',
   ],
   equipo: ['investigadorPrincipalId', 'coinvestigadorIds', 'asesorIds', 'lineaHrlId', 'lineaMeta2030Id'],
   institucionPago: [
@@ -201,7 +205,7 @@ export const protocolFormDefaultValues: ProtocolFormValues = {
   institucionId: '',
   facultadId: '',
   destinoIds: [],
-  studyDesignIds: [],
+  disenoEstudio: '',
   modalidadId: '',
 
   propositoRevision: '',
@@ -245,7 +249,7 @@ export function protocolToAmendmentFormValues(protocol: Protocol): ProtocolFormV
     institucionId: protocol.institucion?.id ?? '',
     facultadId: protocol.facultad?.id ?? '',
     destinoIds: protocol.destinos.map((destination) => destination.id),
-    studyDesignIds: protocol.disenosEstudio.map((studyDesign) => studyDesign.id),
+    disenoEstudio: protocol.disenoEstudio,
     modalidadId: protocol.modalidad.id,
 
     propositoRevision: protocol.propositoRevision ?? '',
