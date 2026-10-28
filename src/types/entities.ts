@@ -5,7 +5,7 @@ export interface Researcher {
   dni: string
   firstName: string
   lastName: string
-  email: string | null
+  email: string
   phone: string | null
   createdAt: string
   updatedAt: string
@@ -15,7 +15,7 @@ export interface CreateResearcherInput {
   dni: string
   firstName: string
   lastName: string
-  email?: string
+  email: string
   phone?: string
 }
 
@@ -108,7 +108,7 @@ export interface User {
   id: string
   username: string
   fullName: string
-  email: string | null
+  email: string
   personId?: string | null
   /** @deprecated Se mantiene por compatibilidad; usar `personId`. */
   researcherId: string | null
@@ -121,7 +121,7 @@ export interface User {
 export interface CreateUserInput {
   username: string
   fullName: string
-  email?: string
+  email: string
   password: string
   role?: UserRole
   status?: UserStatus
@@ -129,6 +129,7 @@ export interface CreateUserInput {
 
 export interface UpdateUserInput {
   fullName?: string
+  email?: string
   status?: UserStatus
 }
 

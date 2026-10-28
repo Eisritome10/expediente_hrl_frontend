@@ -53,7 +53,7 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
     resolver: zodResolver(userCreateFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
-    defaultValues: { username: '', fullName: '', password: '', status: 'ACTIVE' },
+    defaultValues: { username: '', fullName: '', email: '', password: '', status: 'ACTIVE' },
   })
 
   const status = watch('status')
@@ -64,6 +64,7 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
       await createUser.mutateAsync({
         username: values.username.trim(),
         fullName: values.fullName.trim(),
+        email: values.email.trim(),
         password: values.password,
         role: 'ADMIN',
         status: values.status,
@@ -82,6 +83,10 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
 
       <FormField label="Nombre completo" htmlFor="fullName" error={errors.fullName?.message} required>
         <Input id="fullName" placeholder="Juan Pérez" error={errors.fullName?.message} {...register('fullName')} />
+      </FormField>
+
+      <FormField label="Correo electrónico" htmlFor="email" error={errors.email?.message} required>
+        <Input id="email" type="email" placeholder="jperez@ejemplo.com" error={errors.email?.message} {...register('email')} />
       </FormField>
 
       <FormField label="Contraseña" htmlFor="password" error={errors.password?.message} required>
@@ -138,7 +143,7 @@ function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) 
     resolver: zodResolver(userEditFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
-    defaultValues: { fullName: user.fullName, status: user.status },
+    defaultValues: { fullName: user.fullName, email: user.email, status: user.status },
   })
 
   const status = watch('status')
@@ -150,7 +155,7 @@ function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) 
         id: user.id,
         payload: isProfileLinked
           ? { status: values.status }
-          : { fullName: values.fullName.trim(), status: values.status },
+          : { fullName: values.fullName.trim(), email: values.email.trim(), status: values.status },
       })
       onClose()
     } catch (error) {
@@ -188,6 +193,23 @@ function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) 
           className={isProfileLinked ? 'bg-wash' : undefined}
           error={errors.fullName?.message}
           {...register('fullName')}
+        />
+      </FormField>
+
+      <FormField
+        label="Correo electrónico"
+        htmlFor="editEmail"
+        hint={isProfileLinked ? 'Se obtiene del registro de la persona vinculada.' : undefined}
+        error={errors.email?.message}
+        required
+      >
+        <Input
+          id="editEmail"
+          type="email"
+          readOnly={isProfileLinked}
+          className={isProfileLinked ? 'bg-wash' : undefined}
+          error={errors.email?.message}
+          {...register('email')}
         />
       </FormField>
 
