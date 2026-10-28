@@ -26,7 +26,7 @@ interface ObservationRow {
 interface ReviewFormValues {
   outcome: ReviewOutcome
   observations: ObservationRow[]
-  catalogadoRiesgo: RiskLevel | ''
+  riskLevel: RiskLevel | ''
 }
 
 // Al observar siempre hay una observación lista; el tipo por defecto es "Otro" y se puede cambiar.
@@ -75,7 +75,7 @@ function ReviewForm({
 
   // El certificado de buenas prácticas se registró al crear el protocolo (aplica cuando hace uso de HC).
   // El CIEI lo evalúa, pero su falta no impide finalizar.
-  const certificateMissing = protocol.usaHistoriaClinica && !protocol.certificadoBuenasPracticas
+  const certificateMissing = protocol.usesClinicalHistory && !protocol.goodPracticesCertificate
 
   // El CIEI no puede finalizar con una observación pendiente de corregir.
   const canFinalize = isCiei && protocol.status !== 'CIEI_OBSERVED'
@@ -89,7 +89,7 @@ function ReviewForm({
     setError,
     formState: { errors, isSubmitting },
   } = useForm<ReviewFormValues>({
-    defaultValues: { outcome: 'OBSERVED', observations: [EMPTY_ROW], catalogadoRiesgo: '' },
+    defaultValues: { outcome: 'OBSERVED', observations: [EMPTY_ROW], riskLevel: '' },
   })
   const { fields, append, remove } = useFieldArray({ control, name: 'observations' })
 
@@ -170,8 +170,8 @@ function ReviewForm({
       hasErrors = true
     }
 
-    if (isCiei && values.outcome === 'FINALIZED' && !values.catalogadoRiesgo) {
-      setError('catalogadoRiesgo', { type: 'validate', message: 'Selecciona el nivel de riesgo.' })
+    if (isCiei && values.outcome === 'FINALIZED' && !values.riskLevel) {
+      setError('riskLevel', { type: 'validate', message: 'Selecciona el nivel de riesgo.' })
       hasErrors = true
     }
 
@@ -182,7 +182,7 @@ function ReviewForm({
       outcome: values.outcome,
       observations: completed,
       // El nivel de riesgo solo lo establece el CIEI.
-      ...(isCiei && values.catalogadoRiesgo ? { catalogadoRiesgo: values.catalogadoRiesgo } : {}),
+      ...(isCiei && values.riskLevel ? { riskLevel: values.riskLevel } : {}),
     }
 
     try {
@@ -197,7 +197,7 @@ function ReviewForm({
     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
       <p className="text-sm text-text-muted">
         Dictamen del <strong className="font-semibold text-text">{COMMITTEE_NAMES[committee]}</strong> sobre el expediente{' '}
-        <strong className="font-semibold text-text">{protocol.nroExpediente}</strong>.
+        <strong className="font-semibold text-text">{protocol.expedientNumber}</strong>.
       </p>
 
       <Controller
@@ -290,12 +290,12 @@ function ReviewForm({
 
           <FormField
             label="Nivel de riesgo"
-            htmlFor="catalogadoRiesgo"
+            htmlFor="riskLevel"
             hint="Solo el CIEI establece el nivel de riesgo."
-            error={errors.catalogadoRiesgo?.message}
+            error={errors.riskLevel?.message}
             required
           >
-            <Select id="catalogadoRiesgo" {...register('catalogadoRiesgo')}>
+            <Select id="riskLevel" {...register('riskLevel')}>
               <option value="">Selecciona un nivel</option>
               <option value="NO_RISK">Sin riesgo</option>
               <option value="MINIMAL_RISK">Riesgo mínimo</option>

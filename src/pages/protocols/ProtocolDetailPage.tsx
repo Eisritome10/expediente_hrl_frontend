@@ -63,7 +63,7 @@ export function ProtocolDetailPage() {
       const url = URL.createObjectURL(file)
       const link = document.createElement('a')
       link.href = url
-      link.download = `constancia-etica-${protocol.nroExpediente.replace('/', '-')}.pdf`
+      link.download = `constancia-etica-${protocol.expedientNumber.replace('/', '-')}.pdf`
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -92,10 +92,10 @@ export function ProtocolDetailPage() {
   // El pago de revisión se registra al crear el protocolo; enmienda y convenio quedan exonerados.
   const paymentValue: ReactNode = (() => {
     if (!protocol) return ''
-    if (protocol.esEnmienda || protocol.convenio) return 'Exonerado (S/ 0.00)'
-    if (protocol.pagoRevision != null) {
-      const comprobante = [protocol.tipoComprobante, protocol.comprobanteRevision].filter(Boolean).join(' ')
-      return `S/ ${protocol.pagoRevision.toFixed(2)}${comprobante ? ` (${comprobante})` : ''}`
+    if (protocol.isAmendment || protocol.agreement) return 'Exonerado (S/ 0.00)'
+    if (protocol.reviewPayment != null) {
+      const comprobante = [protocol.receiptType, protocol.reviewReceipt].filter(Boolean).join(' ')
+      return `S/ ${protocol.reviewPayment.toFixed(2)}${comprobante ? ` (${comprobante})` : ''}`
     }
     return 'No registrado'
   })()
@@ -109,7 +109,7 @@ export function ProtocolDetailPage() {
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-lg font-semibold text-text">{protocol ? protocol.nroExpediente : 'Protocolo'}</h1>
+              <h1 className="text-lg font-semibold text-text">{protocol ? protocol.expedientNumber : 'Protocolo'}</h1>
               {protocol && <ProtocolStatusBadge status={protocol.status} />}
             </div>
             <p className="text-sm text-text-muted">Detalle del protocolo de investigación.</p>
@@ -185,19 +185,19 @@ export function ProtocolDetailPage() {
           <Card className="p-5">
             <h2 className="mb-1 text-sm font-semibold text-text">Expediente</h2>
             <dl className="divide-y divide-border">
-              <Row label="Título" value={protocol.titulo} />
-              <Row label="Diseño del estudio" value={protocol.disenoEstudio} />
-              <Row label="Lugar de ejecución" value={protocol.lugarEjecucion} />
-              <Row label="Fecha de recepción" value={protocol.fechaRecepcion.slice(0, 10)} />
-              <Row label="Institucional" value={protocol.esInstitucional ? 'Sí' : 'No'} />
+              <Row label="Título" value={protocol.title} />
+              <Row label="Diseño del estudio" value={protocol.studyDesign} />
+              <Row label="Lugar de ejecución" value={protocol.executionLocation} />
+              <Row label="Fecha de recepción" value={protocol.receptionDate.slice(0, 10)} />
+              <Row label="Institucional" value={protocol.isInstitutional ? 'Sí' : 'No'} />
             </dl>
           </Card>
 
           <Card className="p-5">
             <h2 className="mb-1 text-sm font-semibold text-text">Evaluación ética</h2>
             <dl className="divide-y divide-border">
-              {protocol.usaHistoriaClinica && (
-                <Row label="Certificado de buenas prácticas" value={protocol.certificadoBuenasPracticas ? 'Sí' : 'No'} />
+              {protocol.usesClinicalHistory && (
+                <Row label="Certificado de buenas prácticas" value={protocol.goodPracticesCertificate ? 'Sí' : 'No'} />
               )}
               {ethicsCertificate ? (
                 <>
@@ -223,22 +223,22 @@ export function ProtocolDetailPage() {
                 </>
               ) : (
                 // Datos históricos: ya no se piden al registrar, pero los protocolos antiguos pueden tenerlos.
-                protocol.tieneConstanciaEtica && (
+                protocol.hasEthicsCertificate && (
                   <Row
                     label="Constancia ética"
-                    value={[protocol.idConstanciaEtica, protocol.fechaConstancia?.slice(0, 10)].filter(Boolean).join(', ')}
+                    value={[protocol.ethicsCertificateId, protocol.ethicsCertificateDate?.slice(0, 10)].filter(Boolean).join(', ')}
                   />
                 )
               )}
-              {protocol.consentimientoInformado && <Row label="Consentimiento informado" value="Sí" />}
-              {protocol.departamentoDirigidoPermiso && (
-                <Row label="Departamento dirigido" value={protocol.departamentoDirigidoPermiso} />
+              {protocol.informedConsent && <Row label="Consentimiento informado" value="Sí" />}
+              {protocol.departmentDirectedPermission && (
+                <Row label="Departamento dirigido" value={protocol.departmentDirectedPermission} />
               )}
               <Row
                 label="Nivel de riesgo (CIEI)"
                 value={
-                  protocol.catalogadoRiesgo
-                    ? (riskLevelLabels[protocol.catalogadoRiesgo] ?? protocol.catalogadoRiesgo)
+                  protocol.riskLevel
+                    ? (riskLevelLabels[protocol.riskLevel] ?? protocol.riskLevel)
                     : 'Lo establece el CIEI'
                 }
               />
@@ -250,57 +250,57 @@ export function ProtocolDetailPage() {
             <dl className="divide-y divide-border">
               <Row
                 label="Investigador principal"
-                value={`${protocol.investigadorPrincipal.firstName} ${protocol.investigadorPrincipal.lastName}`}
+                value={`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}
               />
               <Row
                 label="Coinvestigadores"
-                value={protocol.coinvestigadores.map((r) => `${r.firstName} ${r.lastName}`).join(', ')}
+                value={protocol.coinvestigators.map((r) => `${r.firstName} ${r.lastName}`).join(', ')}
               />
-              <Row label="Asesores" value={protocol.asesores.map((r) => `${r.firstName} ${r.lastName}`).join(', ')} />
-              <Row label="Línea HRL" value={protocol.lineaHrl.name} />
-              <Row label="Línea Meta 2030" value={protocol.lineaMeta2030.name} />
+              <Row label="Asesores" value={protocol.advisors.map((r) => `${r.firstName} ${r.lastName}`).join(', ')} />
+              <Row label="Línea HRL" value={protocol.hrlResearchLine.name} />
+              <Row label="Línea Meta 2030" value={protocol.meta2030ResearchLine.name} />
             </dl>
           </Card>
 
           <Card className="p-5">
             <h2 className="mb-1 text-sm font-semibold text-text">Institución y modalidad</h2>
             <dl className="divide-y divide-border">
-              <Row label="Institución" value={protocol.institucion?.name ?? ''} />
-              <Row label="Facultad" value={protocol.facultad?.name ?? ''} />
-              <Row label="Destinos" value={protocol.destinos.map((d) => d.name).join(', ')} />
-              <Row label="Modalidad" value={`${protocol.modalidad.name} · S/ ${protocol.modalidad.fee.toFixed(2)}`} />
+              <Row label="Institución" value={protocol.institution?.name ?? ''} />
+              <Row label="Facultad" value={protocol.faculty?.name ?? ''} />
+              <Row label="Destinos" value={protocol.destinations.map((d) => d.name).join(', ')} />
+              <Row label="Modalidad" value={`${protocol.modality.name} · S/ ${protocol.modality.fee.toFixed(2)}`} />
             </dl>
           </Card>
 
           <Card className="p-5">
             <h2 className="mb-1 text-sm font-semibold text-text">Pago e historia clínica</h2>
             <dl className="divide-y divide-border">
-              {protocol.propositoRevision && <Row label="Propósito de revisión" value={protocol.propositoRevision} />}
-              {protocol.fechaRevision && <Row label="Fecha de revisión (histórica)" value={protocol.fechaRevision.slice(0, 10)} />}
-              <Row label="Enmienda" value={protocol.esEnmienda ? 'Sí' : 'No'} />
-              {protocol.protocoloOriginal && (
+              {protocol.reviewPurpose && <Row label="Propósito de revisión" value={protocol.reviewPurpose} />}
+              {protocol.reviewDate && <Row label="Fecha de revisión (histórica)" value={protocol.reviewDate.slice(0, 10)} />}
+              <Row label="Enmienda" value={protocol.isAmendment ? 'Sí' : 'No'} />
+              {protocol.originalProtocol && (
                 <Row
                   label="Enmienda de"
                   value={
-                    <Link to={`/protocolos/${protocol.protocoloOriginal.id}`} className="text-brand-700 hover:underline">
-                      {protocol.protocoloOriginal.nroExpediente}
+                    <Link to={`/protocolos/${protocol.originalProtocol.id}`} className="text-brand-700 hover:underline">
+                      {protocol.originalProtocol.expedientNumber}
                     </Link>
                   }
                 />
               )}
               <Row
                 label="Convenio"
-                value={protocol.convenio ? `Sí: ${protocol.convenio.name}` : protocol.esConvenio ? 'Sí' : 'No'}
+                value={protocol.agreement ? `Sí: ${protocol.agreement.name}` : protocol.isAgreement ? 'Sí' : 'No'}
               />
               <Row label="Pago de revisión" value={paymentValue} />
-              <Row label="Uso de historias clínicas" value={protocol.usaHistoriaClinica ? 'Sí' : 'No'} />
-              {protocol.usaHistoriaClinica && (
-                <Row label="Requiere revisión de HC de estadística" value={protocol.requiereRevisionHc ? 'Sí' : 'No'} />
+              <Row label="Uso de historias clínicas" value={protocol.usesClinicalHistory ? 'Sí' : 'No'} />
+              {protocol.usesClinicalHistory && (
+                <Row label="Requiere revisión de HC de estadística" value={protocol.requiresClinicalHistoryReview ? 'Sí' : 'No'} />
               )}
-              {protocol.usaHistoriaClinica && protocol.requiereRevisionHc && (
+              {protocol.usesClinicalHistory && protocol.requiresClinicalHistoryReview && (
                 <Row
                   label="Detalle de HC de estadística"
-                  value={`S/ ${(protocol.montoHc ?? 0).toFixed(2)} (${protocol.tipoComprobanteHc ?? ''} ${protocol.nroComprobanteHc ?? ''})`}
+                  value={`S/ ${(protocol.clinicalHistoryReviewAmount ?? 0).toFixed(2)} (${protocol.clinicalHistoryReceiptType ?? ''} ${protocol.clinicalHistoryReceiptNumber ?? ''})`}
                 />
               )}
             </dl>

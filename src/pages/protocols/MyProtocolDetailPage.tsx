@@ -49,7 +49,7 @@ export function MyProtocolDetailPage() {
       const url = URL.createObjectURL(file)
       const link = document.createElement('a')
       link.href = url
-      link.download = `constancia-etica-${protocol.nroExpediente}.pdf`
+      link.download = `constancia-etica-${protocol.expedientNumber}.pdf`
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch {
@@ -67,7 +67,7 @@ export function MyProtocolDetailPage() {
         </Button>
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold text-text">{protocol ? protocol.nroExpediente : 'Protocolo'}</h1>
+            <h1 className="text-xl font-semibold text-text">{protocol ? protocol.expedientNumber : 'Protocolo'}</h1>
             {protocol && <ProtocolStatusBadge status={protocol.status} audience="researcher" />}
           </div>
           {protocol && <p className="mt-1 text-sm text-text-muted">{RESEARCHER_STATUS_HINT[protocol.status]}</p>}
@@ -115,14 +115,14 @@ export function MyProtocolDetailPage() {
           <Card className="p-5">
             <h2 className="mb-1 text-sm font-semibold text-text">Datos del protocolo</h2>
             <dl className="divide-y divide-border">
-              <Row label="Título" value={protocol.titulo} />
-              {protocol.protocoloOriginal && (
-                <Row label="Enmienda de" value={`N° ${protocol.protocoloOriginal.nroExpediente}`} />
+              <Row label="Título" value={protocol.title} />
+              {protocol.originalProtocol && (
+                <Row label="Enmienda de" value={`N° ${protocol.originalProtocol.expedientNumber}`} />
               )}
-              <Row label="Fecha de recepción" value={formatReviewDate(protocol.fechaRecepcion)} />
+              <Row label="Fecha de recepción" value={formatReviewDate(protocol.receptionDate)} />
               <Row
                 label="Investigador principal"
-                value={`${protocol.investigadorPrincipal.firstName} ${protocol.investigadorPrincipal.lastName}`}
+                value={`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}
               />
             </dl>
           </Card>

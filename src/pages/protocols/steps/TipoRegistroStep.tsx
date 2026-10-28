@@ -48,9 +48,9 @@ export function TipoRegistroStep() {
     formState: { errors },
   } = useFormContext<ProtocolFormValues>()
 
-  const esEnmienda = watch('esEnmienda')
-  const protocoloOriginalId = watch('protocoloOriginalId')
-  const { data: selectedOriginal } = useProtocol(esEnmienda && protocoloOriginalId ? protocoloOriginalId : null)
+  const isAmendment = watch('isAmendment')
+  const originalProtocolId = watch('originalProtocolId')
+  const { data: selectedOriginal } = useProtocol(isAmendment && originalProtocolId ? originalProtocolId : null)
   const selectedCertificate = selectedOriginal?.ethicsCertificate ?? null
   const selectedCertificateExpired = isEthicsCertificateExpired(selectedCertificate)
 
@@ -60,7 +60,7 @@ export function TipoRegistroStep() {
       reset(protocolFormDefaultValues)
       return
     }
-    setValue('esEnmienda', true, { shouldValidate: true })
+    setValue('isAmendment', true, { shouldValidate: true })
   }
 
   return (
@@ -71,19 +71,19 @@ export function TipoRegistroStep() {
 
       <RadioCardGroup
         legend="Tipo de registro"
-        value={esEnmienda ? 'enmienda' : 'nuevo'}
+        value={isAmendment ? 'enmienda' : 'nuevo'}
         onChange={handleChange}
         options={OPTIONS}
       />
 
-      {esEnmienda && (
+      {isAmendment && (
         <div className="flex flex-col gap-3">
           <AmendmentPicker />
           {selectedOriginal && (
             <div className="flex flex-col gap-1.5 text-sm text-text">
               <p>
                 Protocolo original seleccionado:{' '}
-                <strong className="font-semibold">N° {selectedOriginal.nroExpediente}</strong>
+                <strong className="font-semibold">N° {selectedOriginal.expedientNumber}</strong>
               </p>
               {selectedCertificate && (
                 <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3.5 py-2.5">
@@ -105,9 +105,9 @@ export function TipoRegistroStep() {
               )}
             </div>
           )}
-          {errors.protocoloOriginalId && (
+          {errors.originalProtocolId && (
             <p role="alert" className="text-sm text-red-700">
-              {errors.protocoloOriginalId.message}
+              {errors.originalProtocolId.message}
             </p>
           )}
         </div>
@@ -126,7 +126,7 @@ function AmendmentPicker() {
   const { data, isPending, isError } = useProtocolsList({
     page: 1,
     limit: 10,
-    nroExpediente: trimmedTerm,
+    expedientNumber: trimmedTerm,
     status: 'FINALIZED',
   })
   // Se carga al protocolo elegido y, una vez disponible, se precarga el formulario.
@@ -193,12 +193,12 @@ function AmendmentPicker() {
                       className="flex w-full flex-col gap-0.5 px-3.5 py-2.5 text-left transition-colors hover:bg-surface-muted/60 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none"
                     >
                       <span className="flex w-full flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-text">{protocol.nroExpediente}</span>
+                        <span className="text-sm font-semibold text-text">{protocol.expedientNumber}</span>
                         <Badge tone={expired ? 'danger' : 'success'}>
                           {expired ? 'Constancia vencida / expirada' : 'Constancia vigente'}
                         </Badge>
                       </span>
-                      <span className="line-clamp-1 text-xs text-text-muted">{protocol.titulo}</span>
+                      <span className="line-clamp-1 text-xs text-text-muted">{protocol.title}</span>
                     </button>
                   </li>
                 )

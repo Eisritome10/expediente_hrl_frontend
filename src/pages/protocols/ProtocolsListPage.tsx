@@ -122,15 +122,15 @@ export function ProtocolsListPage() {
                     className="cursor-pointer hover:bg-surface-muted/50"
                     onClick={() => navigate(`/protocolos/${protocol.id}`)}
                   >
-                    <TableTd className="font-medium text-text">{protocol.nroExpediente}</TableTd>
-                    <TableTd className="max-w-xs truncate">{protocol.titulo}</TableTd>
+                    <TableTd className="font-medium text-text">{protocol.expedientNumber}</TableTd>
+                    <TableTd className="max-w-xs truncate">{protocol.title}</TableTd>
                     <TableTd>
                       <ProtocolStatusBadge status={protocol.status} />
                     </TableTd>
                     <TableTd className="text-text-muted">
-                      {protocol.investigadorPrincipal.firstName} {protocol.investigadorPrincipal.lastName}
+                      {protocol.principalInvestigator.firstName} {protocol.principalInvestigator.lastName}
                     </TableTd>
-                    <TableTd className="text-text-muted">{protocol.fechaRecepcion.slice(0, 10)}</TableTd>
+                    <TableTd className="text-text-muted">{protocol.receptionDate.slice(0, 10)}</TableTd>
                   </TableRow>
                 ))
               ) : isSearching || selectedStatus ? (

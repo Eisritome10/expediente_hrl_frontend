@@ -59,7 +59,7 @@ export function buildJourney(protocol: ResearcherProtocolDetail): Journey {
   const corrected = CORRECTED.includes(status)
 
   const completedAt: Record<JourneyStageId, string | null> = {
-    registered: protocol.fechaRecepcion,
+    registered: protocol.receptionDate,
     clinical: inEthics ? clinicalApprovedAt : null,
     ethics: concluded ? finalizedAt : null,
     concluded: concluded ? finalizedAt : null,

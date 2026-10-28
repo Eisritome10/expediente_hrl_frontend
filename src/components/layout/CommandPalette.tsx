@@ -106,10 +106,10 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
     const protocolItems = (protocols.data?.data ?? [])
       .filter((protocol) => {
-        const principal = `${protocol.investigadorPrincipal.firstName} ${protocol.investigadorPrincipal.lastName}`
+        const principal = `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`
         return (
-          normalize(protocol.nroExpediente).includes(term) ||
-          normalize(protocol.titulo).includes(term) ||
+          normalize(protocol.expedientNumber).includes(term) ||
+          normalize(protocol.title).includes(term) ||
           normalize(principal).includes(term)
         )
       })
@@ -118,8 +118,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         (protocol): PaletteItem => ({
           id: `protocol-${protocol.id}`,
           group: 'Protocolos',
-          label: protocol.nroExpediente,
-          hint: protocol.titulo,
+          label: protocol.expedientNumber,
+          hint: protocol.title,
           to: `/protocolos/${protocol.id}`,
           icon: ClipboardTextIcon,
         }),
