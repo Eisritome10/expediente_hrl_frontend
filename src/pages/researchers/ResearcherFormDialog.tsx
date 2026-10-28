@@ -94,7 +94,7 @@ function ResearcherFormFields({ researcher, onClose }: { researcher: Researcher 
     const payload = {
       firstName: values.firstName,
       lastName: values.lastName,
-      email: values.email || undefined,
+      email: values.email.trim(),
     }
 
     try {
@@ -144,7 +144,7 @@ function ResearcherFormFields({ researcher, onClose }: { researcher: Researcher 
       {lookupData && (
         <p className="-mt-2 flex items-center gap-1.5 text-xs font-medium text-brand-700">
           <CheckCircleIcon size={16} weight="fill" aria-hidden />
-          Datos obtenidos de RENIEC. Completa el correo y el teléfono si los tienes.
+          Datos obtenidos de RENIEC. Completa el correo (obligatorio) y el teléfono si lo tienes.
         </p>
       )}
       {isManualFallback && dniMessage && !isLookingUp && (
@@ -177,8 +177,8 @@ function ResearcherFormFields({ researcher, onClose }: { researcher: Researcher 
         </FormField>
       </div>
 
-      <FormField label="Correo electrónico" htmlFor="email" error={errors.email?.message}>
-        <Input id="email" type="email" placeholder="opcional" error={errors.email?.message} {...register('email')} />
+      <FormField label="Correo electrónico" htmlFor="email" error={errors.email?.message} required>
+        <Input id="email" type="email" placeholder="jperez@ejemplo.com" error={errors.email?.message} {...register('email')} />
       </FormField>
 
       <FormField label="Teléfono" htmlFor="phone" error={errors.phone?.message}>

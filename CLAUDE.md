@@ -183,6 +183,12 @@ Rules:
 
 - `ResearcherFormDialog` (también usado desde `EquipoStep`) al **crear** consulta el DNI en cuanto tiene 8 dígitos (`useReniecLookup` → `GET /researchers/lookup/:dni`) y autocompleta nombres y apellidos, que quedan de solo lectura. Si RENIEC no lo encuentra o no responde (`RENIEC_DNI_NOT_FOUND`/`RENIEC_UNAVAILABLE`/`RENIEC_NOT_CONFIGURED`) los campos se habilitan para escribirlos a mano, con el aviso de `getReniecLookupMessage`. Un DNI ya registrado muestra el error en el campo DNI. Correo y teléfono siempre son manuales. En edición no se consulta (los flags de la consulta se ignoran porque React Query puede traer resultados en caché).
 
+## Recuperación de contraseña y correo obligatorio
+
+- El login enlaza a `/recuperar-contrasena` (`ForgotPasswordPage` → `useRequestPasswordReset` → `POST /auth/forgot-password`) y el enlace del correo abre `/restablecer-contrasena?token=…` (`ResetPasswordPage` → `useConfirmPasswordReset` → `POST /auth/reset-password`). La confirmación de la solicitud es siempre genérica (no revela si el correo existe) y los errores del reset se traducen con `getPasswordResetErrorMessage` (`PASSWORD_RESET_TOKEN_INVALID`/`PASSWORD_RESET_TOKEN_EXPIRED`), que además ofrece pedir un enlace nuevo.
+- El correo electrónico es **obligatorio** en `User` y en `Researcher` (`email: string` en `types/entities.ts` y `emailSchema` obligatorio en `schemas/user.schema.ts` y `schemas/researcher.schema.ts`). `UserFormDialog` lo pide al crear y al editar (solo lectura cuando la cuenta está vinculada a un investigador; en ese caso el resto del perfil se gestiona desde Investigadores). `ResearcherFormDialog` también lo exige y el backend lo sincroniza con el `User` del investigador.
+- Los correos de backfill (`legacy-…@hrl.local`) existen en BD pero no reciben el mail de recuperación: el admin debe corregirlos desde el formulario.
+
 ## Flujo del investigador (rol `RESEARCHER`)
 
 - `RequireAuth` acepta `roles`; un rol no permitido vuelve a su inicio (`lib/role-home.ts`: `ADMIN` → `/`, `RESEARCHER` → `/mis-protocolos`). Todo el panel administrativo va con `roles={['ADMIN']}`.

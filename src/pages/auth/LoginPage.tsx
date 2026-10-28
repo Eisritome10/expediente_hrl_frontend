@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useNavigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -82,6 +82,12 @@ export function LoginPage() {
             {...register('password')}
           />
         </FormField>
+
+        <div className="-mt-2 text-right">
+          <Link to="/recuperar-contrasena" className="text-sm font-medium text-brand-700 hover:underline">
+            ¿Olvidaste tu contraseña?
+          </Link>
+        </div>
 
         {formError && <FormAlert>{formError}</FormAlert>}
 

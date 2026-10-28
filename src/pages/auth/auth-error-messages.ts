@@ -13,3 +13,17 @@ export function getAuthErrorMessage(error: unknown): string {
   }
   return 'No se pudo conectar con el servidor. Intenta nuevamente.'
 }
+
+export function getPasswordResetErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    switch (error.body?.errorCode) {
+      case 'PASSWORD_RESET_TOKEN_INVALID':
+        return 'El enlace no es válido o ya fue utilizado. Solicita uno nuevo.'
+      case 'PASSWORD_RESET_TOKEN_EXPIRED':
+        return 'El enlace expiró. Solicita uno nuevo.'
+      default:
+        return error.message || 'No se pudo conectar con el servidor. Intenta nuevamente.'
+    }
+  }
+  return 'No se pudo conectar con el servidor. Intenta nuevamente.'
+}
