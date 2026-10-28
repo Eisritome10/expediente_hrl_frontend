@@ -27,10 +27,10 @@ function normalize(value: string) {
 function matchesSearch(protocol: ProtocolSummary, term: string) {
   const query = normalize(term)
   if (!query) return true
-  const principal = `${protocol.investigadorPrincipal.firstName} ${protocol.investigadorPrincipal.lastName}`
+  const principal = `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`
   return (
-    normalize(protocol.nroExpediente).includes(query) ||
-    normalize(protocol.titulo).includes(query) ||
+    normalize(protocol.expedientNumber).includes(query) ||
+    normalize(protocol.title).includes(query) ||
     normalize(principal).includes(query)
   )
 }
@@ -164,19 +164,19 @@ export function MyProtocolsPage() {
                             navigate(`/mis-protocolos/${protocol.id}`)
                           }
                         }}
-                        aria-label={`Ver protocolo ${protocol.nroExpediente}`}
+                        aria-label={`Ver protocolo ${protocol.expedientNumber}`}
                         className="flex cursor-pointer flex-col gap-2 p-4 transition-colors hover:bg-surface-muted/60 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none"
                       >
                         <div className="flex items-center justify-between gap-3">
-                          <span className="text-sm font-semibold text-text">{protocol.nroExpediente}</span>
+                          <span className="text-sm font-semibold text-text">{protocol.expedientNumber}</span>
                           <ProtocolStatusBadge status={protocol.status} audience="researcher" />
                         </div>
-                        <p className="text-sm text-text">{protocol.titulo}</p>
+                        <p className="text-sm text-text">{protocol.title}</p>
                         <p className="text-xs text-text-muted">{RESEARCHER_STATUS_HINT[protocol.status]}</p>
                         <p className="text-xs text-text-muted">
-                          {protocol.investigadorPrincipal.firstName} {protocol.investigadorPrincipal.lastName}
+                          {protocol.principalInvestigator.firstName} {protocol.principalInvestigator.lastName}
                           {' / '}
-                          {formatDate(protocol.fechaRecepcion)}
+                          {formatDate(protocol.receptionDate)}
                         </p>
                       </li>
                     ))}
@@ -207,12 +207,12 @@ export function MyProtocolsPage() {
                               navigate(`/mis-protocolos/${protocol.id}`)
                             }
                           }}
-                          aria-label={`Ver protocolo ${protocol.nroExpediente}`}
+                          aria-label={`Ver protocolo ${protocol.expedientNumber}`}
                           className="cursor-pointer focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none"
                         >
-                          <TableTd className="font-semibold whitespace-nowrap">{protocol.nroExpediente}</TableTd>
+                          <TableTd className="font-semibold whitespace-nowrap">{protocol.expedientNumber}</TableTd>
                           <TableTd className="max-w-xs">
-                            <span className="line-clamp-2">{protocol.titulo}</span>
+                            <span className="line-clamp-2">{protocol.title}</span>
                           </TableTd>
                           <TableTd className="max-w-56">
                             <div className="flex flex-col items-start gap-1">
@@ -221,9 +221,9 @@ export function MyProtocolsPage() {
                             </div>
                           </TableTd>
                           <TableTd className="text-text-muted">
-                            {protocol.investigadorPrincipal.firstName} {protocol.investigadorPrincipal.lastName}
+                            {protocol.principalInvestigator.firstName} {protocol.principalInvestigator.lastName}
                           </TableTd>
-                          <TableTd className="whitespace-nowrap text-text-muted">{formatDate(protocol.fechaRecepcion)}</TableTd>
+                          <TableTd className="whitespace-nowrap text-text-muted">{formatDate(protocol.receptionDate)}</TableTd>
                         </TableRow>
                       ))
                     )}

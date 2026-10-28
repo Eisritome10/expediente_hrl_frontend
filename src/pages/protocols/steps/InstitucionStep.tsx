@@ -23,17 +23,17 @@ export function InstitucionStep() {
     formState: { errors },
   } = useFormContext<ProtocolFormValues>()
 
-  const institucionId = useWatch<ProtocolFormValues, 'institucionId'>({ control, name: 'institucionId' })
-  const esInstitucional = useWatch<ProtocolFormValues, 'esInstitucional'>({ control, name: 'esInstitucional' })
-  const modalidadId = useWatch<ProtocolFormValues, 'modalidadId'>({ control, name: 'modalidadId' })
+  const institutionId = useWatch<ProtocolFormValues, 'institutionId'>({ control, name: 'institutionId' })
+  const isInstitutional = useWatch<ProtocolFormValues, 'isInstitutional'>({ control, name: 'isInstitutional' })
+  const modalityId = useWatch<ProtocolFormValues, 'modalityId'>({ control, name: 'modalityId' })
 
   const institutions = useInstitutionsList({ page: 1, limit: CATALOG_LIMIT })
   const modalities = useModalitiesList({ page: 1, limit: CATALOG_LIMIT })
 
-  const selectedInstitution = institutions.data?.data.find((institution) => institution.id === institucionId)
+  const selectedInstitution = institutions.data?.data.find((institution) => institution.id === institutionId)
   const facultadEnabled = selectedInstitution?.type === 'UNIVERSITY'
   // Cada universidad tiene sus propias facultades: solo se cargan las de la universidad elegida.
-  const faculties = useInstitutionFaculties(institucionId || null, { enabled: facultadEnabled })
+  const faculties = useInstitutionFaculties(institutionId || null, { enabled: facultadEnabled })
 
   const institutionOptions: ComboboxOption[] = (institutions.data?.data ?? []).map((institution) => ({
     id: institution.id,
@@ -46,7 +46,7 @@ export function InstitucionStep() {
   // Un trabajo institucional no puede ser extrainstitucional: solo quedan las demás modalidades (pregrado, posgrado).
   const isExtrainstitucional = (name: string) => name.toLowerCase().replace(/[^a-z]/g, '').includes('extrainstitucional')
   const availableModalities = (modalities.data?.data ?? []).filter(
-    (modality) => !esInstitucional || !isExtrainstitucional(modality.name),
+    (modality) => !isInstitutional || !isExtrainstitucional(modality.name),
   )
   const modalityOptions: ComboboxOption[] = availableModalities.map((modality) => ({
     id: modality.id,
@@ -54,21 +54,21 @@ export function InstitucionStep() {
   }))
 
   // Si ya había elegido una modalidad extrainstitucional y el trabajo pasa a ser institucional, se vuelve a elegir.
-  const selectedModality = modalities.data?.data.find((modality) => modality.id === modalidadId)
+  const selectedModality = modalities.data?.data.find((modality) => modality.id === modalityId)
   useEffect(() => {
-    if (esInstitucional && selectedModality && isExtrainstitucional(selectedModality.name)) {
-      setValue('modalidadId', '', { shouldValidate: true })
+    if (isInstitutional && selectedModality && isExtrainstitucional(selectedModality.name)) {
+      setValue('modalityId', '', { shouldValidate: true })
     }
-  }, [esInstitucional, selectedModality, setValue])
+  }, [isInstitutional, selectedModality, setValue])
 
   return (
     <div className="flex flex-col gap-5">
       <p className="text-sm text-text-muted">Institución, facultad y modalidad de revisión del protocolo.</p>
 
       <div className={cn('grid gap-5', facultadEnabled && 'sm:grid-cols-2')}>
-        <FormField label="Institución" htmlFor="institucionId">
+        <FormField label="Institución" htmlFor="institutionId">
           <Controller
-            name="institucionId"
+            name="institutionId"
             control={control}
             render={({ field }) => (
               <Combobox
@@ -77,7 +77,7 @@ export function InstitucionStep() {
                 onChange={(id) => {
                   field.onChange(id)
                   // La facultad elegida pertenecía a otra universidad (o a ninguna): se vuelve a elegir.
-                  setValue('facultadId', '', { shouldValidate: true })
+                  setValue('facultyId', '', { shouldValidate: true })
                 }}
                 loading={institutions.isPending}
                 placeholder="Selecciona la institución (opcional)"
@@ -94,9 +94,9 @@ export function InstitucionStep() {
         </FormField>
 
         {facultadEnabled && (
-          <FormField label="Facultad" htmlFor="facultadId">
+          <FormField label="Facultad" htmlFor="facultyId">
             <Controller
-              name="facultadId"
+              name="facultyId"
               control={control}
               render={({ field }) => (
                 <Combobox
@@ -117,9 +117,9 @@ export function InstitucionStep() {
         )}
       </div>
 
-      <FormField label="Modalidad" htmlFor="modalidadId" error={errors.modalidadId?.message} required>
+      <FormField label="Modalidad" htmlFor="modalityId" error={errors.modalityId?.message} required>
         <Controller
-          name="modalidadId"
+          name="modalityId"
           control={control}
           render={({ field }) => (
             <Combobox
@@ -127,7 +127,7 @@ export function InstitucionStep() {
               value={field.value}
               onChange={field.onChange}
               loading={modalities.isPending}
-              error={errors.modalidadId?.message}
+              error={errors.modalityId?.message}
               placeholder="Selecciona la modalidad"
               label="modalidad"
               onCreateNew={() => setOpenModalityDialog(true)}
@@ -138,16 +138,16 @@ export function InstitucionStep() {
 
       <FormField
         label="Propósito de revisión"
-        htmlFor="propositoRevision"
-        error={errors.propositoRevision?.message}
+        htmlFor="reviewPurpose"
+        error={errors.reviewPurpose?.message}
         required
       >
         <Input
-          id="propositoRevision"
+          id="reviewPurpose"
           list="proposito-revision-options"
           placeholder="Ej. TITULO PROFESIONAL DE MEDICO CIRUJANO"
-          error={errors.propositoRevision?.message}
-          {...register('propositoRevision')}
+          error={errors.reviewPurpose?.message}
+          {...register('reviewPurpose')}
         />
         <datalist id="proposito-revision-options">
           {PROPOSITO_REVISION_OPTIONS.map((opt) => (

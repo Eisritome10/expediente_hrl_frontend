@@ -42,38 +42,38 @@ function numberOrUndefined(value: number | undefined): number | undefined {
 }
 
 function toCreateProtocolInput(values: ProtocolFormValues): CreateProtocolInput {
-  const convenioId = values.esConvenio ? emptyToUndefined(values.convenioId) : undefined
-  const exonerado = values.esEnmienda || values.esConvenio
-  const usaHistoriaClinica = values.usaHistoriaClinica
-  const requiereRevisionHc = usaHistoriaClinica ? values.requiereRevisionHc : false
+  const agreementId = values.isAgreement ? emptyToUndefined(values.agreementId) : undefined
+  const exonerado = values.isAmendment || values.isAgreement
+  const usesClinicalHistory = values.usesClinicalHistory
+  const requiresClinicalHistoryReview = usesClinicalHistory ? values.requiresClinicalHistoryReview : false
   return {
-    numeroExpediente: values.numeroExpediente,
-    fechaRecepcion: values.fechaRecepcion,
-    titulo: values.titulo,
-    lugarEjecucion: values.lugarEjecucion,
-    esInstitucional: values.esInstitucional,
-    investigadorPrincipalId: values.investigadorPrincipalId,
-    coinvestigadorIds: values.coinvestigadorIds,
-    asesorIds: values.asesorIds,
-    institucionId: emptyToUndefined(values.institucionId),
-    facultadId: emptyToUndefined(values.facultadId),
-    destinoIds: values.destinoIds,
-    disenoEstudio: values.disenoEstudio.trim().toUpperCase(),
-    lineaHrlId: values.lineaHrlId,
-    lineaMeta2030Id: values.lineaMeta2030Id,
-    modalidadId: values.modalidadId,
-    propositoRevision: values.propositoRevision.trim().toUpperCase(),
-    convenioId,
-    pagoRevision: exonerado ? 0 : numberOrUndefined(values.pagoRevision),
-    tipoComprobante: exonerado ? undefined : emptyToUndefined(values.tipoComprobante),
-    comprobanteRevision: exonerado ? undefined : emptyToUndefined(values.comprobanteRevision)?.trim().toUpperCase(),
-    protocoloOriginalId: emptyToUndefined(values.protocoloOriginalId),
-    usaHistoriaClinica,
-    requiereRevisionHc,
-    montoHc: requiereRevisionHc ? HC_REVIEW_FEE : undefined,
-    tipoComprobanteHc: requiereRevisionHc ? emptyToUndefined(values.tipoComprobanteHc) : undefined,
-    nroComprobanteHc: requiereRevisionHc ? emptyToUndefined(values.nroComprobanteHc) : undefined,
-    certificadoBuenasPracticas: usaHistoriaClinica ? values.certificadoBuenasPracticas : false,
+    expedientNumber: values.expedientNumber,
+    receptionDate: values.receptionDate,
+    title: values.title,
+    executionLocation: values.executionLocation,
+    isInstitutional: values.isInstitutional,
+    principalInvestigatorId: values.principalInvestigatorId,
+    coinvestigatorIds: values.coinvestigatorIds,
+    advisorIds: values.advisorIds,
+    institutionId: emptyToUndefined(values.institutionId),
+    facultyId: emptyToUndefined(values.facultyId),
+    destinationIds: values.destinationIds,
+    studyDesign: values.studyDesign.trim().toUpperCase(),
+    hrlResearchLineId: values.hrlResearchLineId,
+    meta2030ResearchLineId: values.meta2030ResearchLineId,
+    modalityId: values.modalityId,
+    reviewPurpose: values.reviewPurpose.trim().toUpperCase(),
+    agreementId,
+    reviewPayment: exonerado ? 0 : numberOrUndefined(values.reviewPayment),
+    receiptType: exonerado ? undefined : emptyToUndefined(values.receiptType),
+    reviewReceipt: exonerado ? undefined : emptyToUndefined(values.reviewReceipt)?.trim().toUpperCase(),
+    originalProtocolId: emptyToUndefined(values.originalProtocolId),
+    usesClinicalHistory,
+    requiresClinicalHistoryReview,
+    clinicalHistoryReviewAmount: requiresClinicalHistoryReview ? HC_REVIEW_FEE : undefined,
+    clinicalHistoryReceiptType: requiresClinicalHistoryReview ? emptyToUndefined(values.clinicalHistoryReceiptType) : undefined,
+    clinicalHistoryReceiptNumber: requiresClinicalHistoryReview ? emptyToUndefined(values.clinicalHistoryReceiptNumber) : undefined,
+    goodPracticesCertificate: usesClinicalHistory ? values.goodPracticesCertificate : false,
   }
 }
 
@@ -107,10 +107,10 @@ export function ProtocolWizardPage() {
 
   const currentStep = STEPS[stepIndex]
   const isLastStep = stepIndex === STEPS.length - 1
-  const numeroExpediente = methods.watch('numeroExpediente')
-  const esEnmienda = methods.watch('esEnmienda')
-  const protocoloOriginalId = methods.watch('protocoloOriginalId')
-  const { data: originalProtocol } = useProtocol(esEnmienda && protocoloOriginalId ? protocoloOriginalId : null)
+  const expedientNumber = methods.watch('expedientNumber')
+  const isAmendment = methods.watch('isAmendment')
+  const originalProtocolId = methods.watch('originalProtocolId')
+  const { data: originalProtocol } = useProtocol(isAmendment && originalProtocolId ? originalProtocolId : null)
 
   const goToStep = (index: number) => setStepIndex(Math.max(0, Math.min(index, STEPS.length - 1)))
 
@@ -188,17 +188,17 @@ export function ProtocolWizardPage() {
         tone="brand"
         title="Confirmar registro"
         description={
-          esEnmienda ? (
+          isAmendment ? (
             <>
               ¿Confirmas registrar la enmienda del protocolo original{' '}
-              <strong>N° {originalProtocol?.nroExpediente ?? 'seleccionado'}</strong>? Revisa los datos del resumen antes
+              <strong>N° {originalProtocol?.expedientNumber ?? 'seleccionado'}</strong>? Revisa los datos del resumen antes
               de continuar. Una vez registrada no se puede editar.
             </>
           ) : (
             <>
               ¿Confirmas registrar el protocolo{' '}
               <strong>
-                {numeroExpediente || 'sin número de expediente'}
+                {expedientNumber || 'sin número de expediente'}
               </strong>
               ? Revisa los
               datos del resumen antes de continuar. Una vez registrado no se puede editar.

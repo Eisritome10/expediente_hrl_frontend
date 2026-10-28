@@ -21,14 +21,14 @@ export function EquipoStep() {
     formState: { errors },
   } = useFormContext<ProtocolFormValues>()
 
-  const investigadorPrincipalId = useWatch<ProtocolFormValues, 'investigadorPrincipalId'>({
+  const principalInvestigatorId = useWatch<ProtocolFormValues, 'principalInvestigatorId'>({
     control,
-    name: 'investigadorPrincipalId',
+    name: 'principalInvestigatorId',
   })
 
-  const coinvestigadorIds = useWatch<ProtocolFormValues, 'coinvestigadorIds'>({
+  const coinvestigatorIds = useWatch<ProtocolFormValues, 'coinvestigatorIds'>({
     control,
-    name: 'coinvestigadorIds',
+    name: 'coinvestigatorIds',
   })
 
   const researchers = useResearchersList({ page: 1, limit: CATALOG_LIMIT })
@@ -42,14 +42,14 @@ export function EquipoStep() {
   }))
 
   const teamOptions = useMemo(
-    () => researcherOptions.filter((option) => option.id !== investigadorPrincipalId),
-    [researcherOptions, investigadorPrincipalId],
+    () => researcherOptions.filter((option) => option.id !== principalInvestigatorId),
+    [researcherOptions, principalInvestigatorId],
   )
 
   // Asesores no pueden ser coinvestigadores
-  const asesorOptions = useMemo(
-    () => teamOptions.filter((option) => !coinvestigadorIds.includes(option.id)),
-    [teamOptions, coinvestigadorIds],
+  const advisorOptions = useMemo(
+    () => teamOptions.filter((option) => !coinvestigatorIds.includes(option.id)),
+    [teamOptions, coinvestigatorIds],
   )
 
   const hrlOptions: ComboboxOption[] = (lineasHrl.data?.data ?? []).map((line) => ({ id: line.id, label: line.name }))
@@ -62,9 +62,9 @@ export function EquipoStep() {
     <div className="flex flex-col gap-5">
       <p className="text-sm text-text-muted">Equipo de trabajo responsable y líneas de investigación asociadas.</p>
 
-      <FormField label="Investigador principal" htmlFor="investigadorPrincipalId" error={errors.investigadorPrincipalId?.message} required>
+      <FormField label="Investigador principal" htmlFor="principalInvestigatorId" error={errors.principalInvestigatorId?.message} required>
         <Controller
-          name="investigadorPrincipalId"
+          name="principalInvestigatorId"
           control={control}
           render={({ field }) => (
             <Combobox
@@ -72,7 +72,7 @@ export function EquipoStep() {
               value={field.value}
               onChange={field.onChange}
               loading={researchers.isPending}
-              error={errors.investigadorPrincipalId?.message}
+              error={errors.principalInvestigatorId?.message}
               placeholder="Busca al investigador principal"
               label="investigador principal"
               onCreateNew={() => setOpenResearcherDialog(true)}
@@ -81,9 +81,9 @@ export function EquipoStep() {
         />
       </FormField>
 
-      <FormField label="Coinvestigadores" htmlFor="coinvestigadorIds" error={errors.coinvestigadorIds?.message}>
+      <FormField label="Coinvestigadores" htmlFor="coinvestigatorIds" error={errors.coinvestigatorIds?.message}>
         <Controller
-          name="coinvestigadorIds"
+          name="coinvestigatorIds"
           control={control}
           render={({ field }) => (
             <MultiCombobox
@@ -99,13 +99,13 @@ export function EquipoStep() {
         />
       </FormField>
 
-      <FormField label="Asesores" htmlFor="asesorIds" error={errors.asesorIds?.message}>
+      <FormField label="Asesores" htmlFor="advisorIds" error={errors.advisorIds?.message}>
         <Controller
-          name="asesorIds"
+          name="advisorIds"
           control={control}
           render={({ field }) => (
             <MultiCombobox
-              options={asesorOptions}
+              options={advisorOptions}
               value={field.value}
               onChange={field.onChange}
               loading={researchers.isPending}
@@ -118,9 +118,9 @@ export function EquipoStep() {
       </FormField>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <FormField label="Línea de investigación HRL" htmlFor="lineaHrlId" error={errors.lineaHrlId?.message} required>
+        <FormField label="Línea de investigación HRL" htmlFor="hrlResearchLineId" error={errors.hrlResearchLineId?.message} required>
           <Controller
-            name="lineaHrlId"
+            name="hrlResearchLineId"
             control={control}
             render={({ field }) => (
               <Combobox
@@ -128,7 +128,7 @@ export function EquipoStep() {
                 value={field.value}
                 onChange={field.onChange}
                 loading={lineasHrl.isPending}
-                error={errors.lineaHrlId?.message}
+                error={errors.hrlResearchLineId?.message}
                 placeholder="Selecciona la línea HRL"
                 label="línea de investigación HRL"
                 onCreateNew={() => setOpenResearchLineDialog('HRL')}
@@ -137,9 +137,9 @@ export function EquipoStep() {
           />
         </FormField>
 
-        <FormField label="Línea de investigación Meta 2030" htmlFor="lineaMeta2030Id" error={errors.lineaMeta2030Id?.message} required>
+        <FormField label="Línea de investigación Meta 2030" htmlFor="meta2030ResearchLineId" error={errors.meta2030ResearchLineId?.message} required>
           <Controller
-            name="lineaMeta2030Id"
+            name="meta2030ResearchLineId"
             control={control}
             render={({ field }) => (
               <Combobox
@@ -147,7 +147,7 @@ export function EquipoStep() {
                 value={field.value}
                 onChange={field.onChange}
                 loading={lineasMeta2030.isPending}
-                error={errors.lineaMeta2030Id?.message}
+                error={errors.meta2030ResearchLineId?.message}
                 placeholder="Selecciona la línea Meta 2030"
                 label="línea de investigación Meta 2030"
                 onCreateNew={() => setOpenResearchLineDialog('META_2030')}
