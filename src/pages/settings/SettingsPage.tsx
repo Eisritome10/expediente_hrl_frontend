@@ -98,7 +98,7 @@ function AccountCard() {
 }
 
 function PasswordCard() {
-  const { refreshSession } = useAuth()
+  const { logout } = useAuth()
   const changePassword = useChangeOwnPassword()
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -131,10 +131,9 @@ function PasswordCard() {
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       })
-      toast.success('Contraseña actualizada.')
+      toast.success('Contraseña actualizada. Inicia sesión con tu nueva contraseña.')
       reset()
-      // `refreshSession` relee el perfil: limpia el flag de contraseña temporal.
-      await refreshSession()
+      logout()
     } catch (error) {
       setFormError(getChangePasswordErrorMessage(error))
     }

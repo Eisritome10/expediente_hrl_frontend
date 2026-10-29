@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { changeOwnPassword, confirmEmailChange, getOwnProfile, requestEmailChange } from '@/api/auth'
 import { useAuth } from '@/hooks/useAuth'
 
@@ -13,13 +13,9 @@ export function useOwnProfile() {
 }
 
 export function useChangeOwnPassword() {
-  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ currentPassword, newPassword }: { currentPassword: string; newPassword: string }) =>
       changeOwnPassword(currentPassword, newPassword),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['auth', 'profile'] })
-    },
   })
 }
 
