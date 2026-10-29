@@ -13,7 +13,7 @@ import { getAuthErrorMessage } from '@/pages/auth/auth-error-messages'
 import { FormAlert } from '@/components/ui/FormAlert'
 
 const loginSchema = z.object({
-  identifier: z.string().min(1, 'Ingresa tu usuario, DNI o correo.'),
+  email: z.string().min(1, 'Ingresa tu correo electrónico.').email('Ingresa un correo válido.'),
   password: z.string().min(1, 'Ingresa tu contraseña.'),
 })
 
@@ -31,15 +31,23 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) })
 
-  if (user) return <Navigate to={homePathForRole(user.role)} replace />
+  // Una contraseña temporal solo se puede cambiar desde Ajustes: ahí debe aterrizar la sesión.
+  if (user) {
+    return <Navigate to={user.mustChangePassword ? '/ajustes' : homePathForRole(user.role)} replace />
+  }
 
   const onSubmit = async (values: LoginFormValues) => {
     setFormError(null)
     try {
-      const sessionUser = await login(values.identifier, values.password)
+      const sessionUser = await login(values.email, values.password)
       const from = (location.state as { from?: string } | null)?.from
       // Un investigador nunca aterriza en el panel administrativo, aunque haya llegado desde una ruta de admin.
-      const redirectTo = sessionUser.role === 'RESEARCHER' ? homePathForRole('RESEARCHER') : (from ?? '/')
+      // Con contraseña temporal, Ajustes es la única pantalla permitida hasta cambiarla.
+      const redirectTo = sessionUser.mustChangePassword
+        ? '/ajustes'
+        : sessionUser.role === 'RESEARCHER'
+          ? homePathForRole('RESEARCHER')
+          : (from ?? '/')
       navigate(redirectTo, { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {
@@ -59,18 +67,18 @@ export function LoginPage() {
 
       <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormField
-          label="Usuario, DNI o correo"
-          htmlFor="identifier"
-          hint="Puedes ingresar con tu DNI, nombre de usuario o correo electrónico."
-          error={errors.identifier?.message}
+          label="Correo electrónico"
+          htmlFor="email"
+          error={errors.email?.message}
           required
         >
           <Input
-            id="identifier"
-            autoComplete="username"
+            id="email"
+            type="email"
+            autoComplete="email"
             autoFocus
-            error={errors.identifier?.message}
-            {...register('identifier')}
+            error={errors.email?.message}
+            {...register('email')}
           />
         </FormField>
 

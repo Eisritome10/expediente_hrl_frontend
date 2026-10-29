@@ -8,10 +8,22 @@ export interface SessionUser {
   email?: string | null
   role: UserRole
   personId?: string | null
+  mustChangePassword?: boolean
 }
 
 export interface AuthenticatedSession {
   accessToken: string
   refreshToken: string
   user: SessionUser
+}
+
+/** Respuesta de `GET /auth/profile`: la cuenta propia, tal como la ve su dueño. */
+export interface OwnProfile {
+  id: string
+  username: string
+  email: string
+  fullName: string
+  role: UserRole
+  personId: string | null
+  mustChangePassword: boolean
 }

@@ -1,14 +1,45 @@
 import { apiFetch } from '@/api/client'
-import type { AuthenticatedSession } from '@/types/auth'
+import type { AuthenticatedSession, OwnProfile } from '@/types/auth'
 
 export interface MessageResponse {
   message: string
 }
 
-export function login(identifier: string, password: string) {
+export interface ConfirmEmailChangeResponse {
+  message: string
+  passwordReset: boolean
+}
+
+export function login(email: string, password: string) {
   return apiFetch<AuthenticatedSession>('/auth/login', {
     method: 'POST',
-    body: { identifier, password },
+    body: { email, password },
+    auth: false,
+  })
+}
+
+export function getOwnProfile() {
+  return apiFetch<OwnProfile>('/auth/profile')
+}
+
+export function changeOwnPassword(currentPassword: string, newPassword: string) {
+  return apiFetch<MessageResponse>('/auth/change-password', {
+    method: 'POST',
+    body: { currentPassword, newPassword },
+  })
+}
+
+export function requestEmailChange(email: string) {
+  return apiFetch<MessageResponse>('/auth/request-email-change', {
+    method: 'POST',
+    body: { newEmail: email },
+  })
+}
+
+export function confirmEmailChange(token: string) {
+  return apiFetch<ConfirmEmailChangeResponse>('/auth/confirm-email-change', {
+    method: 'POST',
+    body: { token },
     auth: false,
   })
 }

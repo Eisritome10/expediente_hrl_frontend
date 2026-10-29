@@ -1,5 +1,5 @@
-import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react'
-import { login as loginRequest } from '@/api/auth'
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { getOwnProfile, login as loginRequest } from '@/api/auth'
 import { tokenStorage } from '@/api/token-storage'
 import { ApiError } from '@/types/common'
 import type { AuthenticatedSession, SessionUser } from '@/types/auth'
@@ -16,10 +16,16 @@ function readStoredUser(): SessionUser | null {
   }
 }
 
+function storeUser(user: SessionUser) {
+  localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user))
+}
+
 interface AuthContextValue {
   user: SessionUser | null
   isAuthenticated: boolean
-  login: (identifier: string, password: string) => Promise<SessionUser>
+  login: (email: string, password: string) => Promise<SessionUser>
+  /** Relee la cuenta desde `GET /auth/profile` y actualiza la sesión local. */
+  refreshSession: () => Promise<SessionUser | null>
   logout: () => void
 }
 
@@ -28,19 +34,39 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(() => readStoredUser())
 
-  const login = useCallback(async (identifier: string, password: string) => {
+  const login = useCallback(async (email: string, password: string) => {
     let session: AuthenticatedSession
     try {
-      session = await loginRequest(identifier, password)
+      session = await loginRequest(email, password)
     } catch (error) {
       if (error instanceof ApiError) throw error
       throw new ApiError(0, { message: 'No se pudo conectar con el servidor.', statusCode: 0 })
     }
 
     tokenStorage.setTokens(session.accessToken, session.refreshToken)
-    localStorage.setItem(SESSION_USER_KEY, JSON.stringify(session.user))
+    storeUser(session.user)
     setUser(session.user)
     return session.user
+  }, [])
+
+  const refreshSession = useCallback(async (): Promise<SessionUser | null> => {
+    try {
+      const profile = await getOwnProfile()
+      const sessionUser: SessionUser = {
+        id: profile.id,
+        username: profile.username,
+        email: profile.email,
+        role: profile.role,
+        personId: profile.personId,
+        mustChangePassword: profile.mustChangePassword,
+      }
+      storeUser(sessionUser)
+      setUser(sessionUser)
+      return sessionUser
+    } catch {
+      // apiFetch ya limpia los tokens si el refresh falla; acá solo se conserva la sesión local.
+      return readStoredUser()
+    }
   }, [])
 
   const logout = useCallback(() => {
@@ -49,9 +75,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
   }, [])
 
+  // Sesiones guardadas antes de que existiera `mustChangePassword`: se sincronizan una sola vez.
+  const syncedRef = useRef(false)
+  useEffect(() => {
+    if (syncedRef.current) return
+    if (!readStoredUser() || !tokenStorage.getAccessToken()) return
+    syncedRef.current = true
+    void refreshSession()
+  }, [refreshSession])
+
   const value = useMemo(
-    () => ({ user, isAuthenticated: user !== null, login, logout }),
-    [user, login, logout],
+    () => ({ user, isAuthenticated: user !== null, login, refreshSession, logout }),
+    [user, login, refreshSession, logout],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>

@@ -16,6 +16,12 @@ export function RequireAuth({ children, roles }: { children: ReactNode; roles?: 
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
 
+  // Contraseña temporal pendiente: Ajustes es la única pantalla permitida (allí se cambia).
+  // Va antes del control de roles y no redirige cuando ya se está en Ajustes, para no formar un bucle.
+  if (user.mustChangePassword && location.pathname !== '/ajustes') {
+    return <Navigate to="/ajustes" replace />
+  }
+
   if (roles && !roles.includes(user.role)) {
     return <Navigate to={homePathForRole(user.role)} replace />
   }

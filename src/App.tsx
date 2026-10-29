@@ -4,9 +4,11 @@ import { RequireAuth } from '@/app/RequireAuth'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { ResearcherLayout } from '@/layouts/ResearcherLayout'
+import { RoleLayout } from '@/layouts/RoleLayout'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
+import { ConfirmEmailChangePage } from '@/pages/auth/ConfirmEmailChangePage'
 import { DashboardPage } from '@/pages/dashboard/DashboardPage'
 import { ResearchersListPage } from '@/pages/researchers/ResearchersListPage'
 import { InstitutionsListPage } from '@/pages/institutions/InstitutionsListPage'
@@ -20,6 +22,7 @@ import { MyProtocolsPage } from '@/pages/protocols/MyProtocolsPage'
 import { MyProtocolDetailPage } from '@/pages/protocols/MyProtocolDetailPage'
 import { UsersListPage } from '@/pages/users/UsersListPage'
 import { ResearchLinesListPage } from '@/pages/research-lines/ResearchLinesListPage'
+import { SettingsPage } from '@/pages/settings/SettingsPage'
 
 export function App() {
   return (
@@ -30,6 +33,7 @@ export function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/recuperar-contrasena" element={<ForgotPasswordPage />} />
             <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
+            <Route path="/confirmar-correo" element={<ConfirmEmailChangePage />} />
           </Route>
 
           <Route
@@ -61,6 +65,16 @@ export function App() {
           >
             <Route path="/mis-protocolos" element={<MyProtocolsPage />} />
             <Route path="/mis-protocolos/:id" element={<MyProtocolDetailPage />} />
+          </Route>
+
+          <Route
+            element={
+              <RequireAuth>
+                <RoleLayout />
+              </RequireAuth>
+            }
+          >
+            <Route path="/ajustes" element={<SettingsPage />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
