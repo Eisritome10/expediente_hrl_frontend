@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
-import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon } from '@phosphor-icons/react'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input, FormField, PasswordInput } from '@/components/ui/Input'
@@ -197,7 +197,6 @@ function PasswordCard() {
 }
 
 function EmailCard() {
-  const { user } = useAuth()
   const requestEmailChange = useRequestEmailChange()
   const [formError, setFormError] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
@@ -232,16 +231,6 @@ function EmailCard() {
         El cambio se confirma desde el correo nuevo: te enviaremos un enlace y tu cuenta seguirá igual hasta que lo
         abras.
       </p>
-
-      {user?.role === 'RESEARCHER' && (
-        <div className="mb-5 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
-          <WarningCircleIcon size={18} weight="fill" className="mt-px shrink-0 text-amber-600" aria-hidden />
-          <span>
-            Al confirmar el cambio se generará una contraseña temporal nueva que llegará al correo nuevo; deberás
-            iniciar sesión de nuevo con ella.
-          </span>
-        </div>
-      )}
 
       <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormField

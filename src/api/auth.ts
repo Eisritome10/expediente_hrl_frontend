@@ -7,7 +7,6 @@ export interface MessageResponse {
 
 export interface ConfirmEmailChangeResponse {
   message: string
-  passwordReset: boolean
 }
 
 export function login(email: string, password: string) {
