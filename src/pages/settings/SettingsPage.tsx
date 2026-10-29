@@ -26,10 +26,6 @@ const ROLE_LABELS: Record<UserRole, string> = {
 
 /** Pantalla de autoservicio de la cuenta: datos, contraseña y correo. */
 export function SettingsPage() {
-  const { user } = useAuth()
-  // Mientras el flag siga activo solo se permite cambiar la contraseña temporal.
-  const mustChangePassword = user?.mustChangePassword === true
-
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
       <div>
@@ -37,23 +33,9 @@ export function SettingsPage() {
         <p className="mt-1 text-sm text-text-muted">Administra tu cuenta y tu forma de acceder al sistema.</p>
       </div>
 
-      {mustChangePassword && <PasswordChangeRequiredNotice />}
-
-      {!mustChangePassword && <AccountCard />}
+      <AccountCard />
       <PasswordCard />
-      {!mustChangePassword && <EmailCard />}
-    </div>
-  )
-}
-
-function PasswordChangeRequiredNotice() {
-  return (
-    <div
-      role="alert"
-      className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm font-medium text-amber-800"
-    >
-      <WarningCircleIcon size={18} weight="fill" className="mt-px shrink-0 text-amber-600" aria-hidden />
-      <span>Por seguridad debes cambiar tu contraseña temporal antes de continuar.</span>
+      <EmailCard />
     </div>
   )
 }

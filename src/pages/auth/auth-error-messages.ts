@@ -37,6 +37,8 @@ export function getChangePasswordErrorMessage(error: unknown): string {
         return 'La contraseña actual no es correcta.'
       case 'NEW_PASSWORD_SAME_AS_CURRENT':
         return 'La nueva contraseña debe ser distinta de la actual.'
+      case 'PASSWORD_CHANGE_NOT_REQUIRED':
+        return 'Tu contraseña ya fue actualizada. Cierra sesión e ingresa de nuevo.'
       default:
         return error.message || CONNECTION_ERROR_MESSAGE
     }

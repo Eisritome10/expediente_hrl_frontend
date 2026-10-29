@@ -29,6 +29,13 @@ export function changeOwnPassword(currentPassword: string, newPassword: string) 
   })
 }
 
+export function forceChangeOwnPassword(newPassword: string) {
+  return apiFetch<MessageResponse>('/auth/force-change-password', {
+    method: 'POST',
+    body: { newPassword },
+  })
+}
+
 export function requestEmailChange(email: string) {
   return apiFetch<MessageResponse>('/auth/request-email-change', {
     method: 'POST',

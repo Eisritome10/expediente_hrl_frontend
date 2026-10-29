@@ -6,6 +6,7 @@ import { AdminLayout } from '@/layouts/AdminLayout'
 import { ResearcherLayout } from '@/layouts/ResearcherLayout'
 import { RoleLayout } from '@/layouts/RoleLayout'
 import { LoginPage } from '@/pages/auth/LoginPage'
+import { ForcedPasswordChangePage } from '@/pages/auth/ForcedPasswordChangePage'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { ConfirmEmailChangePage } from '@/pages/auth/ConfirmEmailChangePage'
@@ -23,6 +24,7 @@ import { MyProtocolDetailPage } from '@/pages/protocols/MyProtocolDetailPage'
 import { UsersListPage } from '@/pages/users/UsersListPage'
 import { ResearchLinesListPage } from '@/pages/research-lines/ResearchLinesListPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
+import { FORCED_PASSWORD_CHANGE_PATH } from '@/lib/role-home'
 
 export function App() {
   return (
@@ -34,6 +36,16 @@ export function App() {
             <Route path="/recuperar-contrasena" element={<ForgotPasswordPage />} />
             <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
             <Route path="/confirmar-correo" element={<ConfirmEmailChangePage />} />
+          </Route>
+
+          <Route
+            element={
+              <RequireAuth>
+                <AuthLayout />
+              </RequireAuth>
+            }
+          >
+            <Route path={FORCED_PASSWORD_CHANGE_PATH} element={<ForcedPasswordChangePage />} />
           </Route>
 
           <Route

@@ -7,7 +7,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input, PasswordInput, FormField } from '@/components/ui/Input'
-import { homePathForRole } from '@/lib/role-home'
+import { FORCED_PASSWORD_CHANGE_PATH, homePathForRole } from '@/lib/role-home'
 import { ApiError } from '@/types/common'
 import { getAuthErrorMessage } from '@/pages/auth/auth-error-messages'
 import { FormAlert } from '@/components/ui/FormAlert'
@@ -31,9 +31,14 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) })
 
-  // Una contraseña temporal solo se puede cambiar desde Ajustes: ahí debe aterrizar la sesión.
+  // Una contraseña temporal solo se puede cambiar desde la pantalla de cambio obligatorio.
   if (user) {
-    return <Navigate to={user.mustChangePassword ? '/ajustes' : homePathForRole(user.role)} replace />
+    return (
+      <Navigate
+        to={user.mustChangePassword ? FORCED_PASSWORD_CHANGE_PATH : homePathForRole(user.role)}
+        replace
+      />
+    )
   }
 
   const onSubmit = async (values: LoginFormValues) => {
@@ -42,9 +47,9 @@ export function LoginPage() {
       const sessionUser = await login(values.email, values.password)
       const from = (location.state as { from?: string } | null)?.from
       // Un investigador nunca aterriza en el panel administrativo, aunque haya llegado desde una ruta de admin.
-      // Con contraseña temporal, Ajustes es la única pantalla permitida hasta cambiarla.
+      // Con contraseña temporal, la pantalla de cambio obligatorio es el único destino hasta cambiarla.
       const redirectTo = sessionUser.mustChangePassword
-        ? '/ajustes'
+        ? FORCED_PASSWORD_CHANGE_PATH
         : sessionUser.role === 'RESEARCHER'
           ? homePathForRole('RESEARCHER')
           : (from ?? '/')
