@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/Switch'
 import { useCreateUser, useUpdateUser } from '@/hooks/useUsers'
 import { userCreateFormSchema, userEditFormSchema, type UserCreateFormValues, type UserEditFormValues } from '@/schemas/user.schema'
 import { getUserErrorMessage } from '@/pages/users/user-error-messages'
+import { STRONG_PASSWORD_MESSAGE } from '@/lib/password-policy'
 import type { User } from '@/types/entities'
 import type { UserRole } from '@/types/auth'
 import { FormAlert } from '@/components/ui/FormAlert'
@@ -53,7 +54,7 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
     resolver: zodResolver(userCreateFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
-    defaultValues: { username: '', fullName: '', email: '', password: '', status: 'ACTIVE' },
+    defaultValues: { fullName: '', email: '', password: '', status: 'ACTIVE' },
   })
 
   const status = watch('status')
@@ -62,7 +63,6 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
     setFormError(null)
     try {
       await createUser.mutateAsync({
-        username: values.username.trim(),
         fullName: values.fullName.trim(),
         email: values.email.trim(),
         password: values.password,
@@ -77,28 +77,41 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
 
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-      <FormField label="Usuario" htmlFor="username" error={errors.username?.message} required>
-        <Input id="username" autoFocus placeholder="jperez" error={errors.username?.message} {...register('username')} />
-      </FormField>
-
       <FormField label="Nombre completo" htmlFor="fullName" error={errors.fullName?.message} required>
-        <Input id="fullName" placeholder="Juan Pérez" error={errors.fullName?.message} {...register('fullName')} />
+        <Input id="fullName" autoFocus placeholder="Juan Pérez" error={errors.fullName?.message} {...register('fullName')} />
       </FormField>
 
-      <FormField label="Correo electrónico" htmlFor="email" error={errors.email?.message} required>
+      <FormField
+        label="Correo electrónico"
+        htmlFor="email"
+        hint="Será también el usuario con el que inicia sesión."
+        error={errors.email?.message}
+        required
+      >
         <Input id="email" type="email" placeholder="jperez@ejemplo.com" error={errors.email?.message} {...register('email')} />
       </FormField>
 
-      <FormField label="Contraseña" htmlFor="password" error={errors.password?.message} required>
+      <FormField
+        label="Contraseña"
+        htmlFor="password"
+        hint={STRONG_PASSWORD_MESSAGE}
+        error={errors.password?.message}
+        required
+      >
         <Input
           id="password"
           type="password"
           autoComplete="new-password"
-          placeholder="Mínimo 8 caracteres"
+          placeholder="Mín. 8, con mayúscula, número y símbolo"
           error={errors.password?.message}
           {...register('password')}
         />
       </FormField>
+
+      <div className="flex items-start gap-2 rounded-lg bg-brand-50 px-3.5 py-2.5 text-sm text-brand-700">
+        <InfoIcon size={18} className="shrink-0" />
+        <span>La cuenta deberá cambiar la contraseña en su primer ingreso.</span>
+      </div>
 
       <FormField label="Rol" htmlFor="role">
         <Input id="role" readOnly disabled value={roleLabels.ADMIN} />
@@ -174,10 +187,6 @@ function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) 
           </span>
         </div>
       )}
-
-      <FormField label="Usuario" htmlFor="editUsername">
-        <Input id="editUsername" readOnly disabled value={user.username} />
-      </FormField>
 
       <FormField
         label="Nombre completo"

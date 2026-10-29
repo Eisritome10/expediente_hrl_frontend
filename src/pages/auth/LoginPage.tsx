@@ -7,13 +7,13 @@ import { useAuth } from '@/hooks/useAuth'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input, PasswordInput, FormField } from '@/components/ui/Input'
-import { homePathForRole } from '@/lib/role-home'
+import { FORCED_PASSWORD_CHANGE_PATH, homePathForRole } from '@/lib/role-home'
 import { ApiError } from '@/types/common'
 import { getAuthErrorMessage } from '@/pages/auth/auth-error-messages'
 import { FormAlert } from '@/components/ui/FormAlert'
 
 const loginSchema = z.object({
-  identifier: z.string().min(1, 'Ingresa tu usuario, DNI o correo.'),
+  email: z.string().min(1, 'Ingresa tu correo electrónico.').email('Ingresa un correo válido.'),
   password: z.string().min(1, 'Ingresa tu contraseña.'),
 })
 
@@ -31,15 +31,28 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) })
 
-  if (user) return <Navigate to={homePathForRole(user.role)} replace />
+  // Una contraseña temporal solo se puede cambiar desde la pantalla de cambio obligatorio.
+  if (user) {
+    return (
+      <Navigate
+        to={user.mustChangePassword ? FORCED_PASSWORD_CHANGE_PATH : homePathForRole(user.role)}
+        replace
+      />
+    )
+  }
 
   const onSubmit = async (values: LoginFormValues) => {
     setFormError(null)
     try {
-      const sessionUser = await login(values.identifier, values.password)
+      const sessionUser = await login(values.email, values.password)
       const from = (location.state as { from?: string } | null)?.from
       // Un investigador nunca aterriza en el panel administrativo, aunque haya llegado desde una ruta de admin.
-      const redirectTo = sessionUser.role === 'RESEARCHER' ? homePathForRole('RESEARCHER') : (from ?? '/')
+      // Con contraseña temporal, la pantalla de cambio obligatorio es el único destino hasta cambiarla.
+      const redirectTo = sessionUser.mustChangePassword
+        ? FORCED_PASSWORD_CHANGE_PATH
+        : sessionUser.role === 'RESEARCHER'
+          ? homePathForRole('RESEARCHER')
+          : (from ?? '/')
       navigate(redirectTo, { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {
@@ -59,18 +72,18 @@ export function LoginPage() {
 
       <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormField
-          label="Usuario, DNI o correo"
-          htmlFor="identifier"
-          hint="Puedes ingresar con tu DNI, nombre de usuario o correo electrónico."
-          error={errors.identifier?.message}
+          label="Correo electrónico"
+          htmlFor="email"
+          error={errors.email?.message}
           required
         >
           <Input
-            id="identifier"
-            autoComplete="username"
+            id="email"
+            type="email"
+            autoComplete="email"
             autoFocus
-            error={errors.identifier?.message}
-            {...register('identifier')}
+            error={errors.email?.message}
+            {...register('email')}
           />
         </FormField>
 

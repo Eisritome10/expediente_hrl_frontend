@@ -94,18 +94,23 @@ function ResearcherFormFields({ researcher, onClose }: { researcher: Researcher 
     const payload = {
       firstName: values.firstName,
       lastName: values.lastName,
-      email: values.email.trim(),
     }
 
     try {
       if (isEditing && researcher) {
         // En edición, vaciar el teléfono lo borra en el backend (`null`); `undefined` lo dejaría como estaba.
+        // El correo no se envía: el admin no puede cambiarlo, lo gestiona el investigador desde Ajustes.
         await updateResearcher.mutateAsync({
           id: researcher.id,
           payload: { ...payload, phone: values.phone || null },
         })
       } else {
-        await createResearcher.mutateAsync({ ...payload, phone: values.phone || undefined, dni: values.dni })
+        await createResearcher.mutateAsync({
+          ...payload,
+          email: values.email.trim(),
+          phone: values.phone || undefined,
+          dni: values.dni,
+        })
       }
       onClose()
     } catch (error) {
@@ -118,7 +123,7 @@ function ResearcherFormFields({ researcher, onClose }: { researcher: Researcher 
       {!isEditing && (
         <div className="flex items-start gap-2 rounded-lg bg-brand-50 px-3.5 py-2.5 text-sm text-brand-700">
           <InfoIcon size={18} className="shrink-0" />
-          <span>Se creará una cuenta de acceso: el usuario y la contraseña inicial serán el DNI del investigador.</span>
+          <span>Se creará una cuenta de acceso: el usuario será el correo del investigador y se le enviará por correo una contraseña temporal, que deberá cambiar en su primer ingreso.</span>
         </div>
       )}
 
@@ -177,8 +182,22 @@ function ResearcherFormFields({ researcher, onClose }: { researcher: Researcher 
         </FormField>
       </div>
 
-      <FormField label="Correo electrónico" htmlFor="email" error={errors.email?.message} required>
-        <Input id="email" type="email" placeholder="jperez@ejemplo.com" error={errors.email?.message} {...register('email')} />
+      <FormField
+        label="Correo electrónico"
+        htmlFor="email"
+        hint={isEditing ? 'El investigador cambia su correo desde Ajustes.' : undefined}
+        error={errors.email?.message}
+        required
+      >
+        <Input
+          id="email"
+          type="email"
+          readOnly={isEditing}
+          placeholder="jperez@ejemplo.com"
+          className={isEditing ? 'bg-wash' : undefined}
+          error={errors.email?.message}
+          {...register('email')}
+        />
       </FormField>
 
       <FormField label="Teléfono" htmlFor="phone" error={errors.phone?.message}>

@@ -19,8 +19,14 @@ export interface CreateResearcherInput {
   phone?: string
 }
 
-/** `phone: null` borra el teléfono en el backend; `undefined` lo deja como estaba. */
-export type UpdateResearcherInput = Partial<Omit<CreateResearcherInput, 'dni' | 'phone'>> & {
+/**
+ * `phone: null` borra el teléfono en el backend; `undefined` lo deja como estaba.
+ * No incluye `email`: el admin no puede cambiar el correo de un investigador (lo hace el propio
+ * investigador desde Ajustes).
+ */
+export interface UpdateResearcherInput {
+  firstName?: string
+  lastName?: string
   phone?: string | null
 }
 
@@ -119,7 +125,6 @@ export interface User {
 }
 
 export interface CreateUserInput {
-  username: string
   fullName: string
   email: string
   password: string
