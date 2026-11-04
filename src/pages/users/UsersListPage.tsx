@@ -1,16 +1,20 @@
 import { useMemo, useState } from 'react'
-import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { Link } from 'react-router-dom'
+import { FunnelIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { IconButton } from '@/components/ui/IconButton'
+import { Select } from '@/components/ui/Input'
 import { Pagination } from '@/components/ui/Pagination'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteUser, useUsersList } from '@/hooks/useUsers'
 import { UserFormDialog } from '@/pages/users/UserFormDialog'
+import { FILTERABLE_USER_ROLES, USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import { matchesUserSearch } from '@/pages/users/user-search'
+import type { UserRole } from '@/types/auth'
 import type { User } from '@/types/entities'
 
 const PAGE_SIZE = 6
@@ -20,6 +24,7 @@ export function UsersListPage() {
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
+  const [selectedRole, setSelectedRole] = useState<UserRole | ''>('')
   const [formOpen, setFormOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<User | null>(null)
   const [deletingUser, setDeletingUser] = useState<User | null>(null)
@@ -32,8 +37,16 @@ export function UsersListPage() {
     setSearchPage(1)
   }
 
+  const handleRoleChange = (role: UserRole | '') => {
+    setSelectedRole(role)
+    setPage(1)
+    setSearchPage(1)
+  }
+
   const { data, isPending, isError } = useUsersList(
-    isSearching ? { page: 1, limit: SEARCH_FETCH_LIMIT } : { page, limit: PAGE_SIZE },
+    isSearching
+      ? { page: 1, limit: SEARCH_FETCH_LIMIT, role: selectedRole || undefined }
+      : { page, limit: PAGE_SIZE, role: selectedRole || undefined },
   )
   const deleteUser = useDeleteUser()
 
@@ -79,13 +92,33 @@ export function UsersListPage() {
         </Button>
       </div>
 
-      <SearchInput
-        value={searchInput}
-        onChange={(event) => handleSearchChange(event.target.value)}
-        onClear={() => handleSearchChange('')}
-        placeholder="Buscar por usuario, nombre o correo..."
-        aria-label="Buscar usuario"
-      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <SearchInput
+          value={searchInput}
+          onChange={(event) => handleSearchChange(event.target.value)}
+          onClear={() => handleSearchChange('')}
+          placeholder="Buscar por usuario, nombre o correo..."
+          aria-label="Buscar usuario"
+          className="flex-1"
+        />
+
+        <div className="flex items-center gap-2">
+          <FunnelIcon size={16} className="text-text-muted" />
+          <Select
+            value={selectedRole}
+            onChange={(e) => handleRoleChange(e.target.value as UserRole | '')}
+            aria-label="Filtrar por rol"
+            className="w-48 text-sm"
+          >
+            <option value="">Todos los roles</option>
+            {FILTERABLE_USER_ROLES.map((role) => (
+              <option key={role} value={role}>
+                {USER_ROLE_LABELS[role]}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
 
       {isError ? (
         <div className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -111,11 +144,17 @@ export function UsersListPage() {
                     <TableTd className="font-mono text-xs">{user.username}</TableTd>
                     <TableTd>{user.fullName}</TableTd>
                     <TableTd>
-                      {user.role === 'ADMIN' ? (
-                        <Badge tone="brand">Administrador</Badge>
-                      ) : (
-                        <Badge tone="neutral">Investigador</Badge>
-                      )}
+                      <div className="flex flex-col items-start gap-1">
+                        <Badge tone={user.role === 'ADMIN' ? 'brand' : 'neutral'}>{USER_ROLE_LABELS[user.role]}</Badge>
+                        {(user.personId || user.researcherId) && (
+                          <Link
+                            to={`/investigadores?q=${encodeURIComponent(user.username)}`}
+                            className="text-xs text-brand-700 hover:underline"
+                          >
+                            Ver investigador
+                          </Link>
+                        )}
+                      </div>
                     </TableTd>
                     <TableTd>
                       {user.status === 'ACTIVE' ? (
@@ -142,8 +181,8 @@ export function UsersListPage() {
                     </TableTd>
                   </TableRow>
                 ))
-              ) : isSearching ? (
-                <TableEmptyState colSpan={5} message="No se encontraron usuarios para esa búsqueda." />
+              ) : isSearching || selectedRole ? (
+                <TableEmptyState colSpan={5} message="No se encontraron usuarios con los filtros aplicados." />
               ) : (
                 <TableEmptyState
                   colSpan={5}

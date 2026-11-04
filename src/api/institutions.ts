@@ -5,13 +5,15 @@ import type {
   CreateInstitutionInput,
   Faculty,
   Institution,
+  InstitutionType,
   UpdateInstitutionInput,
 } from '@/types/entities'
 
-export function listInstitutions(params: { page?: number; limit?: number } = {}) {
+export function listInstitutions(params: { page?: number; limit?: number; type?: InstitutionType } = {}) {
   const query = new URLSearchParams()
   if (params.page) query.set('page', String(params.page))
   if (params.limit) query.set('limit', String(params.limit))
+  if (params.type) query.set('type', params.type)
   const qs = query.toString()
   return apiFetch<Paginated<Institution>>(`/institutions${qs ? `?${qs}` : ''}`)
 }

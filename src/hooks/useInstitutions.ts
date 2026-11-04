@@ -11,11 +11,16 @@ import {
   updateInstitution,
 } from '@/api/institutions'
 import { getInstitutionErrorMessage } from '@/pages/institutions/institution-error-messages'
-import type { CreateInstitutionFacultyInput, CreateInstitutionInput, UpdateInstitutionInput } from '@/types/entities'
+import type {
+  CreateInstitutionFacultyInput,
+  CreateInstitutionInput,
+  InstitutionType,
+  UpdateInstitutionInput,
+} from '@/types/entities'
 
-export function useInstitutionsList(params: { page: number; limit: number }) {
+export function useInstitutionsList(params: { page: number; limit: number; type?: InstitutionType }) {
   return useQuery({
-    queryKey: ['institutions', 'list', params.page, params.limit],
+    queryKey: ['institutions', 'list', params.page, params.limit, params.type ?? null],
     queryFn: () => listInstitutions(params),
     placeholderData: (previous) => previous,
   })

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
-import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { FunnelIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { IconButton } from '@/components/ui/IconButton'
+import { Select } from '@/components/ui/Input'
 import { Pagination } from '@/components/ui/Pagination'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
@@ -11,7 +12,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteResearchLine, useResearchLinesList } from '@/hooks/useResearchLines'
 import { ResearchLineFormDialog } from '@/pages/research-lines/ResearchLineFormDialog'
 import { lineTypeLabels, matchesResearchLineSearch } from '@/pages/research-lines/research-line-search'
-import type { ResearchLine } from '@/types/entities'
+import type { LineType, ResearchLine } from '@/types/entities'
 
 const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
@@ -20,6 +21,7 @@ export function ResearchLinesListPage() {
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
+  const [selectedType, setSelectedType] = useState<LineType | ''>('')
   const [formOpen, setFormOpen] = useState(false)
   const [editingResearchLine, setEditingResearchLine] = useState<ResearchLine | null>(null)
   const [deletingResearchLine, setDeletingResearchLine] = useState<ResearchLine | null>(null)
@@ -32,8 +34,16 @@ export function ResearchLinesListPage() {
     setSearchPage(1)
   }
 
+  const handleTypeChange = (type: LineType | '') => {
+    setSelectedType(type)
+    setPage(1)
+    setSearchPage(1)
+  }
+
   const { data, isPending, isError } = useResearchLinesList(
-    isSearching ? { page: 1, limit: SEARCH_FETCH_LIMIT } : { page, limit: PAGE_SIZE },
+    isSearching
+      ? { page: 1, limit: SEARCH_FETCH_LIMIT, type: selectedType || undefined }
+      : { page, limit: PAGE_SIZE, type: selectedType || undefined },
   )
   const deleteResearchLine = useDeleteResearchLine()
 
@@ -82,13 +92,33 @@ export function ResearchLinesListPage() {
         </Button>
       </div>
 
-      <SearchInput
-        value={searchInput}
-        onChange={(event) => handleSearchChange(event.target.value)}
-        onClear={() => handleSearchChange('')}
-        placeholder="Buscar por nombre o tipo..."
-        aria-label="Buscar línea de investigación"
-      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <SearchInput
+          value={searchInput}
+          onChange={(event) => handleSearchChange(event.target.value)}
+          onClear={() => handleSearchChange('')}
+          placeholder="Buscar por nombre o tipo..."
+          aria-label="Buscar línea de investigación"
+          className="flex-1"
+        />
+
+        <div className="flex items-center gap-2">
+          <FunnelIcon size={16} className="text-text-muted" />
+          <Select
+            value={selectedType}
+            onChange={(e) => handleTypeChange(e.target.value as LineType | '')}
+            aria-label="Filtrar por tipo"
+            className="w-48 text-sm"
+          >
+            <option value="">Todos los tipos</option>
+            {(Object.keys(lineTypeLabels) as LineType[]).map((type) => (
+              <option key={type} value={type}>
+                {lineTypeLabels[type]}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
 
       {isError ? (
         <div className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -134,8 +164,8 @@ export function ResearchLinesListPage() {
                     </TableTd>
                   </TableRow>
                 ))
-              ) : isSearching ? (
-                <TableEmptyState colSpan={3} message="No se encontraron líneas de investigación para esa búsqueda." />
+              ) : isSearching || selectedType ? (
+                <TableEmptyState colSpan={3} message="No se encontraron líneas de investigación con los filtros aplicados." />
               ) : (
                 <TableEmptyState
                   colSpan={3}
