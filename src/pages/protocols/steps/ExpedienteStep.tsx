@@ -12,7 +12,7 @@ import { normalizeAlnum, type ProtocolFormValues } from '@/schemas/protocol.sche
 
 const CATALOG_LIMIT = 100
 
-function formatNumeroExpediente(value: string): string {
+function formatExpedientNumber(value: string): string {
   const limpio = value.replace(/[^\d/]/g, '')
   const [entero = '', ...resto] = limpio.split('/')
   if (resto.length === 0) return entero.slice(0, 5)
@@ -30,7 +30,7 @@ export function ExpedienteStep() {
 
   const [openDestinationDialog, setOpenDestinationDialog] = useState(false)
 
-  const esInstitucional = watch('esInstitucional')
+  const isInstitutional = watch('isInstitutional')
 
   const institutions = useInstitutionsList({ page: 1, limit: CATALOG_LIMIT })
   const destinations = useDestinationsList({ page: 1, limit: CATALOG_LIMIT })
@@ -45,18 +45,18 @@ export function ExpedienteStep() {
   }))
 
   useEffect(() => {
-    if (esInstitucional && hospitalRegional) {
-      setValue('lugarEjecucion', hospitalRegional.name, { shouldValidate: true })
+    if (isInstitutional && hospitalRegional) {
+      setValue('executionLocation', hospitalRegional.name, { shouldValidate: true })
     }
-  }, [esInstitucional, hospitalRegional, setValue])
+  }, [isInstitutional, hospitalRegional, setValue])
 
   const handleInstitucionalChange = (checked: boolean) => {
-    setValue('esInstitucional', checked, { shouldValidate: true })
+    setValue('isInstitutional', checked, { shouldValidate: true })
     if (checked) {
-      setValue('lugarEjecucion', hospitalRegional?.name ?? 'HOSPITAL REGIONAL DE LORETO', { shouldValidate: true })
+      setValue('executionLocation', hospitalRegional?.name ?? 'HOSPITAL REGIONAL DE LORETO', { shouldValidate: true })
     } else {
-      setValue('lugarEjecucion', '', { shouldValidate: true })
-      setValue('destinoIds', [], { shouldValidate: true })
+      setValue('executionLocation', '', { shouldValidate: true })
+      setValue('destinationIds', [], { shouldValidate: true })
     }
   }
 
@@ -67,74 +67,74 @@ export function ExpedienteStep() {
       <div className="grid gap-5 sm:grid-cols-2">
         <FormField
           label="N° de expediente"
-          htmlFor="numeroExpediente"
+          htmlFor="expedientNumber"
           hint='Número y año separados por "/", p. ej. 542/2026.'
-          error={errors.numeroExpediente?.message}
+          error={errors.expedientNumber?.message}
           required
         >
           <Input
-            id="numeroExpediente"
+            id="expedientNumber"
             autoFocus
             maxLength={10}
             placeholder="542/2026"
-            error={errors.numeroExpediente?.message}
-            {...register('numeroExpediente', {
+            error={errors.expedientNumber?.message}
+            {...register('expedientNumber', {
               onChange: (e) => {
-                e.target.value = formatNumeroExpediente(e.target.value)
+                e.target.value = formatExpedientNumber(e.target.value)
               },
             })}
           />
         </FormField>
 
-        <FormField label="Fecha de recepción" htmlFor="fechaRecepcion" error={errors.fechaRecepcion?.message} required>
-          <Input id="fechaRecepcion" type="date" error={errors.fechaRecepcion?.message} {...register('fechaRecepcion')} />
+        <FormField label="Fecha de recepción" htmlFor="receptionDate" error={errors.receptionDate?.message} required>
+          <Input id="receptionDate" type="date" error={errors.receptionDate?.message} {...register('receptionDate')} />
         </FormField>
       </div>
 
-      <FormField label="Título del proyecto" htmlFor="titulo" error={errors.titulo?.message} required>
-        <Textarea id="titulo" placeholder="Título completo del proyecto de investigación" error={errors.titulo?.message} {...register('titulo')} />
+      <FormField label="Título del proyecto" htmlFor="title" error={errors.title?.message} required>
+        <Textarea id="title" placeholder="Título completo del proyecto de investigación" error={errors.title?.message} {...register('title')} />
       </FormField>
 
-      <FormField label="Diseño del estudio" htmlFor="disenoEstudio" error={errors.disenoEstudio?.message} required>
+      <FormField label="Diseño del estudio" htmlFor="studyDesign" error={errors.studyDesign?.message} required>
         <Textarea
-          id="disenoEstudio"
+          id="studyDesign"
           placeholder="Ej: CUANTITATIVO, OBSERVACIONAL, TRANSVERSAL Y PROSPECTIVO..."
-          error={errors.disenoEstudio?.message}
-          {...register('disenoEstudio')}
+          error={errors.studyDesign?.message}
+          {...register('studyDesign')}
         />
       </FormField>
 
       <Switch
-        checked={esInstitucional}
+        checked={isInstitutional}
         onChange={handleInstitucionalChange}
         label="Proyecto institucional"
         description={
-          esInstitucional
+          isInstitutional
             ? 'Se ejecuta dentro del Hospital Regional de Loreto. Los memos (destinos) aplican.'
             : 'Se ejecuta fuera del Hospital Regional de Loreto. Los memos (destinos) no aplican.'
         }
       />
 
-      {esInstitucional ? (
+      {isInstitutional ? (
         <div className="flex items-center gap-2.5 rounded-lg border border-border bg-surface-muted/60 px-3.5 py-2.5 text-sm text-text">
           <BuildingsIcon size={16} className="shrink-0 text-brand-700" />
           Lugar de ejecución: <span className="font-medium">{hospitalRegional?.name ?? 'HOSPITAL REGIONAL DE LORETO'}</span>
         </div>
       ) : (
-        <FormField label="Lugar de ejecución" htmlFor="lugarEjecucion" error={errors.lugarEjecucion?.message} required>
+        <FormField label="Lugar de ejecución" htmlFor="executionLocation" error={errors.executionLocation?.message} required>
           <Input
-            id="lugarEjecucion"
+            id="executionLocation"
             placeholder="Nombre de la institución externa"
-            error={errors.lugarEjecucion?.message}
-            {...register('lugarEjecucion')}
+            error={errors.executionLocation?.message}
+            {...register('executionLocation')}
           />
         </FormField>
       )}
 
-      {esInstitucional && (
-        <FormField label="Destinos (memos)" htmlFor="destinoIds">
+      {isInstitutional && (
+        <FormField label="Destinos (memos)" htmlFor="destinationIds">
           <Controller
-            name="destinoIds"
+            name="destinationIds"
             control={control}
             render={({ field }) => (
               <MultiCombobox

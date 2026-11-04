@@ -11,6 +11,7 @@ import { useCreateUser, useUpdateUser } from '@/hooks/useUsers'
 import { userCreateFormSchema, userEditFormSchema, type UserCreateFormValues, type UserEditFormValues } from '@/schemas/user.schema'
 import { getUserErrorMessage } from '@/pages/users/user-error-messages'
 import { ASSIGNABLE_USER_ROLES, USER_ROLE_LABELS } from '@/pages/users/user-roles'
+import { STRONG_PASSWORD_MESSAGE } from '@/lib/password-policy'
 import type { User } from '@/types/entities'
 import { FormAlert } from '@/components/ui/FormAlert'
 
@@ -49,7 +50,7 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
     resolver: zodResolver(userCreateFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
-    defaultValues: { username: '', fullName: '', password: '', role: 'ADMIN', status: 'ACTIVE' },
+    defaultValues: { fullName: '', email: '', password: '', role: 'ADMIN', status: 'ACTIVE' },
   })
 
   const status = watch('status')
@@ -58,8 +59,8 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
     setFormError(null)
     try {
       await createUser.mutateAsync({
-        username: values.username.trim(),
         fullName: values.fullName.trim(),
+        email: values.email.trim(),
         password: values.password,
         role: values.role,
         status: values.status,
@@ -87,24 +88,41 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
         </Select>
       </FormField>
 
-      <FormField label="Usuario" htmlFor="username" error={errors.username?.message} required>
-        <Input id="username" placeholder="jperez" error={errors.username?.message} {...register('username')} />
-      </FormField>
-
       <FormField label="Nombre completo" htmlFor="fullName" error={errors.fullName?.message} required>
         <Input id="fullName" placeholder="Juan Pérez" error={errors.fullName?.message} {...register('fullName')} />
       </FormField>
 
-      <FormField label="Contraseña" htmlFor="password" error={errors.password?.message} required>
+      <FormField
+        label="Correo electrónico"
+        htmlFor="email"
+        hint="Será también el usuario con el que inicia sesión."
+        error={errors.email?.message}
+        required
+      >
+        <Input id="email" type="email" placeholder="jperez@ejemplo.com" error={errors.email?.message} {...register('email')} />
+      </FormField>
+
+      <FormField
+        label="Contraseña"
+        htmlFor="password"
+        hint={STRONG_PASSWORD_MESSAGE}
+        error={errors.password?.message}
+        required
+      >
         <Input
           id="password"
           type="password"
           autoComplete="new-password"
-          placeholder="Mínimo 8 caracteres"
+          placeholder="Mín. 8, con mayúscula, número y símbolo"
           error={errors.password?.message}
           {...register('password')}
         />
       </FormField>
+
+      <div className="flex items-start gap-2 rounded-lg bg-brand-50 px-3.5 py-2.5 text-sm text-brand-700">
+        <InfoIcon size={18} className="shrink-0" />
+        <span>La cuenta deberá cambiar la contraseña en su primer ingreso.</span>
+      </div>
 
       <Switch
         checked={status === 'ACTIVE'}
@@ -145,7 +163,7 @@ function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) 
     resolver: zodResolver(userEditFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
-    defaultValues: { fullName: user.fullName, status: user.status },
+    defaultValues: { fullName: user.fullName, email: user.email, status: user.status },
   })
 
   const status = watch('status')
@@ -157,7 +175,7 @@ function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) 
         id: user.id,
         payload: isProfileLinked
           ? { status: values.status }
-          : { fullName: values.fullName.trim(), status: values.status },
+          : { fullName: values.fullName.trim(), email: values.email.trim(), status: values.status },
       })
       onClose()
     } catch (error) {
@@ -184,10 +202,6 @@ function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) 
         </div>
       )}
 
-      <FormField label="Usuario" htmlFor="editUsername">
-        <Input id="editUsername" readOnly disabled value={user.username} />
-      </FormField>
-
       <FormField
         label="Nombre completo"
         htmlFor="fullName"
@@ -202,6 +216,23 @@ function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) 
           className={isProfileLinked ? 'bg-wash' : undefined}
           error={errors.fullName?.message}
           {...register('fullName')}
+        />
+      </FormField>
+
+      <FormField
+        label="Correo electrónico"
+        htmlFor="editEmail"
+        hint={isProfileLinked ? 'Se obtiene del registro de la persona vinculada.' : undefined}
+        error={errors.email?.message}
+        required
+      >
+        <Input
+          id="editEmail"
+          type="email"
+          readOnly={isProfileLinked}
+          className={isProfileLinked ? 'bg-wash' : undefined}
+          error={errors.email?.message}
+          {...register('email')}
         />
       </FormField>
 

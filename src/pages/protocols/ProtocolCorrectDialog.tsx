@@ -14,12 +14,12 @@ import { PROPOSITO_REVISION_OPTIONS } from '@/schemas/protocol.schema'
 import type { Committee, Protocol, ProtocolReviewObservation, UpdateProtocolInput } from '@/types/entities'
 
 interface CorrectFormValues {
-  titulo: string
-  lugarEjecucion: string
-  propositoRevision: string
-  tipoComprobante: string
-  comprobanteRevision: string
-  certificadoBuenasPracticas: boolean
+  title: string
+  executionLocation: string
+  reviewPurpose: string
+  receiptType: string
+  reviewReceipt: string
+  goodPracticesCertificate: boolean
   correctionComment: string
 }
 
@@ -63,7 +63,7 @@ function CorrectForm({
   // observaciones y el comentario; los campos corregibles se abren a pedido.
   const [showFields, setShowFields] = useState(false)
 
-  const exonerado = protocol.esEnmienda || Boolean(protocol.convenio)
+  const exonerado = protocol.isAmendment || Boolean(protocol.agreement)
 
   const {
     register,
@@ -73,12 +73,12 @@ function CorrectForm({
     formState: { errors, isSubmitting },
   } = useForm<CorrectFormValues>({
     defaultValues: {
-      titulo: protocol.titulo,
-      lugarEjecucion: protocol.lugarEjecucion,
-      propositoRevision: protocol.propositoRevision ?? '',
-      tipoComprobante: protocol.tipoComprobante ?? '',
-      comprobanteRevision: protocol.comprobanteRevision ?? '',
-      certificadoBuenasPracticas: protocol.certificadoBuenasPracticas,
+      title: protocol.title,
+      executionLocation: protocol.executionLocation,
+      reviewPurpose: protocol.reviewPurpose ?? '',
+      receiptType: protocol.receiptType ?? '',
+      reviewReceipt: protocol.reviewReceipt ?? '',
+      goodPracticesCertificate: protocol.goodPracticesCertificate,
       correctionComment: '',
     },
   })
@@ -87,21 +87,21 @@ function CorrectForm({
     setFormError(null)
 
     if (showFields && !exonerado) {
-      const tipo = values.tipoComprobante.trim()
-      const numero = values.comprobanteRevision.trim()
+      const tipo = values.receiptType.trim()
+      const numero = values.reviewReceipt.trim()
       if (tipo || numero) {
         let invalid = false
         if (!tipo) {
-          setError('tipoComprobante', { type: 'validate', message: 'Selecciona boleta o factura.' })
+          setError('receiptType', { type: 'validate', message: 'Selecciona boleta o factura.' })
           invalid = true
         }
         if (!numero) {
-          setError('comprobanteRevision', { type: 'validate', message: 'Ingresa el N° de comprobante.' })
+          setError('reviewReceipt', { type: 'validate', message: 'Ingresa el N° de comprobante.' })
           invalid = true
         } else if (tipo) {
           const message = comprobanteError(tipo, numero)
           if (message) {
-            setError('comprobanteRevision', { type: 'validate', message })
+            setError('reviewReceipt', { type: 'validate', message })
             invalid = true
           }
         }
@@ -113,18 +113,18 @@ function CorrectForm({
       correctionComment: values.correctionComment.trim() || undefined,
       ...(showFields
         ? {
-            titulo: values.titulo.trim(),
-            lugarEjecucion: values.lugarEjecucion.trim(),
-            propositoRevision: values.propositoRevision.trim().toUpperCase() || undefined,
+            title: values.title.trim(),
+            executionLocation: values.executionLocation.trim(),
+            reviewPurpose: values.reviewPurpose.trim().toUpperCase() || undefined,
             ...(exonerado
               ? {}
               : {
                   // El monto lo fija la modalidad del protocolo: no se edita.
-                  pagoRevision: protocol.modalidad.fee,
-                  tipoComprobante: values.tipoComprobante.trim() || null,
-                  comprobanteRevision: values.comprobanteRevision.trim().toUpperCase() || null,
+                  reviewPayment: protocol.modality.fee,
+                  receiptType: values.receiptType.trim() || null,
+                  reviewReceipt: values.reviewReceipt.trim().toUpperCase() || null,
                 }),
-            ...(protocol.usaHistoriaClinica ? { certificadoBuenasPracticas: values.certificadoBuenasPracticas } : {}),
+            ...(protocol.usesClinicalHistory ? { goodPracticesCertificate: values.goodPracticesCertificate } : {}),
           }
         : {}),
     }
@@ -161,26 +161,26 @@ function CorrectForm({
 
       {showFields && (
         <>
-          <FormField label="Título del proyecto" htmlFor="titulo" error={errors.titulo?.message} required>
-            <Textarea id="titulo" rows={3} {...register('titulo', { required: 'Ingresa el título.' })} />
+          <FormField label="Título del proyecto" htmlFor="title" error={errors.title?.message} required>
+            <Textarea id="title" rows={3} {...register('title', { required: 'Ingresa el título.' })} />
           </FormField>
 
-          <FormField label="Lugar de ejecución" htmlFor="lugarEjecucion" error={errors.lugarEjecucion?.message} required>
-            <Input id="lugarEjecucion" {...register('lugarEjecucion', { required: 'Ingresa el lugar de ejecución.' })} />
+          <FormField label="Lugar de ejecución" htmlFor="executionLocation" error={errors.executionLocation?.message} required>
+            <Input id="executionLocation" {...register('executionLocation', { required: 'Ingresa el lugar de ejecución.' })} />
           </FormField>
 
           <FormField
             label="Propósito de revisión"
-            htmlFor="propositoRevision"
-            error={errors.propositoRevision?.message}
+            htmlFor="reviewPurpose"
+            error={errors.reviewPurpose?.message}
             required
           >
             <Input
-              id="propositoRevision"
+              id="reviewPurpose"
               list="proposito-revision-options"
               placeholder="Ej. TITULO PROFESIONAL DE MEDICO CIRUJANO"
-              error={errors.propositoRevision?.message}
-              {...register('propositoRevision')}
+              error={errors.reviewPurpose?.message}
+              {...register('reviewPurpose')}
             />
             <datalist id="proposito-revision-options">
               {PROPOSITO_REVISION_OPTIONS.map((opt) => (
@@ -193,31 +193,31 @@ function CorrectForm({
             <fieldset className="flex flex-col gap-4 rounded-lg border border-border bg-surface-muted/60 p-4">
               <legend className="px-1 text-sm font-semibold text-text">Pago de revisión</legend>
               <div className="grid gap-4 sm:grid-cols-3">
-                <FormField label="Pago (S/)" htmlFor="pagoRevision" hint="Lo establece la modalidad; no se edita.">
-                  <Input id="pagoRevision" readOnly tabIndex={-1} value={protocol.modalidad.fee.toFixed(2)} />
+                <FormField label="Pago (S/)" htmlFor="reviewPayment" hint="Lo establece la modalidad; no se edita.">
+                  <Input id="reviewPayment" readOnly tabIndex={-1} value={protocol.modality.fee.toFixed(2)} />
                 </FormField>
-                <FormField label="Tipo de comprobante" htmlFor="tipoComprobante" error={errors.tipoComprobante?.message}>
-                  <Select id="tipoComprobante" {...register('tipoComprobante')}>
+                <FormField label="Tipo de comprobante" htmlFor="receiptType" error={errors.receiptType?.message}>
+                  <Select id="receiptType" {...register('receiptType')}>
                     <option value="">Selecciona...</option>
                     <option value="BOLETA">Boleta</option>
                     <option value="FACTURA">Factura</option>
                   </Select>
                 </FormField>
-                <FormField label="N° de comprobante" htmlFor="comprobanteRevision" error={errors.comprobanteRevision?.message}>
+                <FormField label="N° de comprobante" htmlFor="reviewReceipt" error={errors.reviewReceipt?.message}>
                   <Input
-                    id="comprobanteRevision"
+                    id="reviewReceipt"
                     placeholder="B001-00001234"
                     className="uppercase"
-                    {...register('comprobanteRevision')}
+                    {...register('reviewReceipt')}
                   />
                 </FormField>
               </div>
             </fieldset>
           )}
 
-          {protocol.usaHistoriaClinica && (
+          {protocol.usesClinicalHistory && (
             <Controller
-              name="certificadoBuenasPracticas"
+              name="goodPracticesCertificate"
               control={control}
               render={({ field }) => (
                 <Switch

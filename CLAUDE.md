@@ -53,7 +53,7 @@ pages/protocols/
   protocol-error-messages.ts
   steps/
     TipoRegistroStep.tsx     # Nuevo vs Enmienda (search a FINALIZED original, prefill the whole form)
-    ExpedienteStep.tsx       # expediente number, dates, título, esInstitucional switch, lugar de ejecución, destinos
+    ExpedienteStep.tsx       # expediente number, dates, título, isInstitutional switch, lugar de ejecución, destinos
     EquipoStep.tsx           # investigador principal, coinvestigadores, asesores, líneas de investigación
     InstitucionPagoStep.tsx  # "Institución y pago": InstitucionStep (institución, facultad condicional, modalidad) + PagoStep
     PagoStep.tsx             # "¿Es convenio?": si sí se elige el convenio; si no, boleta/factura del pago con monto fijado por la modalidad (solo lectura)
@@ -65,16 +65,16 @@ pages/protocols/
 
 While a reached step is being revisited (`currentIndex < maxReachedIndex`), the `Stepper` shows that step's circle and its two adjacent connector lines in amber to signal "editing", while every other reached step stays green — this is a pure visual affordance (`isEditing` in `Stepper.tsx`), it has no effect on form state.
 
-### Business rules implemented client-side (must match `protocolo.rules.ts` in the backend)
+### Business rules implemented client-side (must match `protocol.rules.ts` in the backend)
 
-- **Institucional vs. externo** (`ExpedienteStep.tsx`): the `esInstitucional` switch controls `lugarEjecucion` and `destinoIds`. Institutional → `lugarEjecucion` is fixed to the Hospital Regional institution's name and destinos (memos) apply. Non-institutional → `lugarEjecucion` is free text, validated (`normalizeAlnum` in `protocol.schema.ts`) to reject any casing/spacing/hyphen variant of "Hospital Regional", and `destinoIds` is cleared and hidden entirely (not just disabled).
-- **Facultad gated on `esUniversidad`** (`InstitucionStep.tsx`): the Facultad field only renders when the selected Institución has `esUniversidad: true` (see `Institution` in `types/entities.ts`); switching to a non-university institution clears `facultadId`.
-- **Pago exonerado** (`PagoStep.tsx`, sección del paso "Institución y pago"): the amount is read-only and is the fee of the chosen modality; the receipt (BOLETA `B###-n`, FACTURA `F###-n`, correlativo hasta 8 dígitos; `lib/comprobante.ts`, espejo de `comprobante.util.ts` del backend) is required when not exonerated. The N° de expediente follows `\d{1,4}/\d{1,6}`. The step asks first whether the protocol is a convenio (`esConvenio`, which makes `convenioId` required and hides the payment fields; turning it off clears `convenioId`). A protocol with a convenio or an enmienda pays 0 and carries no receipt; the amount is preloaded with the modality fee and comes back to it when the exoneration is lifted. The review purpose/date are no longer asked for at registration.
+- **Institucional vs. externo** (`ExpedienteStep.tsx`): the `isInstitutional` switch controls `executionLocation` and `destinationIds`. Institutional → `executionLocation` is fixed to the Hospital Regional institution's name and destinos (memos) apply. Non-institutional → `executionLocation` is free text, validated (`normalizeAlnum` in `protocol.schema.ts`) to reject any casing/spacing/hyphen variant of "Hospital Regional", and `destinationIds` is cleared and hidden entirely (not just disabled).
+- **Facultad gated on `esUniversidad`** (`InstitucionStep.tsx`): the Facultad field only renders when the selected Institución has `esUniversidad: true` (see `Institution` in `types/entities.ts`); switching to a non-university institution clears `facultyId`.
+- **Pago exonerado** (`PagoStep.tsx`, sección del paso "Institución y pago"): the amount is read-only and is the fee of the chosen modality; the receipt (BOLETA `B###-n`, FACTURA `F###-n`, correlativo hasta 8 dígitos; `lib/comprobante.ts`, espejo de `comprobante.util.ts` del backend) is required when not exonerated. The N° de expediente follows `\d{1,4}/\d{1,6}`. The step asks first whether the protocol is a convenio (`isAgreement`, which makes `agreementId` required and hides the payment fields; turning it off clears `agreementId`). A protocol with a convenio or an enmienda pays 0 and carries no receipt; the amount is preloaded with the modality fee and comes back to it when the exoneration is lifted. The review purpose/date are no longer asked for at registration.
 - **Historia clínica** (`HistoriaClinicaStep.tsx`): the review amount is fixed (`HC_REVIEW_FEE`, S/ 50, read-only) and the certificado de buenas prácticas is asked (and sent) only when the protocol requires HC review. Constancia ética, consentimiento informado and departamento dirigido are no longer captured at registration (legacy data is still shown in the detail when present). The CIEI evaluates the certificate but its absence never blocks finalizing.
 - **Modalidad según institucional** (`InstitucionStep.tsx`): when the protocol is institutional the extrainstitucional modality is not offered (and a previous choice is cleared); only pregrado/posgrado remain.
-- **No overlapping team roles** (`EquipoStep.tsx`): `investigadorPrincipalId` is excluded from the `teamOptions` passed to the coinvestigadores/asesores `MultiCombobox`, so the same researcher can't be picked twice.
+- **No overlapping team roles** (`EquipoStep.tsx`): `principalInvestigatorId` is excluded from the `teamOptions` passed to the coinvestigadores/asesores `MultiCombobox`, so the same researcher can't be picked twice.
 
-If the backend adds or changes a rule in `protocolo.rules.ts`, mirror it here — check `expediente_hrl_api/CLAUDE.md`'s "Protocol" section and the corresponding `Protocolo*Exception` classes for the current source of truth, then add/update the matching `case` in `protocol-error-messages.ts` for any new `DomainErrorCode`.
+If the backend adds or changes a rule in `protocol.rules.ts`, mirror it here — check `expediente-backend/CLAUDE.md`'s "Protocol" and "ProtocolReview" sections and the corresponding `Protocol*Exception` classes for the current source of truth, then add/update the matching `case` in `protocol-error-messages.ts` for any new `DomainErrorCode`.
 
 ## Shared `ui/` components
 
@@ -105,7 +105,7 @@ Every `api/<entity>.ts` file only calls `apiFetch` — no `fetch` calls anywhere
 2. **New catalog entity** — copy the full per-entity template above (`api/`, `hooks/`, `schemas/`, `pages/<entity>/`) from `institution` (has the richest example: conditional field, switch, badge column). Add the route in `App.tsx` and a link in `components/layout/Sidebar.tsx`.
 3. **New backend `DomainErrorCode` for an entity** — add the matching `case` in that entity's `*-error-messages.ts`. Never let a raw backend error code or `error.message` reach the UI unhandled for an expected failure mode.
 4. **New searchable list field anywhere in the app** — use `Combobox` (single) or `MultiCombobox` (multi), never a native `<select>` or a bespoke dropdown. Pass a descriptive `label`.
-5. **New step or field in the Protocolos wizard** — add it under `pages/protocols/steps/`, wire it into `ProtocolWizardPage`'s step list, and if it encodes a business rule, verify it against `protocolo.rules.ts` in `expediente_hrl_api` first — the two must never diverge silently (the backend is authoritative; the frontend check is a UX convenience, not a substitute for the backend's validation).
+5. **New step or field in the Protocolos wizard** — add it under `pages/protocols/steps/`, wire it into `ProtocolWizardPage`'s step list, and if it encodes a business rule, verify it against `protocol.rules.ts` in `expediente_hrl_api` first — the two must never diverge silently (the backend is authoritative; the frontend check is a UX convenience, not a substitute for the backend's validation).
 6. **Any new modal** — build it on `components/ui/Dialog.tsx` rather than a new `<dialog>`/portal from scratch, and follow the full-replacement `className` pattern if it needs non-default sizing.
 
 ## Related repos
@@ -183,6 +183,12 @@ Rules:
 
 - `ResearcherFormDialog` (también usado desde `EquipoStep`) al **crear** consulta el DNI en cuanto tiene 8 dígitos (`useReniecLookup` → `GET /researchers/lookup/:dni`) y autocompleta nombres y apellidos, que quedan de solo lectura. Si RENIEC no lo encuentra o no responde (`RENIEC_DNI_NOT_FOUND`/`RENIEC_UNAVAILABLE`/`RENIEC_NOT_CONFIGURED`) los campos se habilitan para escribirlos a mano, con el aviso de `getReniecLookupMessage`. Un DNI ya registrado muestra el error en el campo DNI. Correo y teléfono siempre son manuales. En edición no se consulta (los flags de la consulta se ignoran porque React Query puede traer resultados en caché).
 
+## Recuperación de contraseña y correo obligatorio
+
+- El login enlaza a `/recuperar-contrasena` (`ForgotPasswordPage` → `useRequestPasswordReset` → `POST /auth/forgot-password`) y el enlace del correo abre `/restablecer-contrasena?token=…` (`ResetPasswordPage` → `useConfirmPasswordReset` → `POST /auth/reset-password`). La confirmación de la solicitud es siempre genérica (no revela si el correo existe) y los errores del reset se traducen con `getPasswordResetErrorMessage` (`PASSWORD_RESET_TOKEN_INVALID`/`PASSWORD_RESET_TOKEN_EXPIRED`), que además ofrece pedir un enlace nuevo.
+- El correo electrónico es **obligatorio** en `User` y en `Researcher` (`email: string` en `types/entities.ts` y `emailSchema` obligatorio en `schemas/user.schema.ts` y `schemas/researcher.schema.ts`). `UserFormDialog` lo pide al crear y al editar (solo lectura cuando la cuenta está vinculada a un investigador; en ese caso el resto del perfil se gestiona desde Investigadores). En `ResearcherFormDialog` el correo solo es editable **al crear**: en edición queda de solo lectura, porque el investigador lo cambia él mismo desde Ajustes (ver "Autenticación por correo, Ajustes y cambio forzado de contraseña").
+- Los correos de backfill (`legacy-…@hrl.local`) existen en BD pero no reciben el mail de recuperación: en cuentas sin investigador vinculado el admin los corrige desde `UserFormDialog`; en un investigador, el propio investigador lo cambia desde Ajustes.
+
 ## Flujo del investigador (rol `RESEARCHER`)
 
 - `RequireAuth` acepta `roles`; un rol no permitido vuelve a su inicio (`lib/role-home.ts`: `ADMIN` → `/`, `RESEARCHER` → `/mis-protocolos`). Todo el panel administrativo va con `roles={['ADMIN']}`.
@@ -190,6 +196,24 @@ Rules:
 - `MyProtocolDetailPage` (`/mis-protocolos/:id`, `GET /protocols/mine/:id`, `useMyProtocol`): comité actual, enmienda, observación pendiente por tipo y el historial, todo de solo lectura y sin revisor ni montos. Un protocolo ajeno (404) y una cuenta sin vincular (403) se muestran como avisos.
 - `RESEARCHER_ACCOUNT_NOT_LINKED` (403) se muestra como aviso, no como error.
 - Los estados de protocolo viven en `pages/protocols/protocol-status.ts`; `ProtocolStatusBadge` solo renderiza.
+
+## Autenticación por correo, Ajustes y cambio forzado de contraseña
+
+- El login es **solo por correo**: `LoginPage` pide un campo `email` (input `type="email"`) y envía `POST /auth/login { email, password }`. Ya no se acepta usuario ni DNI.
+- `User.username` ahora es siempre igual al correo. `UserFormDialog` ya no pide "Usuario" ni al crear ni al editar (`CreateUserInput` sin `username`); el resto de la UI sigue mostrando `user.username` (`Topbar`, `ResearcherLayout`, listas de usuarios), que a partir de ahora es el correo.
+- `SessionUser.mustChangePassword` (opcional) marca la contraseña temporal pendiente. `useAuth` expone `refreshSession()`, que relee `GET /auth/profile` y actualiza la sesión guardada; al montar sincroniza una sola vez si hay usuario y token guardados (cubre sesiones creadas antes de esta migración, que no traían el flag). `RequireAuth` redirige a `/cambiar-contrasena-obligatorio` (`FORCED_PASSWORD_CHANGE_PATH` en `lib/role-home.ts`) cuando el flag está activo y la ruta actual no es esa (único destino permitido, sin bucle); en esa ruta puntual no evalúa `roles`, y la ruta usa `AuthLayout` dentro de `RequireAuth`. El flag **no se impone server-side**: es solo UX, el backend no bloquea los demás endpoints.
+- `/ajustes` (`pages/settings/SettingsPage.tsx`) es compartida por ambos roles: la ruta usa `layouts/RoleLayout.tsx`, que renderiza `AdminLayout` o `ResearcherLayout` según `user.role`. Se llega desde el menú de usuario del `Topbar` y desde el header de `ResearcherLayout`; `NAV_SETTINGS` vive en `lib/navigation.ts` y **no** aparece en el sidebar. Tarjetas:
+  - **Cuenta**: nombre completo, correo y rol, de solo lectura (`useOwnProfile` → `GET /auth/profile`).
+  - **Contraseña**: actual + nueva + confirmación con `react-hook-form` y `changePasswordSchema`, con validación en vivo y checklist de requisitos; la política fuerte vive en `lib/password-policy.ts` (`STRONG_PASSWORD_REGEX`/`STRONG_PASSWORD_MESSAGE`), espejo del backend. Al guardar llama `POST /auth/change-password` y después `refreshSession()` para limpiar el flag.
+  - **Correo**: doble opt-in y **sin pedir la contraseña actual**; solo dispara `POST /auth/request-email-change { email }` y confirma "te enviamos un enlace…". Al confirmar solo cambia el correo: la contraseña y la sesión se mantienen, sin avisos por rol.
+  - Ajustes ya no tiene lógica por el flag: siempre muestra las tres tarjetas (Cuenta, Contraseña, Correo) y la de Contraseña sigue pidiendo la actual.
+- `/cambiar-contrasena-obligatorio` (`pages/auth/ForcedPasswordChangePage.tsx`) es la pantalla del cambio obligatorio: solo nueva contraseña + confirmación (checklist en vivo duplicada de `PasswordCard`, aceptada) y un único botón "Cerrar sesión"; sin accesos al resto del panel. Usa `useForceChangeOwnPassword` → `POST /auth/force-change-password` (sin contraseña actual). Guardia anti-bucle: si `!mustChangePassword` redirige al inicio del rol (`homePathForRole`). Tras el éxito muestra un toast, hace logout y navega a `/login`; `LoginPage` aterriza ahí cuando el login devuelve el flag.
+- `/confirmar-correo?token=…` (`pages/auth/ConfirmEmailChangePage.tsx`, ruta pública) confirma al montar con `POST /auth/confirm-email-change { token }`, una sola vez (protegido contra el doble montaje de StrictMode). La respuesta solo trae `{ message }`: el cambio solo afecta al correo y ni la contraseña ni la sesión se tocan, así que con sesión se refresca (`refreshSession()`) y se navega a `/ajustes`, y sin sesión se va a `/login`. Token ausente, inválido, usado o vencido se explican con `getConfirmEmailChangeErrorMessage`.
+- El admin **ya no puede cambiar el correo de un investigador**: `UpdateResearcherInput` no incluye `email` (`types/entities.ts`) y en `ResearcherFormDialog` el campo es de solo lectura al editar (hint "El investigador cambia su correo desde Ajustes"). El alta sí pide el correo y su aviso explica que la contraseña temporal (generada por el backend) llega por correo y debe cambiarse en el primer ingreso.
+- Códigos de error nuevos y dónde se traducen (todo en `pages/auth/auth-error-messages.ts`):
+  - `getChangePasswordErrorMessage`: `INVALID_CURRENT_PASSWORD`, `NEW_PASSWORD_SAME_AS_CURRENT`.
+  - `getEmailChangeErrorMessage`: `EMAIL_CHANGE_SAME_EMAIL`, `USER_EMAIL_ALREADY_EXISTS`, `EMAIL_CHANGE_TOO_SOON`, `EMAIL_CHANGE_UNAVAILABLE`.
+  - `getConfirmEmailChangeErrorMessage`: `EMAIL_CHANGE_TOKEN_INVALID`, `EMAIL_CHANGE_TOKEN_EXPIRED`.
 
 ## Formularios: piezas compartidas
 

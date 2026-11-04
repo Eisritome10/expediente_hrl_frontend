@@ -43,17 +43,17 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
 
   const researchers = useResearchersList({ page: 1, limit: CATALOG_LIMIT })
   const institutions = useInstitutionsList({ page: 1, limit: CATALOG_LIMIT })
-  const faculties = useInstitutionFaculties(values.institucionId || null, { enabled: Boolean(values.facultadId) })
+  const faculties = useInstitutionFaculties(values.institutionId || null, { enabled: Boolean(values.facultyId) })
   const destinations = useDestinationsList({ page: 1, limit: CATALOG_LIMIT })
   const modalities = useModalitiesList({ page: 1, limit: CATALOG_LIMIT })
   const agreements = useAgreementsList({ limit: CATALOG_LIMIT })
   const lineasHrl = useResearchLinesByType('HRL')
   const lineasMeta2030 = useResearchLinesByType('META_2030')
   const { data: originalProtocol } = useProtocol(
-    values.esEnmienda && values.protocoloOriginalId ? values.protocoloOriginalId : null,
+    values.isAmendment && values.originalProtocolId ? values.originalProtocolId : null,
   )
 
-  const exonerado = values.esEnmienda || values.esConvenio
+  const exonerado = values.isAmendment || values.isAgreement
 
   const researcherLabel = (id: string) => {
     const researcher = researchers.data?.data.find((item) => item.id === id)
@@ -61,16 +61,16 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
   }
   const researcherList = (ids: string[]) => ids.map(researcherLabel).filter(Boolean).join(', ')
 
-  const institutionLabel = institutions.data?.data.find((item) => item.id === values.institucionId)?.name ?? ''
-  const facultyLabel = faculties.data?.find((item) => item.id === values.facultadId)?.name ?? ''
-  const destinationLabels = values.destinoIds
+  const institutionLabel = institutions.data?.data.find((item) => item.id === values.institutionId)?.name ?? ''
+  const facultyLabel = faculties.data?.find((item) => item.id === values.facultyId)?.name ?? ''
+  const destinationLabels = values.destinationIds
     .map((id) => destinations.data?.data.find((item) => item.id === id)?.description)
     .filter(Boolean)
     .join(', ')
-  const modalityLabel = modalities.data?.data.find((item) => item.id === values.modalidadId)?.name ?? ''
-  const agreementLabel = agreements.data?.data.find((item) => item.id === values.convenioId)?.name ?? ''
-  const lineaHrlLabel = lineasHrl.data?.data.find((item) => item.id === values.lineaHrlId)?.name ?? ''
-  const lineaMeta2030Label = lineasMeta2030.data?.data.find((item) => item.id === values.lineaMeta2030Id)?.name ?? ''
+  const modalityLabel = modalities.data?.data.find((item) => item.id === values.modalityId)?.name ?? ''
+  const agreementLabel = agreements.data?.data.find((item) => item.id === values.agreementId)?.name ?? ''
+  const hrlResearchLineLabel = lineasHrl.data?.data.find((item) => item.id === values.hrlResearchLineId)?.name ?? ''
+  const meta2030ResearchLineLabel = lineasMeta2030.data?.data.find((item) => item.id === values.meta2030ResearchLineId)?.name ?? ''
 
   return (
     <div className="flex flex-col gap-4">
@@ -82,12 +82,12 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
       <SummarySection title="Tipo de registro" onEdit={() => onEditStep(0)}>
         <SummaryRow
           label="Tipo"
-          value={values.esEnmienda ? 'Enmienda de un protocolo finalizado' : 'Nuevo protocolo'}
+          value={values.isAmendment ? 'Enmienda de un protocolo finalizado' : 'Nuevo protocolo'}
         />
-        {values.esEnmienda && (
+        {values.isAmendment && (
           <SummaryRow
             label="Protocolo original"
-            value={originalProtocol ? `N° ${originalProtocol.nroExpediente}` : values.protocoloOriginalId}
+            value={originalProtocol ? `N° ${originalProtocol.expedientNumber}` : values.originalProtocolId}
           />
         )}
       </SummarySection>
@@ -95,29 +95,29 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
       <SummarySection title="Expediente" onEdit={() => onEditStep(1)}>
         <SummaryRow
           label="N° de expediente"
-          value={values.numeroExpediente}
+          value={values.expedientNumber}
         />
-        <SummaryRow label="Fecha de recepción" value={values.fechaRecepcion} />
-        <SummaryRow label="Título" value={values.titulo} />
-        <SummaryRow label="Diseño del estudio" value={values.disenoEstudio} />
-        <SummaryRow label="Lugar de ejecución" value={values.lugarEjecucion} />
-        <SummaryRow label="Institucional" value={values.esInstitucional ? 'Sí' : 'No'} />
+        <SummaryRow label="Fecha de recepción" value={values.receptionDate} />
+        <SummaryRow label="Título" value={values.title} />
+        <SummaryRow label="Diseño del estudio" value={values.studyDesign} />
+        <SummaryRow label="Lugar de ejecución" value={values.executionLocation} />
+        <SummaryRow label="Institucional" value={values.isInstitutional ? 'Sí' : 'No'} />
         <SummaryRow label="Destinos (memos)" value={destinationLabels} />
       </SummarySection>
 
       <SummarySection title="Equipo y líneas" onEdit={() => onEditStep(2)}>
-        <SummaryRow label="Investigador principal" value={researcherLabel(values.investigadorPrincipalId)} />
-        <SummaryRow label="Coinvestigadores" value={researcherList(values.coinvestigadorIds)} />
-        <SummaryRow label="Asesores" value={researcherList(values.asesorIds)} />
-        <SummaryRow label="Línea HRL" value={lineaHrlLabel} />
-        <SummaryRow label="Línea Meta 2030" value={lineaMeta2030Label} />
+        <SummaryRow label="Investigador principal" value={researcherLabel(values.principalInvestigatorId)} />
+        <SummaryRow label="Coinvestigadores" value={researcherList(values.coinvestigatorIds)} />
+        <SummaryRow label="Asesores" value={researcherList(values.advisorIds)} />
+        <SummaryRow label="Línea HRL" value={hrlResearchLineLabel} />
+        <SummaryRow label="Línea Meta 2030" value={meta2030ResearchLineLabel} />
       </SummarySection>
 
       <SummarySection title="Institución y modalidad" onEdit={() => onEditStep(3)}>
         <SummaryRow label="Institución" value={institutionLabel} />
         <SummaryRow label="Facultad" value={facultyLabel} />
         <SummaryRow label="Modalidad" value={modalityLabel} />
-        <SummaryRow label="Propósito de revisión" value={values.propositoRevision} />
+        <SummaryRow label="Propósito de revisión" value={values.reviewPurpose} />
       </SummarySection>
 
       <SummarySection title="Pago" onEdit={() => onEditStep(3)}>
@@ -127,26 +127,26 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
           value={
             exonerado
               ? 'Exonerado (S/ 0.00)'
-              : values.pagoRevision !== undefined && !Number.isNaN(values.pagoRevision)
-                ? `S/ ${Number(values.pagoRevision).toFixed(2)} (${values.tipoComprobante} ${values.comprobanteRevision})`
+              : values.reviewPayment !== undefined && !Number.isNaN(values.reviewPayment)
+                ? `S/ ${Number(values.reviewPayment).toFixed(2)} (${values.receiptType} ${values.reviewReceipt})`
                 : ''
           }
         />
       </SummarySection>
 
       <SummarySection title="Historia clínica" onEdit={() => onEditStep(4)}>
-        <SummaryRow label="Uso de historias clínicas" value={values.usaHistoriaClinica ? 'Sí' : 'No'} />
-        {values.usaHistoriaClinica && (
-          <SummaryRow label="Requiere revisión de HC de estadística" value={values.requiereRevisionHc ? 'Sí' : 'No'} />
+        <SummaryRow label="Uso de historias clínicas" value={values.usesClinicalHistory ? 'Sí' : 'No'} />
+        {values.usesClinicalHistory && (
+          <SummaryRow label="Requiere revisión de HC de estadística" value={values.requiresClinicalHistoryReview ? 'Sí' : 'No'} />
         )}
-        {values.usaHistoriaClinica && values.requiereRevisionHc && (
+        {values.usesClinicalHistory && values.requiresClinicalHistoryReview && (
           <SummaryRow
             label="Comprobante de estadística"
-            value={`S/ ${Number(values.montoHc ?? 0).toFixed(2)} (${values.tipoComprobanteHc} ${values.nroComprobanteHc ?? ''})`}
+            value={`S/ ${Number(values.clinicalHistoryReviewAmount ?? 0).toFixed(2)} (${values.clinicalHistoryReceiptType} ${values.clinicalHistoryReceiptNumber ?? ''})`}
           />
         )}
-        {values.usaHistoriaClinica && (
-          <SummaryRow label="Certificado de buenas prácticas" value={values.certificadoBuenasPracticas ? 'Sí' : 'No'} />
+        {values.usesClinicalHistory && (
+          <SummaryRow label="Certificado de buenas prácticas" value={values.goodPracticesCertificate ? 'Sí' : 'No'} />
         )}
       </SummarySection>
 

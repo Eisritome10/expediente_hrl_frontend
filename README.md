@@ -43,7 +43,7 @@ Todas las rutas salvo `/login` están protegidas por `RequireAuth` (`src/app/Req
 
 ## Reglas de negocio del módulo de Protocolos
 
-El wizard de creación (`src/pages/protocols/ProtocolWizardPage.tsx` + `src/pages/protocols/steps/`) refleja las reglas de dominio definidas en el backend (`protocolo.rules.ts`):
+El wizard de creación (`src/pages/protocols/ProtocolWizardPage.tsx` + `src/pages/protocols/steps/`) refleja las reglas de dominio definidas en el backend (`protocol.rules.ts`):
 
 - **Proyecto institucional vs. externo**: si el protocolo es institucional, se ejecuta en el Hospital Regional de Loreto y los memos (destinos) aplican; si no, el lugar de ejecución es un campo de texto libre (validado para que no pueda contener ninguna variante de "Hospital Regional") y los destinos no aplican.
 - **Facultad condicionada a "Es universidad"**: la facultad solo se muestra/permite seleccionar si la institución elegida tiene el flag `esUniversidad` activo.

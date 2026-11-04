@@ -33,7 +33,7 @@ export function useCreateProtocol() {
     mutationFn: (payload: CreateProtocolInput) => createProtocol(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['protocols'] })
-      toast.success('Protocolo registrado', { description: `Expediente ${created.nroExpediente}` })
+      toast.success('Protocolo registrado', { description: `Expediente ${created.expedientNumber}` })
     },
   })
 }

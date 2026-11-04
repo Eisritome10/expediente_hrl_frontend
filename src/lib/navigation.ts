@@ -9,6 +9,7 @@ import {
   HandshakeIcon,
   TreeStructureIcon,
   UserGearIcon,
+  GearIcon,
 } from '@phosphor-icons/react'
 
 export type NavIcon = ComponentType<{ size?: number; weight?: 'regular' | 'bold'; className?: string }>
@@ -40,6 +41,9 @@ export const NAV_GROUPS: NavGroup[] = [
 
 export const NAV_HOME: NavDestination = { label: 'Inicio', to: '/', icon: SquaresFourIcon, group: null, keywords: ['dashboard', 'resumen'] }
 
+/** Ajustes de la cuenta: no va en el menú lateral, se llega desde el menú de usuario y el header del investigador. */
+export const NAV_SETTINGS: NavDestination = { label: 'Ajustes', to: '/ajustes', icon: GearIcon, group: null, keywords: ['cuenta', 'contrasena', 'correo', 'perfil'] }
+
 export const NAV_DESTINATIONS: NavDestination[] = [
   { label: 'Protocolos', to: '/protocolos', icon: ClipboardTextIcon, group: 'daily', keywords: ['expediente', 'dictamen', 'revision'] },
   { label: 'Investigadores', to: '/investigadores', icon: UsersIcon, group: 'people', keywords: ['dni', 'coinvestigador', 'asesor'] },
@@ -68,6 +72,7 @@ export interface Crumb {
 /** Dónde está la persona: grupo del menú, sección y, si aplica, la pantalla dentro de la sección. */
 export function getBreadcrumbs(pathname: string): Crumb[] {
   if (pathname === '/') return [{ label: NAV_HOME.label }]
+  if (pathname === NAV_SETTINGS.to) return [{ label: NAV_SETTINGS.label }]
 
   const destination = NAV_DESTINATIONS.find((item) => isPathInDestination(pathname, item))
   if (!destination) return [{ label: NAV_HOME.label, to: '/' }]

@@ -1,7 +1,8 @@
-import { Outlet } from 'react-router-dom'
-import { HospitalIcon, SignOutIcon, UserCircleIcon } from '@phosphor-icons/react'
+import { Link, Outlet } from 'react-router-dom'
+import { GearIcon, HospitalIcon, SignOutIcon, UserCircleIcon } from '@phosphor-icons/react'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useAuth } from '@/hooks/useAuth'
+import { NAV_SETTINGS } from '@/lib/navigation'
 
 /** Marco del investigador: una sola pantalla de consulta, sin menú lateral. */
 export function ResearcherLayout() {
@@ -25,6 +26,14 @@ export function ResearcherLayout() {
               {user?.username}
             </span>
             <ThemeToggle tone="onDark" />
+            <Link
+              to={NAV_SETTINGS.to}
+              aria-label={NAV_SETTINGS.label}
+              className="flex h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-white transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none sm:px-3"
+            >
+              <GearIcon size={18} aria-hidden />
+              <span className="hidden sm:inline">{NAV_SETTINGS.label}</span>
+            </Link>
             <button
               type="button"
               onClick={logout}

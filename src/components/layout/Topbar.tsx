@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ListIcon, SignOutIcon, CaretDownIcon, CaretRightIcon, MagnifyingGlassIcon, UserCircleIcon } from '@phosphor-icons/react'
+import { ListIcon, SignOutIcon, CaretDownIcon, CaretRightIcon, MagnifyingGlassIcon, UserCircleIcon, GearIcon } from '@phosphor-icons/react'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useAuth } from '@/hooks/useAuth'
-import { getBreadcrumbs } from '@/lib/navigation'
+import { getBreadcrumbs, NAV_SETTINGS } from '@/lib/navigation'
 
 export function Topbar({ onOpenSearch, onOpenNav }: { onOpenSearch: () => void; onOpenNav: () => void }) {
   const { user, logout } = useAuth()
@@ -80,6 +80,15 @@ export function Topbar({ onOpenSearch, onOpenNav }: { onOpenSearch: () => void; 
 
           {menuOpen && (
             <div role="menu" className="absolute right-0 z-20 mt-2 w-48 rounded-lg border border-border bg-surface py-1 shadow-lg">
+              <Link
+                to={NAV_SETTINGS.to}
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+                className="flex w-full items-center gap-2 px-3.5 py-2 text-sm text-text transition-colors hover:bg-surface-muted"
+              >
+                <GearIcon size={16} />
+                {NAV_SETTINGS.label}
+              </Link>
               <button
                 type="button"
                 role="menuitem"
