@@ -1,22 +1,18 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { InfoIcon } from '@phosphor-icons/react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
-import { Input, FormField } from '@/components/ui/Input'
+import { Input, FormField, Select } from '@/components/ui/Input'
 import { Switch } from '@/components/ui/Switch'
 import { useCreateUser, useUpdateUser } from '@/hooks/useUsers'
 import { userCreateFormSchema, userEditFormSchema, type UserCreateFormValues, type UserEditFormValues } from '@/schemas/user.schema'
 import { getUserErrorMessage } from '@/pages/users/user-error-messages'
+import { ASSIGNABLE_USER_ROLES, USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import type { User } from '@/types/entities'
-import type { UserRole } from '@/types/auth'
 import { FormAlert } from '@/components/ui/FormAlert'
-
-const roleLabels: Record<UserRole, string> = {
-  ADMIN: 'Administrador',
-  RESEARCHER: 'Investigador',
-}
 
 export function UserFormDialog({
   open,
@@ -53,7 +49,7 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
     resolver: zodResolver(userCreateFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
-    defaultValues: { username: '', fullName: '', password: '', status: 'ACTIVE' },
+    defaultValues: { username: '', fullName: '', password: '', role: 'ADMIN', status: 'ACTIVE' },
   })
 
   const status = watch('status')
@@ -65,7 +61,7 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
         username: values.username.trim(),
         fullName: values.fullName.trim(),
         password: values.password,
-        role: 'ADMIN',
+        role: values.role,
         status: values.status,
       })
       onClose()
@@ -76,8 +72,23 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
 
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <FormField
+        label="Rol"
+        htmlFor="role"
+        hint="Los investigadores se registran desde el módulo de Investigadores."
+        required
+      >
+        <Select id="role" autoFocus {...register('role')}>
+          {ASSIGNABLE_USER_ROLES.map((role) => (
+            <option key={role} value={role}>
+              {USER_ROLE_LABELS[role]}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+
       <FormField label="Usuario" htmlFor="username" error={errors.username?.message} required>
-        <Input id="username" autoFocus placeholder="jperez" error={errors.username?.message} {...register('username')} />
+        <Input id="username" placeholder="jperez" error={errors.username?.message} {...register('username')} />
       </FormField>
 
       <FormField label="Nombre completo" htmlFor="fullName" error={errors.fullName?.message} required>
@@ -93,10 +104,6 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
           error={errors.password?.message}
           {...register('password')}
         />
-      </FormField>
-
-      <FormField label="Rol" htmlFor="role">
-        <Input id="role" readOnly disabled value={roleLabels.ADMIN} />
       </FormField>
 
       <Switch
@@ -165,7 +172,14 @@ function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) 
           <InfoIcon size={18} className="shrink-0" />
           <span>
             Esta cuenta está vinculada a un investigador. El perfil personal, el nombre completo y los datos de contacto
-            se gestionan desde el módulo de Investigadores / Personas.
+            se gestionan desde el módulo de Investigadores / Personas.{' '}
+            <Link
+              to={`/investigadores?q=${encodeURIComponent(user.username)}`}
+              className="font-medium underline"
+              onClick={onClose}
+            >
+              Ver investigador
+            </Link>
           </span>
         </div>
       )}
@@ -191,8 +205,12 @@ function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) 
         />
       </FormField>
 
-      <FormField label="Rol" htmlFor="editRole">
-        <Input id="editRole" readOnly disabled value={roleLabels[user.role]} />
+      <FormField
+        label="Rol"
+        htmlFor="editRole"
+        hint={isProfileLinked ? 'El rol de una cuenta vinculada a un investigador no se puede cambiar.' : undefined}
+      >
+        <Input id="editRole" readOnly disabled value={USER_ROLE_LABELS[user.role]} />
       </FormField>
 
       <Switch

@@ -12,6 +12,7 @@ export const userCreateFormSchema = z.object({
     .min(1, 'Ingresa el nombre completo.')
     .max(150, 'Máximo 150 caracteres.'),
   password: z.string().min(8, 'La contraseña debe tener al menos 8 caracteres.'),
+  role: z.enum(['ADMIN']),
   status: userStatusSchema,
 })
 

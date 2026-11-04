@@ -19,9 +19,9 @@ export function useResearchLinesByType(type: LineType) {
   })
 }
 
-export function useResearchLinesList(params: { page: number; limit: number }) {
+export function useResearchLinesList(params: { page: number; limit: number; type?: LineType }) {
   return useQuery({
-    queryKey: ['research-lines', 'list', 'all', params.page, params.limit],
+    queryKey: ['research-lines', 'list', 'all', params.page, params.limit, params.type ?? null],
     queryFn: () => listResearchLines(params),
     placeholderData: (previous) => previous,
   })

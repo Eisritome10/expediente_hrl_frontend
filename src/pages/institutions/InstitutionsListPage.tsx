@@ -1,19 +1,20 @@
 import { useMemo, useState } from 'react'
 import { useQuerySearch } from '@/hooks/useQuerySearch'
-import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { FunnelIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { IconButton } from '@/components/ui/IconButton'
+import { Select } from '@/components/ui/Input'
 import { Pagination } from '@/components/ui/Pagination'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteInstitution, useInstitutionsList } from '@/hooks/useInstitutions'
-import { INSTITUTION_TYPE_LABELS } from '@/pages/institutions/institution-types'
+import { INSTITUTION_TYPE_LABELS, INSTITUTION_TYPES } from '@/pages/institutions/institution-types'
 import { InstitutionFormDialog } from '@/pages/institutions/InstitutionFormDialog'
 import { matchesInstitutionSearch } from '@/pages/institutions/institution-search'
-import type { Institution } from '@/types/entities'
+import type { Institution, InstitutionType } from '@/types/entities'
 
 const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
@@ -22,6 +23,7 @@ export function InstitutionsListPage() {
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useQuerySearch()
+  const [selectedType, setSelectedType] = useState<InstitutionType | ''>('')
   const [formOpen, setFormOpen] = useState(false)
   const [editingInstitution, setEditingInstitution] = useState<Institution | null>(null)
   const [deletingInstitution, setDeletingInstitution] = useState<Institution | null>(null)
@@ -34,8 +36,16 @@ export function InstitutionsListPage() {
     setSearchPage(1)
   }
 
+  const handleTypeChange = (type: InstitutionType | '') => {
+    setSelectedType(type)
+    setPage(1)
+    setSearchPage(1)
+  }
+
   const { data, isPending, isError } = useInstitutionsList(
-    isSearching ? { page: 1, limit: SEARCH_FETCH_LIMIT } : { page, limit: PAGE_SIZE },
+    isSearching
+      ? { page: 1, limit: SEARCH_FETCH_LIMIT, type: selectedType || undefined }
+      : { page, limit: PAGE_SIZE, type: selectedType || undefined },
   )
   const deleteInstitution = useDeleteInstitution()
 
@@ -81,13 +91,33 @@ export function InstitutionsListPage() {
         </Button>
       </div>
 
-      <SearchInput
-        value={searchInput}
-        onChange={(event) => handleSearchChange(event.target.value)}
-        onClear={() => handleSearchChange('')}
-        placeholder="Buscar por nombre o abreviatura..."
-        aria-label="Buscar institución"
-      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <SearchInput
+          value={searchInput}
+          onChange={(event) => handleSearchChange(event.target.value)}
+          onClear={() => handleSearchChange('')}
+          placeholder="Buscar por nombre o abreviatura..."
+          aria-label="Buscar institución"
+          className="flex-1"
+        />
+
+        <div className="flex items-center gap-2">
+          <FunnelIcon size={16} className="text-text-muted" />
+          <Select
+            value={selectedType}
+            onChange={(e) => handleTypeChange(e.target.value as InstitutionType | '')}
+            aria-label="Filtrar por tipo"
+            className="w-48 text-sm"
+          >
+            <option value="">Todos los tipos</option>
+            {INSTITUTION_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {INSTITUTION_TYPE_LABELS[type]}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
 
       {isError ? (
         <div className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -132,8 +162,8 @@ export function InstitutionsListPage() {
                     </TableTd>
                   </TableRow>
                 ))
-              ) : isSearching ? (
-                <TableEmptyState colSpan={4} message="No se encontraron instituciones para esa búsqueda." />
+              ) : isSearching || selectedType ? (
+                <TableEmptyState colSpan={4} message="No se encontraron instituciones con los filtros aplicados." />
               ) : (
                 <TableEmptyState
                   colSpan={4}

@@ -2,11 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { createUser, deleteUser, getUserById, listUsers, updateUser } from '@/api/users'
 import { getUserErrorMessage } from '@/pages/users/user-error-messages'
+import type { UserRole } from '@/types/auth'
 import type { CreateUserInput, UpdateUserInput } from '@/types/entities'
 
-export function useUsersList(params: { page: number; limit: number }) {
+export function useUsersList(params: { page: number; limit: number; role?: UserRole }) {
   return useQuery({
-    queryKey: ['users', 'list', params.page, params.limit],
+    queryKey: ['users', 'list', params.page, params.limit, params.role ?? null],
     queryFn: () => listUsers(params),
     placeholderData: (previous) => previous,
   })
