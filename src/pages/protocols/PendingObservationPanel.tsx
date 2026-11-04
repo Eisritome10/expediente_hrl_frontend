@@ -1,5 +1,6 @@
 import { PencilSimpleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/Button'
+import { CIEI_CONTACT_EMAIL } from '@/lib/contact'
 import { ObservationList } from '@/pages/protocols/ObservationList'
 import { COMMITTEE_NAMES, formatReviewDate } from '@/pages/protocols/protocol-review-labels'
 import type { Committee, ProtocolReviewObservation } from '@/types/entities'
@@ -48,11 +49,22 @@ export function PendingObservationPanel({
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-prose text-sm text-amber-900">
-          {onCorrect
-            ? 'Corrige el expediente según estas observaciones. Al enviar la corrección, el comité podrá volver a evaluarlo.'
-            : 'Acércate a la oficina de investigación para corregirlas.'}
-        </p>
+        {onCorrect ? (
+          <p className="max-w-prose text-sm text-amber-900">
+            Corrige el expediente según estas observaciones. Al enviar la corrección, el comité podrá volver a evaluarlo.
+          </p>
+        ) : (
+          <div className="flex max-w-prose flex-col gap-1">
+            <p className="text-sm text-amber-900">Acércate a la oficina de investigación para corregirlas.</p>
+            <p className="text-sm text-amber-900">
+              También puedes comunicarte con el CIEI y/o enviar tus correcciones a{' '}
+              <a href={`mailto:${CIEI_CONTACT_EMAIL}`} className="font-medium underline">
+                {CIEI_CONTACT_EMAIL}
+              </a>
+              .
+            </p>
+          </div>
+        )}
         {onCorrect && (
           <Button onClick={onCorrect} className="shrink-0">
             <PencilSimpleIcon size={16} />
