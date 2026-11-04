@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -10,10 +10,15 @@ import { useRequestPasswordReset } from '@/hooks/usePasswordReset'
 import { getPasswordResetErrorMessage } from '@/pages/auth/auth-error-messages'
 import { forgotPasswordSchema, type ForgotPasswordFormValues } from '@/schemas/auth.schema'
 
+const RESEND_COOLDOWN_SECONDS = 120
+
 export function ForgotPasswordPage() {
   const requestReset = useRequestPasswordReset()
   const [formError, setFormError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
+  const [sentEmail, setSentEmail] = useState('')
+  const [secondsLeft, setSecondsLeft] = useState(0)
+  const [resendError, setResendError] = useState<string | null>(null)
 
   const {
     register,
@@ -21,13 +26,37 @@ export function ForgotPasswordPage() {
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordFormValues>({ resolver: zodResolver(forgotPasswordSchema) })
 
+  useEffect(() => {
+    if (secondsLeft <= 0) return
+
+    const interval = setInterval(() => {
+      setSecondsLeft((s) => Math.max(0, s - 1))
+    }, 1000)
+
+    return () => clearInterval(interval)
+  }, [secondsLeft > 0])
+
   const onSubmit = async (values: ForgotPasswordFormValues) => {
     setFormError(null)
     try {
       await requestReset.mutateAsync(values.email)
+      setSentEmail(values.email)
+      setSecondsLeft(RESEND_COOLDOWN_SECONDS)
       setSent(true)
     } catch (error) {
       setFormError(getPasswordResetErrorMessage(error))
+    }
+  }
+
+  const handleResend = async () => {
+    if (secondsLeft > 0 || requestReset.isPending) return
+
+    setResendError(null)
+    try {
+      await requestReset.mutateAsync(sentEmail)
+      setSecondsLeft(RESEND_COOLDOWN_SECONDS)
+    } catch (error) {
+      setResendError(getPasswordResetErrorMessage(error))
     }
   }
 
@@ -39,6 +68,23 @@ export function ForgotPasswordPage() {
           Si el correo está registrado, recibirás un enlace para restablecer tu contraseña. Revisa también tu
           carpeta de spam.
         </p>
+
+        {resendError && (
+          <div className="mb-3">
+            <FormAlert>{resendError}</FormAlert>
+          </div>
+        )}
+
+        <Button
+          type="button"
+          variant="secondary"
+          className="mb-3 w-full"
+          loading={requestReset.isPending}
+          disabled={secondsLeft > 0}
+          onClick={handleResend}
+        >
+          {secondsLeft > 0 ? `Puedes reenviar en ${secondsLeft}s` : 'Reenviar enlace'}
+        </Button>
 
         <Link
           to="/login"
