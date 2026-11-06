@@ -13,6 +13,7 @@ import { useInstitutionsList } from '@/hooks/useInstitutions'
 import { useProtocolsList } from '@/hooks/useProtocols'
 import { useResearchersList } from '@/hooks/useResearchers'
 import { cn } from '@/lib/cn'
+import { useAuth } from '@/hooks/useAuth'
 import { NAV_DESTINATIONS, NAV_GROUPS, NAV_HOME, type NavIcon } from '@/lib/navigation'
 
 /** El listado se trae completo una vez y se filtra aquí; el backend todavía no tiene un buscador global. */
@@ -47,6 +48,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
 function PaletteBody({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const listId = useId()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -69,8 +71,11 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const searching = term.length >= MIN_CHARS
   const loading = searching && (protocols.isPending || researchers.isPending || institutions.isPending)
 
+  const userRole = user?.role
+
   const items = useMemo<PaletteItem[]>(() => {
     const sectionItems = [NAV_HOME, ...NAV_DESTINATIONS]
+      .filter((destination) => !destination.roles || (userRole && destination.roles.includes(userRole)))
       .filter(
         (destination) =>
           !term ||
@@ -160,7 +165,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       )
 
     return [...protocolItems, ...researcherItems, ...institutionItems, ...quickActions, ...sectionItems]
-  }, [term, searching, protocols.data, researchers.data, institutions.data])
+  }, [term, searching, protocols.data, researchers.data, institutions.data, userRole])
 
   const safeActive = Math.min(active, Math.max(items.length - 1, 0))
 

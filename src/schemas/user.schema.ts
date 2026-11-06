@@ -16,7 +16,7 @@ export const userCreateFormSchema = z.object({
     .max(150, 'Máximo 150 caracteres.'),
   email: emailSchema,
   password: z.string().min(1, 'Ingresa la contraseña.').regex(STRONG_PASSWORD_REGEX, STRONG_PASSWORD_MESSAGE),
-  role: z.enum(['ADMIN']),
+  role: z.enum(['OADI_ADMIN', 'OADI_USER']).optional(),
   status: userStatusSchema,
 })
 

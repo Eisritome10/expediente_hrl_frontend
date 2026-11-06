@@ -1,4 +1,4 @@
-export type UserRole = 'ADMIN' | 'RESEARCHER'
+export type UserRole = 'OADI_ADMIN' | 'OADI_USER' | 'RESEARCHER'
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE'
 
