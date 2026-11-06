@@ -50,7 +50,7 @@ export function App() {
 
           <Route
             element={
-              <RequireAuth roles={['ADMIN']}>
+              <RequireAuth roles={['OADI_ADMIN', 'OADI_USER']}>
                 <AdminLayout />
               </RequireAuth>
             }
@@ -65,7 +65,14 @@ export function App() {
             <Route path="/modalidades" element={<ModalitiesListPage />} />
             <Route path="/convenios" element={<AgreementsListPage />} />
             <Route path="/lineas-investigacion" element={<ResearchLinesListPage />} />
-            <Route path="/usuarios" element={<UsersListPage />} />
+            <Route
+              path="/usuarios"
+              element={
+                <RequireAuth roles={['OADI_ADMIN']}>
+                  <UsersListPage />
+                </RequireAuth>
+              }
+            />
           </Route>
 
           <Route

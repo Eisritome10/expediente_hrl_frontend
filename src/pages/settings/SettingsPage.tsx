@@ -20,7 +20,8 @@ import {
 import type { UserRole } from '@/types/auth'
 
 const ROLE_LABELS: Record<UserRole, string> = {
-  ADMIN: 'Administrador',
+  OADI_ADMIN: 'Administrador OADI',
+  OADI_USER: 'Usuario OADI',
   RESEARCHER: 'Investigador',
 }
 

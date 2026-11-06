@@ -145,7 +145,7 @@ export function UsersListPage() {
                     <TableTd>{user.fullName}</TableTd>
                     <TableTd>
                       <div className="flex flex-col items-start gap-1">
-                        <Badge tone={user.role === 'ADMIN' ? 'brand' : 'neutral'}>{USER_ROLE_LABELS[user.role]}</Badge>
+                        <Badge tone={user.role === 'OADI_ADMIN' ? 'brand' : 'neutral'}>{USER_ROLE_LABELS[user.role]}</Badge>
                         {(user.personId || user.researcherId) && (
                           <Link
                             to={`/investigadores?q=${encodeURIComponent(user.username)}`}

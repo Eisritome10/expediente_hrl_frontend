@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { CaretDownIcon, HospitalIcon, LockKeyIcon } from '@phosphor-icons/react'
 import { cn } from '@/lib/cn'
+import { useAuth } from '@/hooks/useAuth'
 import {
   NAV_GROUPS,
   NAV_HOME,
@@ -10,6 +11,7 @@ import {
   type NavDestination,
   type NavGroup,
 } from '@/lib/navigation'
+import type { UserRole } from '@/types/auth'
 
 const CATALOGS_OPEN_KEY = 'hrl.nav.catalogsOpen'
 
@@ -47,14 +49,14 @@ function NavItem({ item }: { item: NavDestination }) {
   )
 }
 
-function FlatGroup({ group }: { group: NavGroup }) {
+function FlatGroup({ group, userRole }: { group: NavGroup; userRole?: UserRole }) {
   return (
     <section aria-labelledby={`nav-${group.id}`}>
       <h2 id={`nav-${group.id}`} className="px-2.5 pb-2 text-xs font-semibold tracking-wide text-white/60 uppercase">
         {group.title}
       </h2>
       <ul className="space-y-1">
-        {destinationsOf(group.id).map((item) => (
+        {destinationsOf(group.id, userRole).map((item) => (
           <li key={item.to}>
             <NavItem item={item} />
           </li>
@@ -65,9 +67,9 @@ function FlatGroup({ group }: { group: NavGroup }) {
 }
 
 /** Grupo plegable: se abre solo cuando la persona está dentro de él y recuerda cómo lo dejó. */
-function CollapsibleGroup({ group }: { group: NavGroup }) {
+function CollapsibleGroup({ group, userRole }: { group: NavGroup; userRole?: UserRole }) {
   const { pathname } = useLocation()
-  const items = destinationsOf(group.id)
+  const items = destinationsOf(group.id, userRole)
   const activeInside = items.some((item) => isPathInDestination(pathname, item))
   const [open, setOpen] = useState(() => readStoredOpen() || activeInside)
 
@@ -126,6 +128,8 @@ function CollapsibleGroup({ group }: { group: NavGroup }) {
 }
 
 export function Sidebar({ className }: { className?: string }) {
+  const { user } = useAuth()
+
   return (
     <aside className={cn('h-full w-64 shrink-0 flex-col bg-gradient-to-b from-chrome-from to-chrome-to text-white', className)}>
       <div className="flex items-center gap-2.5 px-5 py-5">
@@ -139,7 +143,11 @@ export function Sidebar({ className }: { className?: string }) {
       <nav aria-label="Principal" className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
         <NavItem item={NAV_HOME} />
         {NAV_GROUPS.map((group) =>
-          group.collapsible ? <CollapsibleGroup key={group.id} group={group} /> : <FlatGroup key={group.id} group={group} />,
+          group.collapsible ? (
+            <CollapsibleGroup key={group.id} group={group} userRole={user?.role} />
+          ) : (
+            <FlatGroup key={group.id} group={group} userRole={user?.role} />
+          ),
         )}
       </nav>
 

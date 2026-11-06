@@ -11,6 +11,7 @@ import {
   UserGearIcon,
   GearIcon,
 } from '@phosphor-icons/react'
+import type { UserRole } from '@/types/auth'
 
 export type NavIcon = ComponentType<{ size?: number; weight?: 'regular' | 'bold'; className?: string }>
 
@@ -23,6 +24,8 @@ export interface NavDestination {
   group: NavGroupId | null
   /** Palabras con las que también se debe encontrar la sección en la búsqueda. */
   keywords?: string[]
+  /** Si se define, solo los roles indicados ven la sección. */
+  roles?: UserRole[]
 }
 
 export interface NavGroup {
@@ -48,15 +51,19 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   { label: 'Protocolos', to: '/protocolos', icon: ClipboardTextIcon, group: 'daily', keywords: ['expediente', 'dictamen', 'revision'] },
   { label: 'Investigadores', to: '/investigadores', icon: UsersIcon, group: 'people', keywords: ['dni', 'coinvestigador', 'asesor'] },
   { label: 'Instituciones', to: '/instituciones', icon: BuildingsIcon, group: 'people', keywords: ['universidad', 'hospital', 'facultad', 'facultades'] },
-  { label: 'Usuarios', to: '/usuarios', icon: UserGearIcon, group: 'people', keywords: ['cuentas', 'roles', 'acceso'] },
+  { label: 'Usuarios', to: '/usuarios', icon: UserGearIcon, group: 'people', keywords: ['cuentas', 'roles', 'acceso'], roles: ['OADI_ADMIN'] },
   { label: 'Destinos', to: '/destinos', icon: PaperPlaneTiltIcon, group: 'catalogs' },
   { label: 'Modalidades', to: '/modalidades', icon: FlaskIcon, group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'] },
   { label: 'Convenios', to: '/convenios', icon: HandshakeIcon, group: 'catalogs', keywords: ['exoneracion'] },
   { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: TreeStructureIcon, group: 'catalogs', keywords: ['meta 2030', 'hrl'] },
 ]
 
-export function destinationsOf(group: NavGroupId): NavDestination[] {
-  return NAV_DESTINATIONS.filter((destination) => destination.group === group)
+export function destinationsOf(group: NavGroupId, userRole?: UserRole): NavDestination[] {
+  return NAV_DESTINATIONS.filter(
+    (destination) =>
+      destination.group === group &&
+      (!destination.roles || (userRole && destination.roles.includes(userRole))),
+  )
 }
 
 export function isPathInDestination(pathname: string, destination: NavDestination): boolean {

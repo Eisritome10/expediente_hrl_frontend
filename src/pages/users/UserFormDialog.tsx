@@ -50,7 +50,7 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
     resolver: zodResolver(userCreateFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
-    defaultValues: { fullName: '', email: '', password: '', role: 'ADMIN', status: 'ACTIVE' },
+    defaultValues: { fullName: '', email: '', password: '', role: 'OADI_ADMIN', status: 'ACTIVE' },
   })
 
   const status = watch('status')
