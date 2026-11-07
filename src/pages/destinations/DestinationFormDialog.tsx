@@ -7,7 +7,7 @@ import { Input, FormField } from '@/components/ui/Input'
 import { useCreateDestination, useUpdateDestination } from '@/hooks/useDestinations'
 import { destinationFormSchema, type DestinationFormValues } from '@/schemas/destination.schema'
 import { getDestinationErrorMessage } from '@/pages/destinations/destination-error-messages'
-import type { Destination } from '@/types/entities'
+import type { CreateDestinationInput, Destination, UpdateDestinationInput } from '@/types/entities'
 import { FormAlert } from '@/components/ui/FormAlert'
 
 export function DestinationFormDialog({
@@ -48,11 +48,14 @@ function DestinationFormFields({ destination, onClose }: { destination: Destinat
 
   const onSubmit = async (values: DestinationFormValues) => {
     setFormError(null)
+    const departmentHead = values.departmentHead?.trim() ? values.departmentHead : null
+    const payload: CreateDestinationInput = { description: values.description, departmentHead }
     try {
       if (isEditing && destination) {
-        await updateDestination.mutateAsync({ id: destination.id, payload: values })
+        const updatePayload: UpdateDestinationInput = payload
+        await updateDestination.mutateAsync({ id: destination.id, payload: updatePayload })
       } else {
-        await createDestination.mutateAsync(values)
+        await createDestination.mutateAsync(payload)
       }
       onClose()
     } catch (error) {
