@@ -134,7 +134,7 @@ export const protocolFormSchema = z
         ctx.addIssue({ code: 'custom', path: ['reviewPayment'], message: 'Selecciona la modalidad para establecer el pago.' })
       }
       if (!values.receiptType) {
-        ctx.addIssue({ code: 'custom', path: ['receiptType'], message: 'Selecciona boleta o factura.' })
+        ctx.addIssue({ code: 'custom', path: ['receiptType'], message: 'Selecciona boleta, factura o transferencia.' })
       }
       if (!values.reviewReceipt.trim()) {
         ctx.addIssue({ code: 'custom', path: ['reviewReceipt'], message: 'Ingresa el N° de comprobante.' })

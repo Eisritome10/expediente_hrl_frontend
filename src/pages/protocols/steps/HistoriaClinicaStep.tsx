@@ -15,6 +15,8 @@ export function HistoriaClinicaStep() {
   const usesClinicalHistory = watch('usesClinicalHistory')
   const requiresClinicalHistoryReview = watch('requiresClinicalHistoryReview')
   const goodPracticesCertificate = watch('goodPracticesCertificate')
+  const clinicalHistoryReceiptType = watch('clinicalHistoryReceiptType')
+  const isClinicalHistoryTransfer = clinicalHistoryReceiptType === 'TRANSFERENCIA'
 
   // El flujo es condicional en cascada: sin uso de HC no hay revisión ni certificado; con revisión, el monto es fijo.
   useEffect(() => {
@@ -69,19 +71,20 @@ export function HistoriaClinicaStep() {
               <option value="">Selecciona...</option>
               <option value="BOLETA">Boleta</option>
               <option value="FACTURA">Factura</option>
+              <option value="TRANSFERENCIA">Transferencia</option>
             </Select>
           </FormField>
 
           <FormField
-            label="N° de comprobante"
+            label={isClinicalHistoryTransfer ? 'N° de transferencia' : 'N° de comprobante'}
             htmlFor="clinicalHistoryReceiptNumber"
-            hint="Serie y correlativo, p. ej. B001-00001234 o F001-00001234."
+            hint={isClinicalHistoryTransfer ? 'Número de operación de la transferencia.' : 'Serie y correlativo, p. ej. B001-00001234 o F001-00001234.'}
             error={errors.clinicalHistoryReceiptNumber?.message}
             required
           >
             <Input
               id="clinicalHistoryReceiptNumber"
-              placeholder="B001-00001234"
+              placeholder={isClinicalHistoryTransfer ? 'Número de operación' : 'B001-00001234'}
               className="uppercase"
               error={errors.clinicalHistoryReceiptNumber?.message}
               {...register('clinicalHistoryReceiptNumber')}
