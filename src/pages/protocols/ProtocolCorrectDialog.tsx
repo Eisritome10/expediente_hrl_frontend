@@ -19,6 +19,8 @@ interface CorrectFormValues {
   reviewPurpose: string
   receiptType: string
   reviewReceipt: string
+  clinicalHistoryReceiptType: string
+  clinicalHistoryReceiptNumber: string
   goodPracticesCertificate: boolean
   correctionComment: string
 }
@@ -64,12 +66,17 @@ function CorrectForm({
   const [showFields, setShowFields] = useState(false)
 
   const exonerado = protocol.isAmendment || Boolean(protocol.agreement)
+  const requiresClinicalHistoryReview = protocol.requiresClinicalHistoryReview
+  const initialClinicalHistoryReceiptType = protocol.clinicalHistoryReceiptType ?? ''
+  const initialClinicalHistoryReceiptNumber = protocol.clinicalHistoryReceiptNumber ?? ''
 
   const {
     register,
     handleSubmit,
     control,
     setError,
+    clearErrors,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<CorrectFormValues>({
     defaultValues: {
@@ -78,9 +85,48 @@ function CorrectForm({
       reviewPurpose: protocol.reviewPurpose ?? '',
       receiptType: protocol.receiptType ?? '',
       reviewReceipt: protocol.reviewReceipt ?? '',
+      clinicalHistoryReceiptType: initialClinicalHistoryReceiptType,
+      clinicalHistoryReceiptNumber: initialClinicalHistoryReceiptNumber,
       goodPracticesCertificate: protocol.goodPracticesCertificate,
       correctionComment: '',
     },
+  })
+
+  const receiptType = watch('receiptType')
+  const isTransfer = receiptType === 'TRANSFERENCIA'
+  const clinicalHistoryReceiptType = watch('clinicalHistoryReceiptType')
+  const isClinicalHistoryTransfer = clinicalHistoryReceiptType === 'TRANSFERENCIA'
+  const clinicalHistoryReceiptNumber = watch('clinicalHistoryReceiptNumber')
+
+  // Solo se envían los comprobantes de HC si cambiaron: así corregir otros campos no invalida comprobantes antiguos.
+  const clinicalHistoryReceiptChanged =
+    requiresClinicalHistoryReview &&
+    (clinicalHistoryReceiptType.trim().toUpperCase() !== initialClinicalHistoryReceiptType.trim().toUpperCase() ||
+      clinicalHistoryReceiptNumber.trim().toUpperCase() !== initialClinicalHistoryReceiptNumber.trim().toUpperCase())
+
+  /** Revalida el comprobante de HC junto al campo, tanto al cambiar el tipo como el número. */
+  const validateClinicalHistoryReceipt = () => {
+    if (!requiresClinicalHistoryReview) return
+    const tipo = (watch('clinicalHistoryReceiptType') ?? '').trim()
+    const numero = (watch('clinicalHistoryReceiptNumber') ?? '').trim()
+    clearErrors(['clinicalHistoryReceiptType', 'clinicalHistoryReceiptNumber'])
+    if (!tipo) {
+      setError('clinicalHistoryReceiptType', { type: 'validate', message: 'Selecciona boleta, factura o transferencia.' })
+      return
+    }
+    if (!numero) {
+      setError('clinicalHistoryReceiptNumber', { type: 'validate', message: 'Ingresa el N° de comprobante.' })
+      return
+    }
+    const message = comprobanteError(tipo, numero)
+    if (message) setError('clinicalHistoryReceiptNumber', { type: 'validate', message })
+  }
+
+  const registerClinicalHistoryReceiptType = register('clinicalHistoryReceiptType', {
+    onChange: validateClinicalHistoryReceipt,
+  })
+  const registerClinicalHistoryReceiptNumber = register('clinicalHistoryReceiptNumber', {
+    onChange: validateClinicalHistoryReceipt,
   })
 
   const onSubmit = async (values: CorrectFormValues) => {
@@ -92,7 +138,7 @@ function CorrectForm({
       if (tipo || numero) {
         let invalid = false
         if (!tipo) {
-          setError('receiptType', { type: 'validate', message: 'Selecciona boleta o factura.' })
+          setError('receiptType', { type: 'validate', message: 'Selecciona boleta, factura o transferencia.' })
           invalid = true
         }
         if (!numero) {
@@ -107,6 +153,27 @@ function CorrectForm({
         }
         if (invalid) return
       }
+    }
+
+    if (showFields && clinicalHistoryReceiptChanged) {
+      const historyTipo = values.clinicalHistoryReceiptType.trim()
+      const historyNumero = values.clinicalHistoryReceiptNumber.trim()
+      let invalid = false
+      if (!historyTipo) {
+        setError('clinicalHistoryReceiptType', { type: 'validate', message: 'Selecciona boleta, factura o transferencia.' })
+        invalid = true
+      }
+      if (!historyNumero) {
+        setError('clinicalHistoryReceiptNumber', { type: 'validate', message: 'Ingresa el N° de comprobante.' })
+        invalid = true
+      } else if (historyTipo) {
+        const message = comprobanteError(historyTipo, historyNumero)
+        if (message) {
+          setError('clinicalHistoryReceiptNumber', { type: 'validate', message })
+          invalid = true
+        }
+      }
+      if (invalid) return
     }
 
     const payload: UpdateProtocolInput = {
@@ -124,6 +191,13 @@ function CorrectForm({
                   receiptType: values.receiptType.trim() || null,
                   reviewReceipt: values.reviewReceipt.trim().toUpperCase() || null,
                 }),
+            ...(clinicalHistoryReceiptChanged
+              ? {
+                  // Se envían ambos de forma consistente; el monto de HC ya existe y no se toca.
+                  clinicalHistoryReceiptType: values.clinicalHistoryReceiptType.trim() || undefined,
+                  clinicalHistoryReceiptNumber: values.clinicalHistoryReceiptNumber.trim().toUpperCase() || undefined,
+                }
+              : {}),
             ...(protocol.usesClinicalHistory ? { goodPracticesCertificate: values.goodPracticesCertificate } : {}),
           }
         : {}),
@@ -201,14 +275,64 @@ function CorrectForm({
                     <option value="">Selecciona...</option>
                     <option value="BOLETA">Boleta</option>
                     <option value="FACTURA">Factura</option>
+                    <option value="TRANSFERENCIA">Transferencia</option>
                   </Select>
                 </FormField>
-                <FormField label="N° de comprobante" htmlFor="reviewReceipt" error={errors.reviewReceipt?.message}>
+                <FormField
+                  label={isTransfer ? 'N° de transferencia' : 'N° de comprobante'}
+                  htmlFor="reviewReceipt"
+                  hint={isTransfer ? 'Número de operación de la transferencia.' : undefined}
+                  error={errors.reviewReceipt?.message}
+                >
                   <Input
                     id="reviewReceipt"
-                    placeholder="B001-00001234"
+                    placeholder={isTransfer ? 'Número de operación' : 'B001-00001234'}
                     className="uppercase"
                     {...register('reviewReceipt')}
+                  />
+                </FormField>
+              </div>
+            </fieldset>
+          )}
+
+          {requiresClinicalHistoryReview && (
+            <fieldset className="flex flex-col gap-4 rounded-lg border border-border bg-surface-muted/60 p-4">
+              <legend className="px-1 text-sm font-semibold text-text">Pago de revisión de historia clínica</legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField
+                  label="Tipo de comprobante"
+                  htmlFor="clinicalHistoryReceiptType"
+                  error={errors.clinicalHistoryReceiptType?.message}
+                  required
+                >
+                  <Select
+                    id="clinicalHistoryReceiptType"
+                    error={errors.clinicalHistoryReceiptType?.message}
+                    {...registerClinicalHistoryReceiptType}
+                  >
+                    <option value="">Selecciona...</option>
+                    <option value="BOLETA">Boleta</option>
+                    <option value="FACTURA">Factura</option>
+                    <option value="TRANSFERENCIA">Transferencia</option>
+                  </Select>
+                </FormField>
+                <FormField
+                  label={isClinicalHistoryTransfer ? 'N° de transferencia' : 'N° de comprobante'}
+                  htmlFor="clinicalHistoryReceiptNumber"
+                  hint={
+                    isClinicalHistoryTransfer
+                      ? 'Número de operación de la transferencia.'
+                      : 'Serie y correlativo, p. ej. B001-00001234 o F001-00001234.'
+                  }
+                  error={errors.clinicalHistoryReceiptNumber?.message}
+                  required
+                >
+                  <Input
+                    id="clinicalHistoryReceiptNumber"
+                    placeholder={isClinicalHistoryTransfer ? 'Número de operación' : 'B001-00001234'}
+                    className="uppercase"
+                    error={errors.clinicalHistoryReceiptNumber?.message}
+                    {...registerClinicalHistoryReceiptNumber}
                   />
                 </FormField>
               </div>

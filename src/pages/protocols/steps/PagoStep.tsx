@@ -24,6 +24,8 @@ export function PagoStep() {
   const isAmendment = watch('isAmendment')
   const isAgreement = watch('isAgreement')
   const modalityId = watch('modalityId')
+  const receiptType = watch('receiptType')
+  const isTransfer = receiptType === 'TRANSFERENCIA'
   const exonerado = isAmendment || isAgreement
 
   const { data: modalitiesData } = useModalitiesList({ page: 1, limit: 100 })
@@ -116,19 +118,20 @@ export function PagoStep() {
               <option value="">Selecciona...</option>
               <option value="BOLETA">Boleta</option>
               <option value="FACTURA">Factura</option>
+              <option value="TRANSFERENCIA">Transferencia</option>
             </Select>
           </FormField>
 
           <FormField
-            label="N° de comprobante"
+            label={isTransfer ? 'N° de transferencia' : 'N° de comprobante'}
             htmlFor="reviewReceipt"
-            hint="Serie y correlativo, p. ej. B001-00001234 o F001-00001234."
+            hint={isTransfer ? 'Número de operación de la transferencia.' : 'Serie y correlativo, p. ej. B001-00001234 o F001-00001234.'}
             error={errors.reviewReceipt?.message}
             required
           >
             <Input
               id="reviewReceipt"
-              placeholder="B001-00001234"
+              placeholder={isTransfer ? 'Número de operación' : 'B001-00001234'}
               className="uppercase"
               error={errors.reviewReceipt?.message}
               {...register('reviewReceipt')}
