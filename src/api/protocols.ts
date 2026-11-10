@@ -4,6 +4,7 @@ import type {
   CreateProtocolInput,
   Protocol,
   ProtocolListFilters,
+  RiskLevel,
   ProtocolStatus,
   ProtocolSummary,
   ResearcherProtocolDetail,
@@ -48,11 +49,54 @@ export function getMyProtocolById(id: string) {
   return apiFetch<ResearcherProtocolDetail>(`/protocols/mine/${id}`)
 }
 
+// Fila de detalle del reporte: un protocolo con los datos de la hoja "2026" del registro de Investigación.
+export type DashboardReportProtocol = {
+  expedientNumber: string
+  principalInvestigator: string
+  advisors: string[]
+  title: string
+  modality: string
+  studyDesign: string
+  executionLocation: string
+  isInstitutional: boolean
+  directedDepartments: string[]
+  institution: string | null
+  faculty: string | null
+  reviewPurpose: string | null
+  reviewDate: string | null
+  receiptType: string | null
+  reviewReceipt: string | null
+  reviewPayment: number | null
+  hrlResearchLine: string
+  meta2030ResearchLine: string
+  cicObserved: boolean
+  cicObservations: string[]
+  cicObservationsCorrected: boolean | null
+  isAmendment: boolean
+  hasEthicsCertificate: boolean
+  ethicsCertificateId: string | null
+  riskLevel: RiskLevel | null
+  ethicsCertificateDate: string | null
+  informedConsent: boolean
+  cieiObserved: boolean
+  cieiObservations: string[]
+  cieiObservationsCorrected: boolean | null
+  requiresClinicalHistoryReview: boolean
+  clinicalHistoryReceiptType: string | null
+  clinicalHistoryReceiptNumber: string | null
+  clinicalHistoryReviewAmount: number | null
+  totalCost: number | null
+  dni: string
+  phone: string | null
+  email: string
+}
+
 export type DashboardReport = {
   from: string
   to: string
   total: number
   byStatus: Record<ProtocolStatus, number>
+  protocols: DashboardReportProtocol[]
 }
 
 export function getDashboardReport(params: { from?: string; to?: string } = {}) {
