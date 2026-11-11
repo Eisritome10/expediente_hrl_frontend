@@ -80,6 +80,8 @@ function ReviewForm({
   // El CIEI no puede finalizar con una observación pendiente de corregir.
   const canFinalize = isCiei && protocol.status !== 'CIEI_OBSERVED'
   const finalizeBlockedReason = 'Disponible cuando el CIEI no tenga observaciones pendientes de corregir.'
+  const canApprove = !isCiei && protocol.status !== 'CIC_OBSERVED'
+  const approveBlockedReason = 'Disponible cuando el CIC no tenga observaciones pendientes de corregir.'
 
   const {
     register,
@@ -139,6 +141,8 @@ function ReviewForm({
           value: 'APPROVED',
           label: 'Aprobar',
           description: 'El CIC da su visto bueno y el protocolo pasa al Comité de Ética (CIEI).',
+          disabled: !canApprove,
+          disabledReason: approveBlockedReason,
         },
   ]
 
