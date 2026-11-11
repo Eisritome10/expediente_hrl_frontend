@@ -58,7 +58,7 @@ export function Topbar({ onOpenSearch, onOpenNav }: { onOpenSearch: () => void; 
         >
           <MagnifyingGlassIcon size={16} aria-hidden />
           <span className="hidden flex-1 text-left sm:block">Buscar</span>
-          <kbd className="hidden rounded border border-border bg-surface-muted px-1.5 py-0.5 font-sans text-[11px] text-text-muted">
+          <kbd className="hidden rounded border border-border bg-surface-muted px-1.5 py-0.5 font-sans text-[11px] text-text-muted sm:inline-flex">
             Ctrl K
           </kbd>
         </button>

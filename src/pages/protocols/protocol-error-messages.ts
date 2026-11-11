@@ -44,7 +44,7 @@ export function getProtocolErrorMessage(error: unknown): string {
       case 'PROTOCOL_REVIEW_COMMITTEE_CLOSED':
         return 'El comité seleccionado ya ha emitido una aprobación definitiva para este protocolo.'
       case 'PROTOCOL_REVIEW_OBSERVATION_PENDING':
-        return 'No se puede finalizar el protocolo mientras existan observaciones pendientes del CIEI.'
+        return 'No se puede aprobar ni finalizar el protocolo mientras existan observaciones pendientes de corregir.'
       case 'PROTOCOL_REVIEW_FINALIZATION_INCOMPLETE':
         return 'Para finalizar, el CIEI debe establecer el nivel de riesgo del protocolo.'
       case 'PROTOCOL_REVIEW_ETHICS_FIELDS_NOT_ALLOWED':
