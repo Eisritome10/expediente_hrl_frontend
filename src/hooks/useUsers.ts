@@ -5,9 +5,9 @@ import { getUserErrorMessage } from '@/pages/users/user-error-messages'
 import type { UserRole } from '@/types/auth'
 import type { CreateUserInput, UpdateUserInput } from '@/types/entities'
 
-export function useUsersList(params: { page: number; limit: number; role?: UserRole }) {
+export function useUsersList(params: { page: number; limit: number; role?: UserRole; isResearcher?: boolean }) {
   return useQuery({
-    queryKey: ['users', 'list', params.page, params.limit, params.role ?? null],
+    queryKey: ['users', 'list', params.page, params.limit, params.role ?? null, params.isResearcher ?? null],
     queryFn: () => listUsers(params),
     placeholderData: (previous) => previous,
   })
@@ -27,6 +27,7 @@ export function useCreateUser() {
     mutationFn: (payload: CreateUserInput) => createUser(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['researchers'] })
       toast.success('Usuario creado', { description: created.username })
     },
   })
@@ -38,6 +39,7 @@ export function useUpdateUser() {
     mutationFn: ({ id, payload }: { id: string; payload: UpdateUserInput }) => updateUser(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['researchers'] })
       toast.success('Usuario actualizado')
     },
   })
@@ -49,6 +51,7 @@ export function useDeleteUser() {
     mutationFn: (id: string) => deleteUser(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['researchers'] })
       toast.success('Usuario eliminado')
     },
     onError: (error) => toast.error(getUserErrorMessage(error)),

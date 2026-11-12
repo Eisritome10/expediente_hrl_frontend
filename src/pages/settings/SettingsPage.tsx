@@ -23,7 +23,6 @@ import type { UserRole } from '@/types/auth'
 const ROLE_LABELS: Record<UserRole, string> = {
   OADI_ADMIN: 'Administrador OADI',
   OADI_USER: 'Usuario OADI',
-  RESEARCHER: 'Investigador',
 }
 
 /** Pantalla de autoservicio de la cuenta: datos, contraseña y correo. */
@@ -59,7 +58,7 @@ function AccountCard() {
   const { user } = useAuth()
   const { data: profile, isLoading, isError } = useOwnProfile()
 
-  const role = profile?.role ?? user?.role
+  const role = profile ? profile.role : user?.role
   const fullName = isLoading ? 'Cargando…' : (profile?.fullName ?? user?.username ?? '—')
   const email = isLoading ? 'Cargando…' : (profile?.email ?? user?.email ?? '—')
 
@@ -83,7 +82,7 @@ function AccountCard() {
           </div>
           <div>
             <dt className="text-xs font-medium tracking-wide text-text-muted uppercase">Rol</dt>
-            <dd className="mt-1 text-sm text-text">{role ? ROLE_LABELS[role] : '—'}</dd>
+            <dd className="mt-1 text-sm text-text">{role === null ? 'Investigador' : role ? ROLE_LABELS[role] : '—'}</dd>
           </div>
         </dl>
 

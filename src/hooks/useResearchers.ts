@@ -1,15 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import {
-  createResearcher,
-  deleteResearcher,
   getResearcherById,
+  linkUserAsResearcher,
   listResearchers,
   lookupResearcherByDni,
-  updateResearcher,
 } from '@/api/researchers'
-import { getResearcherErrorMessage } from '@/pages/researchers/researcher-error-messages'
-import type { CreateResearcherInput, UpdateResearcherInput } from '@/types/entities'
+import type { LinkUserResearcherInput } from '@/types/entities'
 
 export function useResearchersList(params: { page: number; limit: number }) {
   return useQuery({
@@ -39,40 +36,15 @@ export function useReniecLookup(dni: string, enabled: boolean) {
   })
 }
 
-export function useCreateResearcher() {
+export function useLinkUserAsResearcher() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payload: CreateResearcherInput) => createResearcher(payload),
+    mutationFn: ({ userId, payload }: { userId: string; payload: LinkUserResearcherInput }) =>
+      linkUserAsResearcher(userId, payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['researchers'] })
       queryClient.invalidateQueries({ queryKey: ['users'] })
-      toast.success('Investigador creado', { description: `${created.firstName} ${created.lastName}` })
+      toast.success('Investigador vinculado', { description: `${created.firstName} ${created.lastName}` })
     },
-  })
-}
-
-export function useUpdateResearcher() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: UpdateResearcherInput }) =>
-      updateResearcher(id, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['researchers'] })
-      queryClient.invalidateQueries({ queryKey: ['users'] })
-      toast.success('Investigador actualizado')
-    },
-  })
-}
-
-export function useDeleteResearcher() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => deleteResearcher(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['researchers'] })
-      queryClient.invalidateQueries({ queryKey: ['users'] })
-      toast.success('Investigador eliminado')
-    },
-    onError: (error) => toast.error(getResearcherErrorMessage(error)),
   })
 }

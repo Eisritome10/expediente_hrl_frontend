@@ -2,7 +2,6 @@ import type { ComponentType } from 'react'
 import {
   SquaresFourIcon,
   ClipboardTextIcon,
-  UsersIcon,
   BuildingsIcon,
   PaperPlaneTiltIcon,
   FlaskIcon,
@@ -10,6 +9,8 @@ import {
   TreeStructureIcon,
   UserGearIcon,
   GearIcon,
+  ArrowsLeftRightIcon,
+  CertificateIcon,
 } from '@phosphor-icons/react'
 import type { UserRole } from '@/types/auth'
 
@@ -44,12 +45,20 @@ export const NAV_GROUPS: NavGroup[] = [
 
 export const NAV_HOME: NavDestination = { label: 'Inicio', to: '/', icon: SquaresFourIcon, group: null, keywords: ['dashboard', 'resumen'] }
 
+export const NAV_MODE_RESEARCHER: NavDestination = { label: 'Modo investigador', to: '/mis-protocolos', icon: ArrowsLeftRightIcon, group: null }
+
+export const NAV_MODE_ADMIN: NavDestination = { label: 'Modo administrativo', to: '/', icon: ArrowsLeftRightIcon, group: null }
+
+export const NAV_RESEARCHER_DESTINATIONS: NavDestination[] = [
+  { label: 'Mis protocolos', to: '/mis-protocolos', icon: ClipboardTextIcon, group: null },
+  { label: 'Mis constancias', to: '/mis-constancias', icon: CertificateIcon, group: null },
+]
+
 /** Ajustes de la cuenta: no va en el menú lateral, se llega desde el menú de usuario y el header del investigador. */
 export const NAV_SETTINGS: NavDestination = { label: 'Ajustes', to: '/ajustes', icon: GearIcon, group: null, keywords: ['cuenta', 'contrasena', 'correo', 'perfil'] }
 
 export const NAV_DESTINATIONS: NavDestination[] = [
   { label: 'Protocolos', to: '/protocolos', icon: ClipboardTextIcon, group: 'daily', keywords: ['expediente', 'dictamen', 'revision'] },
-  { label: 'Investigadores', to: '/investigadores', icon: UsersIcon, group: 'people', keywords: ['dni', 'coinvestigador', 'asesor'] },
   { label: 'Instituciones', to: '/instituciones', icon: BuildingsIcon, group: 'people', keywords: ['universidad', 'hospital', 'facultad', 'facultades'] },
   { label: 'Usuarios', to: '/usuarios', icon: UserGearIcon, group: 'people', keywords: ['cuentas', 'roles', 'acceso'], roles: ['OADI_ADMIN'] },
   { label: 'Destinos', to: '/destinos', icon: PaperPlaneTiltIcon, group: 'catalogs' },
@@ -58,7 +67,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: TreeStructureIcon, group: 'catalogs', keywords: ['meta 2030', 'hrl'] },
 ]
 
-export function destinationsOf(group: NavGroupId, userRole?: UserRole): NavDestination[] {
+export function destinationsOf(group: NavGroupId, userRole?: UserRole | null): NavDestination[] {
   return NAV_DESTINATIONS.filter(
     (destination) =>
       destination.group === group &&
@@ -74,6 +83,15 @@ export interface Crumb {
   label: string
   /** Sin `to`, la miga es solo contexto (por ejemplo el grupo del menú). */
   to?: string
+}
+
+export function getResearcherBreadcrumbs(pathname: string): Crumb[] {
+  if (pathname === '/ajustes') return [{ label: 'Ajustes' }]
+  if (pathname === '/mis-constancias') return [{ label: 'Mis constancias' }]
+  if (pathname.startsWith('/mis-protocolos/')) {
+    return [{ label: 'Mis protocolos', to: '/mis-protocolos' }, { label: 'Detalle' }]
+  }
+  return [{ label: 'Mis protocolos' }]
 }
 
 /** Dónde está la persona: grupo del menú, sección y, si aplica, la pantalla dentro de la sección. */

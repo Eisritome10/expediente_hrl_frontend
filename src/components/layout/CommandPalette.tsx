@@ -6,7 +6,6 @@ import {
   ClipboardTextIcon,
   MagnifyingGlassIcon,
   PlusIcon,
-  UsersIcon,
 } from '@phosphor-icons/react'
 import { Dialog } from '@/components/ui/Dialog'
 import {
@@ -19,7 +18,6 @@ import {
 } from '@/components/shadcn/command'
 import { useInstitutionsList } from '@/hooks/useInstitutions'
 import { useProtocolsList } from '@/hooks/useProtocols'
-import { useResearchersList } from '@/hooks/useResearchers'
 import { useAuth } from '@/hooks/useAuth'
 import { NAV_DESTINATIONS, NAV_GROUPS, NAV_HOME, type NavIcon } from '@/lib/navigation'
 
@@ -66,14 +64,13 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  // Los tres listados se piden al abrir la búsqueda y quedan en caché para las siguientes veces.
+  // Los dos listados se piden al abrir la búsqueda y quedan en caché para las siguientes veces.
   const protocols = useProtocolsList({ page: 1, limit: SEARCH_LIMIT })
-  const researchers = useResearchersList({ page: 1, limit: SEARCH_LIMIT })
   const institutions = useInstitutionsList({ page: 1, limit: SEARCH_LIMIT })
 
   const term = normalize(query)
   const searching = term.length >= MIN_CHARS
-  const loading = searching && (protocols.isPending || researchers.isPending || institutions.isPending)
+  const loading = searching && (protocols.isPending || institutions.isPending)
 
   const userRole = user?.role
 
@@ -134,23 +131,6 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         }),
       )
 
-    const researcherItems = (researchers.data?.data ?? [])
-      .filter(
-        (researcher) =>
-          normalize(`${researcher.firstName} ${researcher.lastName}`).includes(term) || normalize(researcher.dni).includes(term),
-      )
-      .slice(0, MAX_PER_GROUP)
-      .map(
-        (researcher): PaletteItem => ({
-          id: `researcher-${researcher.id}`,
-          group: 'Investigadores',
-          label: `${researcher.firstName} ${researcher.lastName}`,
-          hint: `DNI ${researcher.dni}`,
-          to: `/investigadores?q=${encodeURIComponent(researcher.dni)}`,
-          icon: UsersIcon,
-        }),
-      )
-
     const institutionItems = (institutions.data?.data ?? [])
       .filter(
         (institution) =>
@@ -168,8 +148,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         }),
       )
 
-    return [...protocolItems, ...researcherItems, ...institutionItems, ...quickActions, ...sectionItems]
-  }, [term, searching, protocols.data, researchers.data, institutions.data, userRole])
+    return [...protocolItems, ...institutionItems, ...quickActions, ...sectionItems]
+  }, [term, searching, protocols.data, institutions.data, userRole])
 
   const go = (item: PaletteItem) => {
     onClose()
@@ -185,14 +165,14 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   }, [])
 
   return (
-    <Command shouldFilter={false} loop label="Buscar protocolos, investigadores, instituciones o secciones">
+    <Command shouldFilter={false} loop label="Buscar protocolos, instituciones o secciones">
       <CommandInput
         ref={inputRef}
         icon={<MagnifyingGlassIcon size={18} />}
-        aria-label="Buscar protocolos, investigadores, instituciones o secciones"
+        aria-label="Buscar protocolos, instituciones o secciones"
         value={query}
         onValueChange={setQuery}
-        placeholder="Expediente, título, nombre, DNI o sección"
+        placeholder="Expediente, título, nombre o sección"
       />
 
       <CommandList
@@ -224,12 +204,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
         {items.length === 0 && !loading && (
           <CommandEmpty>
-            Sin resultados para «{query.trim()}». Prueba con el número de expediente, el DNI o parte del nombre.
+            Sin resultados para «{query.trim()}». Prueba con el número de expediente o parte del nombre.
           </CommandEmpty>
         )}
         {loading && (
           <div className="px-2.5 py-2 text-xs text-text-muted" aria-live="polite">
-            Buscando en protocolos, investigadores e instituciones...
+            Buscando en protocolos e instituciones...
           </div>
         )}
       </CommandList>

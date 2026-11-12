@@ -11,23 +11,11 @@ export interface Researcher {
   updatedAt: string
 }
 
-export interface CreateResearcherInput {
+export type LinkUserResearcherInput = {
   dni: string
   firstName: string
   lastName: string
-  email: string
   phone?: string
-}
-
-/**
- * `phone: null` borra el teléfono en el backend; `undefined` lo deja como estaba.
- * No incluye `email`: el admin no puede cambiar el correo de un investigador (lo hace el propio
- * investigador desde Ajustes).
- */
-export interface UpdateResearcherInput {
-  firstName?: string
-  lastName?: string
-  phone?: string | null
 }
 
 export type InstitutionType = 'HOSPITAL' | 'UNIVERSITY' | 'OTHER'
@@ -118,23 +106,29 @@ export interface User {
   personId?: string | null
   /** @deprecated Se mantiene por compatibilidad; usar `personId`. */
   researcherId: string | null
-  role: UserRole
+  role: UserRole | null
   status: UserStatus
   createdAt: string
   updatedAt: string
 }
 
 export interface CreateUserInput {
-  fullName: string
+  dni: string
+  firstName: string
+  lastName: string
   email: string
-  password: string
-  role?: UserRole
+  phone?: string
+  role: UserRole | null
   status?: UserStatus
 }
 
 export interface UpdateUserInput {
   fullName?: string
   email?: string
+  firstName?: string
+  lastName?: string
+  phone?: string | null
+  role?: UserRole | null
   status?: UserStatus
 }
 

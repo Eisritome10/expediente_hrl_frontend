@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ListIcon, SignOutIcon, CaretDownIcon, MagnifyingGlassIcon, GearIcon } from '@phosphor-icons/react'
+import { ListIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import {
   Breadcrumb,
   BreadcrumbList,
@@ -9,22 +9,12 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/shadcn/breadcrumb'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from '@/components/shadcn/dropdown-menu'
-import { Blobatar } from '@/components/ui/Blobatar'
+import { UserMenu } from '@/components/layout/UserMenu'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { Tooltip } from '@/components/ui/Tooltip'
-import { useAuth } from '@/hooks/useAuth'
-import { getBreadcrumbs, NAV_SETTINGS } from '@/lib/navigation'
+import { getBreadcrumbs } from '@/lib/navigation'
 
 export function Topbar({ onOpenSearch, onOpenNav }: { onOpenSearch: () => void; onOpenNav: () => void }) {
-  const { user, logout } = useAuth()
   const { pathname } = useLocation()
   const crumbs = getBreadcrumbs(pathname)
 
@@ -89,38 +79,7 @@ export function Topbar({ onOpenSearch, onOpenNav }: { onOpenSearch: () => void; 
 
         <ThemeToggle />
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={`Menú de ${user?.username ?? 'usuario'}`}
-              className="flex h-10 items-center gap-2 rounded-lg px-2 text-sm text-text transition-colors hover:bg-surface-muted sm:px-2.5"
-            >
-              <Blobatar seed={user?.id ?? 'usuario'} size={32} />
-              <span className="hidden font-medium sm:inline">{user?.username}</span>
-              <CaretDownIcon size={14} className="hidden sm:block" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel className="font-semibold text-text">
-              {user?.username}
-              {user?.email && (
-                <span className="block text-xs font-normal text-text-muted">{user.email}</span>
-              )}
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <Link to={NAV_SETTINGS.to}>
-                <GearIcon size={16} />
-                {NAV_SETTINGS.label}
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={logout}>
-              <SignOutIcon size={16} />
-              Cerrar sesión
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <UserMenu />
       </div>
     </header>
   )

@@ -2,15 +2,20 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { getOwnProfile, login as loginRequest } from '@/api/auth'
 import { tokenStorage } from '@/api/token-storage'
 import { ApiError } from '@/types/common'
-import type { AuthenticatedSession, SessionUser } from '@/types/auth'
+import type { AuthenticatedSession, SessionUser, UserRole } from '@/types/auth'
 
 const SESSION_USER_KEY = 'hrl.sessionUser'
+
+function normalizeRole(role: unknown): UserRole | null {
+  return role === 'OADI_ADMIN' || role === 'OADI_USER' ? role : null
+}
 
 function readStoredUser(): SessionUser | null {
   const raw = localStorage.getItem(SESSION_USER_KEY)
   if (!raw) return null
   try {
-    return JSON.parse(raw) as SessionUser
+    const storedUser = JSON.parse(raw) as SessionUser
+    return { ...storedUser, role: normalizeRole(storedUser.role) }
   } catch {
     return null
   }
@@ -44,9 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     tokenStorage.setTokens(session.accessToken, session.refreshToken)
-    storeUser(session.user)
-    setUser(session.user)
-    return session.user
+    const sessionUser: SessionUser = { ...session.user, role: normalizeRole(session.user.role) }
+    storeUser(sessionUser)
+    setUser(sessionUser)
+    return sessionUser
   }, [])
 
   const refreshSession = useCallback(async (): Promise<SessionUser | null> => {
@@ -55,8 +61,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const sessionUser: SessionUser = {
         id: profile.id,
         username: profile.username,
+        fullName: profile.fullName,
         email: profile.email,
-        role: profile.role,
+        role: normalizeRole(profile.role),
         personId: profile.personId,
         mustChangePassword: profile.mustChangePassword,
       }

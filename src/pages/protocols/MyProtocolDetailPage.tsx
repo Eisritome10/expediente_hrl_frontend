@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeftIcon, ClipboardTextIcon, DownloadSimpleIcon, LinkBreakIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { toast } from 'sonner'
-import { downloadMyProtocolEthicsCertificate } from '@/api/protocols'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { useDownloadTask } from '@/hooks/useDownloadTask'
+import { useDownloadMyCertificate } from '@/hooks/useDownloadMyCertificate'
 import { useMyProtocol } from '@/hooks/useProtocols'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
 import { PendingObservationPanel } from '@/pages/protocols/PendingObservationPanel'
@@ -30,7 +28,7 @@ export function MyProtocolDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { data: protocol, isPending, isError, error } = useMyProtocol(id ?? null)
-  const { run } = useDownloadTask()
+  const download = useDownloadMyCertificate()
 
   const isNotLinked = error instanceof ApiError && error.body?.errorCode === 'RESEARCHER_ACCOUNT_NOT_LINKED'
   const isNotFound = error instanceof ApiError && error.status === 404
@@ -40,21 +38,6 @@ export function MyProtocolDetailPage() {
   const observingCommittee: Committee = protocol?.status === 'CIEI_OBSERVED' ? 'CIEI' : 'CIC'
   const pendingObservation =
     reviews.find((review) => review.outcome === 'OBSERVED' && review.committee === observingCommittee) ?? null
-
-  async function handleDownloadCertificate() {
-    if (!protocol) return
-    try {
-      const file = await run('Descargando constancia…', () => downloadMyProtocolEthicsCertificate(protocol.id))
-      const url = URL.createObjectURL(file)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `constancia-etica-${protocol.expedientNumber}.pdf`
-      link.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch {
-      toast.error('No se pudo descargar la constancia. Intenta nuevamente.')
-    }
-  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -100,7 +83,7 @@ export function MyProtocolDetailPage() {
 
           {protocol.status === 'FINALIZED' && (
             <div>
-              <Button onClick={handleDownloadCertificate}>
+              <Button onClick={() => download(protocol)}>
                 <DownloadSimpleIcon size={16} />
                 Descargar constancia CIEI
               </Button>

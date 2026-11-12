@@ -4,15 +4,18 @@ import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import { Combobox, type ComboboxOption } from '@/components/ui/Combobox'
 import { MultiCombobox } from '@/components/ui/MultiCombobox'
 import { FormField } from '@/components/ui/Input'
+import { useAuth } from '@/hooks/useAuth'
 import { useResearchersList } from '@/hooks/useResearchers'
 import { useResearchLinesByType } from '@/hooks/useResearchLines'
-import { ResearcherFormDialog } from '@/pages/researchers/ResearcherFormDialog'
+import { UserFormDialog } from '@/pages/users/UserFormDialog'
 import { ResearchLineFormDialog } from '@/pages/research-lines/ResearchLineFormDialog'
 import type { ProtocolFormValues } from '@/schemas/protocol.schema'
 
 const CATALOG_LIMIT = 100
 
 export function EquipoStep() {
+  const { user } = useAuth()
+  const canCreate = user?.role === 'OADI_ADMIN'
   const [openResearcherDialog, setOpenResearcherDialog] = useState(false)
   const [openResearchLineDialog, setOpenResearchLineDialog] = useState<'HRL' | 'META_2030' | null>(null)
 
@@ -75,7 +78,7 @@ export function EquipoStep() {
               error={errors.principalInvestigatorId?.message}
               placeholder="Busca al investigador principal"
               label="investigador principal"
-              onCreateNew={() => setOpenResearcherDialog(true)}
+              onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined}
             />
           )}
         />
@@ -93,7 +96,7 @@ export function EquipoStep() {
               loading={researchers.isPending}
               placeholder="Agregar coinvestigador (opcional)"
               label="coinvestigadores"
-              onCreateNew={() => setOpenResearcherDialog(true)}
+              onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined}
             />
           )}
         />
@@ -111,7 +114,7 @@ export function EquipoStep() {
               loading={researchers.isPending}
               placeholder="Agregar asesor (opcional)"
               label="asesores"
-              onCreateNew={() => setOpenResearcherDialog(true)}
+              onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined}
             />
           )}
         />
@@ -159,7 +162,7 @@ export function EquipoStep() {
 
       {createPortal(
         <>
-          <ResearcherFormDialog open={openResearcherDialog} onClose={() => setOpenResearcherDialog(false)} researcher={null} />
+          {canCreate && <UserFormDialog open={openResearcherDialog} onClose={() => setOpenResearcherDialog(false)} user={null} />}
           <ResearchLineFormDialog
             open={openResearchLineDialog === 'HRL'}
             onClose={() => setOpenResearchLineDialog(null)}
