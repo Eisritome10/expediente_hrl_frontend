@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CaretDownIcon, CheckIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
+import { Input, inputClassName, inputInvalidClassName, inputValidClassName } from '@/components/shadcn/input'
 import { Dialog } from '@/components/ui/Dialog'
 import { cn } from '@/lib/cn'
 
@@ -75,8 +76,9 @@ export function Combobox({
         disabled={disabled}
         onClick={() => !disabled && setOpen(true)}
         className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface hover:border-text-muted px-3.5 py-2.5 text-left text-sm text-text transition focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-surface-muted',
-          error && 'border-red-600',
+          inputClassName,
+          error ? inputInvalidClassName : inputValidClassName,
+          'flex items-center justify-between gap-2 text-left',
         )}
       >
         <span className={cn('truncate', !selected && 'text-placeholder')}>{selected ? selected.label : placeholder}</span>
@@ -94,12 +96,12 @@ export function Combobox({
               size={16}
               className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-muted"
             />
-            <input
+            <Input
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Buscar..."
-              className="w-full rounded-lg border border-border-strong bg-surface py-2.5 pr-3 pl-9 text-sm text-text placeholder:text-placeholder focus:border-brand-500 focus:ring-2 focus:ring-brand-500/40 focus:outline-none"
+              className="pl-9"
             />
           </div>
 

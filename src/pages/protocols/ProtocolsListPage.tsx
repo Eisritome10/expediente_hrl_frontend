@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FilePlusIcon, FunnelIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/Button'
@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Input'
 import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useProtocolsList } from '@/hooks/useProtocols'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { matchesProtocolSearch } from '@/pages/protocols/protocol-search'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
 import type { ProtocolStatus } from '@/types/entities'
@@ -16,6 +17,8 @@ const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
 
 export function ProtocolsListPage() {
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const navigate = useNavigate()
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
@@ -70,6 +73,7 @@ export function ProtocolsListPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput
+          ref={searchRef}
           value={searchInput}
           onChange={(event) => handleSearchChange(event.target.value)}
           onClear={() => handleSearchChange('')}

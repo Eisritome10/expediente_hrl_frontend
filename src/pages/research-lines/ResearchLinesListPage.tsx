@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { FunnelIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -10,6 +10,7 @@ import { SearchInput } from '@/components/ui/SearchInput'
 import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteResearchLine, useResearchLinesList } from '@/hooks/useResearchLines'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { ResearchLineFormDialog } from '@/pages/research-lines/ResearchLineFormDialog'
 import { lineTypeLabels, matchesResearchLineSearch } from '@/pages/research-lines/research-line-search'
 import type { LineType, ResearchLine } from '@/types/entities'
@@ -18,6 +19,8 @@ const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
 
 export function ResearchLinesListPage() {
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
@@ -94,6 +97,7 @@ export function ResearchLinesListPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput
+          ref={searchRef}
           value={searchInput}
           onChange={(event) => handleSearchChange(event.target.value)}
           onClear={() => handleSearchChange('')}
@@ -147,13 +151,13 @@ export function ResearchLinesListPage() {
                     </TableTd>
                     <TableTd>
                       <div className="flex justify-end gap-1.5">
-                        <IconButton
+                        <IconButton tooltip="Editar"
                           onClick={() => openEditDialog(researchLine)}
                           aria-label={`Editar ${researchLine.name}`}
                         >
                           <PencilSimpleIcon size={16} />
                         </IconButton>
-                        <IconButton
+                        <IconButton tooltip="Eliminar"
                           tone="danger"
                           onClick={() => setDeletingResearchLine(researchLine)}
                           aria-label={`Eliminar ${researchLine.name}`}

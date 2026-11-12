@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQuerySearch } from '@/hooks/useQuerySearch'
 import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { Blobatar } from '@/components/ui/Blobatar'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { IconButton } from '@/components/ui/IconButton'
@@ -9,6 +10,7 @@ import { SearchInput } from '@/components/ui/SearchInput'
 import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteResearcher, useResearchersList } from '@/hooks/useResearchers'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { ResearcherFormDialog } from '@/pages/researchers/ResearcherFormDialog'
 import { matchesResearcherSearch } from '@/pages/researchers/researcher-search'
 import type { Researcher } from '@/types/entities'
@@ -17,6 +19,8 @@ const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
 
 export function ResearchersListPage() {
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useQuerySearch()
@@ -80,6 +84,7 @@ export function ResearchersListPage() {
       </div>
 
       <SearchInput
+        ref={searchRef}
         value={searchInput}
         onChange={(event) => handleSearchChange(event.target.value)}
         onClear={() => handleSearchChange('')}
@@ -96,6 +101,7 @@ export function ResearchersListPage() {
         <>
           <Table>
             <TableHead>
+              <TableTh aria-label="Avatar" className="w-14" />
               <TableTh>DNI</TableTh>
               <TableTh>Nombre completo</TableTh>
               <TableTh>Correo</TableTh>
@@ -104,11 +110,14 @@ export function ResearchersListPage() {
             </TableHead>
             <TableBody>
               {isPending ? (
-                <TableSkeletonRows rows={PAGE_SIZE} columns={5} />
+                <TableSkeletonRows rows={PAGE_SIZE} columns={6} />
               ) : visibleResearchers.length > 0 ? (
                 visibleResearchers.map((researcher) => (
                   <TableRow key={researcher.id}>
-                    <TableTd className="font-mono text-xs">{researcher.dni}</TableTd>
+                    <TableTd className="w-14 max-md:justify-start!">
+                      <Blobatar seed={researcher.id} size={32} />
+                    </TableTd>
+                    <TableTd className="tabular-nums text-xs">{researcher.dni}</TableTd>
                     <TableTd>
                       {researcher.firstName} {researcher.lastName}
                     </TableTd>
@@ -116,13 +125,13 @@ export function ResearchersListPage() {
                     <TableTd className="text-text-muted">{researcher.phone ?? '-'}</TableTd>
                     <TableTd>
                       <div className="flex justify-end gap-1.5">
-                        <IconButton
+                        <IconButton tooltip="Editar"
                           onClick={() => openEditDialog(researcher)}
                           aria-label={`Editar ${researcher.firstName} ${researcher.lastName}`}
                         >
                           <PencilSimpleIcon size={16} />
                         </IconButton>
-                        <IconButton
+                        <IconButton tooltip="Eliminar"
                           tone="danger"
                           onClick={() => setDeletingResearcher(researcher)}
                           aria-label={`Eliminar ${researcher.firstName} ${researcher.lastName}`}
@@ -134,10 +143,10 @@ export function ResearchersListPage() {
                   </TableRow>
                 ))
               ) : isSearching ? (
-                <TableEmptyState colSpan={5} message="No se encontraron investigadores para esa búsqueda." />
+                <TableEmptyState colSpan={6} message="No se encontraron investigadores para esa búsqueda." />
               ) : (
                 <TableEmptyState
-                  colSpan={5}
+                  colSpan={6}
                   message="Aún no hay investigadores registrados."
                   action={
                     <Button variant="secondary" onClick={openCreateDialog}>

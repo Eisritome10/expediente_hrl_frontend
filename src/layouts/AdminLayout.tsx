@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
-import { Sidebar } from '@/components/layout/Sidebar'
+import { DesktopSidebar } from '@/components/layout/Sidebar'
+import { SidebarProvider } from '@/components/shadcn/sidebar'
 import { CommandPalette } from '@/components/layout/CommandPalette'
 import { MobileNav } from '@/components/layout/MobileNav'
 import { Topbar } from '@/components/layout/Topbar'
@@ -34,18 +35,20 @@ export function AdminLayout() {
   )
 
   return (
-    <div className="flex h-dvh bg-surface-muted">
-      <Sidebar className="hidden lg:flex" />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onOpenSearch={() => setSearchOpen(true)} onOpenNav={() => setNavOpen(true)} />
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div ref={contentRef}>
-            <Outlet />
-          </div>
-        </main>
+    <SidebarProvider>
+      <div className="flex h-dvh bg-surface-muted">
+        <DesktopSidebar />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Topbar onOpenSearch={() => setSearchOpen(true)} onOpenNav={() => setNavOpen(true)} />
+          <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+            <div ref={contentRef}>
+              <Outlet />
+            </div>
+          </main>
+        </div>
+        <MobileNav open={navOpen} onClose={() => setNavOpen(false)} />
+        <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
       </div>
-      <MobileNav open={navOpen} onClose={() => setNavOpen(false)} />
-      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
-    </div>
+    </SidebarProvider>
   )
 }

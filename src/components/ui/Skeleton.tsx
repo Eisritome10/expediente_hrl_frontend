@@ -1,5 +1,5 @@
-import { cn } from '@/lib/cn'
+import { Skeleton as SkeletonPrimitive } from '@/components/shadcn/skeleton'
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-md bg-wash-strong', className)} />
+  return <SkeletonPrimitive className={className} />
 }

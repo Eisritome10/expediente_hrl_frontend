@@ -1,6 +1,10 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { CaretDownIcon, HospitalIcon, LockKeyIcon } from '@phosphor-icons/react'
+import { CaretDownIcon, HospitalIcon, SidebarSimpleIcon } from '@phosphor-icons/react'
+import { Collapsible, CollapsibleTrigger } from '@/components/shadcn/collapsible'
+import { Separator } from '@/components/shadcn/separator'
+import { Sidebar as SidebarPrimitive, SidebarTrigger, useSidebar } from '@/components/shadcn/sidebar'
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/shadcn/tooltip'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/hooks/useAuth'
 import {
@@ -31,34 +35,48 @@ function storeOpen(open: boolean) {
   }
 }
 
-function NavItem({ item }: { item: NavDestination }) {
-  return (
+function NavItem({ item, expanded }: { item: NavDestination; expanded: boolean }) {
+  const { pathname } = useLocation()
+  const active = item.to === '/' ? pathname === '/' : isPathInDestination(pathname, item)
+  const link = (
     <NavLink
       to={item.to}
       end={item.to === '/'}
-      className={({ isActive }) =>
-        cn(
-          'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors',
-          isActive ? 'bg-white/15 font-medium text-white' : 'text-white/85 hover:bg-white/10',
-        )
-      }
+      className={cn(
+        'relative flex items-center gap-2.5 rounded-lg px-[11px] py-2 text-sm transition-[background-color,transform] active:scale-[0.99]',
+        active
+          ? 'bg-white/15 font-medium text-white before:absolute before:top-1/2 before:left-0 before:h-5 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-white'
+          : 'text-white/85 hover:bg-white/10',
+      )}
     >
-      <item.icon size={18} />
-      {item.label}
+      <item.icon size={18} className="shrink-0" />
+      <span className={cn('truncate whitespace-nowrap transition-opacity duration-150', !expanded && 'opacity-0')}>
+        {item.label}
+      </span>
     </NavLink>
+  )
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      {!expanded && <TooltipContent side="right">{item.label}</TooltipContent>}
+    </Tooltip>
   )
 }
 
-function FlatGroup({ group, userRole }: { group: NavGroup; userRole?: UserRole }) {
+function FlatGroup({ group, userRole, expanded }: { group: NavGroup; userRole?: UserRole; expanded: boolean }) {
   return (
     <section aria-labelledby={`nav-${group.id}`}>
-      <h2 id={`nav-${group.id}`} className="px-2.5 pb-2 text-xs font-semibold tracking-wide text-white/60 uppercase">
+      <h2
+        id={`nav-${group.id}`}
+        className={expanded ? 'px-2.5 pb-2 text-xs font-semibold tracking-wide text-white/60 uppercase' : 'sr-only'}
+      >
         {group.title}
       </h2>
       <ul className="space-y-1">
         {destinationsOf(group.id, userRole).map((item) => (
           <li key={item.to}>
-            <NavItem item={item} />
+            <NavItem item={item} expanded={expanded} />
           </li>
         ))}
       </ul>
@@ -67,11 +85,12 @@ function FlatGroup({ group, userRole }: { group: NavGroup; userRole?: UserRole }
 }
 
 /** Grupo plegable: se abre solo cuando la persona está dentro de él y recuerda cómo lo dejó. */
-function CollapsibleGroup({ group, userRole }: { group: NavGroup; userRole?: UserRole }) {
+function CollapsibleGroup({ group, userRole, expanded }: { group: NavGroup; userRole?: UserRole; expanded: boolean }) {
   const { pathname } = useLocation()
   const items = destinationsOf(group.id, userRole)
   const activeInside = items.some((item) => isPathInDestination(pathname, item))
   const [open, setOpen] = useState(() => readStoredOpen() || activeInside)
+  const showItems = open || !expanded
 
   // Si se llega a una sección del grupo (por la búsqueda, un enlace o las migas), el grupo se abre para mostrar dónde está.
   const [wasInside, setWasInside] = useState(activeInside)
@@ -80,8 +99,7 @@ function CollapsibleGroup({ group, userRole }: { group: NavGroup; userRole?: Use
     if (activeInside) setOpen(true)
   }
 
-  const toggle = () => {
-    const next = !open
+  const handleOpenChange = (next: boolean) => {
     setOpen(next)
     storeOpen(next)
   }
@@ -89,77 +107,119 @@ function CollapsibleGroup({ group, userRole }: { group: NavGroup; userRole?: Use
   const panelId = `nav-${group.id}-panel`
 
   return (
-    <section>
-      <h2 className="text-xs">
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={open}
-          aria-controls={panelId}
-          className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 font-semibold tracking-wide text-white/70 uppercase transition-colors hover:bg-white/10 hover:text-white"
+    <Collapsible open={open} onOpenChange={handleOpenChange} asChild>
+      <section>
+        <h2 className={cn('text-xs', !expanded && 'hidden')}>
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={panelId}
+              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 font-semibold tracking-wide text-white/70 uppercase transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <span className="flex items-center gap-2">
+                {group.title}
+                <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-medium tracking-normal normal-case">
+                  {items.length}
+                </span>
+              </span>
+              <CaretDownIcon size={14} className={cn('transition-transform duration-200', open && 'rotate-180')} aria-hidden />
+            </button>
+          </CollapsibleTrigger>
+        </h2>
+        {/* La altura se anima con filas de grid (sin medir): el cambio de estado se ve, y inert saca los enlaces del foco al plegar. */}
+        <div
+          id={panelId}
+          className={cn(
+            'grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
+            showItems ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+          )}
         >
-          <span className="flex items-center gap-2">
-            {group.title}
-            <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] font-medium tracking-normal normal-case">
-              {items.length}
-            </span>
-          </span>
-          <CaretDownIcon size={14} className={cn('transition-transform duration-200', open && 'rotate-180')} aria-hidden />
-        </button>
-      </h2>
-      {/* La altura se anima con filas de grid (sin medir): el cambio de estado se ve, y inert saca los enlaces del foco al plegar. */}
-      <div
-        id={panelId}
-        className={cn(
-          'grid transition-[grid-template-rows] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
-          open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
-        )}
-      >
-        <ul className="min-h-0 space-y-1 overflow-hidden" inert={!open}>
-          {items.map((item) => (
-            <li key={item.to}>
-              <NavItem item={item} />
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
+          <ul className="min-h-0 space-y-1 overflow-hidden" inert={!showItems}>
+            {items.map((item) => (
+              <li key={item.to}>
+                <NavItem item={item} expanded={expanded} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </Collapsible>
   )
 }
 
+function SidebarBrand({ expanded }: { expanded: boolean }) {
+  return (
+    <div className="flex items-center gap-2.5 px-[19px] py-5">
+      <HospitalIcon size={26} weight="bold" className="shrink-0" />
+      <div className={cn('leading-tight transition-opacity duration-150 whitespace-nowrap', !expanded && 'opacity-0')}>
+        <p className="text-sm font-semibold">Hospital Regional</p>
+        <p className="text-xs text-white/70">de Loreto</p>
+      </div>
+    </div>
+  )
+}
+
+function SidebarNavigation({ expanded, userRole }: { expanded: boolean; userRole?: UserRole }) {
+  return (
+    <nav aria-label="Principal" className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-3 pb-6">
+      <NavItem item={NAV_HOME} expanded={expanded} />
+      {NAV_GROUPS.map((group) => (
+        <Fragment key={group.id}>
+          <Separator className="bg-white/10" />
+          {group.collapsible ? (
+            <CollapsibleGroup group={group} userRole={userRole} expanded={expanded} />
+          ) : (
+            <FlatGroup group={group} userRole={userRole} expanded={expanded} />
+          )}
+        </Fragment>
+      ))}
+    </nav>
+  )
+}
+
+/** Cajón móvil: ancho fijo, siempre expandido, sin provider. */
 export function Sidebar({ className }: { className?: string }) {
   const { user } = useAuth()
 
   return (
     <aside className={cn('h-full w-64 shrink-0 flex-col bg-gradient-to-b from-chrome-from to-chrome-to text-white', className)}>
-      <div className="flex items-center gap-2.5 px-5 py-5">
-        <HospitalIcon size={26} weight="bold" />
-        <div className="leading-tight">
-          <p className="text-sm font-semibold">Hospital Regional</p>
-          <p className="text-xs text-white/70">de Loreto</p>
-        </div>
-      </div>
-
-      <nav aria-label="Principal" className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
-        <NavItem item={NAV_HOME} />
-        {NAV_GROUPS.map((group) =>
-          group.collapsible ? (
-            <CollapsibleGroup key={group.id} group={group} userRole={user?.role} />
-          ) : (
-            <FlatGroup key={group.id} group={group} userRole={user?.role} />
-          ),
-        )}
-      </nav>
-
-      <div className="border-t border-white/10 px-3 py-3">
-        <div className="flex items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-sm text-white/60">
-          <span className="flex items-center gap-2.5">
-            <LockKeyIcon size={18} />
-            Cambiar contraseña
-          </span>
-          <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px]">Próximamente</span>
-        </div>
-      </div>
+      <SidebarBrand expanded />
+      <SidebarNavigation expanded userRole={user?.role} />
     </aside>
+  )
+}
+
+/** Escritorio: isla con rail y expansión flotante. Requiere SidebarProvider. */
+export function DesktopSidebar() {
+  const { user } = useAuth()
+  const { expanded, pinned } = useSidebar()
+
+  return (
+    <SidebarPrimitive className="bg-gradient-to-b from-chrome-from to-chrome-to text-white">
+      <div className="flex h-full w-64 shrink-0 flex-col">
+        <SidebarBrand expanded={expanded} />
+        <SidebarNavigation expanded={expanded} userRole={user?.role} />
+        <div className="px-3 pb-3">
+          <Separator className="mb-3 bg-white/10" />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <SidebarTrigger
+                className={cn(
+                  'flex w-full items-center gap-2.5 rounded-lg px-[11px] py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none',
+                  pinned ? 'bg-white/15 font-medium text-white' : 'text-white/85 hover:bg-white/10',
+                )}
+              >
+                <SidebarSimpleIcon size={18} className="shrink-0" aria-hidden />
+                <span className={cn('truncate whitespace-nowrap transition-opacity duration-150', !expanded && 'opacity-0')}>
+                  Fijar menú
+                </span>
+              </SidebarTrigger>
+            </TooltipTrigger>
+            {!expanded && <TooltipContent side="right">Fijar menú expandido</TooltipContent>}
+          </Tooltip>
+        </div>
+      </div>
+    </SidebarPrimitive>
   )
 }

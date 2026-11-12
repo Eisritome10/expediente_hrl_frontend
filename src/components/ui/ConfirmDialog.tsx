@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react'
-import { Dialog } from '@/components/ui/Dialog'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/shadcn/alert-dialog'
 import { Button } from '@/components/ui/Button'
 
 export function ConfirmDialog({
@@ -22,28 +30,35 @@ export function ConfirmDialog({
   tone?: 'danger' | 'brand'
 }) {
   return (
-    <Dialog
+    <AlertDialog
       open={open}
-      onClose={onClose}
-      title={title}
-      className="max-w-sm"
-      footer={
-        <>
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
+      onOpenChange={(next) => {
+        if (!next) onClose()
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div>{description}</div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel asChild>
+            <Button type="button" variant="secondary">
+              Cancelar
+            </Button>
+          </AlertDialogCancel>
           <Button
             type="button"
             loading={loading}
             onClick={onConfirm}
-            className={tone === 'danger' ? 'bg-danger hover:bg-danger-hover disabled:bg-danger/60' : undefined}
+            variant={tone === 'danger' ? 'danger' : 'primary'}
           >
             {confirmLabel}
           </Button>
-        </>
-      }
-    >
-      <p className="text-sm text-text-muted">{description}</p>
-    </Dialog>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

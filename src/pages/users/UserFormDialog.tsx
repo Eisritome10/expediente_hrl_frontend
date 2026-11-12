@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { InfoIcon } from '@phosphor-icons/react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
@@ -42,6 +42,7 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
 
   const {
     register,
+    control,
     handleSubmit,
     watch,
     setValue,
@@ -79,13 +80,19 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
         hint="Los investigadores se registran desde el módulo de Investigadores."
         required
       >
-        <Select id="role" autoFocus {...register('role')}>
-          {ASSIGNABLE_USER_ROLES.map((role) => (
-            <option key={role} value={role}>
-              {USER_ROLE_LABELS[role]}
-            </option>
-          ))}
-        </Select>
+        <Controller
+          control={control}
+          name="role"
+          render={({ field }) => (
+            <Select id="role" error={errors.role?.message} autoFocus {...field}>
+              {ASSIGNABLE_USER_ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {USER_ROLE_LABELS[role]}
+                </option>
+              ))}
+            </Select>
+          )}
+        />
       </FormField>
 
       <FormField label="Nombre completo" htmlFor="fullName" error={errors.fullName?.message} required>

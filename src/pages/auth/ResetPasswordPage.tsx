@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
-import { Card } from '@/components/ui/Card'
+import { AuthFormPanel } from '@/components/layout/AuthFormPanel'
 import { Button } from '@/components/ui/Button'
 import { PasswordInput, FormField } from '@/components/ui/Input'
 import { FormAlert } from '@/components/ui/FormAlert'
@@ -38,16 +38,14 @@ export function ResetPasswordPage() {
 
 function MissingTokenCard() {
   return (
-    <Card className="p-6">
-      <h1 className="mb-1 text-lg font-semibold text-text">Enlace no válido</h1>
-      <p className="mb-5 text-sm text-text-muted">
-        Este enlace no incluye un token de recuperación. Solicita uno nuevo para restablecer tu contraseña.
-      </p>
-
+    <AuthFormPanel
+      title="Enlace no válido"
+      description="Este enlace no incluye un token de recuperación. Solicita uno nuevo para restablecer tu contraseña."
+    >
       <Link to="/recuperar-contrasena" className={linkClassName}>
         Solicitar un nuevo enlace
       </Link>
-    </Card>
+    </AuthFormPanel>
   )
 }
 
@@ -78,10 +76,7 @@ function ResetPasswordForm({ token }: { token: string }) {
   }
 
   return (
-    <Card className="p-6">
-      <h1 className="mb-1 text-lg font-semibold text-text">Restablecer contraseña</h1>
-      <p className="mb-5 text-sm text-text-muted">Elige una contraseña nueva para tu cuenta.</p>
-
+    <AuthFormPanel title="Restablecer contraseña" description="Elige una contraseña nueva para tu cuenta.">
       <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormField
           label="Contraseña nueva"
@@ -124,7 +119,7 @@ function ResetPasswordForm({ token }: { token: string }) {
           </FormAlert>
         )}
 
-        <Button type="submit" loading={isSubmitting} className="mt-1 w-full py-3">
+        <Button type="submit" loading={isSubmitting} size="lg" className="mt-1 w-full">
           {isSubmitting ? 'Guardando...' : 'Guardar contraseña'}
         </Button>
       </form>
@@ -134,6 +129,6 @@ function ResetPasswordForm({ token }: { token: string }) {
           Volver a iniciar sesión
         </Link>
       </p>
-    </Card>
+    </AuthFormPanel>
   )
 }

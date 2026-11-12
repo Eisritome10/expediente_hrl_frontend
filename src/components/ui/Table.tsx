@@ -1,5 +1,13 @@
 import { useLayoutEffect, useRef, type HTMLAttributes, type ReactNode, type TdHTMLAttributes, type ThHTMLAttributes } from 'react'
 import { cn } from '@/lib/cn'
+import {
+  Table as TablePrimitive,
+  TableHeader as TableHeaderPrimitive,
+  TableBody as TableBodyPrimitive,
+  TableRow as TableRowPrimitive,
+  TableHead as TableHeadPrimitive,
+  TableCell as TableCellPrimitive,
+} from '@/components/shadcn/table'
 import { Skeleton } from '@/components/ui/Skeleton'
 
 /**
@@ -23,28 +31,30 @@ export function Table({ children }: { children: ReactNode }) {
   })
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-sm shadow-black/[0.03]">
-      <table ref={ref} className="responsive-table w-full min-w-full text-left text-sm">
-        {children}
-      </table>
-    </div>
+    <TablePrimitive
+      ref={ref}
+      className="responsive-table min-w-full"
+      containerClassName="rounded-xl border border-border bg-card shadow-sm"
+    >
+      {children}
+    </TablePrimitive>
   )
 }
 
 export function TableHead({ children }: { children: ReactNode }) {
   return (
-    <thead className="border-b border-border bg-surface-muted text-xs font-semibold tracking-wide text-text-muted uppercase">
-      <tr>{children}</tr>
-    </thead>
+    <TableHeaderPrimitive>
+      <TableRowPrimitive>{children}</TableRowPrimitive>
+    </TableHeaderPrimitive>
   )
 }
 
 export function TableTh({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th className={cn('px-4 py-3 font-semibold', className)} {...props} />
+  return <TableHeadPrimitive className={className} {...props} />
 }
 
 export function TableBody({ children }: { children: ReactNode }) {
-  return <tbody className="divide-y divide-border">{children}</tbody>
+  return <TableBodyPrimitive>{children}</TableBodyPrimitive>
 }
 
 export function TableRow({
@@ -53,14 +63,14 @@ export function TableRow({
   ...props
 }: { children: ReactNode; className?: string } & HTMLAttributes<HTMLTableRowElement>) {
   return (
-    <tr className={cn('transition-colors hover:bg-surface-muted/60', className)} {...props}>
+    <TableRowPrimitive className={className} {...props}>
       {children}
-    </tr>
+    </TableRowPrimitive>
   )
 }
 
 export function TableTd({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn('px-4 py-3 text-text', className)} {...props} />
+  return <TableCellPrimitive className={cn('whitespace-normal', className)} {...props} />
 }
 
 export function TableSkeletonRows({ rows, columns }: { rows: number; columns: number }) {
@@ -81,11 +91,11 @@ export function TableSkeletonRows({ rows, columns }: { rows: number; columns: nu
 
 export function TableEmptyState({ colSpan, message, action }: { colSpan: number; message: string; action?: ReactNode }) {
   return (
-    <tr>
-      <td colSpan={colSpan} className="px-4 py-12 text-center">
+    <TableRow>
+      <TableTd colSpan={colSpan} className="px-4 py-12 text-center">
         <p className="text-sm text-text-muted">{message}</p>
         {action && <div className="mt-3 flex justify-center">{action}</div>}
-      </td>
-    </tr>
+      </TableTd>
+    </TableRow>
   )
 }

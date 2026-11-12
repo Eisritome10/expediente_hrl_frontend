@@ -114,12 +114,18 @@ export function PagoStep() {
           </FormField>
 
           <FormField label="Tipo de comprobante" htmlFor="receiptType" error={errors.receiptType?.message} required>
-            <Select id="receiptType" error={errors.receiptType?.message} {...register('receiptType')}>
-              <option value="">Selecciona...</option>
-              <option value="BOLETA">Boleta</option>
-              <option value="FACTURA">Factura</option>
-              <option value="TRANSFERENCIA">Transferencia</option>
-            </Select>
+            <Controller
+              control={control}
+              name="receiptType"
+              render={({ field }) => (
+                <Select id="receiptType" error={errors.receiptType?.message} {...field}>
+                  <option value="">Selecciona...</option>
+                  <option value="BOLETA">Boleta</option>
+                  <option value="FACTURA">Factura</option>
+                  <option value="TRANSFERENCIA">Transferencia</option>
+                </Select>
+              )}
+            />
           </FormField>
 
           <FormField

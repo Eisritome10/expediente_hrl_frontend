@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
   FlaskIcon,
   UsersIcon,
@@ -11,10 +11,28 @@ import {
   useDashboardReport,
 } from '@/hooks/useDashboardStats'
 import { Button } from '@/components/ui/Button'
+import { DateRangePicker, type DateRangeValue } from '@/components/ui/DateRangePicker'
+import { useDownloadTask } from '@/hooks/useDownloadTask'
 import { StatCard } from '@/components/dashboard/StatCard'
-import { Card } from '@/components/ui/Card'
+import {
+  Card as StructuredCard,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/shadcn/card'
+import { Separator } from '@/components/shadcn/separator'
+import { Skeleton } from '@/components/ui/Skeleton'
 import { downloadDashboardReport } from '@/utils/dashboardReport'
 import type { ProtocolStatus } from '@/types/entities'
+
+const ProtocolStatusChart = lazy(() =>
+  import('@/components/dashboard/ProtocolStatusChart').then((m) => ({ default: m.ProtocolStatusChart })),
+)
+
+const ProtocolStatusDonut = lazy(() =>
+  import('@/components/dashboard/ProtocolStatusDonut').then((m) => ({ default: m.ProtocolStatusDonut })),
+)
 
 const statusLabels: Record<ProtocolStatus, string> = {
   CREATED: 'Creado',
@@ -38,106 +56,153 @@ export function DashboardPage() {
   const researcherCount = useResearcherCount()
   const institutionCount = useInstitutionCount()
 
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [customRange, setCustomRange] = useState(false)
+  const { run } = useDownloadTask()
+  const [range, setRange] = useState<DateRangeValue>({ from: '', to: '' })
   const [downloadError, setDownloadError] = useState('')
-  const [isExporting, setIsExporting] = useState(false)
+  const hasRange = Boolean(range.from && range.to)
+  const report = useDashboardReport(
+    hasRange ? range.from : undefined,
+    hasRange ? range.to : undefined,
+  )
 
-  // Reporte del trimestre actual.
-  const quarterlyReport = useDashboardReport()
-
-  // Reporte personalizado. Solo consultara la API si se ha activado la opcion y seleccionado ambas fechas.
-  const customReport = useDashboardReport(
-    from || undefined,
-    to || undefined,
-    customRange && Boolean(from) && Boolean(to),
-)
-
-  async function exportReport(report: Parameters<typeof downloadDashboardReport>[0]) {
-    setIsExporting(true)
-    try {
-      await downloadDashboardReport(report)
-    } catch {
-      setDownloadError('No se pudo generar el archivo Excel. Intenta nuevamente.')
-    } finally {
-      setIsExporting(false)
-    }
-  }
-
-  function handleQuarterlyDownload() {
+  async function handleDownload() {
     setDownloadError('')
-
-    if (quarterlyReport.isPending) {
+    const data = report.data
+    if (report.isFetching) {
       setDownloadError('Espera a que se carguen los datos del reporte.')
       return
     }
-
-    if (quarterlyReport.isError || !quarterlyReport.data) {
-      setDownloadError('No se pudo obtener el reporte trimestral.')
+    if (report.isError || !data) {
+      setDownloadError('No se pudo obtener el reporte. Inténtalo nuevamente.')
       return
     }
-
-    void exportReport(quarterlyReport.data)
-  }
-
-  function handleCustomDownload() {
-    setDownloadError('')
-
-    if (!from || !to) {
-      setDownloadError('Selecciona la fecha inicial y la fecha final.')
+    if (hasRange && (data.from !== range.from || data.to !== range.to)) {
+      setDownloadError('El reporte recibido no corresponde al rango seleccionado.')
       return
     }
-
-    if (from > to) {
-      setDownloadError(
-        'La fecha inicial no puede ser posterior a la fecha final.',
-      )
-      return
+    try {
+      await run('Descargando reporte Excel…', () => downloadDashboardReport(data))
+    } catch {
+      setDownloadError('No se pudo generar el archivo Excel. Intenta nuevamente.')
     }
-
-    if (customReport.isFetching) {
-      setDownloadError(
-        'Espera a que se carguen los datos del rango seleccionado.',
-      )
-      return
-    }
-
-    if (customReport.isError || !customReport.data) {
-      setDownloadError(
-        'No se pudo obtener el reporte. Inténtalo nuevamente.',
-      )
-      return
-    }
-
-    if (
-      customReport.data.from !== from ||
-      customReport.data.to !== to
-    ) {
-      setDownloadError(
-        'El reporte recibido no corresponde al rango seleccionado.',
-      )
-      return
-    }
-
-    void exportReport(customReport.data)
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-lg font-semibold text-text">Dashboard</h1>
-        <p className="text-sm text-text-muted">
-          Resumen general de la actividad del sistema.
-        </p>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-lg font-semibold text-text">Dashboard</h1>
+          <p className="text-sm text-text-muted">
+            Resumen general de la actividad del sistema.
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <DateRangePicker
+            id="dashboard-range"
+            aria-label="Rango de fechas del reporte"
+            value={range}
+            onChange={(next) => {
+              setRange(next)
+              setDownloadError('')
+            }}
+            className="sm:w-64"
+          />
+          <Button
+            onClick={handleDownload}
+            disabled={report.isPending || report.isError || !report.data}
+          >
+            <DownloadSimpleIcon size={18} />
+            Descargar reporte Excel
+          </Button>
+        </div>
       </div>
+      {downloadError && (
+        <p role="alert" className="text-sm text-danger">
+          {downloadError}
+        </p>
+      )}
+
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <StructuredCard>
+          <CardHeader>
+            <CardTitle>Estado Situacional</CardTitle>
+
+            <CardDescription>
+              Protocolos recibidos entre{' '}
+              {report.data?.from ?? '...'} y{' '}
+              {report.data?.to ?? '...'}
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="flex flex-col gap-5">
+            {report.isError && (
+              <p className="mb-4 text-sm text-danger">
+                No se pudieron cargar las estadísticas de protocolos.
+              </p>
+            )}
+
+            {report.isPending ? (
+              <Skeleton className="h-64 w-full" />
+            ) : report.data ? (
+              <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+                <ProtocolStatusChart
+                  byStatus={report.data.byStatus}
+                  statuses={statusOrder}
+                  labels={statusLabels}
+                />
+              </Suspense>
+            ) : null}
+
+            <Separator />
+
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {statusOrder.map((status) => (
+                <div
+                  key={status}
+                  className="rounded-lg border border-border p-3.5 transition-colors hover:bg-surface-muted"
+                >
+                  <p className="text-2xl font-semibold text-text">
+                    {report.data?.byStatus[status] ?? '—'}
+                  </p>
+
+                  <p className="mt-1 text-xs text-text-muted">
+                    {statusLabels[status]}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </StructuredCard>
+        <StructuredCard>
+          <CardHeader>
+            <CardTitle>Avance de protocolos</CardTitle>
+            <CardDescription>
+              Proporción de finalizados, en curso y observados en el periodo
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {report.isPending ? (
+              <Skeleton className="h-56 w-full" />
+            ) : report.data ? (
+              <Suspense fallback={<Skeleton className="h-56 w-full" />}>
+                <ProtocolStatusDonut byStatus={report.data.byStatus} />
+              </Suspense>
+            ) : null}
+            {report.isError && (
+              <p className="mb-4 text-sm text-danger">
+                No se pudieron cargar las estadísticas de protocolos.
+              </p>
+            )}
+          </CardContent>
+        </StructuredCard>
+      </section>
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
           label="Protocolos de investigación"
-          value={quarterlyReport.data?.total}
-          loading={quarterlyReport.isPending}
-          error={quarterlyReport.isError}
+          value={report.data?.total}
+          loading={report.isPending}
+          error={report.isError}
           icon={FlaskIcon}
         />
 
@@ -158,125 +223,6 @@ export function DashboardPage() {
         />
       </section>
 
-      <section>
-        <Card className="p-5">
-          <div className="mb-4">
-            <h2 className="text-sm font-semibold text-text">
-              Estado Situacional
-            </h2>
-
-            <p className="mt-1 text-xs text-text-muted">
-              Protocolos recibidos entre{' '}
-              {quarterlyReport.data?.from ?? '...'} y{' '}
-              {quarterlyReport.data?.to ?? '...'}
-            </p>
-          </div>
-
-          {quarterlyReport.isError && (
-            <p className="mb-4 text-sm text-danger">
-              No se pudieron cargar las estadísticas de protocolos.
-            </p>
-          )}
-
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {statusOrder.map((status) => (
-              <div
-                key={status}
-                className="rounded-lg border border-border p-3.5"
-              >
-                <p className="text-2xl font-semibold text-text">
-                  {quarterlyReport.data?.byStatus[status] ?? '—'}
-                </p>
-
-                <p className="mt-1 text-xs text-text-muted">
-                  {statusLabels[status]}
-                </p>
-              </div>
-            ))}
-          </div>
-        </Card>
-      </section>
-
-      <section>
-        <Card className="flex flex-col gap-4 p-5">
-          <div>
-            <h2 className="text-sm font-semibold text-text">
-              Descargar reporte Excel
-            </h2>
-
-            <p className="mt-1 text-sm text-text-muted">
-              Descarga las estadísticas del trimestre actual o selecciona un
-              rango personalizado.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <Button
-              onClick={handleQuarterlyDownload}
-              disabled={
-                quarterlyReport.isPending ||
-                quarterlyReport.isError ||
-                !quarterlyReport.data
-              }
-              loading={isExporting}
-            >
-              <DownloadSimpleIcon size={18} />
-              Descargar reporte trimestral
-            </Button>
-
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setCustomRange(true)
-                setDownloadError('')
-              }}
-            >
-              Personalizar fechas
-            </Button>
-          </div>
-
-          {customRange && (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <label className="flex flex-col gap-1 text-sm text-text">
-                Fecha inicial
-                <input
-                  type="date"
-                  value={from}
-                  onChange={(event) => {
-                    setFrom(event.target.value)
-                    setDownloadError('')
-                  }}
-                  className="rounded-lg border border-border bg-transparent px-3 py-2"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1 text-sm text-text">
-                Fecha final
-                <input
-                  type="date"
-                  value={to}
-                  onChange={(event) => {
-                    setTo(event.target.value)
-                    setDownloadError('')
-                  }}
-                  className="rounded-lg border border-border bg-transparent px-3 py-2"
-                />
-              </label>
-
-              <Button onClick={handleCustomDownload} loading={customReport.isFetching || isExporting}>
-                <DownloadSimpleIcon size={18} />
-                Descargar Excel personalizado
-              </Button>
-            </div>
-          )}
-
-          {downloadError && (
-            <p role="alert" className="text-sm text-danger">
-              {downloadError}
-            </p>
-          )}
-        </Card>
-      </section>
     </div>
   )
 }

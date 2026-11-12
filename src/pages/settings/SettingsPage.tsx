@@ -3,7 +3,8 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
 import { CheckCircleIcon } from '@phosphor-icons/react'
-import { Card } from '@/components/ui/Card'
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/shadcn/card'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/shadcn/tabs'
 import { Button } from '@/components/ui/Button'
 import { Input, FormField, PasswordInput } from '@/components/ui/Input'
 import { FormAlert } from '@/components/ui/FormAlert'
@@ -34,9 +35,22 @@ export function SettingsPage() {
         <p className="mt-1 text-sm text-text-muted">Administra tu cuenta y tu forma de acceder al sistema.</p>
       </div>
 
-      <AccountCard />
-      <PasswordCard />
-      <EmailCard />
+      <Tabs defaultValue="cuenta">
+        <TabsList aria-label="Secciones de ajustes">
+          <TabsTrigger value="cuenta">Cuenta</TabsTrigger>
+          <TabsTrigger value="contrasena">Contraseña</TabsTrigger>
+          <TabsTrigger value="correo">Correo</TabsTrigger>
+        </TabsList>
+        <TabsContent value="cuenta" forceMount className="data-[state=inactive]:hidden">
+          <AccountCard />
+        </TabsContent>
+        <TabsContent value="contrasena" forceMount className="data-[state=inactive]:hidden">
+          <PasswordCard />
+        </TabsContent>
+        <TabsContent value="correo" forceMount className="data-[state=inactive]:hidden">
+          <EmailCard />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
@@ -50,32 +64,35 @@ function AccountCard() {
   const email = isLoading ? 'Cargando…' : (profile?.email ?? user?.email ?? '—')
 
   return (
-    <Card className="p-6">
-      <h2 className="text-lg font-semibold text-text">Cuenta</h2>
-      <p className="mt-1 mb-5 text-sm text-text-muted">
-        Estos datos los administra el sistema. Para corregirlos, contacta al administrador.
-      </p>
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">Cuenta</CardTitle>
+        <CardDescription>
+          Estos datos los administra el sistema. Para corregirlos, contacta al administrador.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <dt className="text-xs font-medium tracking-wide text-text-muted uppercase">Nombre completo</dt>
+            <dd className="mt-1 text-sm text-text">{fullName}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium tracking-wide text-text-muted uppercase">Correo electrónico</dt>
+            <dd className="mt-1 break-words text-sm text-text">{email}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium tracking-wide text-text-muted uppercase">Rol</dt>
+            <dd className="mt-1 text-sm text-text">{role ? ROLE_LABELS[role] : '—'}</dd>
+          </div>
+        </dl>
 
-      <dl className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <dt className="text-xs font-medium tracking-wide text-text-muted uppercase">Nombre completo</dt>
-          <dd className="mt-1 text-sm text-text">{fullName}</dd>
-        </div>
-        <div>
-          <dt className="text-xs font-medium tracking-wide text-text-muted uppercase">Correo electrónico</dt>
-          <dd className="mt-1 break-words text-sm text-text">{email}</dd>
-        </div>
-        <div>
-          <dt className="text-xs font-medium tracking-wide text-text-muted uppercase">Rol</dt>
-          <dd className="mt-1 text-sm text-text">{role ? ROLE_LABELS[role] : '—'}</dd>
-        </div>
-      </dl>
-
-      {isError && (
-        <p className="mt-4 text-xs text-amber-700">
-          No se pudieron cargar los datos de tu cuenta; se muestra la información de la sesión.
-        </p>
-      )}
+        {isError && (
+          <p className="mt-4 text-xs text-amber-700">
+            No se pudieron cargar los datos de tu cuenta; se muestra la información de la sesión.
+          </p>
+        )}
+      </CardContent>
     </Card>
   )
 }
@@ -123,76 +140,79 @@ function PasswordCard() {
   }
 
   return (
-    <Card className="p-6">
-      <h2 className="text-lg font-semibold text-text">Contraseña</h2>
-      <p className="mt-1 mb-5 text-sm text-text-muted">
-        Ingresa tu contraseña actual y elige una nueva para tu cuenta.
-      </p>
-
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <FormField
-          label="Contraseña actual"
-          htmlFor="currentPassword"
-          error={errors.currentPassword?.message}
-          required
-        >
-          <PasswordInput
-            id="currentPassword"
-            autoComplete="current-password"
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">Contraseña</CardTitle>
+        <CardDescription>
+          Ingresa tu contraseña actual y elige una nueva para tu cuenta.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <FormField
+            label="Contraseña actual"
+            htmlFor="currentPassword"
             error={errors.currentPassword?.message}
-            {...register('currentPassword')}
-          />
-        </FormField>
+            required
+          >
+            <PasswordInput
+              id="currentPassword"
+              autoComplete="current-password"
+              error={errors.currentPassword?.message}
+              {...register('currentPassword')}
+            />
+          </FormField>
 
-        <FormField
-          label="Contraseña nueva"
-          htmlFor="newPassword"
-          hint={STRONG_PASSWORD_MESSAGE}
-          error={errors.newPassword?.message}
-          required
-        >
-          <PasswordInput
-            id="newPassword"
-            autoComplete="new-password"
+          <FormField
+            label="Contraseña nueva"
+            htmlFor="newPassword"
+            hint={STRONG_PASSWORD_MESSAGE}
             error={errors.newPassword?.message}
-            {...register('newPassword')}
-          />
-        </FormField>
+            required
+          >
+            <PasswordInput
+              id="newPassword"
+              autoComplete="new-password"
+              error={errors.newPassword?.message}
+              {...register('newPassword')}
+            />
+          </FormField>
 
-        {newPassword.length > 0 && (
-          <ul className="-mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs" aria-label="Requisitos de la contraseña">
-            {passwordRequirements.map((requirement) => (
-              <li
-                key={requirement.label}
-                className={requirement.met ? 'flex items-center gap-1 text-emerald-700' : 'flex items-center gap-1 text-text-muted'}
-              >
-                {requirement.met ? <CheckCircleIcon size={13} weight="fill" aria-hidden /> : <span aria-hidden>•</span>}
-                {requirement.label}
-              </li>
-            ))}
-          </ul>
-        )}
+          {newPassword.length > 0 && (
+            <ul className="-mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs" aria-label="Requisitos de la contraseña">
+              {passwordRequirements.map((requirement) => (
+                <li
+                  key={requirement.label}
+                  className={requirement.met ? 'flex items-center gap-1 text-emerald-700' : 'flex items-center gap-1 text-text-muted'}
+                >
+                  {requirement.met ? <CheckCircleIcon size={13} weight="fill" aria-hidden /> : <span aria-hidden>•</span>}
+                  {requirement.label}
+                </li>
+              ))}
+            </ul>
+          )}
 
-        <FormField
-          label="Confirmar contraseña nueva"
-          htmlFor="confirmPassword"
-          error={errors.confirmPassword?.message}
-          required
-        >
-          <PasswordInput
-            id="confirmPassword"
-            autoComplete="new-password"
+          <FormField
+            label="Confirmar contraseña nueva"
+            htmlFor="confirmPassword"
             error={errors.confirmPassword?.message}
-            {...register('confirmPassword')}
-          />
-        </FormField>
+            required
+          >
+            <PasswordInput
+              id="confirmPassword"
+              autoComplete="new-password"
+              error={errors.confirmPassword?.message}
+              {...register('confirmPassword')}
+            />
+          </FormField>
 
-        {formError && <FormAlert>{formError}</FormAlert>}
+          {formError && <FormAlert>{formError}</FormAlert>}
 
-        <Button type="submit" loading={isSubmitting} className="mt-1 self-start">
-          {isSubmitting ? 'Guardando...' : 'Cambiar contraseña'}
-        </Button>
-      </form>
+          <Button type="submit" loading={isSubmitting} className="mt-1 self-start">
+            {isSubmitting ? 'Guardando...' : 'Cambiar contraseña'}
+          </Button>
+        </form>
+      </CardContent>
     </Card>
   )
 }
@@ -226,49 +246,52 @@ function EmailCard() {
   }
 
   return (
-    <Card className="p-6">
-      <h2 className="text-lg font-semibold text-text">Correo electrónico</h2>
-      <p className="mt-1 mb-5 text-sm text-text-muted">
-        El cambio se confirma desde el correo nuevo: te enviaremos un enlace y tu cuenta seguirá igual hasta que lo
-        abras.
-      </p>
-
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <FormField
-          label="Correo nuevo"
-          htmlFor="email"
-          hint="Debe ser un correo al que tengas acceso: ahí llegará el enlace de confirmación."
-          error={errors.email?.message}
-          required
-        >
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">Correo electrónico</CardTitle>
+        <CardDescription>
+          El cambio se confirma desde el correo nuevo: te enviaremos un enlace y tu cuenta seguirá igual hasta que lo
+          abras.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <FormField
+            label="Correo nuevo"
+            htmlFor="email"
+            hint="Debe ser un correo al que tengas acceso: ahí llegará el enlace de confirmación."
             error={errors.email?.message}
-            {...register('email')}
-          />
-        </FormField>
-
-        {sentTo && (
-          <div
-            role="status"
-            className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800"
+            required
           >
-            <CheckCircleIcon size={18} weight="fill" className="mt-px shrink-0 text-emerald-600" aria-hidden />
-            <span>
-              Te enviamos un enlace de confirmación a <span className="font-medium">{sentTo}</span>. El cambio se
-              aplicará cuando lo confirmes.
-            </span>
-          </div>
-        )}
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              error={errors.email?.message}
+              {...register('email')}
+            />
+          </FormField>
 
-        {formError && <FormAlert>{formError}</FormAlert>}
+          {sentTo && (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800"
+            >
+              <CheckCircleIcon size={18} weight="fill" className="mt-px shrink-0 text-emerald-600" aria-hidden />
+              <span>
+                Te enviamos un enlace de confirmación a <span className="font-medium">{sentTo}</span>. El cambio se
+                aplicará cuando lo confirmes.
+              </span>
+            </div>
+          )}
 
-        <Button type="submit" loading={isSubmitting} className="mt-1 self-start">
-          {isSubmitting ? 'Enviando...' : 'Solicitar cambio de correo'}
-        </Button>
-      </form>
+          {formError && <FormAlert>{formError}</FormAlert>}
+
+          <Button type="submit" loading={isSubmitting} className="mt-1 self-start">
+            {isSubmitting ? 'Enviando...' : 'Solicitar cambio de correo'}
+          </Button>
+        </form>
+      </CardContent>
     </Card>
   )
 }

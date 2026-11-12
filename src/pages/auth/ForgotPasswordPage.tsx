@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Card } from '@/components/ui/Card'
+import { AuthFormPanel } from '@/components/layout/AuthFormPanel'
 import { Button } from '@/components/ui/Button'
 import { Input, FormField } from '@/components/ui/Input'
 import { FormAlert } from '@/components/ui/FormAlert'
@@ -62,13 +62,15 @@ export function ForgotPasswordPage() {
 
   if (sent) {
     return (
-      <Card className="p-6">
-        <h1 className="mb-1 text-lg font-semibold text-text">Revisa tu correo</h1>
-        <p className="mb-5 text-sm text-text-muted">
-          Si el correo está registrado, recibirás un enlace para restablecer tu contraseña. Revisa también tu
-          carpeta de spam.
-        </p>
-
+      <AuthFormPanel
+        title="Revisa tu correo"
+        description={
+          <>
+            Si el correo está registrado, recibirás un enlace para restablecer tu contraseña. Revisa también tu
+            carpeta de spam.
+          </>
+        }
+      >
         {resendError && (
           <div className="mb-3">
             <FormAlert>{resendError}</FormAlert>
@@ -92,17 +94,15 @@ export function ForgotPasswordPage() {
         >
           Volver a iniciar sesión
         </Link>
-      </Card>
+      </AuthFormPanel>
     )
   }
 
   return (
-    <Card className="p-6">
-      <h1 className="mb-1 text-lg font-semibold text-text">¿Olvidaste tu contraseña?</h1>
-      <p className="mb-5 text-sm text-text-muted">
-        Ingresa tu correo electrónico y te enviaremos un enlace para restablecerla.
-      </p>
-
+    <AuthFormPanel
+      title="¿Olvidaste tu contraseña?"
+      description="Ingresa tu correo electrónico y te enviaremos un enlace para restablecerla."
+    >
       <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormField
           label="Correo electrónico"
@@ -122,7 +122,7 @@ export function ForgotPasswordPage() {
 
         {formError && <FormAlert>{formError}</FormAlert>}
 
-        <Button type="submit" loading={isSubmitting} className="mt-1 w-full py-3">
+        <Button type="submit" loading={isSubmitting} size="lg" className="mt-1 w-full">
           {isSubmitting ? 'Enviando...' : 'Enviar enlace'}
         </Button>
       </form>
@@ -132,6 +132,6 @@ export function ForgotPasswordPage() {
           Volver a iniciar sesión
         </Link>
       </p>
-    </Card>
+    </AuthFormPanel>
   )
 }

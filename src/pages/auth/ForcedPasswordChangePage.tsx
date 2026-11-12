@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { toast } from 'sonner'
 import { CheckCircleIcon } from '@phosphor-icons/react'
-import { Card } from '@/components/ui/Card'
+import { AuthFormPanel } from '@/components/layout/AuthFormPanel'
 import { Button } from '@/components/ui/Button'
 import { FormField, PasswordInput } from '@/components/ui/Input'
 import { FormAlert } from '@/components/ui/FormAlert'
@@ -67,12 +67,10 @@ export function ForcedPasswordChangePage() {
   if (!user) return null
 
   return (
-    <Card className="p-6">
-      <h1 className="mb-1 text-lg font-semibold text-text">Crea tu nueva contraseña</h1>
-      <p className="mb-5 text-sm text-text-muted">
-        Es tu primer ingreso o tu contraseña fue restablecida. Elige una contraseña nueva para continuar.
-      </p>
-
+    <AuthFormPanel
+      title="Crea tu nueva contraseña"
+      description="Es tu primer ingreso o tu contraseña fue restablecida. Elige una contraseña nueva para continuar."
+    >
       <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormField
           label="Contraseña nueva"
@@ -120,7 +118,7 @@ export function ForcedPasswordChangePage() {
 
         {formError && <FormAlert>{formError}</FormAlert>}
 
-        <Button type="submit" loading={isSubmitting} className="mt-1 w-full py-3">
+        <Button type="submit" loading={isSubmitting} size="lg" className="mt-1 w-full">
           {isSubmitting ? 'Guardando...' : 'Guardar contraseña'}
         </Button>
       </form>
@@ -136,6 +134,6 @@ export function ForcedPasswordChangePage() {
       >
         Cerrar sesión
       </Button>
-    </Card>
+    </AuthFormPanel>
   )
 }

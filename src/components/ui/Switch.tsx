@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { Switch as SwitchPrimitive } from '@/components/shadcn/switch'
 import { cn } from '@/lib/cn'
 
 export function Switch({
@@ -14,11 +15,13 @@ export function Switch({
   description?: string
   disabled?: boolean
 }) {
+  const controlId = useId()
   const labelId = useId()
   const descriptionId = useId()
 
   return (
     <label
+      htmlFor={controlId}
       className={cn(
         'flex items-start justify-between gap-4 rounded-lg border bg-surface px-4 py-3 transition-colors',
         checked ? 'border-brand-300 bg-brand-50/50' : 'border-border-strong',
@@ -35,26 +38,14 @@ export function Switch({
           </span>
         )}
       </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
+      <SwitchPrimitive
+        id={controlId}
+        checked={checked}
+        onCheckedChange={onChange}
         aria-labelledby={labelId}
         aria-describedby={description ? descriptionId : undefined}
         disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={cn(
-          'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2',
-          checked ? 'bg-action' : 'bg-border-strong',
-        )}
-      >
-        <span
-          className={cn(
-            'inline-block size-4.5 transform rounded-full bg-surface shadow transition-transform',
-            checked ? 'translate-x-6' : 'translate-x-1',
-          )}
-        />
-      </button>
+      />
     </label>
   )
 }

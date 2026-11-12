@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Toaster } from 'sonner'
+import { DownloadProvider } from '@/app/download-provider'
+import { TooltipProvider } from '@/components/shadcn/tooltip'
 import { AuthProvider } from '@/hooks/useAuth'
 import { useTheme } from '@/lib/theme'
 
@@ -17,7 +19,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const { theme } = useTheme()
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>{children}</AuthProvider>
+      <AuthProvider>
+        <TooltipProvider><DownloadProvider>{children}</DownloadProvider></TooltipProvider>
+      </AuthProvider>
       <Toaster
         position="top-right"
         theme={theme}
