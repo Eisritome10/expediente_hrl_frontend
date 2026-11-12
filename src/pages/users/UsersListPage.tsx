@@ -179,6 +179,7 @@ export function UsersListPage() {
                       <div className="flex justify-end gap-1.5">
                         {!(user.personId || user.researcherId) && (
                           <IconButton
+                            tooltip="Vincular como investigador"
                             onClick={() => setLinkingUser(user)}
                             aria-label={`Vincular ${user.username} como investigador`}
                           >
@@ -186,6 +187,7 @@ export function UsersListPage() {
                           </IconButton>
                         )}
                         <IconButton
+                          tooltip="Editar usuario"
                           onClick={() => openEditDialog(user)}
                           aria-label={`Editar ${user.username}`}
                         >
@@ -193,6 +195,7 @@ export function UsersListPage() {
                         </IconButton>
                         <IconButton
                           tone="danger"
+                          tooltip="Eliminar usuario"
                           onClick={() => setDeletingUser(user)}
                           aria-label={`Eliminar ${user.username}`}
                         >

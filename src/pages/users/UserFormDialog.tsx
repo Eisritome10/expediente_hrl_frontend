@@ -4,7 +4,8 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
-import { Input, FormField, Select } from '@/components/ui/Input'
+import { Combobox, type ComboboxOption } from '@/components/ui/Combobox'
+import { Input, FormField } from '@/components/ui/Input'
 import { Switch } from '@/components/ui/Switch'
 import { FormAlert } from '@/components/ui/FormAlert'
 import { useCreateUser, useUpdateUser } from '@/hooks/useUsers'
@@ -49,15 +50,13 @@ export function UserFormDialog({
   )
 }
 
-function userRoleOptions(includeResearcher = true) {
-  return (
-    <>
-      {ASSIGNABLE_USER_ROLES.map((role) => (
-        <option key={role} value={role}>{USER_ROLE_LABELS[role]}</option>
-      ))}
-      {includeResearcher && <option value="NONE">Solo investigador (sin acceso al panel)</option>}
-    </>
-  )
+function userRoleComboboxOptions(includeResearcher = true): ComboboxOption[] {
+  return [
+    ...ASSIGNABLE_USER_ROLES.map((role) => ({ id: role, label: USER_ROLE_LABELS[role] })),
+    ...(includeResearcher
+      ? [{ id: 'NONE', label: 'Solo investigador (sin acceso al panel)' }]
+      : []),
+  ]
 }
 
 function FormActions({ onClose, isSubmitting, disabled = false }: {
@@ -152,9 +151,14 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
           control={control}
           name="role"
           render={({ field }) => (
-            <Select id="role" autoFocus error={errors.role?.message} {...field}>
-              {userRoleOptions()}
-            </Select>
+            <Combobox
+              label="rol"
+              options={userRoleComboboxOptions()}
+              value={field.value ?? ''}
+              onChange={field.onChange}
+              placeholder="Selecciona un rol"
+              error={errors.role?.message}
+            />
           )}
         />
       </FormField>
@@ -328,9 +332,14 @@ function UserEditPersonFields({ user, person, onClose }: { user: User; person: R
           control={control}
           name="role"
           render={({ field }) => (
-            <Select id="role" error={errors.role?.message} {...field}>
-              {userRoleOptions()}
-            </Select>
+            <Combobox
+              label="rol"
+              options={userRoleComboboxOptions()}
+              value={field.value ?? ''}
+              onChange={field.onChange}
+              placeholder="Selecciona un rol"
+              error={errors.role?.message}
+            />
           )}
         />
       </FormField>
@@ -389,10 +398,14 @@ function UserEditLegacyFields({ user, onClose }: { user: User; onClose: () => vo
           control={control}
           name="role"
           render={({ field }) => (
-            <Select id="role" error={errors.role?.message} {...field} value={field.value ?? ''}>
-              {!user.role && <option value="" disabled>Selecciona un rol</option>}
-              {userRoleOptions(false)}
-            </Select>
+            <Combobox
+              label="rol"
+              options={userRoleComboboxOptions(false)}
+              value={field.value ?? ''}
+              onChange={field.onChange}
+              placeholder="Selecciona un rol"
+              error={errors.role?.message}
+            />
           )}
         />
       </FormField>
