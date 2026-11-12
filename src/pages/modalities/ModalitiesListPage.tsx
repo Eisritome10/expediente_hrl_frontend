@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -8,6 +8,7 @@ import { SearchInput } from '@/components/ui/SearchInput'
 import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteModality, useModalitiesList } from '@/hooks/useModalities'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { ModalityFormDialog } from '@/pages/modalities/ModalityFormDialog'
 import { matchesModalitySearch } from '@/pages/modalities/modality-search'
 import type { Modality } from '@/types/entities'
@@ -16,6 +17,8 @@ const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
 
 export function ModalitiesListPage() {
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
@@ -79,6 +82,7 @@ export function ModalitiesListPage() {
       </div>
 
       <SearchInput
+        ref={searchRef}
         value={searchInput}
         onChange={(event) => handleSearchChange(event.target.value)}
         onClear={() => handleSearchChange('')}
@@ -109,10 +113,10 @@ export function ModalitiesListPage() {
                     <TableTd className="font-mono text-xs text-text-muted">{modality.fee.toFixed(2)}</TableTd>
                     <TableTd>
                       <div className="flex justify-end gap-1.5">
-                        <IconButton onClick={() => openEditDialog(modality)} aria-label={`Editar ${modality.name}`}>
+                        <IconButton tooltip="Editar" onClick={() => openEditDialog(modality)} aria-label={`Editar ${modality.name}`}>
                           <PencilSimpleIcon size={16} />
                         </IconButton>
-                        <IconButton
+                        <IconButton tooltip="Eliminar"
                           tone="danger"
                           onClick={() => setDeletingModality(modality)}
                           aria-label={`Eliminar ${modality.name}`}

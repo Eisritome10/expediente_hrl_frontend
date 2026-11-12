@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQuerySearch } from '@/hooks/useQuerySearch'
 import { FunnelIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/Badge'
@@ -11,6 +11,7 @@ import { SearchInput } from '@/components/ui/SearchInput'
 import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteInstitution, useInstitutionsList } from '@/hooks/useInstitutions'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { INSTITUTION_TYPE_LABELS, INSTITUTION_TYPES } from '@/pages/institutions/institution-types'
 import { InstitutionFormDialog } from '@/pages/institutions/InstitutionFormDialog'
 import { matchesInstitutionSearch } from '@/pages/institutions/institution-search'
@@ -20,6 +21,8 @@ const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
 
 export function InstitutionsListPage() {
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useQuerySearch()
@@ -93,6 +96,7 @@ export function InstitutionsListPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput
+          ref={searchRef}
           value={searchInput}
           onChange={(event) => handleSearchChange(event.target.value)}
           onClear={() => handleSearchChange('')}
@@ -148,10 +152,10 @@ export function InstitutionsListPage() {
                     </TableTd>
                     <TableTd>
                       <div className="flex justify-end gap-1.5">
-                        <IconButton onClick={() => openEditDialog(institution)} aria-label={`Editar ${institution.name}`}>
+                        <IconButton tooltip="Editar" onClick={() => openEditDialog(institution)} aria-label={`Editar ${institution.name}`}>
                           <PencilSimpleIcon size={16} />
                         </IconButton>
-                        <IconButton
+                        <IconButton tooltip="Eliminar"
                           tone="danger"
                           onClick={() => setDeletingInstitution(institution)}
                           aria-label={`Eliminar ${institution.name}`}

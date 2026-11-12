@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeftIcon, ClipboardTextIcon, DownloadSimpleIcon, LinkBreakIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { useState } from 'react'
 import { toast } from 'sonner'
 import { downloadMyProtocolEthicsCertificate } from '@/api/protocols'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { useDownloadTask } from '@/hooks/useDownloadTask'
 import { useMyProtocol } from '@/hooks/useProtocols'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
 import { PendingObservationPanel } from '@/pages/protocols/PendingObservationPanel'
@@ -30,7 +30,7 @@ export function MyProtocolDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { data: protocol, isPending, isError, error } = useMyProtocol(id ?? null)
-  const [isDownloadingCertificate, setIsDownloadingCertificate] = useState(false)
+  const { run } = useDownloadTask()
 
   const isNotLinked = error instanceof ApiError && error.body?.errorCode === 'RESEARCHER_ACCOUNT_NOT_LINKED'
   const isNotFound = error instanceof ApiError && error.status === 404
@@ -43,9 +43,8 @@ export function MyProtocolDetailPage() {
 
   async function handleDownloadCertificate() {
     if (!protocol) return
-    setIsDownloadingCertificate(true)
     try {
-      const file = await downloadMyProtocolEthicsCertificate(protocol.id)
+      const file = await run('Descargando constancia…', () => downloadMyProtocolEthicsCertificate(protocol.id))
       const url = URL.createObjectURL(file)
       const link = document.createElement('a')
       link.href = url
@@ -54,8 +53,6 @@ export function MyProtocolDetailPage() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch {
       toast.error('No se pudo descargar la constancia. Intenta nuevamente.')
-    } finally {
-      setIsDownloadingCertificate(false)
     }
   }
 
@@ -103,9 +100,9 @@ export function MyProtocolDetailPage() {
 
           {protocol.status === 'FINALIZED' && (
             <div>
-              <Button onClick={handleDownloadCertificate} disabled={isDownloadingCertificate}>
+              <Button onClick={handleDownloadCertificate}>
                 <DownloadSimpleIcon size={16} />
-                {isDownloadingCertificate ? 'Generando constancia…' : 'Descargar constancia CIEI'}
+                Descargar constancia CIEI
               </Button>
             </div>
           )}

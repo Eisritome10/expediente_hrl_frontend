@@ -1,6 +1,7 @@
 import { forwardRef, type InputHTMLAttributes } from 'react'
 import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
 import { cn } from '@/lib/cn'
+import { Input } from '@/components/shadcn/input'
 
 interface SearchInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
   onClear?: () => void
@@ -16,11 +17,11 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
         size={16}
         className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-muted"
       />
-      <input
+      <Input
         ref={ref}
         type="text"
         value={value}
-        className="w-full rounded-lg border border-border-strong bg-surface py-2.5 pr-9 pl-9 text-sm text-text placeholder:text-placeholder focus:border-brand-500 focus:ring-2 focus:ring-brand-500/40 focus:outline-none"
+        className="pl-9 pr-9"
         {...props}
       />
       {onClear && typeof value === 'string' && value.length > 0 && (

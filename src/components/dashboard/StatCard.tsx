@@ -22,8 +22,8 @@ const toneClasses = {
 
 export function StatCard({ label, value, loading, error, icon: Icon, tone = 'brand', isMock }: StatCardProps) {
   return (
-    <Card className="flex items-center gap-4 p-4">
-      <div className={cn('flex size-11 shrink-0 items-center justify-center rounded-lg', toneClasses[tone])}>
+    <Card className="group flex items-center gap-4 p-4 transition-shadow duration-200 hover:shadow-md">
+      <div className={cn('flex size-11 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-105', toneClasses[tone])}>
         <Icon size={22} weight="bold" />
       </div>
       <div className="min-w-0 flex-1">

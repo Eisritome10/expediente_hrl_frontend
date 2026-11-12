@@ -138,12 +138,13 @@ export function UniversityFacultiesEditor({
               {confirmingId === faculty.id ? (
                 <span className="flex items-center gap-1.5">
                   <span className="text-xs text-text-muted">¿Eliminar?</span>
-                  <Button type="button" variant="ghost" className="px-2 py-1 text-xs" onClick={() => setConfirmingId(null)}>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmingId(null)}>
                     No
                   </Button>
                   <Button
                     type="button"
-                    className="bg-danger px-2 py-1 text-xs hover:bg-danger-hover"
+                    size="sm"
+                    className="bg-danger hover:bg-danger-hover"
                     loading={deleteFaculty.isPending}
                     onClick={() => void removePersisted(faculty.id)}
                   >

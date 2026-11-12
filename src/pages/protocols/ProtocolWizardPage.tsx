@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
+import { Progress } from '@/components/shadcn/progress'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -141,8 +142,14 @@ export function ProtocolWizardPage() {
         <p className="text-sm text-text-muted">Completa los pasos para registrar un nuevo protocolo de investigación.</p>
       </div>
 
-      <Card className="p-5">
+      <Card className="flex flex-col gap-4 p-5">
         <Stepper steps={STEPS} currentIndex={stepIndex} maxReachedIndex={maxStepReached} onStepClick={goToStep} />
+        <Progress
+          value={((stepIndex + 1) / STEPS.length) * 100}
+          aria-label="Avance del registro"
+          getValueLabel={() => `Paso ${stepIndex + 1} de ${STEPS.length}`}
+          className="h-1.5"
+        />
       </Card>
 
       <FormProvider {...methods}>

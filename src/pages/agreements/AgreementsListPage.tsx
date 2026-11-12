@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -8,6 +8,7 @@ import { SearchInput } from '@/components/ui/SearchInput'
 import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteAgreement, useAgreementsList } from '@/hooks/useAgreements'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { AgreementFormDialog } from '@/pages/agreements/AgreementFormDialog'
 import { matchesAgreementSearch } from '@/pages/agreements/agreement-search'
 import type { Agreement } from '@/types/entities'
@@ -16,6 +17,8 @@ const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
 
 export function AgreementsListPage() {
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
@@ -80,6 +83,7 @@ export function AgreementsListPage() {
       </div>
 
       <SearchInput
+        ref={searchRef}
         value={searchInput}
         onChange={(event) => handleSearchChange(event.target.value)}
         onClear={() => handleSearchChange('')}
@@ -108,10 +112,10 @@ export function AgreementsListPage() {
                     <TableTd>{agreement.name}</TableTd>
                     <TableTd>
                       <div className="flex justify-end gap-1.5">
-                        <IconButton onClick={() => openEditDialog(agreement)} aria-label={`Editar ${agreement.name}`}>
+                        <IconButton tooltip="Editar" onClick={() => openEditDialog(agreement)} aria-label={`Editar ${agreement.name}`}>
                           <PencilSimpleIcon size={16} />
                         </IconButton>
-                        <IconButton
+                        <IconButton tooltip="Eliminar"
                           tone="danger"
                           onClick={() => setDeletingAgreement(agreement)}
                           aria-label={`Eliminar ${agreement.name}`}

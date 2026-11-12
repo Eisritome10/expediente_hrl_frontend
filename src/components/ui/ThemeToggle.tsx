@@ -1,4 +1,6 @@
 import { MoonIcon, SunIcon } from '@phosphor-icons/react'
+import { Toggle } from '@/components/shadcn/toggle'
+import { Tooltip } from '@/components/ui/Tooltip'
 import { cn } from '@/lib/cn'
 import { useTheme } from '@/lib/theme'
 
@@ -8,18 +10,21 @@ export function ThemeToggle({ tone = 'default', className }: { tone?: 'default' 
   const Icon = isDark ? SunIcon : MoonIcon
 
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-      title={isDark ? 'Modo claro' : 'Modo oscuro'}
-      className={cn(
-        'flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:outline-none',
-        tone === 'onDark' ? 'text-white hover:bg-white/15 focus-visible:ring-white/60' : 'text-text-muted hover:bg-wash hover:text-text',
-        className,
-      )}
-    >
-      <Icon size={20} aria-hidden />
-    </button>
+    <Tooltip content={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'} side="bottom">
+      <Toggle
+        pressed={isDark}
+        onPressedChange={toggle}
+        aria-label="Modo oscuro"
+        className={cn(
+          'size-10 rounded-lg transition-colors focus-visible:ring-brand-500/50',
+          tone === 'onDark'
+            ? 'text-white hover:bg-white/15 focus-visible:ring-white/60 data-[state=on]:bg-transparent data-[state=on]:hover:bg-white/15'
+            : 'text-text-muted hover:bg-wash hover:text-text data-[state=on]:bg-transparent data-[state=on]:hover:bg-wash',
+          className,
+        )}
+      >
+        <Icon size={20} aria-hidden />
+      </Toggle>
+    </Tooltip>
   )
 }

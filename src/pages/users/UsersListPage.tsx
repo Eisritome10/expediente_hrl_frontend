@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FunnelIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/Badge'
+import { Blobatar } from '@/components/ui/Blobatar'
 import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { IconButton } from '@/components/ui/IconButton'
@@ -11,6 +12,7 @@ import { SearchInput } from '@/components/ui/SearchInput'
 import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteUser, useUsersList } from '@/hooks/useUsers'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { UserFormDialog } from '@/pages/users/UserFormDialog'
 import { FILTERABLE_USER_ROLES, USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import { matchesUserSearch } from '@/pages/users/user-search'
@@ -21,6 +23,8 @@ const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
 
 export function UsersListPage() {
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
@@ -94,6 +98,7 @@ export function UsersListPage() {
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SearchInput
+          ref={searchRef}
           value={searchInput}
           onChange={(event) => handleSearchChange(event.target.value)}
           onClear={() => handleSearchChange('')}
@@ -129,6 +134,7 @@ export function UsersListPage() {
         <>
           <Table>
             <TableHead>
+              <TableTh aria-label="Avatar" className="w-14" />
               <TableTh>Usuario</TableTh>
               <TableTh>Nombre completo</TableTh>
               <TableTh>Rol</TableTh>
@@ -137,11 +143,14 @@ export function UsersListPage() {
             </TableHead>
             <TableBody>
               {isPending ? (
-                <TableSkeletonRows rows={PAGE_SIZE} columns={5} />
+                <TableSkeletonRows rows={PAGE_SIZE} columns={6} />
               ) : visibleUsers.length > 0 ? (
                 visibleUsers.map((user) => (
                   <TableRow key={user.id}>
-                    <TableTd className="font-mono text-xs">{user.username}</TableTd>
+                    <TableTd className="w-14 max-md:justify-start!">
+                      <Blobatar seed={user.id} size={32} />
+                    </TableTd>
+                    <TableTd className="tabular-nums text-xs">{user.username}</TableTd>
                     <TableTd>{user.fullName}</TableTd>
                     <TableTd>
                       <div className="flex flex-col items-start gap-1">
@@ -165,27 +174,32 @@ export function UsersListPage() {
                     </TableTd>
                     <TableTd>
                       <div className="flex justify-end gap-1.5">
-                        <IconButton onClick={() => openEditDialog(user)} aria-label={`Editar ${user.username}`}>
-                          <PencilSimpleIcon size={16} />
-                        </IconButton>
                         {!(user.personId || user.researcherId) && (
-                          <IconButton
-                            tone="danger"
-                            onClick={() => setDeletingUser(user)}
-                            aria-label={`Eliminar ${user.username}`}
-                          >
-                            <TrashIcon size={16} />
-                          </IconButton>
+                          <>
+                            <IconButton
+                              onClick={() => openEditDialog(user)}
+                              aria-label={`Editar ${user.username}`}
+                            >
+                              <PencilSimpleIcon size={16} />
+                            </IconButton>
+                            <IconButton
+                              tone="danger"
+                              onClick={() => setDeletingUser(user)}
+                              aria-label={`Eliminar ${user.username}`}
+                            >
+                              <TrashIcon size={16} />
+                            </IconButton>
+                          </>
                         )}
                       </div>
                     </TableTd>
                   </TableRow>
                 ))
               ) : isSearching || selectedRole ? (
-                <TableEmptyState colSpan={5} message="No se encontraron usuarios con los filtros aplicados." />
+                <TableEmptyState colSpan={6} message="No se encontraron usuarios con los filtros aplicados." />
               ) : (
                 <TableEmptyState
-                  colSpan={5}
+                  colSpan={6}
                   message="Aún no hay usuarios registrados."
                   action={
                     <Button variant="secondary" onClick={openCreateDialog}>

@@ -1,10 +1,14 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react'
+import { Button as ButtonPrimitive } from '@/components/shadcn/button'
+import { Tooltip } from '@/components/ui/Tooltip'
 import { cn } from '@/lib/cn'
 
 type Tone = 'neutral' | 'danger'
 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   tone?: Tone
+  tooltip?: string
+  tooltipSide?: 'top' | 'right' | 'bottom' | 'left'
 }
 
 const toneClasses: Record<Tone, string> = {
@@ -13,19 +17,27 @@ const toneClasses: Record<Tone, string> = {
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { className, tone = 'neutral', type = 'button', ...props },
+  { className, tone = 'neutral', type = 'button', tooltip, tooltipSide = 'top', ...props },
   ref,
 ) {
-  return (
-    <button
+  const button = (
+    <ButtonPrimitive
       ref={ref}
       type={type}
+      variant="ghost"
+      size="icon"
       className={cn(
-        'rounded-md p-1.5 transition pointer-coarse:p-2.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1',
+        'size-auto p-1.5 pointer-coarse:p-2.5 active:scale-95 focus-visible:ring-offset-1',
         toneClasses[tone],
         className,
       )}
       {...props}
     />
   )
+
+  return tooltip ? (
+    <Tooltip content={tooltip} side={tooltipSide}>
+      {button}
+    </Tooltip>
+  ) : button
 })

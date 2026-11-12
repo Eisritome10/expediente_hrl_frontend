@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ClipboardTextIcon, FunnelIcon, LinkBreakIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Pagination } from '@/components/ui/Pagination'
@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { Table, TableBody, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useMyProtocolsList } from '@/hooks/useProtocols'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { RESEARCHER_STATUSES, RESEARCHER_STATUS_CONFIG, RESEARCHER_STATUS_HINT } from '@/pages/protocols/protocol-status'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
 import { ApiError } from '@/types/common'
@@ -40,6 +41,8 @@ function formatDate(isoDate: string) {
 }
 
 export function MyProtocolsPage() {
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const navigate = useNavigate()
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
@@ -92,6 +95,7 @@ export function MyProtocolsPage() {
         <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <SearchInput
+              ref={searchRef}
               value={searchInput}
               onChange={(event) => {
                 setSearchInput(event.target.value)

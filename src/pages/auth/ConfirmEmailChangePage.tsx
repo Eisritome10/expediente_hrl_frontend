@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Card } from '@/components/ui/Card'
+import { AuthFormPanel } from '@/components/layout/AuthFormPanel'
 import { FormAlert } from '@/components/ui/FormAlert'
 import { useAuth } from '@/hooks/useAuth'
 import { useConfirmEmailChange } from '@/hooks/useSettings'
@@ -22,16 +22,14 @@ export function ConfirmEmailChangePage() {
 
 function MissingTokenCard() {
   return (
-    <Card className="p-6">
-      <h1 className="mb-1 text-lg font-semibold text-text">Enlace no válido</h1>
-      <p className="mb-5 text-sm text-text-muted">
-        Este enlace no incluye un token de confirmación. Solicita el cambio de correo nuevamente desde Ajustes.
-      </p>
-
+    <AuthFormPanel
+      title="Enlace no válido"
+      description="Este enlace no incluye un token de confirmación. Solicita el cambio de correo nuevamente desde Ajustes."
+    >
       <Link to="/login" className={linkClassName}>
         Ir a iniciar sesión
       </Link>
-    </Card>
+    </AuthFormPanel>
   )
 }
 
@@ -64,39 +62,37 @@ function ConfirmEmailChange({ token }: { token: string }) {
 
   if (isError) {
     return (
-      <Card className="p-6">
-        <h1 className="mb-1 text-lg font-semibold text-text">No pudimos confirmar el cambio</h1>
-        <p className="mb-5 text-sm text-text-muted">El enlace de confirmación no se pudo aplicar.</p>
-
+      <AuthFormPanel
+        title="No pudimos confirmar el cambio"
+        description="El enlace de confirmación no se pudo aplicar."
+      >
         <FormAlert>{getConfirmEmailChangeErrorMessage(error)}</FormAlert>
 
         <Link to={isAuthenticated ? '/ajustes' : '/login'} className={`${linkClassName} mt-4`}>
           {isAuthenticated ? 'Volver a Ajustes' : 'Volver a iniciar sesión'}
         </Link>
-      </Card>
+      </AuthFormPanel>
     )
   }
 
   if (isSuccess) {
     return (
-      <Card className="p-6">
-        <h1 className="mb-1 text-lg font-semibold text-text">Correo actualizado</h1>
-        <p className="mb-5 text-sm text-text-muted">
-          Confirmamos tu nuevo correo electrónico. Te estamos redirigiendo a Ajustes.
-        </p>
-
+      <AuthFormPanel
+        title="Correo actualizado"
+        description="Confirmamos tu nuevo correo electrónico. Te estamos redirigiendo a Ajustes."
+      >
         <Link to={isAuthenticated ? '/ajustes' : '/login'} className={linkClassName}>
           {isAuthenticated ? 'Volver a Ajustes' : 'Ir a iniciar sesión'}
         </Link>
-      </Card>
+      </AuthFormPanel>
     )
   }
 
   return (
-    <Card className="p-6">
-      <h1 className="mb-1 text-lg font-semibold text-text">Confirmando tu nuevo correo…</h1>
-      <p className="mb-5 text-sm text-text-muted">Estamos aplicando el cambio. Esto toma unos segundos.</p>
-
+    <AuthFormPanel
+      title="Confirmando tu nuevo correo…"
+      description="Estamos aplicando el cambio. Esto toma unos segundos."
+    >
       <div role="status" className="flex items-center gap-2 text-sm text-text-muted">
         <span
           className="size-4 animate-spin rounded-full border-2 border-brand-500 border-t-transparent"
@@ -104,6 +100,6 @@ function ConfirmEmailChange({ token }: { token: string }) {
         />
         <span>Confirmando…</span>
       </div>
-    </Card>
+    </AuthFormPanel>
   )
 }

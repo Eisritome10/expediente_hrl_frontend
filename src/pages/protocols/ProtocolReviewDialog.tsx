@@ -239,14 +239,24 @@ function ReviewForm({
                       htmlFor={`observations.${index}.type`}
                       error={errors.observations?.[index]?.type?.message}
                     >
-                      <Select id={`observations.${index}.type`} {...register(`observations.${index}.type`)}>
-                        <option value="">Selecciona un tipo</option>
-                        {OBSERVATION_TYPES.map((type) => (
-                          <option key={type} value={type}>
-                            {OBSERVATION_TYPE_LABELS[type]}
-                          </option>
-                        ))}
-                      </Select>
+                      <Controller
+                        control={control}
+                        name={`observations.${index}.type`}
+                        render={({ field }) => (
+                          <Select
+                            id={`observations.${index}.type`}
+                            error={errors.observations?.[index]?.type?.message}
+                            {...field}
+                          >
+                            <option value="">Selecciona un tipo</option>
+                            {OBSERVATION_TYPES.map((type) => (
+                              <option key={type} value={type}>
+                                {OBSERVATION_TYPE_LABELS[type]}
+                              </option>
+                            ))}
+                          </Select>
+                        )}
+                      />
                     </FormField>
                   </div>
                   <button
@@ -299,13 +309,19 @@ function ReviewForm({
             error={errors.riskLevel?.message}
             required
           >
-            <Select id="riskLevel" {...register('riskLevel')}>
-              <option value="">Selecciona un nivel</option>
-              <option value="NO_RISK">Sin riesgo</option>
-              <option value="MINIMAL_RISK">Riesgo mínimo</option>
-              <option value="MODERATE_RISK">Riesgo moderado</option>
-              <option value="HIGH_RISK">Alto riesgo</option>
-            </Select>
+            <Controller
+              control={control}
+              name="riskLevel"
+              render={({ field }) => (
+                <Select id="riskLevel" error={errors.riskLevel?.message} {...field}>
+                  <option value="">Selecciona un nivel</option>
+                  <option value="NO_RISK">Sin riesgo</option>
+                  <option value="MINIMAL_RISK">Riesgo mínimo</option>
+                  <option value="MODERATE_RISK">Riesgo moderado</option>
+                  <option value="HIGH_RISK">Alto riesgo</option>
+                </Select>
+              )}
+            />
           </FormField>
 
           {certificateMissing && (

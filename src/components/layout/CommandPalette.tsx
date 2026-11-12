@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowElbowDownLeftIcon,
@@ -9,10 +9,17 @@ import {
   UsersIcon,
 } from '@phosphor-icons/react'
 import { Dialog } from '@/components/ui/Dialog'
+import {
+  Command,
+  CommandInput,
+  CommandList,
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+} from '@/components/shadcn/command'
 import { useInstitutionsList } from '@/hooks/useInstitutions'
 import { useProtocolsList } from '@/hooks/useProtocols'
 import { useResearchersList } from '@/hooks/useResearchers'
-import { cn } from '@/lib/cn'
 import { useAuth } from '@/hooks/useAuth'
 import { NAV_DESTINATIONS, NAV_GROUPS, NAV_HOME, type NavIcon } from '@/lib/navigation'
 
@@ -49,13 +56,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 function PaletteBody({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const listId = useId()
   const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
-  const listRef = useRef<HTMLUListElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  // showModal() enfoca el primer control del diálogo (el botón de cerrar) después de montar el contenido:
+  // Radix Dialog enfoca el primer control del diálogo (el botón de cerrar) después de montar el contenido:
   // el campo se enfoca en el siguiente cuadro para que se pueda escribir de inmediato.
   useEffect(() => {
     const frame = requestAnimationFrame(() => inputRef.current?.focus())
@@ -167,29 +171,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
     return [...protocolItems, ...researcherItems, ...institutionItems, ...quickActions, ...sectionItems]
   }, [term, searching, protocols.data, researchers.data, institutions.data, userRole])
 
-  const safeActive = Math.min(active, Math.max(items.length - 1, 0))
-
-  // El elemento activo siempre queda a la vista al moverse con el teclado.
-  useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-index="${safeActive}"]`)?.scrollIntoView({ block: 'nearest' })
-  }, [safeActive])
-
   const go = (item: PaletteItem) => {
     onClose()
     navigate(item.to)
-  }
-
-  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      setActive(items.length === 0 ? 0 : (safeActive + 1) % items.length)
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      setActive(items.length === 0 ? 0 : (safeActive - 1 + items.length) % items.length)
-    } else if (event.key === 'Enter' && items[safeActive]) {
-      event.preventDefault()
-      go(items[safeActive])
-    }
   }
 
   // Los resultados se muestran agrupados, en el orden en que llegan.
@@ -201,90 +185,59 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   }, [])
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="relative">
-        <MagnifyingGlassIcon
-          size={18}
-          className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-text-muted"
-          aria-hidden
-        />
-        <input
-          ref={inputRef}
-          role="combobox"
-          aria-expanded
-          aria-controls={listId}
-          aria-activedescendant={items[safeActive] ? `${listId}-${safeActive}` : undefined}
-          aria-label="Buscar protocolos, investigadores, instituciones o secciones"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value)
-            setActive(0)
-          }}
-          onKeyDown={onKeyDown}
-          placeholder="Expediente, título, nombre, DNI o sección"
-          className="w-full rounded-lg border border-border-strong bg-surface py-3 pr-3.5 pl-10 text-sm text-text placeholder:text-placeholder focus:border-brand-500 focus:ring-2 focus:ring-brand-500/40 focus:outline-none"
-        />
-      </div>
+    <Command shouldFilter={false} loop label="Buscar protocolos, investigadores, instituciones o secciones">
+      <CommandInput
+        ref={inputRef}
+        icon={<MagnifyingGlassIcon size={18} />}
+        aria-label="Buscar protocolos, investigadores, instituciones o secciones"
+        value={query}
+        onValueChange={setQuery}
+        placeholder="Expediente, título, nombre, DNI o sección"
+      />
 
-      <ul
-        ref={listRef}
-        id={listId}
-        role="listbox"
-        aria-label="Resultados"
-        className="-mx-1 flex max-h-[min(24rem,50dvh)] flex-col gap-3 overflow-y-auto px-1"
+      <CommandList
+        label="Resultados"
+        className="[&_[cmdk-list-sizer]]:flex [&_[cmdk-list-sizer]]:flex-col [&_[cmdk-list-sizer]]:gap-3"
       >
         {groups.map((group) => (
-          <li key={group.title} role="presentation" className="flex flex-col gap-1">
-            <p className="px-2.5 text-xs font-semibold text-text-muted">{group.title}</p>
-            <ul role="group" aria-label={group.title} className="flex flex-col gap-0.5">
-              {group.entries.map(({ item, index }) => (
-                <li
-                  key={item.id}
-                  id={`${listId}-${index}`}
-                  data-index={index}
-                  role="option"
-                  aria-selected={index === safeActive}
-                  onMouseMove={() => setActive(index)}
-                  onClick={() => go(item)}
-                  className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors',
-                    index === safeActive ? 'bg-brand-50 text-brand-900' : 'text-text',
-                  )}
-                >
-                  <item.icon
-                    size={18}
-                    className={cn('shrink-0', index === safeActive ? 'text-brand-700' : 'text-text-muted')}
-                    aria-hidden
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{item.label}</span>
-                    {item.hint && <span className="block truncate text-xs text-text-muted">{item.hint}</span>}
-                  </span>
-                  {index === safeActive && (
-                    <ArrowElbowDownLeftIcon size={14} className="shrink-0 text-brand-700" aria-hidden />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </li>
+          <CommandGroup key={group.title} heading={group.title}>
+            {group.entries.map(({ item }) => (
+              <CommandItem key={item.id} value={item.id} onSelect={() => go(item)}>
+                <item.icon
+                  size={18}
+                  className="shrink-0 text-text-muted group-data-[selected=true]:text-brand-700"
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{item.label}</span>
+                  {item.hint && <span className="block truncate text-xs text-text-muted">{item.hint}</span>}
+                </span>
+                <ArrowElbowDownLeftIcon
+                  size={14}
+                  className="hidden shrink-0 text-brand-700 group-data-[selected=true]:block"
+                  aria-hidden
+                />
+              </CommandItem>
+            ))}
+          </CommandGroup>
         ))}
 
         {items.length === 0 && !loading && (
-          <li role="presentation" className="px-2.5 py-6 text-center text-sm text-text-muted">
+          <CommandEmpty>
             Sin resultados para «{query.trim()}». Prueba con el número de expediente, el DNI o parte del nombre.
-          </li>
+          </CommandEmpty>
         )}
         {loading && (
-          <li role="presentation" className="px-2.5 py-2 text-xs text-text-muted" aria-live="polite">
+          <div className="px-2.5 py-2 text-xs text-text-muted" aria-live="polite">
             Buscando en protocolos, investigadores e instituciones...
-          </li>
+          </div>
         )}
-      </ul>
+      </CommandList>
 
       <p className="border-t border-border pt-3 text-xs text-text-muted">
         Usa las flechas para moverte, Enter para abrir y Esc para cerrar.
         {searching && ' Se muestran los primeros resultados de cada grupo.'}
       </p>
-    </div>
+    </Command>
   )
 }

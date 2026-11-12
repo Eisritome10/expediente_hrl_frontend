@@ -1,10 +1,13 @@
 import type { HTMLAttributes, ReactNode } from 'react'
+import { Card as CardPrimitive } from '@/components/shadcn/card'
 import { cn } from '@/lib/cn'
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  // modo legado: los 25 usos existentes pasan su propio padding y children libres;
+  // las páginas rediseñadas usan el primitivo de `shadcn/card` directamente.
   return (
-    <div
-      className={cn('rounded-xl border border-border bg-surface shadow-sm', className)}
+    <CardPrimitive
+      className={cn('gap-0 py-0', className)}
       {...props}
     />
   )

@@ -1,16 +1,33 @@
 import {
+  Children,
+  Fragment,
   createContext,
   forwardRef,
+  isValidElement,
   use,
   useId,
+  useRef,
   useState,
+  type ChangeEvent,
+  type ComponentProps,
+  type FocusEvent,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
-import { CaretDownIcon, EyeIcon, EyeSlashIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { EyeIcon, EyeSlashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { cn } from '@/lib/cn'
+import { Input as InputPrimitive } from '@/components/shadcn/input'
+import { Label } from '@/components/shadcn/label'
+import {
+  Select as SelectPrimitive,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/shadcn/select'
+import { Textarea as TextareaPrimitive } from '@/components/shadcn/textarea'
 
 interface FormFieldContextValue {
   fieldId: string
@@ -32,13 +49,6 @@ function useFieldA11y(id: string | undefined, error: string | undefined) {
   return { describedBy, invalid: Boolean(error) || (linked && ctx.hasError) }
 }
 
-const controlBase =
-  'w-full rounded-lg border bg-surface px-3.5 py-2.5 text-sm text-text transition-colors placeholder:text-placeholder focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-muted disabled:text-text-muted read-only:bg-surface-muted'
-
-// Estados excluyentes (no se suman): dos utilidades de color en el mismo class dejan el ganador al orden del CSS.
-const controlValid = 'border-border-strong hover:border-text-muted focus:border-brand-500 focus:ring-brand-500/30'
-const controlInvalid = 'border-red-600 hover:border-red-700 focus:border-red-600 focus:ring-red-600/25'
-
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string
 }
@@ -49,12 +59,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 ) {
   const { describedBy, invalid } = useFieldA11y(id, error)
   return (
-    <input
+    <InputPrimitive
       ref={ref}
       id={id}
       aria-invalid={invalid}
       aria-describedby={describedBy}
-      className={cn(controlBase, invalid ? controlInvalid : controlValid, className)}
+      className={className}
       {...props}
     />
   )
@@ -68,13 +78,13 @@ export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputProps, 'type
   const { describedBy, invalid } = useFieldA11y(id, error)
   return (
     <div className="relative">
-      <input
+      <InputPrimitive
         ref={ref}
         id={id}
         type={visible ? 'text' : 'password'}
         aria-invalid={invalid}
         aria-describedby={describedBy}
-        className={cn(controlBase, 'pr-11', invalid ? controlInvalid : controlValid, className)}
+        className={cn('pr-11', className)}
         {...props}
       />
       <button
@@ -100,13 +110,13 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
 ) {
   const { describedBy, invalid } = useFieldA11y(id, error)
   return (
-    <textarea
+    <TextareaPrimitive
       ref={ref}
       id={id}
       rows={rows}
       aria-invalid={invalid}
       aria-describedby={describedBy}
-      className={cn(controlBase, 'resize-y', invalid ? controlInvalid : controlValid, className)}
+      className={className}
       {...props}
     />
   )
@@ -116,28 +126,108 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   error?: string
 }
 
-export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
-  { className, error, id, children, ...props },
+const EMPTY_VALUE = '__empty__'
+
+function optionText(children: ReactNode): string {
+  return Children.toArray(children)
+    .map((child) => (isValidElement<{ children?: ReactNode }>(child) ? optionText(child.props.children) : String(child)))
+    .join('')
+}
+
+function parseOptions(children: ReactNode): { value: string; label: ReactNode; disabled?: boolean }[] {
+  return Children.toArray(children).flatMap((child) => {
+    if (Array.isArray(child)) return parseOptions(child)
+    if (!isValidElement<ComponentProps<'option'>>(child)) return []
+    if (child.type === Fragment) return parseOptions(child.props.children)
+    if (child.type !== 'option') return []
+
+    return [{
+      value: child.props.value !== undefined ? String(child.props.value) : optionText(child.props.children),
+      label: child.props.children,
+      disabled: child.props.disabled,
+    }]
+  })
+}
+
+export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select(
+  {
+    className,
+    error,
+    id,
+    children,
+    value,
+    defaultValue,
+    onChange,
+    onBlur,
+    name,
+    disabled,
+    autoFocus,
+    title,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
+  },
   ref,
 ) {
+  // Solo se adaptan estos atributos de select; multiple, size, form y los demás se descartan. No admite optgroup.
   const { describedBy, invalid } = useFieldA11y(id, error)
+  const [inner, setInner] = useState(() => String(defaultValue ?? ''))
+  const current = value !== undefined ? String(value) : inner
+  const openRef = useRef(false)
+  const options = parseOptions(children)
+  const hasEmptyOption = options.some((option) => option.value === '')
+
   return (
-    <div className="relative">
-      <select
+    <SelectPrimitive
+      name={name}
+      disabled={disabled}
+      value={current === '' && hasEmptyOption ? EMPTY_VALUE : current}
+      onValueChange={(v) => {
+        const real = v === EMPTY_VALUE ? '' : v
+        if (value === undefined) setInner(real)
+        onChange?.({
+          target: { value: real, name: name ?? '' },
+          currentTarget: { value: real, name: name ?? '' },
+          type: 'change',
+        } as unknown as ChangeEvent<HTMLSelectElement>)
+      }}
+      onOpenChange={(next) => {
+        openRef.current = next
+        if (!next) {
+          onBlur?.({
+            target: { name: name ?? '', value: current },
+            type: 'blur',
+          } as unknown as FocusEvent<HTMLSelectElement>)
+        }
+      }}
+    >
+      <SelectTrigger
         ref={ref}
         id={id}
+        autoFocus={autoFocus}
         aria-invalid={invalid}
         aria-describedby={describedBy}
-        className={cn(controlBase, 'appearance-none pr-9', invalid ? controlInvalid : controlValid, className)}
-        {...props}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+        title={title}
+        className={cn(current === '' && 'text-placeholder', className)}
+        onBlur={(event) => {
+          if (!openRef.current) onBlur?.(event as unknown as FocusEvent<HTMLSelectElement>)
+        }}
       >
-        {children}
-      </select>
-      <CaretDownIcon
-        size={14}
-        className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-text-muted"
-      />
-    </div>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem
+            key={option.value}
+            value={option.value === '' ? EMPTY_VALUE : option.value}
+            disabled={option.disabled}
+          >
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </SelectPrimitive>
   )
 })
 
@@ -169,7 +259,7 @@ export function FormField({
   return (
     <FormFieldContext value={ctx}>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={htmlFor} className="text-sm font-medium text-text">
+        <Label htmlFor={htmlFor}>
           {label}
           {required && (
             <>
@@ -180,7 +270,7 @@ export function FormField({
               <span className="sr-only"> (obligatorio)</span>
             </>
           )}
-        </label>
+        </Label>
         {children}
         {hint && (
           <p id={ctx.hintId} className="text-xs text-text-muted">

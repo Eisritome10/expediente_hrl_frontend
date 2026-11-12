@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useFormContext } from 'react-hook-form'
+import { Controller, useFormContext } from 'react-hook-form'
 import { FormField, Input, Select } from '@/components/ui/Input'
 import { Switch } from '@/components/ui/Switch'
 import { HC_REVIEW_FEE, type ProtocolFormValues } from '@/schemas/protocol.schema'
@@ -7,6 +7,7 @@ import { HC_REVIEW_FEE, type ProtocolFormValues } from '@/schemas/protocol.schem
 export function HistoriaClinicaStep() {
   const {
     register,
+    control,
     watch,
     setValue,
     formState: { errors },
@@ -67,12 +68,18 @@ export function HistoriaClinicaStep() {
           </FormField>
 
           <FormField label="Tipo de comprobante" htmlFor="clinicalHistoryReceiptType" error={errors.clinicalHistoryReceiptType?.message} required>
-            <Select id="clinicalHistoryReceiptType" error={errors.clinicalHistoryReceiptType?.message} {...register('clinicalHistoryReceiptType')}>
-              <option value="">Selecciona...</option>
-              <option value="BOLETA">Boleta</option>
-              <option value="FACTURA">Factura</option>
-              <option value="TRANSFERENCIA">Transferencia</option>
-            </Select>
+            <Controller
+              control={control}
+              name="clinicalHistoryReceiptType"
+              render={({ field }) => (
+                <Select id="clinicalHistoryReceiptType" error={errors.clinicalHistoryReceiptType?.message} {...field}>
+                  <option value="">Selecciona...</option>
+                  <option value="BOLETA">Boleta</option>
+                  <option value="FACTURA">Factura</option>
+                  <option value="TRANSFERENCIA">Transferencia</option>
+                </Select>
+              )}
+            />
           </FormField>
 
           <FormField

@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '@/hooks/useAuth'
-import { Card } from '@/components/ui/Card'
+import { AuthFormPanel } from '@/components/layout/AuthFormPanel'
 import { Button } from '@/components/ui/Button'
 import { Input, PasswordInput, FormField } from '@/components/ui/Input'
 import { FORCED_PASSWORD_CHANGE_PATH, homePathForRole } from '@/lib/role-home'
@@ -66,10 +66,7 @@ export function LoginPage() {
   }
 
   return (
-    <Card className="p-6">
-      <h1 className="mb-1 text-lg font-semibold text-text">Iniciar sesión</h1>
-      <p className="mb-5 text-sm text-text-muted">Ingresa tus credenciales para continuar.</p>
-
+    <AuthFormPanel title="Iniciar sesión" description="Ingresa tus credenciales para continuar.">
       <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormField
           label="Correo electrónico"
@@ -104,10 +101,10 @@ export function LoginPage() {
 
         {formError && <FormAlert>{formError}</FormAlert>}
 
-        <Button type="submit" loading={isSubmitting} className="mt-1 w-full py-3">
+        <Button type="submit" loading={isSubmitting} size="lg" className="mt-1 w-full">
           {isSubmitting ? 'Ingresando...' : 'Ingresar'}
         </Button>
       </form>
-    </Card>
+    </AuthFormPanel>
   )
 }
