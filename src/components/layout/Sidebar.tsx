@@ -37,16 +37,22 @@ function storeOpen(open: boolean) {
 
 function NavItem({ item, expanded }: { item: NavDestination; expanded: boolean }) {
   const { pathname } = useLocation()
+  const [isTooltipOpen, setIsTooltipOpen] = useState(false)
+  const [wasExpanded, setWasExpanded] = useState(expanded)
+  if (wasExpanded !== expanded) {
+    setWasExpanded(expanded)
+    if (expanded) setIsTooltipOpen(false)
+  }
   const active = item.to === '/' ? pathname === '/' : isPathInDestination(pathname, item)
   const link = (
     <NavLink
       to={item.to}
       end={item.to === '/'}
       className={cn(
-        'relative flex items-center gap-2.5 rounded-lg px-[11px] py-2 text-sm transition-[background-color,transform] active:scale-[0.99]',
+        'relative flex items-center gap-2.5 rounded-lg px-[11px] py-2 text-sm transition-[background-color,transform] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none',
         active
           ? 'bg-white/15 font-medium text-white before:absolute before:top-1/2 before:left-0 before:h-5 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-white'
-          : 'text-white/85 hover:bg-white/10',
+          : 'text-white/85 hover:bg-white/12',
       )}
     >
       <item.icon size={18} className="shrink-0" />
@@ -57,9 +63,9 @@ function NavItem({ item, expanded }: { item: NavDestination; expanded: boolean }
   )
 
   return (
-    <Tooltip>
+    <Tooltip open={isTooltipOpen && !expanded} onOpenChange={(next) => setIsTooltipOpen(next && !expanded)}>
       <TooltipTrigger asChild>{link}</TooltipTrigger>
-      {!expanded && <TooltipContent side="right">{item.label}</TooltipContent>}
+      <TooltipContent side="right">{item.label}</TooltipContent>
     </Tooltip>
   )
 }
@@ -115,7 +121,7 @@ function CollapsibleGroup({ group, userRole, expanded }: { group: NavGroup; user
               type="button"
               aria-expanded={open}
               aria-controls={panelId}
-              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 font-semibold tracking-wide text-white/70 uppercase transition-colors hover:bg-white/10 hover:text-white"
+              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 font-semibold tracking-wide text-white/70 uppercase transition-colors hover:bg-white/12 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
             >
               <span className="flex items-center gap-2">
                 {group.title}
@@ -194,6 +200,12 @@ export function Sidebar({ className }: { className?: string }) {
 export function DesktopSidebar() {
   const { user } = useAuth()
   const { expanded, pinned } = useSidebar()
+  const [isPinTooltipOpen, setIsPinTooltipOpen] = useState(false)
+  const [wasPinExpanded, setWasPinExpanded] = useState(expanded)
+  if (wasPinExpanded !== expanded) {
+    setWasPinExpanded(expanded)
+    if (expanded) setIsPinTooltipOpen(false)
+  }
 
   return (
     <SidebarPrimitive className="bg-gradient-to-b from-chrome-from to-chrome-to text-white">
@@ -202,12 +214,12 @@ export function DesktopSidebar() {
         <SidebarNavigation expanded={expanded} userRole={user?.role} />
         <div className="px-3 pb-3">
           <Separator className="mb-3 bg-white/10" />
-          <Tooltip>
+          <Tooltip open={isPinTooltipOpen && !expanded} onOpenChange={(next) => setIsPinTooltipOpen(next && !expanded)}>
             <TooltipTrigger asChild>
               <SidebarTrigger
                 className={cn(
-                  'flex w-full items-center gap-2.5 rounded-lg px-[11px] py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none',
-                  pinned ? 'bg-white/15 font-medium text-white' : 'text-white/85 hover:bg-white/10',
+                  'flex w-full items-center gap-2.5 rounded-lg px-[11px] py-2 text-sm transition-[background-color,transform] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none',
+                  pinned ? 'bg-white/15 font-medium text-white' : 'text-white/85 hover:bg-white/12',
                 )}
               >
                 <SidebarSimpleIcon size={18} className="shrink-0" aria-hidden />
@@ -216,7 +228,7 @@ export function DesktopSidebar() {
                 </span>
               </SidebarTrigger>
             </TooltipTrigger>
-            {!expanded && <TooltipContent side="right">Fijar menú expandido</TooltipContent>}
+            <TooltipContent side="right">Fijar menú expandido</TooltipContent>
           </Tooltip>
         </div>
       </div>
