@@ -340,13 +340,23 @@ export type UpdateProtocolInput = {
 } & Partial<
   Omit<
     CreateProtocolInput,
-    'originalProtocolId' | 'reviewPayment' | 'receiptType' | 'reviewReceipt' | 'departmentDirectedPermission'
+    | 'originalProtocolId'
+    | 'reviewPayment'
+    | 'receiptType'
+    | 'reviewReceipt'
+    | 'departmentDirectedPermission'
+    | 'institutionId'
+    | 'facultyId'
+    | 'agreementId'
   >
 > & {
   reviewPayment?: number | null
   receiptType?: string | null
   reviewReceipt?: string | null
   departmentDirectedPermission?: string | null
+  institutionId?: string | null
+  facultyId?: string | null
+  agreementId?: string | null
 }
 
 export interface ProtocolListFilters {

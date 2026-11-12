@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
 import {
   ArrowLeftIcon,
   CheckCircleIcon,
@@ -20,6 +20,7 @@ import { ProtocolReviewDialog } from '@/pages/protocols/ProtocolReviewDialog'
 import { ProtocolCorrectDialog } from '@/pages/protocols/ProtocolCorrectDialog'
 import { PendingObservationPanel } from '@/pages/protocols/PendingObservationPanel'
 import { ProtocolReviewTimeline } from '@/pages/protocols/ProtocolReviewTimeline'
+import { readCorrectionDraft, type ProtocolCorrectionDraft } from '@/pages/protocols/protocol-correction-draft'
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -40,12 +41,18 @@ const riskLevelLabels: Record<string, string> = {
 export function ProtocolDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const location = useLocation()
   const { data: protocol, isPending, isError } = useProtocol(id ?? null)
   const { data: reviewsData, isPending: loadingReviews } = useProtocolReviewsList(id ?? null, { limit: 100 })
 
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
-  const [correctDialogOpen, setCorrectDialogOpen] = useState(false)
+  const [correctionDraft, setCorrectionDraft] = useState<ProtocolCorrectionDraft | undefined>(() => readCorrectionDraft(location.state))
+  const [correctDialogOpen, setCorrectDialogOpen] = useState(() => readCorrectionDraft(location.state) !== undefined)
   const [isDownloadingCertificate, setIsDownloadingCertificate] = useState(false)
+
+  useEffect(() => {
+    if (readCorrectionDraft(location.state)) navigate(location.pathname, { replace: true, state: null })
+  }, [location.pathname, location.state, navigate])
 
   const isObserved = protocol?.status === 'CIC_OBSERVED' || protocol?.status === 'CIEI_OBSERVED'
   const isFinalized = protocol?.status === 'FINALIZED'
@@ -157,7 +164,13 @@ export function ProtocolDetailPage() {
       {protocol && (
         <>
           {isObserved && (
-            <PendingObservationPanel observation={pendingObservation} onCorrect={() => setCorrectDialogOpen(true)} />
+            <PendingObservationPanel
+              observation={pendingObservation}
+              onCorrect={() => {
+                setCorrectionDraft(undefined)
+                setCorrectDialogOpen(true)
+              }}
+            />
           )}
 
           <Card className="p-5">
@@ -314,8 +327,12 @@ export function ProtocolDetailPage() {
           />
 
           <ProtocolCorrectDialog
-            open={correctDialogOpen}
-            onClose={() => setCorrectDialogOpen(false)}
+            open={correctDialogOpen && isObserved}
+            onClose={() => {
+              setCorrectDialogOpen(false)
+              setCorrectionDraft(undefined)
+            }}
+            draft={correctionDraft}
             protocol={protocol}
             observation={pendingObservation}
           />

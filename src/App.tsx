@@ -18,6 +18,7 @@ import { ModalitiesListPage } from '@/pages/modalities/ModalitiesListPage'
 import { AgreementsListPage } from '@/pages/agreements/AgreementsListPage'
 import { ProtocolsListPage } from '@/pages/protocols/ProtocolsListPage'
 import { ProtocolWizardPage } from '@/pages/protocols/ProtocolWizardPage'
+import { ProtocolEditPage } from '@/pages/protocols/ProtocolEditPage'
 import { ProtocolDetailPage } from '@/pages/protocols/ProtocolDetailPage'
 import { MyProtocolsPage } from '@/pages/protocols/MyProtocolsPage'
 import { MyProtocolDetailPage } from '@/pages/protocols/MyProtocolDetailPage'
@@ -58,6 +59,7 @@ export function App() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/protocolos" element={<ProtocolsListPage />} />
             <Route path="/protocolos/nuevo" element={<ProtocolWizardPage />} />
+            <Route path="/protocolos/:id/editar" element={<ProtocolEditPage />} />
             <Route path="/protocolos/:id" element={<ProtocolDetailPage />} />
             <Route path="/investigadores" element={<ResearchersListPage />} />
             <Route path="/instituciones" element={<InstitutionsListPage />} />
