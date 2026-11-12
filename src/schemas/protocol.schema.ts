@@ -17,150 +17,165 @@ export function normalizeAlnum(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
-export const protocolFormSchema = z
-  .object({
-    expedientNumber: z
-      .string()
-      .trim()
-      .min(1, 'Ingresa el número de expediente.')
-      .regex(NUMERO_EXPEDIENTE_PATTERN, 'Usa el formato número/año, p. ej. 542/2026 (año de 4 dígitos que empieza en 20).'),
-    receptionDate: z.string().min(1, 'Selecciona la fecha de recepción.'),
-    title: z
-      .string()
-      .trim()
-      .min(1, 'Ingresa el título del proyecto.')
-      .max(500, 'Máximo 500 caracteres.'),
-    executionLocation: z
-      .string()
-      .trim()
-      .min(1, 'Ingresa el lugar de ejecución.')
-      .max(255, 'Máximo 255 caracteres.'),
-    isInstitutional: z.boolean(),
+export const protocolFormObjectSchema = z.object({
+  expedientNumber: z
+    .string()
+    .trim()
+    .min(1, 'Ingresa el número de expediente.')
+    .regex(NUMERO_EXPEDIENTE_PATTERN, 'Usa el formato número/año, p. ej. 542/2026 (año de 4 dígitos que empieza en 20).'),
+  receptionDate: z.string().min(1, 'Selecciona la fecha de recepción.'),
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Ingresa el título del proyecto.')
+    .max(500, 'Máximo 500 caracteres.'),
+  executionLocation: z
+    .string()
+    .trim()
+    .min(1, 'Ingresa el lugar de ejecución.')
+    .max(255, 'Máximo 255 caracteres.'),
+  isInstitutional: z.boolean(),
 
-    principalInvestigatorId: z.string().min(1, 'Selecciona un investigador principal.'),
-    coinvestigatorIds: z.array(z.string()),
-    advisorIds: z.array(z.string()),
-    hrlResearchLineId: z.string().min(1, 'Selecciona una línea de investigación HRL.'),
-    meta2030ResearchLineId: z.string().min(1, 'Selecciona una línea Meta 2030.'),
+  principalInvestigatorId: z.string().min(1, 'Selecciona un investigador principal.'),
+  coinvestigatorIds: z.array(z.string()),
+  advisorIds: z.array(z.string()),
+  hrlResearchLineId: z.string().min(1, 'Selecciona una línea de investigación HRL.'),
+  meta2030ResearchLineId: z.string().min(1, 'Selecciona una línea Meta 2030.'),
 
-    institutionId: z.string(),
-    facultyId: z.string(),
-    destinationIds: z.array(z.string()),
-    studyDesign: z
-      .string()
-      .trim()
-      .min(1, 'El diseño de estudio es requerido')
-      .max(500, 'Máximo 500 caracteres'),
-    modalityId: z.string().min(1, 'Selecciona una modalidad.'),
-    reviewPurpose: z
-      .string()
-      .trim()
-      .min(1, 'Ingresa el propósito de revisión.')
-      .max(255, 'Máximo 255 caracteres.'),
+  institutionId: z.string(),
+  facultyId: z.string(),
+  destinationIds: z.array(z.string()),
+  studyDesign: z
+    .string()
+    .trim()
+    .min(1, 'El diseño de estudio es requerido')
+    .max(500, 'Máximo 500 caracteres'),
+  modalityId: z.string().min(1, 'Selecciona una modalidad.'),
+  reviewPurpose: z
+    .string()
+    .trim()
+    .min(1, 'Ingresa el propósito de revisión.')
+    .max(255, 'Máximo 255 caracteres.'),
 
-    isAmendment: z.boolean(),
-    originalProtocolId: z.string(),
-    isAgreement: z.boolean(),
-    agreementId: z.string(),
-    reviewPayment: z.number().optional(),
-    receiptType: z.string(),
-    reviewReceipt: z.string(),
+  isAmendment: z.boolean(),
+  originalProtocolId: z.string(),
+  isAgreement: z.boolean(),
+  agreementId: z.string(),
+  reviewPayment: z.number().optional(),
+  receiptType: z.string(),
+  reviewReceipt: z.string(),
 
-    usesClinicalHistory: z.boolean(),
-    requiresClinicalHistoryReview: z.boolean(),
-    clinicalHistoryReviewAmount: z.number().optional(),
-    clinicalHistoryReceiptType: z.string(),
-    clinicalHistoryReceiptNumber: z.string(),
+  usesClinicalHistory: z.boolean(),
+  requiresClinicalHistoryReview: z.boolean(),
+  clinicalHistoryReviewAmount: z.number().optional(),
+  clinicalHistoryReceiptType: z.string(),
+  clinicalHistoryReceiptNumber: z.string(),
 
-    goodPracticesCertificate: z.boolean(),
-  })
-  .superRefine((values, ctx) => {
-    if (values.isAmendment && !values.originalProtocolId) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['originalProtocolId'],
-        message: 'Selecciona el protocolo original.',
-      })
+  goodPracticesCertificate: z.boolean(),
+})
+
+export type ProtocolFormValues = z.infer<typeof protocolFormObjectSchema>
+
+export type LocationAndTeamValues = Pick<
+  ProtocolFormValues,
+  | 'isInstitutional'
+  | 'executionLocation'
+  | 'destinationIds'
+  | 'principalInvestigatorId'
+  | 'coinvestigatorIds'
+  | 'advisorIds'
+>
+
+/** Reglas compartidas de lugar de ejecución, destinos y equipo. */
+export function addLocationAndTeamIssues(values: LocationAndTeamValues, ctx: z.core.$RefinementCtx): void {
+  if (!values.isInstitutional && normalizeAlnum(values.executionLocation).includes('hospitalregional')) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['executionLocation'],
+      message: 'No puede ser el Hospital Regional (ni variantes) si el protocolo no es institucional.',
+    })
+  }
+
+  if (!values.isInstitutional && values.destinationIds.length > 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['destinationIds'],
+      message: 'Los memorandos/destinos solo aplican a protocolos institucionales.',
+    })
+  }
+
+  if (values.coinvestigatorIds.includes(values.principalInvestigatorId)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['coinvestigatorIds'],
+      message: 'Ya es el investigador principal, no puede repetirse como coinvestigador.',
+    })
+  }
+
+  if (values.advisorIds.includes(values.principalInvestigatorId)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['advisorIds'],
+      message: 'Ya es el investigador principal, no puede repetirse como asesor.',
+    })
+  }
+
+  const overlap = values.coinvestigatorIds.filter((id) => values.advisorIds.includes(id))
+  if (overlap.length > 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['advisorIds'],
+      message: 'Un coinvestigador no puede figurar simultáneamente como asesor.',
+    })
+  }
+}
+
+export const protocolFormSchema = protocolFormObjectSchema.superRefine((values, ctx) => {
+  if (values.isAmendment && !values.originalProtocolId) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['originalProtocolId'],
+      message: 'Selecciona el protocolo original.',
+    })
+  }
+
+  addLocationAndTeamIssues(values, ctx)
+
+  if (values.isAgreement && !values.agreementId) {
+    ctx.addIssue({ code: 'custom', path: ['agreementId'], message: 'Selecciona el convenio.' })
+  }
+
+  // Sin enmienda ni convenio hay pago de revisión: el monto lo fija la modalidad y el comprobante es obligatorio.
+  if (!values.isAmendment && !values.isAgreement) {
+    if (values.reviewPayment === undefined || Number.isNaN(values.reviewPayment)) {
+      ctx.addIssue({ code: 'custom', path: ['reviewPayment'], message: 'Selecciona la modalidad para establecer el pago.' })
     }
-
-    if (!values.isInstitutional && normalizeAlnum(values.executionLocation).includes('hospitalregional')) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['executionLocation'],
-        message: 'No puede ser el Hospital Regional (ni variantes) si el protocolo no es institucional.',
-      })
+    if (!values.receiptType) {
+      ctx.addIssue({ code: 'custom', path: ['receiptType'], message: 'Selecciona boleta, factura o transferencia.' })
     }
-
-    if (!values.isInstitutional && values.destinationIds.length > 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['destinationIds'],
-        message: 'Los memorandos/destinos solo aplican a protocolos institucionales.',
-      })
+    if (!values.reviewReceipt.trim()) {
+      ctx.addIssue({ code: 'custom', path: ['reviewReceipt'], message: 'Ingresa el N° de comprobante.' })
+    } else if (values.receiptType) {
+      const message = comprobanteError(values.receiptType, values.reviewReceipt)
+      if (message) ctx.addIssue({ code: 'custom', path: ['reviewReceipt'], message })
     }
+  }
 
-    if (values.coinvestigatorIds.includes(values.principalInvestigatorId)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['coinvestigatorIds'],
-        message: 'Ya es el investigador principal, no puede repetirse como coinvestigador.',
-      })
+  if (values.usesClinicalHistory && values.requiresClinicalHistoryReview) {
+    if (values.clinicalHistoryReviewAmount === undefined || Number.isNaN(values.clinicalHistoryReviewAmount) || values.clinicalHistoryReviewAmount <= 0) {
+      ctx.addIssue({ code: 'custom', path: ['clinicalHistoryReviewAmount'], message: 'Ingresa el monto de revisión de HC.' })
     }
-
-    if (values.advisorIds.includes(values.principalInvestigatorId)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['advisorIds'],
-        message: 'Ya es el investigador principal, no puede repetirse como asesor.',
-      })
+    if (!values.clinicalHistoryReceiptType || values.clinicalHistoryReceiptType.trim() === '') {
+      ctx.addIssue({ code: 'custom', path: ['clinicalHistoryReceiptType'], message: 'Selecciona el tipo de comprobante.' })
     }
-
-    const overlap = values.coinvestigatorIds.filter((id) => values.advisorIds.includes(id))
-    if (overlap.length > 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['advisorIds'],
-        message: 'Un coinvestigador no puede figurar simultáneamente como asesor.',
-      })
+    if (!values.clinicalHistoryReceiptNumber || values.clinicalHistoryReceiptNumber.trim() === '') {
+      ctx.addIssue({ code: 'custom', path: ['clinicalHistoryReceiptNumber'], message: 'Ingresa el N° de comprobante.' })
+    } else if (values.clinicalHistoryReceiptType) {
+      const message = comprobanteError(values.clinicalHistoryReceiptType, values.clinicalHistoryReceiptNumber)
+      if (message) ctx.addIssue({ code: 'custom', path: ['clinicalHistoryReceiptNumber'], message })
     }
-
-    if (values.isAgreement && !values.agreementId) {
-      ctx.addIssue({ code: 'custom', path: ['agreementId'], message: 'Selecciona el convenio.' })
-    }
-
-    // Sin enmienda ni convenio hay pago de revisión: el monto lo fija la modalidad y el comprobante es obligatorio.
-    if (!values.isAmendment && !values.isAgreement) {
-      if (values.reviewPayment === undefined || Number.isNaN(values.reviewPayment)) {
-        ctx.addIssue({ code: 'custom', path: ['reviewPayment'], message: 'Selecciona la modalidad para establecer el pago.' })
-      }
-      if (!values.receiptType) {
-        ctx.addIssue({ code: 'custom', path: ['receiptType'], message: 'Selecciona boleta, factura o transferencia.' })
-      }
-      if (!values.reviewReceipt.trim()) {
-        ctx.addIssue({ code: 'custom', path: ['reviewReceipt'], message: 'Ingresa el N° de comprobante.' })
-      } else if (values.receiptType) {
-        const message = comprobanteError(values.receiptType, values.reviewReceipt)
-        if (message) ctx.addIssue({ code: 'custom', path: ['reviewReceipt'], message })
-      }
-    }
-
-    if (values.usesClinicalHistory && values.requiresClinicalHistoryReview) {
-      if (values.clinicalHistoryReviewAmount === undefined || Number.isNaN(values.clinicalHistoryReviewAmount) || values.clinicalHistoryReviewAmount <= 0) {
-        ctx.addIssue({ code: 'custom', path: ['clinicalHistoryReviewAmount'], message: 'Ingresa el monto de revisión de HC.' })
-      }
-      if (!values.clinicalHistoryReceiptType || values.clinicalHistoryReceiptType.trim() === '') {
-        ctx.addIssue({ code: 'custom', path: ['clinicalHistoryReceiptType'], message: 'Selecciona el tipo de comprobante.' })
-      }
-      if (!values.clinicalHistoryReceiptNumber || values.clinicalHistoryReceiptNumber.trim() === '') {
-        ctx.addIssue({ code: 'custom', path: ['clinicalHistoryReceiptNumber'], message: 'Ingresa el N° de comprobante.' })
-      } else if (values.clinicalHistoryReceiptType) {
-        const message = comprobanteError(values.clinicalHistoryReceiptType, values.clinicalHistoryReceiptNumber)
-        if (message) ctx.addIssue({ code: 'custom', path: ['clinicalHistoryReceiptNumber'], message })
-      }
-    }
-  })
-
-export type ProtocolFormValues = z.infer<typeof protocolFormSchema>
+  }
+})
 
 export const protocolStepFields: Record<string, (keyof ProtocolFormValues)[]> = {
   tipo: ['isAmendment', 'originalProtocolId'],
