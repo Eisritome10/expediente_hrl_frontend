@@ -2,11 +2,12 @@ import { useEffect } from 'react'
 import { XIcon } from '@phosphor-icons/react'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Sheet, SheetContent, SheetTitle } from '@/components/shadcn/sheet'
+import type { ViewMode } from '@/lib/view-mode'
 
 /**
  * Menú lateral como cajón en pantallas angostas. Sheet gestiona el foco, Esc y el cierre al tocar el fondo.
  */
-export function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function MobileNav({ open, onClose, mode }: { open: boolean; onClose: () => void; mode?: ViewMode }) {
   useEffect(() => {
     const desktop = window.matchMedia('(min-width: 1024px)')
     const closeOnDesktop = () => {
@@ -34,7 +35,7 @@ export function MobileNav({ open, onClose }: { open: boolean; onClose: () => voi
             if ((event.target as HTMLElement).closest('a')) onClose()
           }}
         >
-          <Sidebar className="flex w-full" />
+          <Sidebar className="flex w-full" mode={mode} />
           <button
             type="button"
             onClick={onClose}

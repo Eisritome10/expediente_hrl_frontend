@@ -7,9 +7,14 @@ import { Sidebar as SidebarPrimitive, SidebarTrigger, useSidebar } from '@/compo
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/shadcn/tooltip'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/hooks/useAuth'
+import { useViewMode } from '@/hooks/useViewMode'
+import type { ViewMode } from '@/lib/view-mode'
 import {
   NAV_GROUPS,
   NAV_HOME,
+  NAV_MODE_RESEARCHER,
+  NAV_MODE_ADMIN,
+  NAV_RESEARCHER_DESTINATIONS,
   destinationsOf,
   isPathInDestination,
   type NavDestination,
@@ -35,7 +40,7 @@ function storeOpen(open: boolean) {
   }
 }
 
-function NavItem({ item, expanded }: { item: NavDestination; expanded: boolean }) {
+function NavItem({ item, expanded, disableActive = false }: { item: NavDestination; expanded: boolean; disableActive?: boolean }) {
   const { pathname } = useLocation()
   const [isTooltipOpen, setIsTooltipOpen] = useState(false)
   const [wasExpanded, setWasExpanded] = useState(expanded)
@@ -43,12 +48,13 @@ function NavItem({ item, expanded }: { item: NavDestination; expanded: boolean }
     setWasExpanded(expanded)
     if (expanded) setIsTooltipOpen(false)
   }
-  const active = item.to === '/' ? pathname === '/' : isPathInDestination(pathname, item)
+  const active = !disableActive && (item.to === '/' ? pathname === '/' : isPathInDestination(pathname, item))
   const link = (
     <NavLink
       to={item.to}
       end={item.to === '/'}
-      className={cn(
+      aria-current={disableActive ? false : undefined}
+      className={() => cn(
         'relative flex items-center gap-2.5 rounded-lg px-[11px] py-2 text-sm transition-[background-color,transform] active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none',
         active
           ? 'bg-white/15 font-medium text-white before:absolute before:top-1/2 before:left-0 before:h-5 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-white'
@@ -70,7 +76,7 @@ function NavItem({ item, expanded }: { item: NavDestination; expanded: boolean }
   )
 }
 
-function FlatGroup({ group, userRole, expanded }: { group: NavGroup; userRole?: UserRole; expanded: boolean }) {
+function FlatGroup({ group, userRole, expanded }: { group: NavGroup; userRole?: UserRole | null; expanded: boolean }) {
   return (
     <section aria-labelledby={`nav-${group.id}`}>
       <h2
@@ -91,7 +97,7 @@ function FlatGroup({ group, userRole, expanded }: { group: NavGroup; userRole?: 
 }
 
 /** Grupo plegable: se abre solo cuando la persona está dentro de él y recuerda cómo lo dejó. */
-function CollapsibleGroup({ group, userRole, expanded }: { group: NavGroup; userRole?: UserRole; expanded: boolean }) {
+function CollapsibleGroup({ group, userRole, expanded }: { group: NavGroup; userRole?: UserRole | null; expanded: boolean }) {
   const { pathname } = useLocation()
   const items = destinationsOf(group.id, userRole)
   const activeInside = items.some((item) => isPathInDestination(pathname, item))
@@ -166,39 +172,67 @@ function SidebarBrand({ expanded }: { expanded: boolean }) {
   )
 }
 
-function SidebarNavigation({ expanded, userRole }: { expanded: boolean; userRole?: UserRole }) {
+function SidebarNavigation({ expanded, userRole, personId, mode = 'admin' }: { expanded: boolean; userRole?: UserRole | null; personId?: string | null; mode?: ViewMode }) {
   return (
     <nav aria-label="Principal" className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-3 pb-6">
-      <NavItem item={NAV_HOME} expanded={expanded} />
-      {NAV_GROUPS.map((group) => (
-        <Fragment key={group.id}>
-          <Separator className="bg-white/10" />
-          {group.collapsible ? (
-            <CollapsibleGroup group={group} userRole={userRole} expanded={expanded} />
-          ) : (
-            <FlatGroup group={group} userRole={userRole} expanded={expanded} />
+      {mode === 'researcher' ? (
+        <>
+          {userRole !== null && userRole !== undefined && (
+            <>
+              <NavItem item={NAV_MODE_ADMIN} expanded={expanded} disableActive />
+              <Separator className="bg-white/10" />
+            </>
           )}
-        </Fragment>
-      ))}
+          <ul className="space-y-1">
+            {NAV_RESEARCHER_DESTINATIONS.map((item) => (
+              <li key={item.to}>
+                <NavItem item={item} expanded={expanded} />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <>
+          {personId != null && (
+            <>
+              <NavItem item={NAV_MODE_RESEARCHER} expanded={expanded} disableActive />
+              <Separator className="bg-white/10" />
+            </>
+          )}
+          <NavItem item={NAV_HOME} expanded={expanded} />
+          {NAV_GROUPS.map((group) => (
+            <Fragment key={group.id}>
+              <Separator className="bg-white/10" />
+              {group.collapsible ? (
+                <CollapsibleGroup group={group} userRole={userRole} expanded={expanded} />
+              ) : (
+                <FlatGroup group={group} userRole={userRole} expanded={expanded} />
+              )}
+            </Fragment>
+          ))}
+        </>
+      )}
     </nav>
   )
 }
 
 /** Cajón móvil: ancho fijo, siempre expandido, sin provider. */
-export function Sidebar({ className }: { className?: string }) {
+export function Sidebar({ className, mode = 'admin' }: { className?: string; mode?: ViewMode }) {
   const { user } = useAuth()
 
   return (
     <aside className={cn('h-full w-64 shrink-0 flex-col bg-gradient-to-b from-chrome-from to-chrome-to text-white', className)}>
       <SidebarBrand expanded />
-      <SidebarNavigation expanded userRole={user?.role} />
+      <SidebarNavigation expanded userRole={user?.role} personId={user?.personId} mode={mode} />
     </aside>
   )
 }
 
 /** Escritorio: isla con rail y expansión flotante. Requiere SidebarProvider. */
-export function DesktopSidebar() {
+export function DesktopSidebar({ mode = 'admin' }: { mode?: ViewMode }) {
   const { user } = useAuth()
+  // Ambos layouts montan este sidebar: recuerda la vista al navegar hacia Ajustes.
+  useViewMode()
   const { expanded, pinned } = useSidebar()
   const [isPinTooltipOpen, setIsPinTooltipOpen] = useState(false)
   const [wasPinExpanded, setWasPinExpanded] = useState(expanded)
@@ -211,7 +245,7 @@ export function DesktopSidebar() {
     <SidebarPrimitive className="bg-gradient-to-b from-chrome-from to-chrome-to text-white">
       <div className="flex h-full w-64 shrink-0 flex-col">
         <SidebarBrand expanded={expanded} />
-        <SidebarNavigation expanded={expanded} userRole={user?.role} />
+        <SidebarNavigation expanded={expanded} userRole={user?.role} personId={user?.personId} mode={mode} />
         <div className="px-3 pb-3">
           <Separator className="mb-3 bg-white/10" />
           <Tooltip open={isPinTooltipOpen && !expanded} onOpenChange={(next) => setIsPinTooltipOpen(next && !expanded)}>

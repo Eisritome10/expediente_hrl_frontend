@@ -1,13 +1,12 @@
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { ResearcherLayout } from '@/layouts/ResearcherLayout'
-import { useAuth } from '@/hooks/useAuth'
+import { useViewMode } from '@/hooks/useViewMode'
 
 /**
- * Marco de la ruta `/ajustes`: es compartida por ambos roles, así que cada uno
- * ve el layout de su propio rol (con o sin menú lateral).
+ * Marco de `/ajustes`: conserva la última vista para las cuentas con modo dual.
  */
 export function RoleLayout() {
-  const { user } = useAuth()
+  const mode = useViewMode()
 
-  return user?.role === 'RESEARCHER' ? <ResearcherLayout /> : <AdminLayout />
+  return mode === 'researcher' ? <ResearcherLayout /> : <AdminLayout />
 }

@@ -1,7 +1,15 @@
 import { z } from 'zod'
-import { STRONG_PASSWORD_MESSAGE, STRONG_PASSWORD_REGEX } from '@/lib/password-policy'
 
 const userStatusSchema = z.enum(['ACTIVE', 'INACTIVE'])
+const staffRoleSchema = z.enum(['OADI_ADMIN', 'OADI_USER'])
+const userRoleSchema = z.enum(['OADI_ADMIN', 'OADI_USER', 'NONE'])
+const personFields = {
+  firstName: z.string().trim().min(1, 'Ingresa los nombres.').max(150, 'Máximo 150 caracteres.'),
+  lastName: z.string().trim().min(1, 'Ingresa los apellidos.').max(150, 'Máximo 150 caracteres.'),
+  phone: z
+    .union([z.literal(''), z.string().regex(/^\d{9}$/, 'El teléfono debe tener exactamente 9 dígitos.')])
+    .optional(),
+}
 
 const emailSchema = z
   .string()
@@ -10,25 +18,32 @@ const emailSchema = z
   .email('Ingresa un correo válido.')
 
 export const userCreateFormSchema = z.object({
-  fullName: z
-    .string()
-    .min(1, 'Ingresa el nombre completo.')
-    .max(150, 'Máximo 150 caracteres.'),
+  dni: z.string().regex(/^\d{8}$/, 'El DNI debe tener exactamente 8 dígitos.'),
+  ...personFields,
   email: emailSchema,
-  password: z.string().min(1, 'Ingresa la contraseña.').regex(STRONG_PASSWORD_REGEX, STRONG_PASSWORD_MESSAGE),
-  role: z.enum(['OADI_ADMIN', 'OADI_USER']).optional(),
+  role: userRoleSchema,
   status: userStatusSchema,
 })
 
 export type UserCreateFormValues = z.infer<typeof userCreateFormSchema>
 
-export const userEditFormSchema = z.object({
-  fullName: z
-    .string()
-    .min(1, 'Ingresa el nombre completo.')
-    .max(150, 'Máximo 150 caracteres.'),
-  email: emailSchema,
+export const userEditPersonFormSchema = z.object({
+  ...personFields,
+  role: userRoleSchema,
   status: userStatusSchema,
 })
 
-export type UserEditFormValues = z.infer<typeof userEditFormSchema>
+export type UserEditPersonFormValues = z.infer<typeof userEditPersonFormSchema>
+
+export const userEditLegacyFormSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(1, 'Ingresa el nombre completo.')
+    .max(150, 'Máximo 150 caracteres.'),
+  email: emailSchema,
+  role: staffRoleSchema,
+  status: userStatusSchema,
+})
+
+export type UserEditLegacyFormValues = z.infer<typeof userEditLegacyFormSchema>
