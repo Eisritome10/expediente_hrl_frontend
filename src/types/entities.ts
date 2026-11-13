@@ -397,3 +397,43 @@ export interface ResearcherProtocolDetail {
   createdAt: string
   updatedAt: string
 }
+
+export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE'
+
+export type AuditResourceType =
+  | 'DESTINATION'
+  | 'INSTITUTION'
+  | 'FACULTY'
+  | 'AGREEMENT'
+  | 'RESEARCH_LINE'
+  | 'MODALITY'
+  | 'USER'
+  | 'RESEARCHER'
+  | 'PROTOCOL'
+  | 'PROTOCOL_REVIEW'
+  | 'PROTOCOL_CORRECTION'
+
+export interface AuditLog {
+  id: string
+  actorId: string | null
+  actorName: string
+  actorEmail: string
+  actorRole: UserRole | null
+  resourceType: AuditResourceType
+  resourceId: string
+  action: AuditAction
+  changedFields: string[]
+  previousValues: Record<string, unknown> | null
+  newValues: Record<string, unknown> | null
+  createdAt: string
+}
+
+export interface ListAuditLogsParams {
+  page?: number
+  limit?: number
+  resourceType?: AuditResourceType
+  action?: AuditAction
+  actorId?: string
+  dateFrom?: string
+  dateTo?: string
+}
