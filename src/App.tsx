@@ -23,6 +23,7 @@ import { MyProtocolsPage } from '@/pages/protocols/MyProtocolsPage'
 import { MyCertificatesPage } from '@/pages/protocols/MyCertificatesPage'
 import { MyProtocolDetailPage } from '@/pages/protocols/MyProtocolDetailPage'
 import { UsersListPage } from '@/pages/users/UsersListPage'
+import { AuditLogsListPage } from '@/pages/audit-logs/AuditLogsListPage'
 import { ResearchLinesListPage } from '@/pages/research-lines/ResearchLinesListPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { FORCED_PASSWORD_CHANGE_PATH } from '@/lib/role-home'
@@ -71,6 +72,14 @@ export function App() {
               element={
                 <RequireAuth roles={['OADI_ADMIN']}>
                   <UsersListPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/auditoria"
+              element={
+                <RequireAuth roles={['OADI_ADMIN']}>
+                  <AuditLogsListPage />
                 </RequireAuth>
               }
             />
