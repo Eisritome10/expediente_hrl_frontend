@@ -15,6 +15,7 @@ import {
   AUDIT_RESOURCE_LABELS,
   FILTERABLE_AUDIT_RESOURCES,
   formatAuditValue,
+  getAuditFieldLabel,
 } from '@/pages/audit-logs/audit-log-labels'
 import type { AuditAction, AuditLog, AuditResourceType } from '@/types/entities'
 
@@ -152,7 +153,9 @@ export function AuditLogsListPage() {
                         <div className="flex flex-wrap gap-1 max-md:justify-end">
                           {log.changedFields.slice(0, 3).map((field) => (
                             <Badge key={field} tone="neutral">
-                              <span className="max-w-40 truncate" title={field}>{field}</span>
+                              <span className="max-w-40 truncate" title={getAuditFieldLabel(field)}>
+                                {getAuditFieldLabel(field)}
+                              </span>
                             </Badge>
                           ))}
                           {log.changedFields.length > 3 && (
@@ -204,7 +207,9 @@ export function AuditLogsListPage() {
               <tbody>
                 {selectedLog.changedFields.map((field) => (
                   <tr key={field} className="border-t border-border align-top">
-                    <th scope="row" className="break-words px-3 py-2 font-medium text-text">{field}</th>
+                    <th scope="row" className="break-words px-3 py-2 font-medium text-text">
+                      {getAuditFieldLabel(field)}
+                    </th>
                     <td className="px-3 py-2 text-text-muted">
                       <div className="max-h-64 overflow-auto whitespace-pre-wrap break-words">
                         {formatAuditValue(selectedLog.previousValues?.[field])}
