@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Alert, Badge, Icon, Button, EmptyState, FilterBar, IconButton, Input, PageActions, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import { Alert, Badge, Icon, Button, EmptyState, FilterBar, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -102,11 +102,9 @@ export function ResearchLinesListPage() {
 
   return (
     <Stack gap={5}>
-      <PageActions>
+      <FilterBar actions={
         <Button onClick={openCreateDialog} icon="sh-plus">Nueva línea</Button>
-      </PageActions>
-
-      <FilterBar>
+      }>
         {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
         <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
           <Input label="Buscar línea de investigación" labelHidden searchIcon value={searchInput}

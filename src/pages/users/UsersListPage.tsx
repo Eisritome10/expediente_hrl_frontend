@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Alert, Badge, Button, EmptyState, FilterBar, Icon, IconButton, Input, PageActions, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import { Alert, Badge, Button, EmptyState, FilterBar, Icon, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -110,11 +110,9 @@ export function UsersListPage() {
 
   return (
     <Stack gap={5}>
-      <PageActions>
+      <FilterBar columns={2} actions={
         <Button onClick={openCreateDialog} icon="sh-plus">Nuevo usuario</Button>
-      </PageActions>
-
-      <FilterBar columns={1}>
+      }>
         <Stack direction="row" wrap align="center" gap={3}>
           {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
           <div className="ex-user-search" ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>

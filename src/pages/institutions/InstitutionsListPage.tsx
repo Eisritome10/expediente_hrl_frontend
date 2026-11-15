@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useQuerySearch } from '@/hooks/useQuerySearch'
-import { Alert, Badge, Button, EmptyState, FilterBar, Icon, IconButton, Input, PageActions, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import { Alert, Badge, Button, EmptyState, FilterBar, Icon, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -103,11 +103,9 @@ export function InstitutionsListPage() {
 
   return (
     <Stack gap={5}>
-      <PageActions>
+      <FilterBar columns={3} actions={
         <Button onClick={openCreateDialog} icon="sh-plus">Nueva institución</Button>
-      </PageActions>
-
-      <FilterBar columns={2}>
+      }>
         {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
         <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
           <Input label="Buscar institución" labelHidden searchIcon value={searchInput}

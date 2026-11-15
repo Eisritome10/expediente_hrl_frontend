@@ -110,16 +110,20 @@ export function AuditLogsListPage() {
           options={[{ value: '', label: 'Todas las acciones' }, ...FILTERABLE_AUDIT_ACTIONS.map((auditAction) => ({
             value: auditAction, label: AUDIT_ACTION_LABELS[auditAction],
           }))]} />
-        <Input kind="date" label="Desde" value={from} onChange={(event) => {
-          const value = event.target.value
-          setDateRange(to && value > to ? { from: to, to: value } : { from: value, to })
-          setPage(1)
-        }} />
-        <Input kind="date" label="Hasta" value={to} onChange={(event) => {
-          const value = event.target.value
-          setDateRange(from && value && value < from ? { from: value, to: from } : { from, to: value })
-          setPage(1)
-        }} />
+        <Stack direction="row" align="end" gap={2} wrap>
+          {/* // GAP-ICON: CalendarIcon -> sh-calendar */}
+          <Icon name="sh-calendar" size={16} className="ex-dashboard-range-icon" />
+          <Input kind="date" label="Desde" value={from} onChange={(event) => {
+            const value = event.target.value
+            setDateRange(to && value > to ? { from: to, to: value } : { from: value, to })
+            setPage(1)
+          }} />
+          <Input kind="date" label="Hasta" value={to} onChange={(event) => {
+            const value = event.target.value
+            setDateRange(from && value && value < from ? { from: value, to: from } : { from, to: value })
+            setPage(1)
+          }} />
+        </Stack>
       </FilterBar>
 
       {isError ? (
