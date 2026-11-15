@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AuthFormPanel } from '@/components/layout/AuthFormPanel'
-import { Button } from '@/components/ui/Button'
-import { Input, FormField } from '@/components/ui/Input'
-import { FormAlert } from '@/components/ui/FormAlert'
+import { AuthScreen } from '@/components/shared/AuthScreen'
+import { Button } from '@hrl/core-ui'
+import { FormInput } from '@/components/shared/form/FormInput'
+import { FormAlert } from '@/components/shared/FormAlert'
 import { useRequestPasswordReset } from '@/hooks/usePasswordReset'
 import { getPasswordResetErrorMessage } from '@/pages/auth/auth-error-messages'
 import { forgotPasswordSchema, type ForgotPasswordFormValues } from '@/schemas/auth.schema'
@@ -21,9 +21,9 @@ export function ForgotPasswordPage() {
   const [resendError, setResendError] = useState<string | null>(null)
 
   const {
-    register,
+    control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<ForgotPasswordFormValues>({ resolver: zodResolver(forgotPasswordSchema) })
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export function ForgotPasswordPage() {
 
   if (sent) {
     return (
-      <AuthFormPanel
+      <AuthScreen
         title="Revisa tu correo"
         description={
           <>
@@ -72,16 +72,15 @@ export function ForgotPasswordPage() {
         }
       >
         {resendError && (
-          <div className="mb-3">
-            <FormAlert>{resendError}</FormAlert>
-          </div>
+          <FormAlert>{resendError}</FormAlert>
         )}
 
         <Button
           type="button"
-          variant="secondary"
-          className="mb-3 w-full"
+          tone="ghost"
+          className="ex-auth-button"
           loading={requestReset.isPending}
+          loadingText={secondsLeft > 0 ? `Puedes reenviar en ${secondsLeft}s` : 'Reenviar enlace'}
           disabled={secondsLeft > 0}
           onClick={handleResend}
         >
@@ -90,48 +89,38 @@ export function ForgotPasswordPage() {
 
         <Link
           to="/login"
-          className="inline-flex w-full items-center justify-center rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50"
+          className="ex-auth-link"
         >
           Volver a iniciar sesión
         </Link>
-      </AuthFormPanel>
+      </AuthScreen>
     )
   }
 
   return (
-    <AuthFormPanel
+    <AuthScreen
       title="¿Olvidaste tu contraseña?"
       description="Ingresa tu correo electrónico y te enviaremos un enlace para restablecerla."
+      footer={<Link to="/login" className="ex-login-recovery">Volver a iniciar sesión</Link>}
     >
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <FormField
+      <form className="hrl-login__form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <FormInput
+          control={control}
+          name="email"
           label="Correo electrónico"
-          htmlFor="email"
-          error={errors.email?.message}
+          id="email"
+          type="email"
+          autoComplete="email"
+          autoFocus
           required
-        >
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            autoFocus
-            error={errors.email?.message}
-            {...register('email')}
-          />
-        </FormField>
+        />
 
         {formError && <FormAlert>{formError}</FormAlert>}
 
-        <Button type="submit" loading={isSubmitting} size="lg" className="mt-1 w-full">
+        <Button type="submit" loading={isSubmitting} loadingText="Enviando..." className="ex-auth-button">
           {isSubmitting ? 'Enviando...' : 'Enviar enlace'}
         </Button>
       </form>
-
-      <p className="mt-4 text-center text-sm">
-        <Link to="/login" className="font-medium text-brand-700 hover:underline">
-          Volver a iniciar sesión
-        </Link>
-      </p>
-    </AuthFormPanel>
+    </AuthScreen>
   )
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   createProtocol,
   getMyProtocolById,
@@ -33,7 +33,7 @@ export function useCreateProtocol() {
     mutationFn: (payload: CreateProtocolInput) => createProtocol(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['protocols'] })
-      toast.success('Protocolo registrado', { description: `Expediente ${created.expedientNumber}` })
+      notify.success('Protocolo registrado', { description: `Expediente ${created.expedientNumber}` })
     },
   })
 }
@@ -45,7 +45,7 @@ export function useUpdateProtocol() {
     onSuccess: (protocol) => {
       queryClient.invalidateQueries({ queryKey: ['protocols'] })
       queryClient.setQueryData(['protocols', 'detail', protocol.id], protocol)
-      toast.success('Protocolo actualizado')
+      notify.success('Protocolo actualizado')
     },
   })
 }

@@ -1,11 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
-import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/Button'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { IconButton } from '@/components/ui/IconButton'
-import { Pagination } from '@/components/ui/Pagination'
-import { SearchInput } from '@/components/ui/SearchInput'
-import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
+import { Alert, Button, EmptyState, FilterBar, IconButton, Input, PageActions, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteDestination, useDestinationsList } from '@/hooks/useDestinations'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
@@ -69,89 +65,71 @@ export function DestinationsListPage() {
     setDeletingDestination(null)
   }
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-text">Destinos</h1>
-          <p className="text-sm text-text-muted">Catálogo de destinos registrados en el sistema.</p>
-        </div>
-        <Button onClick={openCreateDialog}>
-          <PlusIcon size={16} />
-          Nuevo destino
-        </Button>
-      </div>
+  const columns: Column<Destination>[] = [
+    { key: 'description', label: 'Descripción' },
+    { key: 'departmentHead', label: 'Jefe de departamento', render: (destination) => destination.departmentHead || '—' },
+    {
+      key: 'actions',
+      label: 'Acciones',
+      align: 'right',
+      render: (destination) => (
+        <Stack direction="row" justify="end" gap={2}>
+          <Tooltip title="Editar" focusable={false}>
+            <IconButton icon="sh-pencil" onClick={() => openEditDialog(destination)} aria-label={`Editar ${destination.description}`} />
+          </Tooltip>
+          <Tooltip title="Eliminar" focusable={false}>
+            <IconButton icon="sh-trash" className="ex-catalog-delete"
+              onClick={() => setDeletingDestination(destination)} aria-label={`Eliminar ${destination.description}`} />
+          </Tooltip>
+        </Stack>
+      ),
+    },
+  ]
 
-      <SearchInput
-        ref={searchRef}
-        value={searchInput}
-        onChange={(event) => handleSearchChange(event.target.value)}
-        onClear={() => handleSearchChange('')}
-        placeholder="Buscar por descripción..."
-        aria-label="Buscar destino"
-      />
+  return (
+    <Stack gap={5}>
+      <PageActions>
+        <Button onClick={openCreateDialog} icon="sh-plus">Nuevo destino</Button>
+      </PageActions>
+
+      <FilterBar columns={1}>
+        {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
+        <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
+          <Input
+            label="Buscar destino"
+            labelHidden
+            searchIcon
+            value={searchInput}
+            onChange={(event) => handleSearchChange(event.target.value)}
+            placeholder="Buscar por descripción..."
+          />
+        </div>
+      </FilterBar>
 
       {isError ? (
-        <div className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          <WarningCircleIcon size={18} className="shrink-0" />
-          No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente.
-        </div>
+        <Alert tone="error">No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <>
-          <Table>
-            <TableHead>
-              <TableTh>Descripción</TableTh>
-              <TableTh>Jefe de departamento</TableTh>
-              <TableTh className="text-right">Acciones</TableTh>
-            </TableHead>
-            <TableBody>
-              {isPending ? (
-                <TableSkeletonRows rows={PAGE_SIZE} columns={3} />
-              ) : visibleDestinations.length > 0 ? (
-                visibleDestinations.map((destination) => (
-                  <TableRow key={destination.id}>
-                    <TableTd>{destination.description}</TableTd>
-                    <TableTd>{destination.departmentHead || '—'}</TableTd>
-                    <TableTd>
-                      <div className="flex justify-end gap-1.5">
-                        <IconButton tooltip="Editar" onClick={() => openEditDialog(destination)} aria-label={`Editar ${destination.description}`}>
-                          <PencilSimpleIcon size={16} />
-                        </IconButton>
-                        <IconButton tooltip="Eliminar"
-                          tone="danger"
-                          onClick={() => setDeletingDestination(destination)}
-                          aria-label={`Eliminar ${destination.description}`}
-                        >
-                          <TrashIcon size={16} />
-                        </IconButton>
-                      </div>
-                    </TableTd>
-                  </TableRow>
-                ))
-              ) : isSearching ? (
-                <TableEmptyState colSpan={3} message="No se encontraron destinos para esa búsqueda." />
-              ) : (
-                <TableEmptyState
-                  colSpan={3}
-                  message="Aún no hay destinos registrados."
-                  action={
-                    <Button variant="secondary" onClick={openCreateDialog}>
-                      <PlusIcon size={16} />
-                      Registrar el primero
-                    </Button>
-                  }
-                />
+        <ListTableCard
+          title="Listado"
+          columns={columns}
+          rows={visibleDestinations}
+          rowKey={(destination) => destination.id}
+          loading={isPending}
+          loadingRows={PAGE_SIZE}
+          empty={
+            <EmptyState title={isSearching ? 'No se encontraron destinos para esa búsqueda.' : 'Aún no hay destinos registrados.'}>
+              {!isSearching && (
+                <Button tone="ghost" onClick={openCreateDialog} icon="sh-plus">Registrar el primero</Button>
               )}
-            </TableBody>
-          </Table>
-
-          {paginationMeta && paginationMeta.total > 0 && (
-            <Pagination meta={paginationMeta} onPageChange={isSearching ? setSearchPage : setPage} />
-          )}
-        </>
+            </EmptyState>
+          }
+          pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }}
+        />
       )}
 
-      <DestinationFormDialog open={formOpen} onClose={() => setFormOpen(false)} destination={editingDestination} />
+      {formOpen && (
+        <DestinationFormDialog open={formOpen} onClose={() => setFormOpen(false)} destination={editingDestination} />
+      )}
 
       <ConfirmDialog
         open={Boolean(deletingDestination)}
@@ -168,6 +146,6 @@ export function DestinationsListPage() {
           )
         }
       />
-    </div>
+    </Stack>
   )
 }

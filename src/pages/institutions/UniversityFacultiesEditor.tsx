@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { Skeleton } from '@/components/ui/Skeleton'
+import { useForm, useWatch } from 'react-hook-form'
+import { Button, IconButton, Skeleton, Stack } from '@hrl/core-ui'
+import { FormAlert } from '@/components/shared/FormAlert'
+import { FormInput } from '@/components/shared/form/FormInput'
 import {
   useCreateInstitutionFaculty,
   useDeleteInstitutionFaculty,
@@ -26,7 +26,9 @@ export function UniversityFacultiesEditor({
   drafts: string[]
   onDraftsChange: (names: string[]) => void
 }) {
-  const [name, setName] = useState('')
+  const facultyForm = useForm<{ facultyName: string }>({ defaultValues: { facultyName: '' } })
+  const name = useWatch({ control: facultyForm.control, name: 'facultyName' })
+  const setName = (value: string) => facultyForm.setValue('facultyName', value)
   const [error, setError] = useState<string | null>(null)
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
 
@@ -74,97 +76,73 @@ export function UniversityFacultiesEditor({
   }
 
   return (
-    <fieldset className="flex flex-col gap-3 rounded-lg border border-border bg-surface-muted/60 p-4">
-      <legend className="px-1 text-sm font-semibold text-text">Facultades de la universidad</legend>
-      <p className="text-xs text-text-muted">
-        Cada universidad tiene sus propias facultades. Escribe el nombre y agrégala; puedes dejar la lista vacía y
-        completarla después.
-      </p>
+    // hrl-nativo: fieldset y legend agrupan semánticamente la lista editable de facultades.
+    <fieldset className="ex-university-faculties">
+      <legend className="ex-university-faculties-legend">Facultades de la universidad</legend>
+      <Stack gap={3}>
+        {/* hrl-nativo: texto explicativo sin primitivo tipográfico equivalente en el kit. */}
+        <p className="ex-university-faculties-hint">
+          Cada universidad tiene sus propias facultades. Escribe el nombre y agrégala; puedes dejar la lista vacía y
+          completarla después.
+        </p>
 
-      <div className="flex gap-2">
-        <Input
-          aria-label="Nombre de la facultad"
-          placeholder="Ej. Medicina Humana"
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value)
-            setError(null)
-          }}
-          onKeyDown={(event) => {
+        <Stack direction="row" align="end" gap={2}>
+          {/* hrl-nativo: captura Enter y limpia el error; Input del kit no propaga onKeyDown. */}
+          <div className="ex-university-faculties-input" onChange={() => setError(null)} onKeyDown={(event) => {
             // Enter agrega la facultad sin enviar el formulario de la institución.
             if (event.key === 'Enter') {
               event.preventDefault()
               void add()
             }
-          }}
-          error={error ?? undefined}
-        />
-        <Button type="button" variant="secondary" onClick={() => void add()} loading={createFaculty.isPending} className="shrink-0">
-          <PlusIcon size={16} />
-          Agregar
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+          }}>
+            <FormInput name="facultyName" control={facultyForm.control} label="Nombre de la facultad"
+              placeholder="Ej. Medicina Humana" error={error ?? undefined} />
+          </div>
+          <Button type="button" tone="ghost" onClick={() => void add()} loading={createFaculty.isPending}
+            loadingText="Agregar" icon="sh-plus">Agregar</Button>
+        </Stack>
+        {error && <FormAlert>{error}</FormAlert>}
 
-      {institutionId && faculties.isPending ? (
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-2/3" />
-        </div>
-      ) : persisted.length === 0 && drafts.length === 0 ? (
-        <p className="text-sm text-text-muted">Aún no hay facultades registradas para esta universidad.</p>
-      ) : (
-        <ul className="flex max-h-48 flex-col gap-1.5 overflow-y-auto">
-          {drafts.map((draft, index) => (
-            <li key={`draft-${draft}-${index}`} className="flex items-center justify-between gap-2 rounded-md bg-surface px-3 py-1.5 text-sm">
-              <span>{draft}</span>
-              <button
-                type="button"
-                onClick={() => removeDraft(index)}
-                aria-label={`Quitar ${draft}`}
-                className="flex size-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-muted hover:text-red-700"
-              >
-                <XIcon size={14} />
-              </button>
-            </li>
-          ))}
-          {persisted.map((faculty) => (
-            <li key={faculty.id} className="flex items-center justify-between gap-2 rounded-md bg-surface px-3 py-1.5 text-sm">
-              <span>{faculty.name}</span>
-              {confirmingId === faculty.id ? (
-                <span className="flex items-center gap-1.5">
-                  <span className="text-xs text-text-muted">¿Eliminar?</span>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmingId(null)}>
-                    No
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="bg-danger hover:bg-danger-hover"
-                    loading={deleteFaculty.isPending}
-                    onClick={() => void removePersisted(faculty.id)}
-                  >
-                    Sí
-                  </Button>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmingId(faculty.id)}
-                  aria-label={`Eliminar ${faculty.name}`}
-                  className="flex size-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-muted hover:text-red-700"
-                >
-                  <TrashIcon size={14} />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+        {institutionId && faculties.isPending ? (
+          <Stack gap={2}>
+            <Skeleton height="var(--space-6)" />
+            <Skeleton height="var(--space-6)" width="66%" />
+          </Stack>
+        ) : persisted.length === 0 && drafts.length === 0 ? (
+          /* hrl-nativo: mensaje de lista vacía sin estructura adicional de sección. */
+          <p className="ex-university-faculties-empty">Aún no hay facultades registradas para esta universidad.</p>
+        ) : (
+          <Stack as="ul" gap={2} className="ex-university-faculties-list">
+            {drafts.map((draft, index) => (
+              <Stack as="li" key={`draft-${draft}-${index}`} direction="row" align="center" justify="between"
+                gap={2} className="ex-university-faculties-item">
+                {/* hrl-nativo: nombre de la facultad dentro del elemento de lista. */}
+                <span className="ex-university-faculties-name">{draft}</span>
+                <IconButton icon="sh-close" onClick={() => removeDraft(index)} aria-label={`Quitar ${draft}`} />
+              </Stack>
+            ))}
+            {persisted.map((faculty) => (
+              <Stack as="li" key={faculty.id} direction="row" wrap align="center" justify="between"
+                gap={2} className="ex-university-faculties-item">
+                {/* hrl-nativo: nombre de la facultad dentro del elemento de lista. */}
+                <span className="ex-university-faculties-name">{faculty.name}</span>
+                {confirmingId === faculty.id ? (
+                  <Stack direction="row" align="center" gap={2}>
+                    {/* hrl-nativo: confirmación contextual de la baja de una facultad. */}
+                    <span className="ex-university-faculties-hint">¿Eliminar?</span>
+                    <Button type="button" tone="ghost" size="sm" onClick={() => setConfirmingId(null)}>No</Button>
+                    <Button type="button" tone="danger" size="sm" loading={deleteFaculty.isPending} loadingText="Sí"
+                      onClick={() => void removePersisted(faculty.id)}>Sí</Button>
+                  </Stack>
+                ) : (
+                  <IconButton icon="sh-trash" className="ex-catalog-delete"
+                    onClick={() => setConfirmingId(faculty.id)} aria-label={`Eliminar ${faculty.name}`} />
+                )}
+              </Stack>
+            ))}
+          </Stack>
+        )}
+      </Stack>
     </fieldset>
   )
 }

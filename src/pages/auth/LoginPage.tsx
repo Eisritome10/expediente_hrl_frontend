@@ -1,16 +1,12 @@
-import { useState } from 'react'
+import { LoginScreen, Stack } from '@hrl/core-ui'
 import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '@/hooks/useAuth'
-import { AuthFormPanel } from '@/components/layout/AuthFormPanel'
-import { Button } from '@/components/ui/Button'
-import { Input, PasswordInput, FormField } from '@/components/ui/Input'
 import { FORCED_PASSWORD_CHANGE_PATH, homePathForRole } from '@/lib/role-home'
 import { ApiError } from '@/types/common'
 import { getAuthErrorMessage } from '@/pages/auth/auth-error-messages'
-import { FormAlert } from '@/components/ui/FormAlert'
 
 const loginSchema = z.object({
   email: z.string().min(1, 'Ingresa tu correo electrónico.').email('Ingresa un correo válido.'),
@@ -23,13 +19,10 @@ export function LoginPage() {
   const { login, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const [formError, setFormError] = useState<string | null>(null)
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) })
+  const { setValue, handleSubmit } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+  })
 
   // Una contraseña temporal solo se puede cambiar desde la pantalla de cambio obligatorio.
   if (user) {
@@ -42,7 +35,6 @@ export function LoginPage() {
   }
 
   const onSubmit = async (values: LoginFormValues) => {
-    setFormError(null)
     try {
       const sessionUser = await login(values.email, values.password)
       const from = (location.state as { from?: string } | null)?.from
@@ -56,55 +48,50 @@ export function LoginPage() {
       navigate(redirectTo, { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {
-        setFormError(getAuthErrorMessage(error))
+        throw new Error(getAuthErrorMessage(error))
       } else if (error instanceof Error && error.message) {
-        setFormError(error.message)
+        throw error
       } else {
-        setFormError('No se pudo conectar con el servidor. Intenta nuevamente.')
+        throw new Error('No se pudo conectar con el servidor. Intenta nuevamente.')
       }
     }
   }
 
   return (
-    <AuthFormPanel title="Iniciar sesión" description="Ingresa tus credenciales para continuar.">
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <FormField
-          label="Correo electrónico"
-          htmlFor="email"
-          error={errors.email?.message}
-          required
-        >
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            autoFocus
-            error={errors.email?.message}
-            {...register('email')}
-          />
-        </FormField>
-
-        <FormField label="Contraseña" htmlFor="password" error={errors.password?.message} required>
-          <PasswordInput
-            id="password"
-            autoComplete="current-password"
-            error={errors.password?.message}
-            {...register('password')}
-          />
-        </FormField>
-
-        <div className="-mt-2 text-right">
-          <Link to="/recuperar-contrasena" className="text-sm font-medium text-brand-700 hover:underline">
+    <LoginScreen
+      systemName="Iniciar sesión"
+      labels={{
+        username: 'Correo electrónico',
+        password: 'Contraseña',
+        submit: 'Ingresar',
+        submitting: 'Ingresando...',
+      }}
+      // GAP-KIT: LoginScreen fija texto/autocomplete="username" y recorta username;
+      // no permite type="email" ni autocomplete="email". Se adapta username a email.
+      onSubmit={async ({ username, password }) => {
+        setValue('email', username)
+        setValue('password', password)
+        // GAP-KIT: no expone campos ni errores individuales; conserva RHF + zod
+        // al enviar y muestra sus mensajes en el aviso del kit. LoginScreen espera
+        // esta promesa para mantener la carga y bloquear el botón durante el envío.
+        await handleSubmit(onSubmit, (errors) => {
+          throw new Error(
+            [errors.email?.message, errors.password?.message].filter(Boolean).join(' '),
+          )
+        })()
+      }}
+      // GAP-KIT: sin slots de título/descripción; systemName conserva el título
+      // y footer aloja la descripción y el enlace de recuperación.
+      footer={
+        <Stack gap={3} align="center">
+          <Stack as="p" className="ex-login-description">
+            Ingresa tus credenciales para continuar.
+          </Stack>
+          <Link to="/recuperar-contrasena" className="ex-login-recovery">
             ¿Olvidaste tu contraseña?
           </Link>
-        </div>
-
-        {formError && <FormAlert>{formError}</FormAlert>}
-
-        <Button type="submit" loading={isSubmitting} size="lg" className="mt-1 w-full">
-          {isSubmitting ? 'Ingresando...' : 'Ingresar'}
-        </Button>
-      </form>
-    </AuthFormPanel>
+        </Stack>
+      }
+    />
   )
 }

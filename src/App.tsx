@@ -1,9 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AppProviders } from '@/app/providers'
 import { RequireAuth } from '@/app/RequireAuth'
-import { AuthLayout } from '@/layouts/AuthLayout'
-import { AdminLayout } from '@/layouts/AdminLayout'
-import { ResearcherLayout } from '@/layouts/ResearcherLayout'
+import { AppShellLayout } from '@/layouts/AppShellLayout'
 import { RoleLayout } from '@/layouts/RoleLayout'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { ForcedPasswordChangePage } from '@/pages/auth/ForcedPasswordChangePage'
@@ -23,7 +21,6 @@ import { MyProtocolsPage } from '@/pages/protocols/MyProtocolsPage'
 import { MyCertificatesPage } from '@/pages/protocols/MyCertificatesPage'
 import { MyProtocolDetailPage } from '@/pages/protocols/MyProtocolDetailPage'
 import { UsersListPage } from '@/pages/users/UsersListPage'
-import { AuditLogsListPage } from '@/pages/audit-logs/AuditLogsListPage'
 import { ResearchLinesListPage } from '@/pages/research-lines/ResearchLinesListPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { FORCED_PASSWORD_CHANGE_PATH } from '@/lib/role-home'
@@ -33,27 +30,24 @@ export function App() {
     <AppProviders>
       <BrowserRouter>
         <Routes>
-          <Route element={<AuthLayout />}>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/recuperar-contrasena" element={<ForgotPasswordPage />} />
-            <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
-            <Route path="/confirmar-correo" element={<ConfirmEmailChangePage />} />
-          </Route>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/recuperar-contrasena" element={<ForgotPasswordPage />} />
+          <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
+          <Route path="/confirmar-correo" element={<ConfirmEmailChangePage />} />
 
           <Route
+            path={FORCED_PASSWORD_CHANGE_PATH}
             element={
               <RequireAuth>
-                <AuthLayout />
+                <ForcedPasswordChangePage />
               </RequireAuth>
             }
-          >
-            <Route path={FORCED_PASSWORD_CHANGE_PATH} element={<ForcedPasswordChangePage />} />
-          </Route>
+          />
 
           <Route
             element={
               <RequireAuth roles={['OADI_ADMIN', 'OADI_USER']}>
-                <AdminLayout />
+                <AppShellLayout mode="admin" />
               </RequireAuth>
             }
           >
@@ -75,20 +69,12 @@ export function App() {
                 </RequireAuth>
               }
             />
-            <Route
-              path="/auditoria"
-              element={
-                <RequireAuth roles={['OADI_ADMIN']}>
-                  <AuditLogsListPage />
-                </RequireAuth>
-              }
-            />
           </Route>
 
           <Route
             element={
               <RequireAuth requirePerson>
-                <ResearcherLayout />
+                <AppShellLayout mode="researcher" />
               </RequireAuth>
             }
           >

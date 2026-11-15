@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Dialog } from '@/components/ui/Dialog'
-import { Button } from '@/components/ui/Button'
-import { Input, FormField } from '@/components/ui/Input'
+import { Button, Dialog, Stack } from '@hrl/core-ui'
+import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { FormInput } from '@/components/shared/form/FormInput'
 import { useCreateDestination, useUpdateDestination } from '@/hooks/useDestinations'
 import { destinationFormSchema, type DestinationFormValues } from '@/schemas/destination.schema'
 import { getDestinationErrorMessage } from '@/pages/destinations/destination-error-messages'
 import type { CreateDestinationInput, Destination, UpdateDestinationInput } from '@/types/entities'
-import { FormAlert } from '@/components/ui/FormAlert'
+import { FormAlert } from '@/components/shared/FormAlert'
 
 export function DestinationFormDialog({
   open,
@@ -19,9 +19,13 @@ export function DestinationFormDialog({
   onClose: () => void
   destination: Destination | null
 }) {
+  if (!open) return null
+
   return (
-    <Dialog open={open} onClose={onClose} title={destination ? 'Editar destino' : 'Nuevo destino'}>
-      {open && <DestinationFormFields key={destination?.id ?? 'new'} destination={destination} onClose={onClose} />}
+    <Dialog maxWidth="calc(var(--space-6) * 16)" onClose={onClose} title={destination ? 'Editar destino' : 'Nuevo destino'}>
+      <SharedDialogBody onClose={onClose}>
+        <DestinationFormFields key={destination?.id ?? 'new'} destination={destination} onClose={onClose} />
+      </SharedDialogBody>
     </Dialog>
   )
 }
@@ -32,11 +36,7 @@ function DestinationFormFields({ destination, onClose }: { destination: Destinat
   const createDestination = useCreateDestination()
   const updateDestination = useUpdateDestination()
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<DestinationFormValues>({
+  const methods = useForm<DestinationFormValues>({
     resolver: zodResolver(destinationFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
@@ -45,6 +45,8 @@ function DestinationFormFields({ destination, onClose }: { destination: Destinat
       departmentHead: destination?.departmentHead ?? '',
     },
   })
+
+  const { handleSubmit, formState: { isSubmitting } } = methods
 
   const onSubmit = async (values: DestinationFormValues) => {
     setFormError(null)
@@ -64,38 +66,21 @@ function DestinationFormFields({ destination, onClose }: { destination: Destinat
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-      <FormField label="Descripción" htmlFor="description" error={errors.description?.message} required>
-        <Input
-          id="description"
-          autoFocus
-          placeholder="Comité de Ética"
-          error={errors.description?.message}
-          {...register('description')}
-        />
-      </FormField>
+    <FormProvider {...methods}>
+      {/* hrl-nativo: formulario semántico para el envío y la validación de react-hook-form. */}
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack gap={4}>
+          <FormInput name="description" label="Descripción" required autoFocus placeholder="Comité de Ética" />
+          <FormInput name="departmentHead" label="Jefe de departamento" placeholder="Dr. Juan Pérez" />
 
-      <FormField label="Jefe de departamento" htmlFor="departmentHead" error={errors.departmentHead?.message}>
-        <Input
-          id="departmentHead"
-          placeholder="Dr. Juan Pérez"
-          error={errors.departmentHead?.message}
-          {...register('departmentHead')}
-        />
-      </FormField>
+          {formError && <FormAlert>{formError}</FormAlert>}
 
-      {formError && (
-        <FormAlert>{formError}</FormAlert>
-      )}
-
-      <div className="mt-1 flex justify-end gap-2 border-t border-border pt-4">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="submit" loading={isSubmitting}>
-          Guardar
-        </Button>
-      </div>
-    </form>
+          <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
+            <Button type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" loading={isSubmitting} loadingText="Guardar">Guardar</Button>
+          </Stack>
+        </Stack>
+      </form>
+    </FormProvider>
   )
 }

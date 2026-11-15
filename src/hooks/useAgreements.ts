@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   createAgreement,
   deleteAgreement,
@@ -32,7 +32,7 @@ export function useCreateAgreement() {
     mutationFn: (payload: CreateAgreementInput) => createAgreement(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['agreements'] })
-      toast.success('Convenio creado', { description: created.name })
+      notify.success('Convenio creado', { description: created.name })
     },
   })
 }
@@ -43,7 +43,7 @@ export function useUpdateAgreement() {
     mutationFn: ({ id, payload }: { id: string; payload: UpdateAgreementInput }) => updateAgreement(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agreements'] })
-      toast.success('Convenio actualizado')
+      notify.success('Convenio actualizado')
     },
   })
 }
@@ -54,8 +54,8 @@ export function useDeleteAgreement() {
     mutationFn: (id: string) => deleteAgreement(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agreements'] })
-      toast.success('Convenio eliminado')
+      notify.success('Convenio eliminado')
     },
-    onError: (error) => toast.error(getAgreementErrorMessage(error)),
+    onError: (error) => notify.error(getAgreementErrorMessage(error)),
   })
 }

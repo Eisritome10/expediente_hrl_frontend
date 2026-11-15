@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   createResearchLine,
   deleteResearchLine,
@@ -41,7 +41,7 @@ export function useCreateResearchLine() {
     mutationFn: (payload: CreateResearchLineInput) => createResearchLine(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['research-lines'] })
-      toast.success('Línea de investigación creada', { description: created.name })
+      notify.success('Línea de investigación creada', { description: created.name })
     },
   })
 }
@@ -52,7 +52,7 @@ export function useUpdateResearchLine() {
     mutationFn: ({ id, payload }: { id: string; payload: UpdateResearchLineInput }) => updateResearchLine(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['research-lines'] })
-      toast.success('Línea de investigación actualizada')
+      notify.success('Línea de investigación actualizada')
     },
   })
 }
@@ -63,8 +63,8 @@ export function useDeleteResearchLine() {
     mutationFn: (id: string) => deleteResearchLine(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['research-lines'] })
-      toast.success('Línea de investigación eliminada')
+      notify.success('Línea de investigación eliminada')
     },
-    onError: (error) => toast.error(getResearchLineErrorMessage(error)),
+    onError: (error) => notify.error(getResearchLineErrorMessage(error)),
   })
 }

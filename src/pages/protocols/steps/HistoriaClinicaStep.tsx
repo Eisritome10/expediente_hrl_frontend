@@ -1,16 +1,15 @@
 import { useEffect } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
-import { FormField, Input, Select } from '@/components/ui/Input'
-import { Switch } from '@/components/ui/Switch'
+import { Grid, Stack, Switch } from '@hrl/core-ui'
+import { FormInput, FormSelect } from '@/components/shared/form'
+import { FormKitControl } from '@/components/shared/form/FormInput'
 import { HC_REVIEW_FEE, type ProtocolFormValues } from '@/schemas/protocol.schema'
 
 export function HistoriaClinicaStep() {
   const {
-    register,
     control,
     watch,
     setValue,
-    formState: { errors },
   } = useFormContext<ProtocolFormValues>()
 
   const usesClinicalHistory = watch('usesClinicalHistory')
@@ -35,80 +34,77 @@ export function HistoriaClinicaStep() {
   }, [usesClinicalHistory, requiresClinicalHistoryReview, setValue])
 
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-sm text-text-muted">Uso y revisión de historias clínicas del protocolo.</p>
+    <Stack gap={5}>
+      {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
+      <p className="ex-protocol-step-description">Uso y revisión de historias clínicas del protocolo.</p>
 
-      <Switch
-        checked={usesClinicalHistory}
-        onChange={(checked) => setValue('usesClinicalHistory', checked, { shouldValidate: true })}
-        label="¿Hace uso de historias clínicas?"
-        description="Indica si el protocolo de investigación utiliza historias clínicas."
-      />
+      <Controller name="usesClinicalHistory" control={control} render={({ field }) => (
+        <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
+          <Switch
+            checked={usesClinicalHistory}
+            onChange={(checked) => setValue('usesClinicalHistory', checked, { shouldValidate: true })}
+            label="¿Hace uso de historias clínicas?"
+            description="Indica si el protocolo de investigación utiliza historias clínicas."
+          />
+        </FormKitControl>
+      )} />
 
       {usesClinicalHistory && (
-        <Switch
-          checked={requiresClinicalHistoryReview}
-          onChange={(checked) => setValue('requiresClinicalHistoryReview', checked, { shouldValidate: true })}
-          label="¿Requiere revisión de HC de estadística?"
-          description="Indica si requiere la revisión de historias clínicas por el área de Estadística."
-        />
+        <Controller name="requiresClinicalHistoryReview" control={control} render={({ field }) => (
+          <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
+            <Switch
+              checked={requiresClinicalHistoryReview}
+              onChange={(checked) => setValue('requiresClinicalHistoryReview', checked, { shouldValidate: true })}
+              label="¿Requiere revisión de HC de estadística?"
+              description="Indica si requiere la revisión de historias clínicas por el área de Estadística."
+            />
+          </FormKitControl>
+        )} />
       )}
 
       {usesClinicalHistory && requiresClinicalHistoryReview && (
-        <div className="grid gap-5 rounded-lg border border-border bg-surface-muted/60 p-4 sm:grid-cols-3">
-          <FormField label="Monto (S/)" htmlFor="clinicalHistoryReviewAmount" hint="Monto fijo de la revisión; no se edita." error={errors.clinicalHistoryReviewAmount?.message}>
-            <Input
-              id="clinicalHistoryReviewAmount"
-              type="number"
-              readOnly
-              tabIndex={-1}
-              error={errors.clinicalHistoryReviewAmount?.message}
-              {...register('clinicalHistoryReviewAmount', { valueAsNumber: true })}
-            />
-          </FormField>
+        <Grid gap={5} className="ex-protocol-payment-fields">
+          <FormInput name="clinicalHistoryReviewAmount" control={control} label="Monto (S/)"
+            hint="Monto fijo de la revisión; no se edita."
+            id="clinicalHistoryReviewAmount"
+            type="number"
+            readOnly
+            tabIndex={-1}
+          />
 
-          <FormField label="Tipo de comprobante" htmlFor="clinicalHistoryReceiptType" error={errors.clinicalHistoryReceiptType?.message} required>
-            <Controller
-              control={control}
-              name="clinicalHistoryReceiptType"
-              render={({ field }) => (
-                <Select id="clinicalHistoryReceiptType" error={errors.clinicalHistoryReceiptType?.message} {...field}>
-                  <option value="">Selecciona...</option>
-                  <option value="BOLETA">Boleta</option>
-                  <option value="FACTURA">Factura</option>
-                  <option value="TRANSFERENCIA">Transferencia</option>
-                </Select>
-              )}
-            />
-          </FormField>
+          <FormSelect name="clinicalHistoryReceiptType" control={control} label="Tipo de comprobante"
+            id="clinicalHistoryReceiptType" required options={[
+              { value: '', label: 'Selecciona...' },
+              { value: 'BOLETA', label: 'Boleta' },
+              { value: 'FACTURA', label: 'Factura' },
+              { value: 'TRANSFERENCIA', label: 'Transferencia' },
+            ]} />
 
-          <FormField
-            label={isClinicalHistoryTransfer ? 'N° de transferencia' : 'N° de comprobante'}
-            htmlFor="clinicalHistoryReceiptNumber"
-            hint={isClinicalHistoryTransfer ? 'Número de operación de la transferencia.' : 'Serie y correlativo, p. ej. B001-00001234 o F001-00001234.'}
-            error={errors.clinicalHistoryReceiptNumber?.message}
-            required
-          >
-            <Input
+          <Stack className="ex-protocol-receipt">
+            <FormInput name="clinicalHistoryReceiptNumber" control={control}
+              label={isClinicalHistoryTransfer ? 'N° de transferencia' : 'N° de comprobante'}
+              hint={isClinicalHistoryTransfer ? 'Número de operación de la transferencia.' : 'Serie y correlativo, p. ej. B001-00001234 o F001-00001234.'}
+              required
               id="clinicalHistoryReceiptNumber"
               placeholder={isClinicalHistoryTransfer ? 'Número de operación' : 'B001-00001234'}
-              className="uppercase"
-              error={errors.clinicalHistoryReceiptNumber?.message}
-              {...register('clinicalHistoryReceiptNumber')}
             />
-          </FormField>
-        </div>
+          </Stack>
+        </Grid>
       )}
 
       {usesClinicalHistory && (
-        <Switch
-          checked={goodPracticesCertificate}
-          onChange={(checked) => setValue('goodPracticesCertificate', checked, { shouldValidate: true })}
-          label="Cuenta con certificado de buenas prácticas"
-          description="Se solicita porque el protocolo hace uso de historias clínicas."
-        />
+        <Controller name="goodPracticesCertificate" control={control} render={({ field }) => (
+          <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
+            <Switch
+              checked={goodPracticesCertificate}
+              onChange={(checked) => setValue('goodPracticesCertificate', checked, { shouldValidate: true })}
+              label="Cuenta con certificado de buenas prácticas"
+              description="Se solicita porque el protocolo hace uso de historias clínicas."
+            />
+          </FormKitControl>
+        )} />
       )}
 
-    </div>
+    </Stack>
   )
 }

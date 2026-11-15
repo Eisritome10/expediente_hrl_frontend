@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   getResearcherById,
   linkUserAsResearcher,
@@ -44,7 +44,7 @@ export function useLinkUserAsResearcher() {
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['researchers'] })
       queryClient.invalidateQueries({ queryKey: ['users'] })
-      toast.success('Investigador vinculado', { description: `${created.firstName} ${created.lastName}` })
+      notify.success('Investigador vinculado', { description: `${created.firstName} ${created.lastName}` })
     },
   })
 }

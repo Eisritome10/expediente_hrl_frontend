@@ -1,14 +1,12 @@
 import { useEffect, useRef } from 'react'
+import { Spinner } from '@hrl/core-ui'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { toast } from 'sonner'
-import { AuthFormPanel } from '@/components/layout/AuthFormPanel'
-import { FormAlert } from '@/components/ui/FormAlert'
+import { notify } from '@/lib/notify'
+import { AuthScreen } from '@/components/shared/AuthScreen'
+import { FormAlert } from '@/components/shared/FormAlert'
 import { useAuth } from '@/hooks/useAuth'
 import { useConfirmEmailChange } from '@/hooks/useSettings'
 import { getConfirmEmailChangeErrorMessage } from '@/pages/auth/auth-error-messages'
-
-const linkClassName =
-  'inline-flex w-full items-center justify-center rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50'
 
 /** Confirmación del cambio de correo (doble opt-in): `POST /auth/confirm-email-change` al montar. */
 export function ConfirmEmailChangePage() {
@@ -22,14 +20,14 @@ export function ConfirmEmailChangePage() {
 
 function MissingTokenCard() {
   return (
-    <AuthFormPanel
+    <AuthScreen
       title="Enlace no válido"
       description="Este enlace no incluye un token de confirmación. Solicita el cambio de correo nuevamente desde Ajustes."
     >
-      <Link to="/login" className={linkClassName}>
+      <Link to="/login" className="ex-auth-link">
         Ir a iniciar sesión
       </Link>
-    </AuthFormPanel>
+    </AuthScreen>
   )
 }
 
@@ -52,7 +50,7 @@ function ConfirmEmailChange({ token }: { token: string }) {
     if (!isSuccess || !data || handledRef.current) return
     handledRef.current = true
 
-    toast.success('Tu correo se actualizó correctamente.')
+    notify.success('Tu correo se actualizó correctamente.')
     if (isAuthenticated) {
       void refreshSession().then(() => navigate('/ajustes', { replace: true }))
     } else {
@@ -62,44 +60,38 @@ function ConfirmEmailChange({ token }: { token: string }) {
 
   if (isError) {
     return (
-      <AuthFormPanel
+      <AuthScreen
         title="No pudimos confirmar el cambio"
         description="El enlace de confirmación no se pudo aplicar."
       >
         <FormAlert>{getConfirmEmailChangeErrorMessage(error)}</FormAlert>
 
-        <Link to={isAuthenticated ? '/ajustes' : '/login'} className={`${linkClassName} mt-4`}>
+        <Link to={isAuthenticated ? '/ajustes' : '/login'} className="ex-auth-link">
           {isAuthenticated ? 'Volver a Ajustes' : 'Volver a iniciar sesión'}
         </Link>
-      </AuthFormPanel>
+      </AuthScreen>
     )
   }
 
   if (isSuccess) {
     return (
-      <AuthFormPanel
+      <AuthScreen
         title="Correo actualizado"
         description="Confirmamos tu nuevo correo electrónico. Te estamos redirigiendo a Ajustes."
       >
-        <Link to={isAuthenticated ? '/ajustes' : '/login'} className={linkClassName}>
+        <Link to={isAuthenticated ? '/ajustes' : '/login'} className="ex-auth-link">
           {isAuthenticated ? 'Volver a Ajustes' : 'Ir a iniciar sesión'}
         </Link>
-      </AuthFormPanel>
+      </AuthScreen>
     )
   }
 
   return (
-    <AuthFormPanel
+    <AuthScreen
       title="Confirmando tu nuevo correo…"
       description="Estamos aplicando el cambio. Esto toma unos segundos."
     >
-      <div role="status" className="flex items-center gap-2 text-sm text-text-muted">
-        <span
-          className="size-4 animate-spin rounded-full border-2 border-brand-500 border-t-transparent"
-          aria-hidden
-        />
-        <span>Confirmando…</span>
-      </div>
-    </AuthFormPanel>
+      <Spinner text="Confirmando…" height="var(--space-6)" />
+    </AuthScreen>
   )
 }

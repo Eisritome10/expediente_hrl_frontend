@@ -1,27 +1,41 @@
 ## What this project is
 
-`expediente_hrl_front` is the React + TypeScript admin panel for `expediente_hrl_api`, the REST API that tracks research protocols for Hospital Regional de Loreto (HRL). It replaces the legacy `investigahrl` PHP frontend. Domain entities mirror the backend: Investigador (`Researcher`), Institución (`Institution`), Facultad (`Faculty`), Destino (`Destination`), Línea de Investigación (`ResearchLine`), Modalidad (`Modality`), Diseño de Estudio (`StudyDesign`), Protocolo (`Protocol`).
+`expediente_hrl_front` is the React + TypeScript admin panel for `expediente_hrl_api`, the REST API that tracks research protocols for Hospital Regional de Loreto (HRL). It replaces the legacy `investigahrl` PHP frontend. Catalog modules with UI are agreements, destinations, modalities, research-lines, institutions (with `UniversityFacultiesEditor`) and users; audit-logs is an administrator-only, read-only module. Researchers and faculties remain domain/API concepts without standalone pages; study design is a protocol field without a catalog page. `pages/researchers/` only holds an error-message helper.
 
-**This file documents the conventions actually implemented in `src/`.** If you're adding or changing a page/module, match what's already there. The sibling repo `expediente_hrl_api` (see its own `CLAUDE.md`) is the source of truth for entity shapes, validation rules, and `DomainErrorCode` values — this frontend must stay in sync with it, not diverge.
+**This file documents the conventions actually implemented in `src/`.** The sibling backend is the source of truth for entity shapes, validation rules and `DomainErrorCode` values. Keep this frontend in sync with it.
 
-## Architecture: one folder per concern, one module per entity
+## Stack and architecture
 
-There's no client-side state library beyond React Query — server state lives in `@tanstack/react-query`, form state in `react-hook-form`, and everything else is local component state. Structure:
+React 19, TypeScript and Vite; React Router for routing; `@tanstack/react-query` for server state; `react-hook-form`, Zod and `@hookform/resolvers` for forms. Other state is local React state. GSAP / `@gsap/react` and ExcelJS remain installed for animation and exports.
+
+UI is `@hrl/core-ui`, pinned to `v1.11.0-redesign.6`, plus application pieces in `src/components/shared/`. No additional UI library or utility CSS framework is installed. Read the installed kit's README, `UI_CATALOG.md`, `design.md` and sources before using its API. Application-owned kit declarations are in `src/types/hrl-core-ui.d.ts`.
 
 ```
 src/
-  api/            # one file per entity: thin wrappers around apiFetch, typed request/response
-  hooks/          # one file per entity: React Query hooks (useXList, useX, useCreateX, useUpdateX, useDeleteX)
-  schemas/        # one file per entity: zod schemas + inferred input types, shared by create/update forms
-  types/          # entities.ts (domain types + Create/Update input types), common.ts (ApiError, Paginated), auth.ts
-  pages/<entity>/ # <Entity>ListPage.tsx, <Entity>FormDialog.tsx, <entity>-search.ts, <entity>-error-messages.ts
-  components/ui/  # generic, entity-agnostic building blocks (Dialog, Combobox, Table, Button, ...)
-  components/layout/  # Sidebar, Topbar (app chrome)
-  layouts/        # AuthLayout (public), AdminLayout (behind RequireAuth)
-  app/            # providers.tsx (QueryClientProvider, AuthProvider), RequireAuth.tsx
+  api/                  # typed apiFetch wrappers, including researchers and institution faculties
+  app/                  # providers, RequireAuth, download context/provider
+  pages/<resource>/     # lists, forms, details, searches and error-message helpers
+  components/
+    dashboard/          # protocol charts composed from kit primitives
+    layout/             # CommandPalette
+    shared/             # selectors, dialogs, notifications, auth and form adapters
+      form/             # FormInput, FormSelect, FormTextarea, FormSwitch, FormCheckbox,
+                        # FormCombobox and FormMultiCombobox
+  layouts/              # AppShellLayout and RoleLayout
+  hooks/                # React Query hooks, authentication, view mode and shared hooks
+  schemas/              # Zod schemas and inferred input types
+  types/                # domain/API/auth types and hrl-core-ui.d.ts
+  lib/                  # notify, navigation, view mode and application helpers
+  utils/                # dashboard report generation and columns
+  styles/               # app.css, application classes prefixed ex-
+  mocks/                # dashboard sample data
+  App.tsx               # routes and access guards
+  main.tsx              # tokens.css before styles/app.css
 ```
 
-Simple catalog entities (Researcher, Institution, Faculty, Destination, Modality, StudyDesign) follow this exact template. `Protocol` is the one entity with real business rules and multi-step UI, so it additionally has `pages/protocols/steps/` (see below) and its own `protocol-search.ts`/`protocol-error-messages.ts` at the top level of `pages/protocols/` rather than the per-entity subfolder pattern.
+`AppShellLayout` renders kit `AppShell`, navigation, title/subtitle, breadcrumbs and account menu. Nav items use IDs with `navigate()`; breadcrumb interactions also navigate without reloading. `CommandPalette` uses kit `Dialog` and `Input` and opens with Ctrl/Cmd+K in the administrative view. `RoleLayout` wraps `/ajustes` in `AppShellLayout` and retains the current view mode. Theme is managed by `AppShell` with `themeKey="hrl.theme"`.
+
+Staff roles are `OADI_ADMIN | OADI_USER`; `SessionUser.role` can also be `null` for an investigator account. Both staff roles access the administrative panel; `/usuarios` and `/auditoria` require `OADI_ADMIN`. Investigator routes use `RequireAuth requirePerson`: staff must have `personId`, while accounts without a role can reach the investigator view and see an unlinked-account notice if applicable. `useViewMode` resolves the administrative/investigator view and persists it in session storage (`hrl.viewMode`) for `/ajustes`. `homePathForRole` sends staff to `/` and accounts without a role to `/mis-protocolos`.
 
 ## Per-entity template (catalog entities)
 
@@ -29,64 +43,78 @@ For an entity like `institution`:
 
 | File | Responsibility |
 |---|---|
-| `api/institutions.ts` | `listInstitutions`, `getInstitutionById`, `createInstitution`, `updateInstitution`, `deleteInstitution` — each a thin `apiFetch<T>(...)` call, no business logic |
-| `hooks/useInstitutions.ts` | `useInstitutionsList(params)`, `useInstitution(id)` (queries) + `useCreateInstitution`, `useUpdateInstitution`, `useDeleteInstitution` (mutations). Mutations invalidate the `['institutions']` query key on success and show a `sonner` toast |
-| `schemas/institution.schema.ts` | `zod` schema(s) for the form, plus the inferred TS input type used by `react-hook-form` |
-| `pages/institutions/InstitutionsListPage.tsx` | Table + search + pagination + "new/edit" `FormDialog` trigger + delete `ConfirmDialog` |
-| `pages/institutions/InstitutionFormDialog.tsx` | `Dialog` wrapping a `react-hook-form` form wired to the create/update mutation |
-| `pages/institutions/institution-search.ts` | Client-side filter helper for the list page's search box |
-| `pages/institutions/institution-error-messages.ts` | `getInstitutionErrorMessage(error)` — maps `ApiError.body.errorCode` (the backend's `DomainErrorCode`) to a Spanish, user-facing message; falls back to `error.message` or a generic connection-error string |
+| `api/institutions.ts` | Typed apiFetch calls for institutions and their nested faculties |
+| `hooks/useInstitutions.ts` | Queries and mutations; invalidate relevant query keys and use notify |
+| `schemas/institution.schema.ts` | Zod form schemas and inferred input types |
+| `pages/institutions/InstitutionsListPage.tsx` | Kit DataTable, search, shared ListPagination and dialog triggers |
+| `pages/institutions/InstitutionFormDialog.tsx` | Kit Dialog, react-hook-form and shared Form* controls |
+| `pages/institutions/UniversityFacultiesEditor.tsx` | Faculty draft on creation; immediate faculty mutations on edit |
+| `pages/institutions/institution-search.ts` | Client-side list filtering |
+| `pages/institutions/institution-error-messages.ts` | Backend DomainErrorCode to Spanish user-facing messages |
 
-New failure codes added on the backend for an entity must get a matching `case` here — the switch is the single place a `DomainErrorCode` becomes user-facing text.
+Add matching error-message cases when backend failure codes change. Follow each module's permissions and domain rules; users and audit logs have their own flows.
 
-## The `Protocol` module (the one entity with real business rules)
+## The `Protocol` module
 
-`Protocol` doesn't fit the simple catalog template because the legacy form was one long page — it's rebuilt as a **guided multi-step wizard** instead:
+Registration is a **guided multi-step wizard**:
 
 ```
 pages/protocols/
-  ProtocolsListPage.tsx      # list + search
-  ProtocolWizardPage.tsx     # owns the FormProvider, step index, Stepper, and submit
-  ProtocolDetailPage.tsx     # admin detail: pending-observation panel, review history, documents
-  MyProtocolsPage.tsx / MyProtocolDetailPage.tsx   # researcher read-only list and thread
-  ProtocolReviewDialog.tsx / ProtocolCorrectDialog.tsx   # dictamen (observations by type) / corregir
-  protocol-error-messages.ts
+  ProtocolsListPage.tsx / ProtocolDetailPage.tsx
+  ProtocolWizardPage.tsx       # FormProvider, navigation, kit Steps and submit
+  ProtocolEditPage.tsx         # full protocol editing and correction drafts
+  MyProtocolsPage.tsx / MyProtocolDetailPage.tsx / MyCertificatesPage.tsx
+  ProtocolReviewDialog.tsx / ProtocolCorrectDialog.tsx
+  PendingObservationPanel.tsx / ObservationList.tsx / ProtocolReviewTimeline.tsx
+  ProtocolJourney.tsx / ProtocolStatusBadge.tsx
+  protocol-*.ts               # search, errors, statuses, labels and correction helpers
   steps/
-    TipoRegistroStep.tsx     # Nuevo vs Enmienda (search a FINALIZED original, prefill the whole form)
-    ExpedienteStep.tsx       # expediente number, dates, título, isInstitutional switch, lugar de ejecución, destinos
-    EquipoStep.tsx           # investigador principal, coinvestigadores, asesores, líneas de investigación
-    InstitucionPagoStep.tsx  # "Institución y pago": InstitucionStep (institución, facultad condicional, modalidad) + PagoStep
-    PagoStep.tsx             # "¿Es convenio?": si sí se elige el convenio; si no, boleta/factura del pago con monto fijado por la modalidad (solo lectura)
-    HistoriaClinicaStep.tsx  # revisión de HC (monto fijo S/ 50, solo lectura), comprobante y certificado de buenas prácticas
-    ResumenStep.tsx          # read-only summary of all steps, with a big "Editar" button per section
+    TipoRegistroStep.tsx      # Nuevo / Enmienda: FINALIZED original and prefill
+    ExpedienteStep.tsx        # expediente, dates, title, institutional flag, location, destinations
+    EquipoStep.tsx            # principal investigator, team and research lines
+    InstitucionPagoStep.tsx   # composes InstitucionStep and PagoStep
+    InstitucionStep.tsx       # institution, conditional faculty and modality
+    PagoStep.tsx              # agreement or receipt; read-only modality fee
+    HistoriaClinicaStep.tsx   # clinical histories, paid review and certificate
+    DocumentacionStep.tsx     # documentation fields used by the editing flow
+    ResumenStep.tsx           # summary; Editar calls goToStep
 ```
 
-`ProtocolWizardPage` shares one `react-hook-form` instance (`FormProvider`) across all steps via `src/schemas/protocol.schema.ts`, so validation and values persist across step navigation. It tracks `maxStepReached` separately from the current step index so the `Stepper` (`components/ui/Stepper.tsx`) allows **free navigation to any previously-reached step**, not just backward — clicking a step calls `goToStep(index)`. `ResumenStep`'s "Editar" buttons call the same `goToStep`, they don't open a modal.
-
-While a reached step is being revisited (`currentIndex < maxReachedIndex`), the `Stepper` shows that step's circle and its two adjacent connector lines in amber to signal "editing", while every other reached step stays green — this is a pure visual affordance (`isEditing` in `Stepper.tsx`), it has no effect on form state.
+`ProtocolWizardPage` shares one react-hook-form instance (`FormProvider`) across steps using `schemas/protocol.schema.ts`. It tracks `maxStepReached` separately from the current index. Kit `Steps` takes `steps`, `active` and `onChange`; `goToStep(index)` allows free navigation to previously reached steps and rejects unreached steps. ResumenStep's Editar buttons use the same function. The app disables unreached step controls for keyboard access because the kit has no per-step disabled prop. The kit has no amber editing indicator; step colors do not change business state.
 
 ### Business rules implemented client-side (must match `protocol.rules.ts` in the backend)
 
 - **Institucional vs. externo** (`ExpedienteStep.tsx`): the `isInstitutional` switch controls `executionLocation` and `destinationIds`. Institutional → `executionLocation` is fixed to the Hospital Regional institution's name and destinos (memos) apply. Non-institutional → `executionLocation` is free text, validated (`normalizeAlnum` in `protocol.schema.ts`) to reject any casing/spacing/hyphen variant of "Hospital Regional", and `destinationIds` is cleared and hidden entirely (not just disabled).
-- **Facultad gated on `esUniversidad`** (`InstitucionStep.tsx`): the Facultad field only renders when the selected Institución has `esUniversidad: true` (see `Institution` in `types/entities.ts`); switching to a non-university institution clears `facultyId`.
+- **Facultad gated on institution type** (`InstitucionStep.tsx`): the Facultad field only renders when the selected Institución has `type: 'UNIVERSITY'` (see `Institution` in `types/entities.ts`); switching to a non-university institution clears `facultyId`.
 - **Pago exonerado** (`PagoStep.tsx`, sección del paso "Institución y pago"): the amount is read-only and is the fee of the chosen modality; the receipt (BOLETA `B###-n`, FACTURA `F###-n`, correlativo hasta 8 dígitos; `lib/comprobante.ts`, espejo de `comprobante.util.ts` del backend) is required when not exonerated. The N° de expediente follows `\d{1,4}/\d{1,6}`. The step asks first whether the protocol is a convenio (`isAgreement`, which makes `agreementId` required and hides the payment fields; turning it off clears `agreementId`). A protocol with a convenio or an enmienda pays 0 and carries no receipt; the amount is preloaded with the modality fee and comes back to it when the exoneration is lifted. The review purpose/date are no longer asked for at registration.
-- **Historia clínica** (`HistoriaClinicaStep.tsx`): the review amount is fixed (`HC_REVIEW_FEE`, S/ 50, read-only) and the certificado de buenas prácticas is asked (and sent) only when the protocol requires HC review. Constancia ética, consentimiento informado and departamento dirigido are no longer captured at registration (legacy data is still shown in the detail when present). The CIEI evaluates the certificate but its absence never blocks finalizing.
+- **Historia clínica** (`HistoriaClinicaStep.tsx`): using clinical histories (`usesClinicalHistory`) and requiring a paid review (`requiresClinicalHistoryReview`) are separate switches. The review amount is fixed (`HC_REVIEW_FEE`, S/ 50, read-only) and its receipt applies only when review is required. The certificado de buenas prácticas is asked (and sent) when clinical histories are used. Constancia ética, consentimiento informado and departamento dirigido are no longer captured at registration (legacy data is still shown in the detail when present). The CIEI evaluates the certificate but its absence never blocks finalizing.
 - **Modalidad según institucional** (`InstitucionStep.tsx`): when the protocol is institutional the extrainstitucional modality is not offered (and a previous choice is cleared); only pregrado/posgrado remain.
-- **No overlapping team roles** (`EquipoStep.tsx`): `principalInvestigatorId` is excluded from the `teamOptions` passed to the coinvestigadores/asesores `MultiCombobox`, so the same researcher can't be picked twice.
+- **No overlapping team roles** (`EquipoStep.tsx`): `principalInvestigatorId` is excluded from the `teamOptions` passed to the coinvestigadores/asesores `MultiCombobox`, and advisor options also exclude selected coinvestigadores, preventing overlapping team roles.
 
 If the backend adds or changes a rule in `protocol.rules.ts`, mirror it here — check `expediente-backend/CLAUDE.md`'s "Protocol" and "ProtocolReview" sections and the corresponding `Protocol*Exception` classes for the current source of truth, then add/update the matching `case` in `protocol-error-messages.ts` for any new `DomainErrorCode`.
 
-## Shared `ui/` components
+## Shared UI and styling conventions
 
-- **`Dialog.tsx`** — the base modal: a native `<dialog>` opened with `showModal()`, GSAP fade/scale-in on open, closes on backdrop click/`Escape`/`onCancel`. Fixed `max-w-md` by default; callers override via `className` (full replacement, not merged — see below). Every other modal (`Combobox`, `MultiCombobox`, all `*FormDialog`, `ConfirmDialog`) is built on top of it.
-- **`Combobox.tsx`** (single-select) / **`MultiCombobox.tsx`** (multi-select) — **every** searchable list field in the app (any prop typed `ComboboxOption[]`) uses one of these two, never a raw `<select>` or an inline dropdown. Both open a `Dialog` with a search input; `MultiCombobox` additionally shows a removable "Seleccionados" section inside the modal and inline chips on the compact trigger field. Always pass `label` (e.g. `label="facultad"`) — it drives the modal title ("Seleccionar facultad" / "Agregar facultad").
-- **`Stepper.tsx`** — used only by `ProtocolWizardPage`; see the `Protocol` section above for its `maxReachedIndex`/"editing" behavior.
-- **`Switch.tsx`** — boolean toggles with a `label` + `description` (e.g. "Proyecto institucional", "Es universidad").
-- **`ConfirmDialog.tsx`** — destructive-action confirmation (delete), thin wrapper over `Dialog`.
+- Use kit primitives: `AppShell`, `LoginScreen`, `DataTable`, `Dialog`, `Button`, `Input`, `Steps`, `Stack`, `Grid`, `Card` and `PageActions`. Page titles and breadcrumbs belong to AppShell; actions use PageActions. `ProtocolStatusChart` uses `Ranking`; `ProtocolStatusDonut` uses `SplitBar`.
+- Own styles go in `src/styles/app.css`, prefixed `ex-`, with token values (`var(--...)`) for colors, spacing, radii, shadows and typography. Load `@hrl/core-ui/tokens.css` first. Do not use utility CSS classes, `cn()` or `clsx()`.
+- Icons use `<Icon name="sh-..." />`; `AppProviders` mounts `IconSprite`. Keep a `// GAP-ICON: <original> -> <substitute>` comment where a substitute is needed.
+- Do not handwrite native HTML where the kit has an equivalent. Necessary native markup must have an `hrl-nativo: motivo` comment. `FormTextarea` is the permanent multiline exception because the kit has no textarea.
+- Shared `Combobox` / `MultiCombobox` implement searchable single/multiple selection over kit Dialog and Input. Always pass a descriptive `label`. MultiCombobox includes selected chips. Both manage focus and capture Escape on the topmost dialog, stopping propagation so the parent stays open; preserve this when nesting dialogs.
+- Mount kit Dialog conditionally (`{open && <Dialog ... />}`). It takes `title`, `onClose` and optional `maxWidth`, not an `open` prop. Shared wrappers accepting open return null when closed. `SharedDialogBody` in ConfirmDialog.tsx adds focus containment/restoration and close handling, including blocking downloads. Kit Dialog listens for Escape on window and does not trap focus itself.
+- `ConfirmDialog` handles confirmation; `RadioCardGroup` supplies described radio choices; `DownloadOverlay` supplies blocking download feedback; `ListPagination` combines kit pagination with server counts; `DateRangeFilter` uses two kit date inputs; `FormAlert` displays form-level errors.
+- `AuthScreen` composes the kit facade for password recovery/reset, email confirmation and forced password change. LoginPage uses LoginScreen directly.
+- `src/lib/notify.ts` supplies `notify.success` / `notify.error`: FIFO notices, updated in place when IDs match. `NotifyHost` in AppProviders renders the current success with kit Toast or the error with `NotifyErrorToast` (`role="alert"`).
 
-**Tailwind sizing gotcha**: when a component's className needs to change per caller (e.g. a wider modal), define it as a full-replacement default parameter — `className = 'max-w-md'` — and let the caller's value replace it entirely. Concatenating base + override with `cn()` puts both conflicting utility classes in the same `class` attribute, and Tailwind's generated CSS order (not HTML attribute order) decides which one wins, unpredictably.
+## Verification and commands
 
-**Native `<dialog>` gotchas**: a `<dialog>` shown via `showModal()` becomes the browser's containing block for `position: fixed` descendants (not the viewport) — this is why `Combobox`/`MultiCombobox` render their list as a nested `Dialog` instead of an absolutely/fixed-positioned dropdown portal. Also, never give a `<dialog>` element an unconditional `flex` (or similar `display`) class — author styles beat the UA stylesheet's `display: none` even while the dialog is closed; use the `open:` Tailwind variant if a dialog specifically needs a non-`block` internal layout.
+Available scripts: `npm run dev`, `npm run dev:tunnel`, `npm run preview`, `npm run lint`, `npm run build` and `npm run kit:doctor`. There is no test script or test runner. Standard verification:
+
+```bash
+npm run lint && npm run build
+npx hrl-core-ui doctor --strict
+```
+
+Lint runs oxlint; build runs `tsc -b && vite build`. Strict doctor must report zero errors and warnings. Do not start a server or add ad hoc test scripts for a documentation-only batch.
 
 ## API layer
 
@@ -102,11 +130,11 @@ Every `api/<entity>.ts` file only calls `apiFetch` — no `fetch` calls anywhere
 ## How to apply a change without breaking structure or conventions
 
 1. **New field on an existing catalog entity** — update `types/entities.ts` (domain type + `Create`/`Update` input types), the `zod` schema in `schemas/<entity>.schema.ts`, the form fields in `<Entity>FormDialog.tsx`, and confirm `api/<entity>.ts` passes the field through unchanged (it should, since payloads are typed against the input types).
-2. **New catalog entity** — copy the full per-entity template above (`api/`, `hooks/`, `schemas/`, `pages/<entity>/`) from `institution` (has the richest example: conditional field, switch, badge column). Add the route in `App.tsx` and a link in `components/layout/Sidebar.tsx`.
+2. **New catalog entity** — copy the full per-entity template above (`api/`, `hooks/`, `schemas/`, `pages/<entity>/`) from `institution` (has the richest example: conditional faculties, institution-type radio cards, badge column). Add the route in `App.tsx` and its navigation entry in `lib/navigation.ts`, consumed by `AppShellLayout`.
 3. **New backend `DomainErrorCode` for an entity** — add the matching `case` in that entity's `*-error-messages.ts`. Never let a raw backend error code or `error.message` reach the UI unhandled for an expected failure mode.
 4. **New searchable list field anywhere in the app** — use `Combobox` (single) or `MultiCombobox` (multi), never a native `<select>` or a bespoke dropdown. Pass a descriptive `label`.
 5. **New step or field in the Protocolos wizard** — add it under `pages/protocols/steps/`, wire it into `ProtocolWizardPage`'s step list, and if it encodes a business rule, verify it against `protocol.rules.ts` in `expediente_hrl_api` first — the two must never diverge silently (the backend is authoritative; the frontend check is a UX convenience, not a substitute for the backend's validation).
-6. **Any new modal** — build it on `components/ui/Dialog.tsx` rather than a new `<dialog>`/portal from scratch, and follow the full-replacement `className` pattern if it needs non-default sizing.
+6. **Any new modal** — use `Dialog` from `@hrl/core-ui`, mount it conditionally and set `maxWidth` with tokens when needed. Reuse `SharedDialogBody` for focus and close handling and the shared selectors for nested searchable fields.
 
 ## Related repos
 
@@ -176,40 +204,41 @@ Rules:
 
 ## Instituciones y facultades
 
-- Una institución tiene un tipo (`InstitutionType`: Hospital, Universidad, Otra; `pages/institutions/institution-types.ts`). Hospital y Otra solo llevan nombre y abreviatura. Una Universidad abre `UniversityFacultiesEditor` dentro de `InstitutionFormDialog`: al crearla, las facultades escritas son un borrador que se guarda (cada una como `POST /faculties`) tras crear la institución; al editarla, cada alta o baja se guarda al instante.
-- Las facultades pertenecen a una universidad: `FacultyFormDialog` pide la universidad al crear (solo las de tipo Universidad) y no permite cambiarla al editar. `useFacultiesList` acepta `institutionId`; el paso "Institución y pago" del asistente solo carga las facultades de la universidad elegida y limpia la facultad al cambiar de institución.
+- Una institución tiene un tipo (`InstitutionType`: Hospital, Universidad, Otra; `pages/institutions/institution-types.ts`). Hospital y Otra llevan nombre y abreviatura. Universidad abre `UniversityFacultiesEditor` en `InstitutionFormDialog`: al crear, las facultades son un borrador guardado tras crear la institución; al editar, cada alta/baja se guarda al instante.
+- Las facultades pertenecen a una universidad y se gestionan mediante `/institutions/:institutionId/faculties`, `useInstitutionFaculties`, `useCreateInstitutionFaculty` y `useDeleteInstitutionFaculty`. No hay formulario ni página independiente de facultades. Institución y pago carga solo las de la universidad elegida y limpia la facultad al cambiar de institución.
 
-## Alta de investigadores con RENIEC
+## Alta de usuarios con RENIEC
 
-- `ResearcherFormDialog` (también usado desde `EquipoStep`) al **crear** consulta el DNI en cuanto tiene 8 dígitos (`useReniecLookup` → `GET /researchers/lookup/:dni`) y autocompleta nombres y apellidos, que quedan de solo lectura. Si RENIEC no lo encuentra o no responde (`RENIEC_DNI_NOT_FOUND`/`RENIEC_UNAVAILABLE`/`RENIEC_NOT_CONFIGURED`) los campos se habilitan para escribirlos a mano, con el aviso de `getReniecLookupMessage`. Un DNI ya registrado muestra el error en el campo DNI. Correo y teléfono siempre son manuales. En edición no se consulta (los flags de la consulta se ignoran porque React Query puede traer resultados en caché).
+- `UserFormDialog` consulta el DNI al crear con `useReniecLookup` → `GET /researchers/lookup/:dni` cuando tiene 8 dígitos. Autocompleta nombres y apellidos de solo lectura; si falla y no es duplicado, permite ingresarlos manualmente con el aviso de `getReniecLookupMessage`. Un DNI registrado bloquea el alta y muestra el error. Correo y teléfono son manuales. `EquipoStep` selecciona investigadores existentes, sin formulario de alta independiente.
 
 ## Recuperación de contraseña y correo obligatorio
 
 - El login enlaza a `/recuperar-contrasena` (`ForgotPasswordPage` → `useRequestPasswordReset` → `POST /auth/forgot-password`) y el enlace del correo abre `/restablecer-contrasena?token=…` (`ResetPasswordPage` → `useConfirmPasswordReset` → `POST /auth/reset-password`). La confirmación de la solicitud es siempre genérica (no revela si el correo existe) y los errores del reset se traducen con `getPasswordResetErrorMessage` (`PASSWORD_RESET_TOKEN_INVALID`/`PASSWORD_RESET_TOKEN_EXPIRED`), que además ofrece pedir un enlace nuevo.
-- El correo electrónico es **obligatorio** en `User` y en `Researcher` (`email: string` en `types/entities.ts` y `emailSchema` obligatorio en `schemas/user.schema.ts` y `schemas/researcher.schema.ts`). `UserFormDialog` lo pide al crear y al editar (solo lectura cuando la cuenta está vinculada a un investigador; en ese caso el resto del perfil se gestiona desde Investigadores). En `ResearcherFormDialog` el correo solo es editable **al crear**: en edición queda de solo lectura, porque el investigador lo cambia él mismo desde Ajustes (ver "Autenticación por correo, Ajustes y cambio forzado de contraseña").
+- El correo electrónico es **obligatorio** en `User` y en `Researcher` (`email: string` en `types/entities.ts` y `emailSchema` obligatorio en `schemas/user.schema.ts` y `schemas/researcher.schema.ts`). `UserFormDialog` lo pide al crear y al editar (solo lectura cuando está vinculada a un investigador: el propio usuario lo cambia desde Ajustes).
 - Los correos de backfill (`legacy-…@hrl.local`) existen en BD pero no reciben el mail de recuperación: en cuentas sin investigador vinculado el admin los corrige desde `UserFormDialog`; en un investigador, el propio investigador lo cambia desde Ajustes.
 
-## Flujo del investigador (rol `RESEARCHER`)
+## Flujo del investigador (modo `researcher`)
 
-- `RequireAuth` acepta `roles`; un rol no permitido vuelve a su inicio (`lib/role-home.ts`: `ADMIN` → `/`, `RESEARCHER` → `/mis-protocolos`). Todo el panel administrativo va con `roles={['ADMIN']}`.
-- `ResearcherLayout` (sin sidebar) + `MyProtocolsPage` consumen `GET /protocols/mine` (`useMyProtocolsList`, tipo `ProtocolSummary`): solo lectura, con estado y una línea de qué hacer según `ProtocolStatus`. El endpoint solo pagina, así que buscar/filtrar trae hasta 100 y filtra en cliente.
+- `RequireAuth` acepta `roles` (`OADI_ADMIN | OADI_USER`) y `requirePerson`; un rol no permitido vuelve a su inicio. Las cuentas sin rol van a `/mis-protocolos`; el personal OADI va a `/` y, si tiene `personId`, puede alternar al modo investigador con `useViewMode`.
+- `AppShellLayout mode="researcher"` (con navegación lateral) + `MyProtocolsPage` consumen `GET /protocols/mine` (`useMyProtocolsList`, tipo `ProtocolSummary`): solo lectura, con estado y una línea de qué hacer según `ProtocolStatus`. El endpoint solo pagina, así que buscar/filtrar trae hasta 100 y filtra en cliente.
 - `MyProtocolDetailPage` (`/mis-protocolos/:id`, `GET /protocols/mine/:id`, `useMyProtocol`): comité actual, enmienda, observación pendiente por tipo y el historial, todo de solo lectura y sin revisor ni montos. Un protocolo ajeno (404) y una cuenta sin vincular (403) se muestran como avisos.
+- `MyCertificatesPage` (`/mis-constancias`) lista y descarga constancias propias.
 - `RESEARCHER_ACCOUNT_NOT_LINKED` (403) se muestra como aviso, no como error.
 - Los estados de protocolo viven en `pages/protocols/protocol-status.ts`; `ProtocolStatusBadge` solo renderiza.
 
 ## Autenticación por correo, Ajustes y cambio forzado de contraseña
 
-- El login es **solo por correo**: `LoginPage` pide un campo `email` (input `type="email"`) y envía `POST /auth/login { email, password }`. Ya no se acepta usuario ni DNI.
-- `User.username` ahora es siempre igual al correo. `UserFormDialog` ya no pide "Usuario" ni al crear ni al editar (`CreateUserInput` sin `username`); el resto de la UI sigue mostrando `user.username` (`Topbar`, `ResearcherLayout`, listas de usuarios), que a partir de ahora es el correo.
-- `SessionUser.mustChangePassword` (opcional) marca la contraseña temporal pendiente. `useAuth` expone `refreshSession()`, que relee `GET /auth/profile` y actualiza la sesión guardada; al montar sincroniza una sola vez si hay usuario y token guardados (cubre sesiones creadas antes de esta migración, que no traían el flag). `RequireAuth` redirige a `/cambiar-contrasena-obligatorio` (`FORCED_PASSWORD_CHANGE_PATH` en `lib/role-home.ts`) cuando el flag está activo y la ruta actual no es esa (único destino permitido, sin bucle); en esa ruta puntual no evalúa `roles`, y la ruta usa `AuthLayout` dentro de `RequireAuth`. El flag **no se impone server-side**: es solo UX, el backend no bloquea los demás endpoints.
-- `/ajustes` (`pages/settings/SettingsPage.tsx`) es compartida por ambos roles: la ruta usa `layouts/RoleLayout.tsx`, que renderiza `AdminLayout` o `ResearcherLayout` según `user.role`. Se llega desde el menú de usuario del `Topbar` y desde el header de `ResearcherLayout`; `NAV_SETTINGS` vive en `lib/navigation.ts` y **no** aparece en el sidebar. Tarjetas:
+- El login es **solo por correo**: `LoginPage` adapta el `username` de `LoginScreen` a `email`, valida con react-hook-form/Zod y envía `POST /auth/login { email, password }`. Ya no se acepta usuario ni DNI.
+- `User.username` ahora es siempre igual al correo. `UserFormDialog` ya no pide "Usuario" ni al crear ni al editar (`CreateUserInput` sin `username`); `AppShellLayout` usa `getUserDisplayName` y el correo en el menú de cuenta.
+- `SessionUser.mustChangePassword` (opcional) marca la contraseña temporal pendiente. `useAuth` expone `refreshSession()`, que relee `GET /auth/profile` y actualiza la sesión guardada; al montar sincroniza una sola vez si hay usuario y token guardados (cubre sesiones creadas antes de esta migración, que no traían el flag). `RequireAuth` redirige a `/cambiar-contrasena-obligatorio` (`FORCED_PASSWORD_CHANGE_PATH` en `lib/role-home.ts`) cuando el flag está activo y la ruta actual no es esa (único destino permitido, sin bucle); en esa ruta puntual no evalúa `roles`, y la ruta monta `ForcedPasswordChangePage` con `AuthScreen` dentro de `RequireAuth`. El flag **no se impone server-side**: es solo UX, el backend no bloquea los demás endpoints.
+- `/ajustes` (`pages/settings/SettingsPage.tsx`) es compartida por personal OADI e investigadores: `layouts/RoleLayout.tsx` monta `AppShellLayout` y `useViewMode` conserva la última vista. Se llega desde el menú de cuenta de `AppShell`; `NAV_SETTINGS` vive en `lib/navigation.ts` y **no** aparece en el sidebar. Pestañas del kit con tarjetas:
   - **Cuenta**: nombre completo, correo y rol, de solo lectura (`useOwnProfile` → `GET /auth/profile`).
   - **Contraseña**: actual + nueva + confirmación con `react-hook-form` y `changePasswordSchema`, con validación en vivo y checklist de requisitos; la política fuerte vive en `lib/password-policy.ts` (`STRONG_PASSWORD_REGEX`/`STRONG_PASSWORD_MESSAGE`), espejo del backend. Al guardar llama `POST /auth/change-password` y después `refreshSession()` para limpiar el flag.
   - **Correo**: doble opt-in y **sin pedir la contraseña actual**; solo dispara `POST /auth/request-email-change { email }` y confirma "te enviamos un enlace…". Al confirmar solo cambia el correo: la contraseña y la sesión se mantienen, sin avisos por rol.
   - Ajustes ya no tiene lógica por el flag: siempre muestra las tres tarjetas (Cuenta, Contraseña, Correo) y la de Contraseña sigue pidiendo la actual.
-- `/cambiar-contrasena-obligatorio` (`pages/auth/ForcedPasswordChangePage.tsx`) es la pantalla del cambio obligatorio: solo nueva contraseña + confirmación (checklist en vivo duplicada de `PasswordCard`, aceptada) y un único botón "Cerrar sesión"; sin accesos al resto del panel. Usa `useForceChangeOwnPassword` → `POST /auth/force-change-password` (sin contraseña actual). Guardia anti-bucle: si `!mustChangePassword` redirige al inicio del rol (`homePathForRole`). Tras el éxito muestra un toast, hace logout y navega a `/login`; `LoginPage` aterriza ahí cuando el login devuelve el flag.
+- `/cambiar-contrasena-obligatorio` (`pages/auth/ForcedPasswordChangePage.tsx`) es la pantalla del cambio obligatorio: solo nueva contraseña + confirmación (checklist en vivo duplicada de `PasswordCard`, aceptada) y un único botón "Cerrar sesión"; sin accesos al resto del panel. Usa `useForceChangeOwnPassword` → `POST /auth/force-change-password` (sin contraseña actual). Guardia anti-bucle: si `!mustChangePassword` redirige al inicio del rol (`homePathForRole`). Tras el éxito llama a `notify.success`, hace logout y navega a `/login`; `LoginPage` aterriza ahí cuando el login devuelve el flag.
 - `/confirmar-correo?token=…` (`pages/auth/ConfirmEmailChangePage.tsx`, ruta pública) confirma al montar con `POST /auth/confirm-email-change { token }`, una sola vez (protegido contra el doble montaje de StrictMode). La respuesta solo trae `{ message }`: el cambio solo afecta al correo y ni la contraseña ni la sesión se tocan, así que con sesión se refresca (`refreshSession()`) y se navega a `/ajustes`, y sin sesión se va a `/login`. Token ausente, inválido, usado o vencido se explican con `getConfirmEmailChangeErrorMessage`.
-- El admin **ya no puede cambiar el correo de un investigador**: `UpdateResearcherInput` no incluye `email` (`types/entities.ts`) y en `ResearcherFormDialog` el campo es de solo lectura al editar (hint "El investigador cambia su correo desde Ajustes"). El alta sí pide el correo y su aviso explica que la contraseña temporal (generada por el backend) llega por correo y debe cambiarse en el primer ingreso.
+- El admin **no puede cambiar el correo de un investigador vinculado**: `UpdateResearcherInput` no incluye `email` y `UserFormDialog` lo muestra de solo lectura al editar una cuenta vinculada (hint "El usuario cambia su correo desde Ajustes"). El alta pide correo; la contraseña temporal generada por el backend debe cambiarse en el primer ingreso.
 - Códigos de error nuevos y dónde se traducen (todo en `pages/auth/auth-error-messages.ts`):
   - `getChangePasswordErrorMessage`: `INVALID_CURRENT_PASSWORD`, `NEW_PASSWORD_SAME_AS_CURRENT`.
   - `getEmailChangeErrorMessage`: `EMAIL_CHANGE_SAME_EMAIL`, `USER_EMAIL_ALREADY_EXISTS`, `EMAIL_CHANGE_TOO_SOON`, `EMAIL_CHANGE_UNAVAILABLE`.
@@ -217,12 +246,45 @@ Rules:
 
 ## Formularios: piezas compartidas
 
-- `FormField` vincula etiqueta, `hint` y error con el control (`aria-describedby`) vía contexto; los `Input`/`Textarea`/`Select`/`PasswordInput` lo leen solos. El error de servidor del formulario va en `FormAlert`, no con markup propio.
-- Los controles usan `border-border-strong` (3:1 sobre blanco) y `placeholder:text-placeholder`; `border-border` queda para divisores. Estados válido/inválido son excluyentes (ver `Input.tsx`).
+- Los adaptadores `components/shared/form/Form*` usan `useController` de react-hook-form: `FormInput`, `FormSelect`, `FormSwitch` y `FormCheckbox` envuelven controles del kit; `FormCombobox` y `FormMultiCombobox` envuelven los selectores compartidos. Conservan useForm, FormProvider, zodResolver y las mutations del módulo.
+- `FormKitControl` enlaza foco, blur y atributos del control real porque Input del kit no propaga todos los atributos ni refs. Los adaptadores conservan etiquetas, hints, errores, ARIA y conversión numérica. `FormTextarea` usa textarea nativo marcado como excepción y `FormControlMessages` para mensajes.
+- El error del servidor del formulario va en `FormAlert`; los avisos globales pasan por `notify`. El aspecto y los estados de controles usan tokens del kit y clases ex- en app.css.
 
 ## Flujo de observaciones (detalle de protocolo)
 
 - Un protocolo `*_OBSERVED` abre con `PendingObservationPanel`: observaciones agrupadas por tipo (`ObservationList`), comité, fecha, autor (solo en la vista admin) y el botón "Corregir observación" (única entrada a la corrección). El historial (`ProtocolReviewTimeline`) va justo debajo y marca esa entrada como pendiente en vez de repetir el texto. Las observaciones de dictámenes antiguos (sin tipo) se muestran como "General".
 - `ProtocolReviewDialog`: el resultado se elige con `RadioCardGroup` (cada opción explica su consecuencia; "Finalizar" solo aparece deshabilitado mientras haya una observación del CIEI pendiente de corregir). Al elegir "Observar" siempre hay una observación lista, con el tipo "Otro" por defecto (`useFieldArray`; las filas sin texto se descartan, una fila con texto pero sin tipo marca error con `setError`). El CIEI que finaliza solo establece el nivel de riesgo; si el protocolo requiere HC y no tiene certificado se le avisa, pero no se bloquea la finalización. El error del servidor va en `FormAlert`.
 - `ProtocolCorrectDialog` muestra las observaciones y, por defecto, solo un comentario opcional de la corrección: muchas correcciones son cambios internos fuera del sistema. "Mostrar campos corregibles" abre título, lugar de ejecución, pago (si no está exonerado; el monto es de solo lectura) y certificado (si hay HC). El comentario se envía como `correctionComment`, queda en el historial (`protocol.corrections`) y se ve en la línea de tiempo del admin y del investigador. Un campo vacío de pago se envía como `null` para limpiarlo.
+- `ProtocolCorrectDialog` también permite editar el protocolo completo en `ProtocolEditPage`, conservando el borrador de corrección y el comentario al volver.
 - Etiquetas de comité, resultado y tipo de observación: `pages/protocols/protocol-review-labels.ts`.
+
+<!-- hrl-core-ui:inicio -->
+<!-- Generado por `npx hrl-core-ui init` y refrescado por `npx hrl-core-ui upgrade`. No lo edites: lo que sea de este proyecto va fuera de estas marcas. -->
+
+## Sistema de diseño (`@hrl/core-ui` v1.11.0-redesign.6)
+
+El sistema de diseño **no vive en este repositorio**: es el paquete `@hrl/core-ui`,
+fijado a un tag en `package.json`. Este proyecto es un consumidor.
+
+- Contrato completo para modificar el kit: `node_modules/@hrl/core-ui/design.md`.
+  Catálogo de componentes: `node_modules/@hrl/core-ui/UI_CATALOG.md`. Léelos antes de
+  crear un componente.
+- Si falta un componente, un token o un icono, **se pide en el repositorio del kit**,
+  se publica una versión y aquí se sube el tag. No se copia ni se edita aquí:
+  `node_modules` se pierde en cada instalación.
+- Importa solo de `@hrl/core-ui` y de `@hrl/core-ui/tokens.css`; nunca por una ruta
+  interna. `tokens.css` se carga **antes** que los estilos de la aplicación.
+- Sin HTML nativo con contraparte en el kit: `<button>` → `Button`/`IconButton`;
+  `<input>`/`<select>`/`<textarea>` → `Input`; `<table>` → `DataTable`/`PaginatedTable`;
+  modales → `Dialog`/`DetailDialog`; `title="…"` como tooltip → `Tooltip`; menús →
+  `DropdownMenu`; `alert()`/`confirm()` → `Dialog`/`Toast`.
+- Sin valores arbitrarios: colores, radios, sombras y tamaños de fuente salen de
+  tokens (`var(--…)`), nunca escritos como literal.
+- Los iconos salen solo de `<Icon name="sh-…" />`.
+- La API del kit está en inglés; el código de la aplicación, sus comentarios y sus
+  textos, en español.
+
+Comprobar que la integración sigue sana: `npx hrl-core-ui doctor`.
+Actualizar el kit: `npx hrl-core-ui upgrade vX.Y.Z` (cambia el tag, instala sin subir
+otras dependencias, muestra el CHANGELOG y revisa el proyecto).
+<!-- hrl-core-ui:fin -->

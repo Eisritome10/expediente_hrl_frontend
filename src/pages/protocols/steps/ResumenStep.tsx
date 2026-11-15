@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { useFormContext } from 'react-hook-form'
-import { PencilSimpleIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/Button'
+import { Button, Card, Icon, Stack } from '@hrl/core-ui'
 import { useAgreementsList } from '@/hooks/useAgreements'
 import { useDestinationsList } from '@/hooks/useDestinations'
 import { useInstitutionFaculties, useInstitutionsList } from '@/hooks/useInstitutions'
@@ -15,25 +14,26 @@ const CATALOG_LIMIT = 100
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-0.5 py-2">
-      <dt className="text-xs font-medium text-text-muted uppercase">{label}</dt>
-      <dd className="text-sm text-text">{value || '—'}</dd>
-    </div>
+    <Stack gap={1} as="div" className="ex-protocol-summary-row">
+      {/* hrl-nativo: término y definición de la lista semántica del resumen. */}
+      <dt className="ex-protocol-summary-label">{label}</dt>
+      {/* hrl-nativo: valor asociado al término anterior. */}
+      <dd className="ex-protocol-summary-value">{value || '—'}</dd>
+    </Stack>
   )
 }
 
 function SummarySection({ title, onEdit, children }: { title: string; onEdit: () => void; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-4">
-      <div className="mb-1 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-text">{title}</h3>
-        <Button type="button" variant="secondary" onClick={onEdit} size="sm">
-          <PencilSimpleIcon size={15} />
-          Editar
-        </Button>
-      </div>
-      <dl className="divide-y divide-border">{children}</dl>
-    </div>
+    <Card title={title} headingLevel={3} actions={
+      <Button type="button" tone="ghost" onClick={onEdit} size="sm">
+        <Icon name="sh-pencil" size={15} />
+        Editar
+      </Button>
+    }>
+      {/* hrl-nativo: lista de términos y valores, sin equivalente semántico en el kit. */}
+      <dl className="ex-protocol-summary-list">{children}</dl>
+    </Card>
   )
 }
 
@@ -73,8 +73,9 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
   const meta2030ResearchLineLabel = lineasMeta2030.data?.data.find((item) => item.id === values.meta2030ResearchLineId)?.name ?? ''
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-text-muted">
+    <Stack gap={4}>
+      {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
+      <p className="ex-protocol-step-description">
         Revisa los datos antes de registrar el protocolo. Podés usar "Editar" o la línea de pasos de arriba para volver
         a cualquier sección y corregir algo.
       </p>
@@ -150,6 +151,6 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
         )}
       </SummarySection>
 
-    </div>
+    </Stack>
   )
 }

@@ -1,0 +1,146 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { AppShell, Stack } from '@hrl/core-ui'
+import { useGSAP } from '@gsap/react'
+import gsap from 'gsap'
+import { CommandPalette } from '@/components/layout/CommandPalette'
+import { useAuth } from '@/hooks/useAuth'
+import { useViewMode } from '@/hooks/useViewMode'
+import {
+  NAV_GROUPS, NAV_HOME, NAV_MODE_ADMIN, NAV_MODE_RESEARCHER,
+  NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf,
+  getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination,
+} from '@/lib/navigation'
+import { getUserDisplayName } from '@/lib/user-display'
+import type { ViewMode } from '@/lib/view-mode'
+
+const GRUPOS_PLEGABLES = NAV_GROUPS.filter((group) => group.collapsible).map((group) => group.title)
+
+export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode }) {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const { user, logout } = useAuth()
+  const viewMode = useViewMode()
+  const mode = requestedMode ?? viewMode
+  const shellRef = useRef<HTMLDivElement>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  // AppShell persiste el tema; sin preferencia previa se conserva el tema inicial.
+  const [themeKey] = useState(() => {
+    try {
+      const stored = localStorage.getItem('hrl.theme')
+      if (stored !== 'light' && stored !== 'dark') {
+        localStorage.setItem('hrl.theme', document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
+      }
+    } catch {
+      // AppShell también funciona sin persistencia.
+    }
+    return 'hrl.theme'
+  })
+
+  const destinations = useMemo(() => mode === 'researcher'
+    ? NAV_RESEARCHER_DESTINATIONS
+    : [NAV_HOME, ...NAV_GROUPS.flatMap((group) => destinationsOf(group.id, user?.role))],
+  [mode, user?.role])
+  const switchMode = mode === 'researcher'
+    ? (user?.role != null ? NAV_MODE_ADMIN : null)
+    : (user?.personId != null ? NAV_MODE_RESEARCHER : null)
+  const navItems = useMemo(() => {
+    const items = destinations.map((item) => ({
+      id: item.to,
+      label: item.label,
+      icon: item.icon,
+      group: NAV_GROUPS.find((group) => group.id === item.group)?.title,
+    }))
+    return switchMode
+      ? [{ id: switchMode.to, label: switchMode.label, icon: switchMode.icon, group: undefined }, ...items]
+      : items
+  }, [destinations, switchMode])
+  const active = destinations.find((item) => isPathInDestination(pathname, item))?.to
+  const crumbs = useMemo(() => mode === 'researcher'
+    ? getResearcherBreadcrumbs(pathname)
+    : getBreadcrumbs(pathname), [mode, pathname])
+  const title = crumbs.at(-1)?.label
+  const subtitle = crumbs.slice(0, -1).map((crumb) => crumb.label).join(' / ')
+  const onSelect = useCallback((path: string) => navigate(path), [navigate])
+
+  useEffect(() => {
+    if (mode !== 'admin') return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSearchOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mode])
+
+  useEffect(() => {
+    // El kit solo admite label/href en las migas. Sin href dibuja texto:
+    // añadimos semántica de enlace e interceptamos ratón y teclado sin recargar.
+    const steps = shellRef.current?.querySelectorAll('.hrl-migas__paso > span:last-child')
+    const cleanups: (() => void)[] = []
+    steps?.forEach((step, index) => {
+      const path = crumbs[index]?.to
+      if (!path) return
+      step.setAttribute('role', 'link')
+      step.setAttribute('tabindex', '0')
+      step.classList.add('ex-shell-crumb')
+      const onClick = (event: Event) => {
+        event.preventDefault()
+        navigate(path)
+      }
+      const onKeyDown = (event: Event) => {
+        if ((event as KeyboardEvent).key === 'Enter') onClick(event)
+      }
+      step.addEventListener('click', onClick)
+      step.addEventListener('keydown', onKeyDown)
+      cleanups.push(() => {
+        step.removeEventListener('click', onClick)
+        step.removeEventListener('keydown', onKeyDown)
+        step.removeAttribute('role')
+        step.removeAttribute('tabindex')
+        step.classList.remove('ex-shell-crumb')
+      })
+    })
+    return () => cleanups.forEach((cleanup) => cleanup())
+  }, [crumbs, navigate])
+
+  useGSAP(() => {
+    const content = shellRef.current?.querySelector('.ex-shell-page')
+    if (!content) return
+    gsap.fromTo(content, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' })
+  }, { dependencies: [pathname], scope: shellRef, revertOnUpdate: true })
+
+  return (
+    // hrl-nativo: contenedor de referencia para la animación y las migas del AppShell.
+    <div ref={shellRef} className="ex-shell-layout">
+      <AppShell
+        navItems={navItems}
+        collapsibleGroups={GRUPOS_PLEGABLES}
+        active={active}
+        onSelect={onSelect}
+        title={title}
+        subtitle={subtitle}
+        breadcrumbs={crumbs.map((crumb) => ({ label: crumb.label }))}
+        brand="OADI"
+        themeKey={themeKey}
+        user={{ name: getUserDisplayName(user), email: user?.email ?? undefined }}
+        accountItems={[
+          { id: 'ajustes', label: NAV_SETTINGS.label, icon: NAV_SETTINGS.icon, onSelect: () => navigate(NAV_SETTINGS.to) },
+          { id: 'salir', label: 'Cerrar sesión', icon: 'sh-logout', onSelect: logout },
+        ]}
+        onSignOut={logout}
+        primaryAction={mode === 'admin' ? {
+          icon: 'sh-search', label: 'Buscar en el sistema', description: 'Buscar (Ctrl K)',
+          onClick: () => setSearchOpen(true),
+        } : undefined}
+      >
+        <Stack className={mode === 'researcher' ? 'ex-shell-page ex-shell-page-researcher' : 'ex-shell-page'}>
+          <Outlet />
+        </Stack>
+        {mode === 'admin' && <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />}
+      </AppShell>
+    </div>
+  )
+}

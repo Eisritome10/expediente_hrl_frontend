@@ -1,11 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
-import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/Button'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { IconButton } from '@/components/ui/IconButton'
-import { Pagination } from '@/components/ui/Pagination'
-import { SearchInput } from '@/components/ui/SearchInput'
-import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
+import { Alert, Button, EmptyState, FilterBar, IconButton, Input, PageActions, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteModality, useModalitiesList } from '@/hooks/useModalities'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
@@ -68,89 +64,63 @@ export function ModalitiesListPage() {
     setDeletingModality(null)
   }
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-text">Modalidades</h1>
-          <p className="text-sm text-text-muted">Catálogo de modalidades registradas en el sistema.</p>
-        </div>
-        <Button onClick={openCreateDialog}>
-          <PlusIcon size={16} />
-          Nueva modalidad
-        </Button>
-      </div>
+  const columns: Column<Modality>[] = [
+    { key: 'name', label: 'Nombre' },
+    {
+      key: 'fee', label: 'Costo',
+      render: (modality) => (
+        // hrl-nativo: importe con formato monoespaciado; el kit no tiene primitivo de texto.
+        <span className="ex-catalog-fee">{modality.fee.toFixed(2)}</span>
+      ),
+    },
+    {
+      key: 'actions', label: 'Acciones', align: 'right',
+      render: (modality) => (
+        <Stack direction="row" justify="end" gap={2}>
+          <Tooltip title="Editar" focusable={false}>
+            <IconButton icon="sh-pencil" onClick={() => openEditDialog(modality)} aria-label={`Editar ${modality.name}`} />
+          </Tooltip>
+          <Tooltip title="Eliminar" focusable={false}>
+            <IconButton icon="sh-trash" className="ex-catalog-delete"
+              onClick={() => setDeletingModality(modality)} aria-label={`Eliminar ${modality.name}`} />
+          </Tooltip>
+        </Stack>
+      ),
+    },
+  ]
 
-      <SearchInput
-        ref={searchRef}
-        value={searchInput}
-        onChange={(event) => handleSearchChange(event.target.value)}
-        onClear={() => handleSearchChange('')}
-        placeholder="Buscar por nombre..."
-        aria-label="Buscar modalidad"
-      />
+  return (
+    <Stack gap={5}>
+      <PageActions>
+        <Button onClick={openCreateDialog} icon="sh-plus">Nueva modalidad</Button>
+      </PageActions>
+
+      <FilterBar columns={1}>
+        {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
+        <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
+          <Input label="Buscar modalidad" labelHidden searchIcon value={searchInput}
+            onChange={(event) => handleSearchChange(event.target.value)} placeholder="Buscar por nombre..." />
+        </div>
+      </FilterBar>
 
       {isError ? (
-        <div className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          <WarningCircleIcon size={18} className="shrink-0" />
-          No se pudo cargar la lista de modalidades. Verifica tu conexión e intenta nuevamente.
-        </div>
+        <Alert tone="error">No se pudo cargar la lista de modalidades. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <>
-          <Table>
-            <TableHead>
-              <TableTh>Nombre</TableTh>
-              <TableTh>Costo</TableTh>
-              <TableTh className="text-right">Acciones</TableTh>
-            </TableHead>
-            <TableBody>
-              {isPending ? (
-                <TableSkeletonRows rows={PAGE_SIZE} columns={3} />
-              ) : visibleModalities.length > 0 ? (
-                visibleModalities.map((modality) => (
-                  <TableRow key={modality.id}>
-                    <TableTd>{modality.name}</TableTd>
-                    <TableTd className="font-mono text-xs text-text-muted">{modality.fee.toFixed(2)}</TableTd>
-                    <TableTd>
-                      <div className="flex justify-end gap-1.5">
-                        <IconButton tooltip="Editar" onClick={() => openEditDialog(modality)} aria-label={`Editar ${modality.name}`}>
-                          <PencilSimpleIcon size={16} />
-                        </IconButton>
-                        <IconButton tooltip="Eliminar"
-                          tone="danger"
-                          onClick={() => setDeletingModality(modality)}
-                          aria-label={`Eliminar ${modality.name}`}
-                        >
-                          <TrashIcon size={16} />
-                        </IconButton>
-                      </div>
-                    </TableTd>
-                  </TableRow>
-                ))
-              ) : isSearching ? (
-                <TableEmptyState colSpan={3} message="No se encontraron modalidades para esa búsqueda." />
-              ) : (
-                <TableEmptyState
-                  colSpan={3}
-                  message="Aún no hay modalidades registradas."
-                  action={
-                    <Button variant="secondary" onClick={openCreateDialog}>
-                      <PlusIcon size={16} />
-                      Registrar la primera
-                    </Button>
-                  }
-                />
+        <ListTableCard title="Listado" columns={columns} rows={visibleModalities} rowKey={(modality) => modality.id}
+          loading={isPending} loadingRows={PAGE_SIZE}
+          empty={
+            <EmptyState title={isSearching ? 'No se encontraron modalidades para esa búsqueda.' : 'Aún no hay modalidades registradas.'}>
+              {!(isSearching) && (
+                <Button tone="ghost" onClick={openCreateDialog} icon="sh-plus">Registrar la primera</Button>
               )}
-            </TableBody>
-          </Table>
-
-          {paginationMeta && paginationMeta.total > 0 && (
-            <Pagination meta={paginationMeta} onPageChange={isSearching ? setSearchPage : setPage} />
-          )}
-        </>
+            </EmptyState>
+          }
+          pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }} />
       )}
 
-      <ModalityFormDialog open={formOpen} onClose={() => setFormOpen(false)} modality={editingModality} />
+      {formOpen && (
+        <ModalityFormDialog open={formOpen} onClose={() => setFormOpen(false)} modality={editingModality} />
+      )}
 
       <ConfirmDialog
         open={Boolean(deletingModality)}
@@ -161,11 +131,12 @@ export function ModalitiesListPage() {
         description={
           deletingModality && (
             <>
+              {/* hrl-nativo: enfasis semantico del registro que se eliminara. */}
               ¿Seguro que deseas eliminar <strong>{deletingModality.name}</strong>? Esta acción no se puede deshacer.
             </>
           )
         }
       />
-    </div>
+    </Stack>
   )
 }

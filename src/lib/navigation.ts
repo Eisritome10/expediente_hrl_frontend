@@ -1,21 +1,7 @@
-import type { ComponentType } from 'react'
-import {
-  SquaresFourIcon,
-  ClipboardTextIcon,
-  BuildingsIcon,
-  PaperPlaneTiltIcon,
-  FlaskIcon,
-  HandshakeIcon,
-  TreeStructureIcon,
-  UserGearIcon,
-  ClockCounterClockwiseIcon,
-  GearIcon,
-  ArrowsLeftRightIcon,
-  CertificateIcon,
-} from '@phosphor-icons/react'
+import type { IconName } from '@hrl/core-ui'
 import type { UserRole } from '@/types/auth'
 
-export type NavIcon = ComponentType<{ size?: number; weight?: 'regular' | 'bold'; className?: string }>
+export type NavIcon = IconName
 
 export type NavGroupId = 'daily' | 'people' | 'catalogs'
 
@@ -44,29 +30,34 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'catalogs', title: 'Catálogos', collapsible: true },
 ]
 
-export const NAV_HOME: NavDestination = { label: 'Inicio', to: '/', icon: SquaresFourIcon, group: null, keywords: ['dashboard', 'resumen'] }
+// GAP-ICON: SquaresFourIcon -> sh-table
+export const NAV_HOME: NavDestination = { label: 'Inicio', to: '/', icon: 'sh-table', group: null, keywords: ['dashboard', 'resumen'] }
 
-export const NAV_MODE_RESEARCHER: NavDestination = { label: 'Modo investigador', to: '/mis-protocolos', icon: ArrowsLeftRightIcon, group: null }
+export const NAV_MODE_RESEARCHER: NavDestination = { label: 'Modo investigador', to: '/mis-protocolos', icon: 'sh-swap', group: null }
 
-export const NAV_MODE_ADMIN: NavDestination = { label: 'Modo administrativo', to: '/', icon: ArrowsLeftRightIcon, group: null }
+export const NAV_MODE_ADMIN: NavDestination = { label: 'Modo administrativo', to: '/', icon: 'sh-swap', group: null }
 
 export const NAV_RESEARCHER_DESTINATIONS: NavDestination[] = [
-  { label: 'Mis protocolos', to: '/mis-protocolos', icon: ClipboardTextIcon, group: null },
-  { label: 'Mis constancias', to: '/mis-constancias', icon: CertificateIcon, group: null },
+  { label: 'Mis protocolos', to: '/mis-protocolos', icon: 'sh-doc', group: null },
+  // GAP-ICON: CertificateIcon -> sh-stamp
+  { label: 'Mis constancias', to: '/mis-constancias', icon: 'sh-stamp', group: null },
 ]
 
 /** Ajustes de la cuenta: no va en el menú lateral, se llega desde el menú de usuario y el header del investigador. */
-export const NAV_SETTINGS: NavDestination = { label: 'Ajustes', to: '/ajustes', icon: GearIcon, group: null, keywords: ['cuenta', 'contrasena', 'correo', 'perfil'] }
+export const NAV_SETTINGS: NavDestination = { label: 'Ajustes', to: '/ajustes', icon: 'sh-gear', group: null, keywords: ['cuenta', 'contrasena', 'correo', 'perfil'] }
 
 export const NAV_DESTINATIONS: NavDestination[] = [
-  { label: 'Protocolos', to: '/protocolos', icon: ClipboardTextIcon, group: 'daily', keywords: ['expediente', 'dictamen', 'revision'] },
-  { label: 'Instituciones', to: '/instituciones', icon: BuildingsIcon, group: 'people', keywords: ['universidad', 'hospital', 'facultad', 'facultades'] },
-  { label: 'Usuarios', to: '/usuarios', icon: UserGearIcon, group: 'people', keywords: ['cuentas', 'roles', 'acceso'], roles: ['OADI_ADMIN'] },
-  { label: 'Auditoría', to: '/auditoria', icon: ClockCounterClockwiseIcon, group: 'people', keywords: ['historial', 'registro', 'cambios', 'trazabilidad'], roles: ['OADI_ADMIN'] },
-  { label: 'Destinos', to: '/destinos', icon: PaperPlaneTiltIcon, group: 'catalogs' },
-  { label: 'Modalidades', to: '/modalidades', icon: FlaskIcon, group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'] },
-  { label: 'Convenios', to: '/convenios', icon: HandshakeIcon, group: 'catalogs', keywords: ['exoneracion'] },
-  { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: TreeStructureIcon, group: 'catalogs', keywords: ['meta 2030', 'hrl'] },
+  { label: 'Protocolos', to: '/protocolos', icon: 'sh-doc', group: 'daily', keywords: ['expediente', 'dictamen', 'revision'] },
+  // GAP-ICON: BuildingsIcon -> sh-home
+  { label: 'Instituciones', to: '/instituciones', icon: 'sh-home', group: 'people', keywords: ['universidad', 'hospital', 'facultad', 'facultades'] },
+  // GAP-ICON: UserGearIcon -> sh-profile
+  { label: 'Usuarios', to: '/usuarios', icon: 'sh-profile', group: 'people', keywords: ['cuentas', 'roles', 'acceso'], roles: ['OADI_ADMIN'] },
+  { label: 'Destinos', to: '/destinos', icon: 'sh-send', group: 'catalogs' },
+  { label: 'Modalidades', to: '/modalidades', icon: 'sh-flask', group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'] },
+  // GAP-ICON: HandshakeIcon -> sh-people
+  { label: 'Convenios', to: '/convenios', icon: 'sh-people', group: 'catalogs', keywords: ['exoneracion'] },
+  // GAP-ICON: TreeStructureIcon -> sh-lines
+  { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: 'sh-lines', group: 'catalogs', keywords: ['meta 2030', 'hrl'] },
 ]
 
 export function destinationsOf(group: NavGroupId, userRole?: UserRole | null): NavDestination[] {
