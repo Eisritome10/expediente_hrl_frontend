@@ -1327,18 +1327,6 @@
   font-size: var(--text-xs);
 }
 
-.ex-dashboard-statuses {
-  border-block-start: calc(var(--space-1) / 4) solid var(--border);
-  padding-block-start: var(--space-5);
-}
-
-/* Encabezado de cada hilo de comité (CIC/CIEI) dentro de Estado Situacional. */
-.ex-dashboard-thread-title {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-bold);
-  color: var(--foreground);
-}
 
 /* Las tablas de catálogo/protocolos traen el padding compacto por defecto del
    kit (10/11px); se amplía un poco para que las filas respiren en listas de

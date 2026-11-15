@@ -10,8 +10,8 @@ import { useDownloadTask } from '@/hooks/useDownloadTask'
 import { downloadDashboardReport } from '@/utils/dashboardReport'
 import type { ProtocolStatus } from '@/types/entities'
 
-const ProtocolStatusChart = lazy(() =>
-  import('@/components/dashboard/ProtocolStatusChart').then((m) => ({ default: m.ProtocolStatusChart })),
+const ProtocolStatusTimeline = lazy(() =>
+  import('@/components/dashboard/ProtocolStatusTimeline').then((m) => ({ default: m.ProtocolStatusTimeline })),
 )
 
 const ProtocolStatusDonut = lazy(() =>
@@ -30,9 +30,8 @@ const statusLabels: Record<ProtocolStatus, string> = {
 /** Un protocolo nuevo primero pasa por el CIC; el CIEI solo se alcanza una vez
  * que el CIC lo aprobó (regla de `protocol-review.rules.ts` del backend), así
  * que "Creado" es también el estado de espera de la primera revisión del CIC. */
-const COMMITTEE_THREADS: { id: string; title: string; statuses: ProtocolStatus[] }[] = [
-  { id: 'cic', title: 'Comité de Integridad Científica (CIC)', statuses: ['CREATED', 'CIC_OBSERVED', 'CIC_CORRECTED'] },
-  { id: 'ciei', title: 'Comité de Institución y Ética en Investigación (CIEI)', statuses: ['CIEI_OBSERVED', 'CIEI_CORRECTED', 'FINALIZED'] },
+const statusOrder: ProtocolStatus[] = [
+  'CREATED', 'CIC_OBSERVED', 'CIC_CORRECTED', 'CIEI_OBSERVED', 'CIEI_CORRECTED', 'FINALIZED',
 ]
 
 export function DashboardPage() {
@@ -148,29 +147,16 @@ export function DashboardPage() {
             )}
 
             {report.isPending ? (
-              <Skeleton height="calc(var(--space-6) * 8)" />
+              <Skeleton height="calc(var(--space-6) * 5)" />
             ) : report.data ? (
               report.data.total === 0 ? <EmptyState title="No hay protocolos en este periodo." /> :
-              <Stack gap={4}>
-                {COMMITTEE_THREADS.map((thread) => (
-                  <Stack key={thread.id} gap={2}>
-                    <p className="ex-dashboard-thread-title">{thread.title}</p>
-                    <Suspense fallback={<Skeleton height="calc(var(--space-6) * 4)" />}>
-                      <ProtocolStatusChart
-                        byStatus={report.data.byStatus}
-                        statuses={thread.statuses}
-                        labels={statusLabels}
-                      />
-                    </Suspense>
-                    <Grid min={140} gap={3} className="ex-dashboard-statuses">
-                      {thread.statuses.map((status) => (
-                        <StatCard key={status} label={statusLabels[status]}
-                          value={report.data.byStatus[status] ?? '—'} />
-                      ))}
-                    </Grid>
-                  </Stack>
-                ))}
-              </Stack>
+              <Suspense fallback={<Skeleton height="calc(var(--space-6) * 5)" />}>
+                <ProtocolStatusTimeline
+                  byStatus={report.data.byStatus}
+                  statuses={statusOrder}
+                  labels={statusLabels}
+                />
+              </Suspense>
             ) : null}
           </Stack>
         </Card>
