@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   createDestination,
   deleteDestination,
@@ -32,7 +32,7 @@ export function useCreateDestination() {
     mutationFn: (payload: CreateDestinationInput) => createDestination(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['destinations'] })
-      toast.success('Destino creado', { description: created.description })
+      notify.success('Destino creado', { description: created.description })
     },
   })
 }
@@ -43,7 +43,7 @@ export function useUpdateDestination() {
     mutationFn: ({ id, payload }: { id: string; payload: UpdateDestinationInput }) => updateDestination(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['destinations'] })
-      toast.success('Destino actualizado')
+      notify.success('Destino actualizado')
     },
   })
 }
@@ -54,8 +54,8 @@ export function useDeleteDestination() {
     mutationFn: (id: string) => deleteDestination(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['destinations'] })
-      toast.success('Destino eliminado')
+      notify.success('Destino eliminado')
     },
-    onError: (error) => toast.error(getDestinationErrorMessage(error)),
+    onError: (error) => notify.error(getDestinationErrorMessage(error)),
   })
 }

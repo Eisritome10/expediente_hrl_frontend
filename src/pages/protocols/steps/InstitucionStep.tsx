@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
-import { Combobox, type ComboboxOption } from '@/components/ui/Combobox'
-import { FormField, Input } from '@/components/ui/Input'
+import { Grid, Input, Stack } from '@hrl/core-ui'
+import { Combobox, type ComboboxOption } from '@/components/shared/Combobox'
+import { FormCombobox } from '@/components/shared/form'
+import { FormComboboxField } from '@/components/shared/form/FormCombobox'
+import { FormKitControl } from '@/components/shared/form/FormInput'
 import { useInstitutionFaculties, useInstitutionsList } from '@/hooks/useInstitutions'
 import { useModalitiesList } from '@/hooks/useModalities'
 import { InstitutionFormDialog } from '@/pages/institutions/InstitutionFormDialog'
 import { ModalityFormDialog } from '@/pages/modalities/ModalityFormDialog'
-import { cn } from '@/lib/cn'
 import { PROPOSITO_REVISION_OPTIONS, type ProtocolFormValues } from '@/schemas/protocol.schema'
 
 const CATALOG_LIMIT = 100
@@ -18,9 +20,7 @@ export function InstitucionStep() {
 
   const {
     control,
-    register,
     setValue,
-    formState: { errors },
   } = useFormContext<ProtocolFormValues>()
 
   const institutionId = useWatch<ProtocolFormValues, 'institutionId'>({ control, name: 'institutionId' })
@@ -62,107 +62,64 @@ export function InstitucionStep() {
   }, [isInstitutional, selectedModality, setValue])
 
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-sm text-text-muted">Institución, facultad y modalidad de revisión del protocolo.</p>
+    <Stack gap={5}>
+      {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
+      <p className="ex-protocol-step-description">Institución, facultad y modalidad de revisión del protocolo.</p>
 
-      <div className={cn('grid gap-5', facultadEnabled && 'sm:grid-cols-2')}>
-        <FormField label="Institución" htmlFor="institutionId">
-          <Controller
-            name="institutionId"
-            control={control}
-            render={({ field }) => (
-              <Combobox
-                options={institutionOptions}
-                value={field.value}
-                onChange={(id) => {
-                  field.onChange(id)
-                  // La facultad elegida pertenecía a otra universidad (o a ninguna): se vuelve a elegir.
-                  setValue('facultyId', '', { shouldValidate: true })
-                }}
-                loading={institutions.isPending}
-                placeholder="Selecciona la institución (opcional)"
-                label="institución"
-                onCreateNew={() => setOpenInstitutionDialog(true)}
-              />
-            )}
-          />
-          {selectedInstitution && !facultadEnabled && (
-            <p className="mt-1.5 text-xs text-text-muted">
-              Solo las universidades tienen facultades, así que no aplica seleccionar una.
-            </p>
-          )}
-        </FormField>
+      <Grid gap={5} columns={facultadEnabled ? undefined : 1}>
+        <Controller name="institutionId" control={control} render={({ field, fieldState }) => (
+          <FormComboboxField label="Institución" id="institutionId" controlRef={field.ref}
+            onBlur={field.onBlur} error={fieldState.error?.message}
+            hint={selectedInstitution && !facultadEnabled
+              ? 'Solo las universidades tienen facultades, así que no aplica seleccionar una.' : undefined}>
+            <Combobox options={institutionOptions} value={field.value}
+              onChange={(id) => {
+                field.onChange(id)
+                // La facultad elegida pertenecía a otra universidad (o a ninguna): se vuelve a elegir.
+                setValue('facultyId', '', { shouldValidate: true })
+              }}
+              loading={institutions.isPending} error={fieldState.error?.message}
+              placeholder="Selecciona la institución (opcional)" label="institución"
+              onCreateNew={() => setOpenInstitutionDialog(true)} />
+          </FormComboboxField>
+        )} />
 
         {facultadEnabled && (
-          <FormField label="Facultad" htmlFor="facultyId">
-            <Controller
-              name="facultyId"
-              control={control}
-              render={({ field }) => (
-                <Combobox
-                  options={facultyOptions}
-                  value={field.value}
-                  onChange={field.onChange}
-                  loading={faculties.isPending}
-                  placeholder={
-                    facultyOptions.length === 0 && !faculties.isPending
-                      ? 'Esta universidad aún no tiene facultades'
-                      : 'Selecciona la facultad (opcional)'
-                  }
-                  label="facultad"
-                />
-              )}
-            />
-          </FormField>
+          <FormCombobox name="facultyId" control={control} label="Facultad" id="facultyId"
+            options={facultyOptions} loading={faculties.isPending}
+            placeholder={facultyOptions.length === 0 && !faculties.isPending
+              ? 'Esta universidad aún no tiene facultades' : 'Selecciona la facultad (opcional)'} />
         )}
-      </div>
+      </Grid>
 
-      <FormField label="Modalidad" htmlFor="modalityId" error={errors.modalityId?.message} required>
-        <Controller
-          name="modalityId"
-          control={control}
-          render={({ field }) => (
-            <Combobox
-              options={modalityOptions}
-              value={field.value}
-              onChange={field.onChange}
-              loading={modalities.isPending}
-              error={errors.modalityId?.message}
-              placeholder="Selecciona la modalidad"
-              label="modalidad"
-              onCreateNew={() => setOpenModalityDialog(true)}
-            />
-          )}
-        />
-      </FormField>
+      <FormCombobox name="modalityId" control={control} label="Modalidad" id="modalityId" required
+        options={modalityOptions} loading={modalities.isPending} placeholder="Selecciona la modalidad"
+        onCreateNew={() => setOpenModalityDialog(true)} />
 
-      <FormField
-        label="Propósito de revisión"
-        htmlFor="reviewPurpose"
-        error={errors.reviewPurpose?.message}
-        required
-      >
-        <Input
-          id="reviewPurpose"
-          list="proposito-revision-options"
-          placeholder="Ej. TITULO PROFESIONAL DE MEDICO CIRUJANO"
-          error={errors.reviewPurpose?.message}
-          {...register('reviewPurpose')}
-        />
-        <datalist id="proposito-revision-options">
-          {PROPOSITO_REVISION_OPTIONS.map((opt) => (
-            <option key={opt} value={opt} />
-          ))}
-        </datalist>
-      </FormField>
+      <Controller name="reviewPurpose" control={control} render={({ field, fieldState }) => (
+        <FormKitControl controlRef={field.ref} onBlur={field.onBlur}
+          attributes={{ id: 'reviewPurpose', list: 'proposito-revision-options', 'aria-required': 'true' }}>
+          <Input label="Propósito de revisión" required
+            placeholder="Ej. TITULO PROFESIONAL DE MEDICO CIRUJANO" error={fieldState.error?.message}
+            value={field.value ?? ''} onChange={field.onChange} />
+        </FormKitControl>
+      )} />
+      {/* hrl-nativo: sugerencias de texto libre; el kit no ofrece datalist. */}
+      <datalist id="proposito-revision-options">
+        {PROPOSITO_REVISION_OPTIONS.map((opt) => (
+          // hrl-nativo: opción del datalist de propósito de revisión.
+          <option key={opt} value={opt} />
+        ))}
+      </datalist>
 
-      {createPortal(
-        <>
-          <InstitutionFormDialog open={openInstitutionDialog} onClose={() => setOpenInstitutionDialog(false)} institution={null} />
-          <ModalityFormDialog open={openModalityDialog} onClose={() => setOpenModalityDialog(false)} modality={null} />
-        </>,
+      {openInstitutionDialog && createPortal(
+        <InstitutionFormDialog open={openInstitutionDialog} onClose={() => setOpenInstitutionDialog(false)} institution={null} />,
         document.body,
       )}
-    </div>
+      {openModalityDialog && createPortal(
+        <ModalityFormDialog open={openModalityDialog} onClose={() => setOpenModalityDialog(false)} modality={null} />,
+        document.body,
+      )}
+    </Stack>
   )
 }

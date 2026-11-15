@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Dialog } from '@/components/ui/Dialog'
-import { Button } from '@/components/ui/Button'
-import { Input, FormField } from '@/components/ui/Input'
+import { Button, Dialog, Stack } from '@hrl/core-ui'
+import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { FormInput } from '@/components/shared/form/FormInput'
 import { useCreateAgreement, useUpdateAgreement } from '@/hooks/useAgreements'
 import { agreementFormSchema, type AgreementFormValues } from '@/schemas/agreement.schema'
 import { getAgreementErrorMessage } from '@/pages/agreements/agreement-error-messages'
 import type { Agreement } from '@/types/entities'
-import { FormAlert } from '@/components/ui/FormAlert'
+import { FormAlert } from '@/components/shared/FormAlert'
 
 export function AgreementFormDialog({
   open,
@@ -19,9 +19,13 @@ export function AgreementFormDialog({
   onClose: () => void
   agreement: Agreement | null
 }) {
+  if (!open) return null
+
   return (
-    <Dialog open={open} onClose={onClose} title={agreement ? 'Editar convenio' : 'Nuevo convenio'}>
-      {open && <AgreementFormFields key={agreement?.id ?? 'new'} agreement={agreement} onClose={onClose} />}
+    <Dialog maxWidth="calc(var(--space-6) * 16)" onClose={onClose} title={agreement ? 'Editar convenio' : 'Nuevo convenio'}>
+      <SharedDialogBody onClose={onClose}>
+        <AgreementFormFields key={agreement?.id ?? 'new'} agreement={agreement} onClose={onClose} />
+      </SharedDialogBody>
     </Dialog>
   )
 }
@@ -32,11 +36,7 @@ function AgreementFormFields({ agreement, onClose }: { agreement: Agreement | nu
   const createAgreement = useCreateAgreement()
   const updateAgreement = useUpdateAgreement()
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<AgreementFormValues>({
+  const methods = useForm<AgreementFormValues>({
     resolver: zodResolver(agreementFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
@@ -44,6 +44,8 @@ function AgreementFormFields({ agreement, onClose }: { agreement: Agreement | nu
       name: agreement?.name ?? '',
     },
   })
+
+  const { handleSubmit, formState: { isSubmitting } } = methods
 
   const onSubmit = async (values: AgreementFormValues) => {
     setFormError(null)
@@ -60,29 +62,21 @@ function AgreementFormFields({ agreement, onClose }: { agreement: Agreement | nu
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-      <FormField label="Nombre del convenio" htmlFor="name" error={errors.name?.message} required>
-        <Input
-          id="name"
-          autoFocus
-          placeholder="Convenio Marco Instituto Nacional de Salud - HRL"
-          error={errors.name?.message}
-          {...register('name')}
-        />
-      </FormField>
+    <FormProvider {...methods}>
+      {/* hrl-nativo: formulario semántico para el envío y la validación de react-hook-form. */}
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack gap={4}>
+          <FormInput name="name" label="Nombre del convenio" required autoFocus
+            placeholder="Convenio Marco Instituto Nacional de Salud - HRL" />
 
-      {formError && (
-        <FormAlert>{formError}</FormAlert>
-      )}
+          {formError && <FormAlert>{formError}</FormAlert>}
 
-      <div className="mt-1 flex justify-end gap-2 border-t border-border pt-4">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="submit" loading={isSubmitting}>
-          Guardar
-        </Button>
-      </div>
-    </form>
+          <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
+            <Button type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" loading={isSubmitting} loadingText="Guardar">Guardar</Button>
+          </Stack>
+        </Stack>
+      </form>
+    </FormProvider>
   )
 }

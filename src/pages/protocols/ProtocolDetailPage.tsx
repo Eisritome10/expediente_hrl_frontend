@@ -1,20 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
-import {
-  ArrowLeftIcon,
-  CheckCircleIcon,
-  ClockCounterClockwiseIcon,
-  DownloadSimpleIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react'
-import { toast } from 'sonner'
+import { Alert, Badge, Button, Card, Icon, PageActions, Skeleton, Stack } from '@hrl/core-ui'
+import { notify } from '@/lib/notify'
 import { downloadProtocolEthicsCertificate } from '@/api/protocols'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
-import { Card as StructuredCard, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/shadcn/card'
-import { Separator } from '@/components/shadcn/separator'
-import { Skeleton } from '@/components/ui/Skeleton'
 import { useDownloadTask } from '@/hooks/useDownloadTask'
 import { useProtocol } from '@/hooks/useProtocols'
 import { useProtocolReviewsList } from '@/hooks/useProtocolReviews'
@@ -27,19 +15,21 @@ import { readCorrectionDraft, type ProtocolCorrectionDraft } from '@/pages/proto
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 py-2">
-      <dt className="text-xs font-medium text-text-muted uppercase">{label}</dt>
-      <dd className="text-sm text-text">{value || '—'}</dd>
-    </div>
+    // hrl-nativo: términos y valores semánticos de la lista de datos del protocolo.
+    <Stack gap={1} className="ex-protocol-summary-row">
+      <dt className="ex-protocol-summary-label">{label}</dt>
+      <dd className="ex-protocol-summary-value">{value || '—'}</dd>
+    </Stack>
   )
 }
 
 function DetailSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section>
-      <h3 className="mb-1 text-sm font-semibold text-text">{title}</h3>
-      <dl className="divide-y divide-border">{children}</dl>
-    </section>
+    <Stack as="section" gap={2} className="ex-protocol-detail-section">
+      {/* hrl-nativo: subtítulo semántico y lista descriptiva; el kit no tiene lista de definiciones. */}
+      <h3 className="ex-protocol-detail-heading">{title}</h3>
+      <Stack as="dl" gap={1} className="ex-protocol-summary-list">{children}</Stack>
+    </Stack>
   )
 }
 
@@ -87,7 +77,7 @@ export function ProtocolDetailPage() {
       link.remove()
       URL.revokeObjectURL(url)
     } catch {
-      toast.error('No se pudo descargar la constancia. Intenta nuevamente.')
+      notify.error('No se pudo descargar la constancia. Intenta nuevamente.')
     }
   }
 
@@ -117,55 +107,35 @@ export function ProtocolDetailPage() {
   })()
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <Button variant="secondary" onClick={() => navigate('/protocolos')} aria-label="Volver a protocolos">
-            <ArrowLeftIcon size={16} />
+    <Stack gap={5}>
+      <PageActions>
+        {/* GAP-ICON: ArrowLeftIcon -> sh-arrow-right */}
+        <Button tone="ghost" onClick={() => navigate('/protocolos')} aria-label="Volver a protocolos">
+          <Icon name="sh-arrow-right" className="ex-protocol-chevron-back" />
+        </Button>
+        {protocol && !isFinalized && (
+          <Button icon="sh-ok" onClick={() => setReviewDialogOpen(true)} disabled={loadingReviews}>
+            Registrar dictamen
           </Button>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg font-semibold text-text">{protocol ? protocol.expedientNumber : 'Protocolo'}</h1>
-              {protocol && <ProtocolStatusBadge status={protocol.status} />}
-            </div>
-            <p className="text-sm text-text-muted">Detalle del protocolo de investigación.</p>
-          </div>
-        </div>
-
-        {protocol && (
-          <div className="flex items-center gap-2">
-            {!isFinalized && (
-              <Button onClick={() => setReviewDialogOpen(true)} disabled={loadingReviews} className="gap-1.5">
-                <CheckCircleIcon size={16} />
-                Registrar dictamen
-              </Button>
-            )}
-            {isFinalized && (
-              <Button
-                variant="secondary"
-                onClick={handleDownloadCertificate}
-                className="gap-1.5"
-              >
-                <DownloadSimpleIcon size={16} />
-                Descargar constancia CIEI
-              </Button>
-            )}
-          </div>
         )}
-      </div>
+        {protocol && isFinalized && (
+          <Button tone="ghost" icon="sh-export" onClick={handleDownloadCertificate}>
+            Descargar constancia CIEI
+          </Button>
+        )}
+      </PageActions>
 
       {isError && (
-        <div className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          <WarningCircleIcon size={18} className="shrink-0" />
-          No se pudo cargar el protocolo. Verifica tu conexión e intenta nuevamente.
-        </div>
+        <Alert tone="error">No se pudo cargar el protocolo. Verifica tu conexión e intenta nuevamente.</Alert>
       )}
 
       {isPending && (
-        <Card className="p-6">
-          <Skeleton className="mb-3 h-4 w-1/3" />
-          <Skeleton className="mb-3 h-4 w-2/3" />
-          <Skeleton className="h-4 w-1/2" />
+        <Card title="Protocolo">
+          <Stack gap={3} aria-busy="true" aria-label="Cargando protocolo">
+            <Skeleton width="33%" />
+            <Skeleton width="66%" />
+            <Skeleton width="50%" />
+          </Stack>
         </Card>
       )}
 
@@ -181,37 +151,36 @@ export function ProtocolDetailPage() {
             />
           )}
 
-          <StructuredCard>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ClockCounterClockwiseIcon size={18} className="text-text-muted" aria-hidden />
-                Historial de dictámenes
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {loadingReviews ? (
-                <div className="flex flex-col gap-3">
-                  <Skeleton className="h-4 w-1/3" />
-                  <Skeleton className="h-4 w-2/3" />
-                </div>
-              ) : (reviewsData && reviewsData.data.length > 0) || protocol.corrections.length > 0 ? (
-                <ProtocolReviewTimeline
-                  reviews={reviewsData?.data ?? []}
-                  corrections={protocol.corrections}
-                  pendingId={isObserved ? pendingObservation?.id : undefined}
-                />
-              ) : (
-                <p className="text-sm text-text-muted">Aún no hay dictámenes. El primero lo registra el CIC.</p>
-              )}
-            </CardContent>
-          </StructuredCard>
+          <Card title={
+            <Stack as="span" direction="row" align="center" gap={2}>
+              {/* GAP-ICON: ClockCounterClockwiseIcon -> sh-clock */}
+              <Icon name="sh-clock" />
+              Historial de dictámenes
+            </Stack>
+          }>
+            {loadingReviews ? (
+              <Stack gap={3}>
+                <Skeleton width="33%" />
+                <Skeleton width="66%" />
+              </Stack>
+            ) : (reviewsData && reviewsData.data.length > 0) || protocol.corrections.length > 0 ? (
+              <ProtocolReviewTimeline
+                reviews={reviewsData?.data ?? []}
+                corrections={protocol.corrections}
+                pendingId={isObserved ? pendingObservation?.id : undefined}
+              />
+            ) : (
+              // hrl-nativo: texto de estado vacío del historial.
+              <p className="ex-protocol-text">Aún no hay dictámenes. El primero lo registra el CIC.</p>
+            )}
+          </Card>
 
-          <StructuredCard>
-            <CardHeader>
-              <CardTitle>Datos del protocolo</CardTitle>
-              <CardDescription>Expediente, evaluación, equipo, institución y pago.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-5">
+          <Card title="Datos del protocolo" subtitle="Expediente, evaluación, equipo, institución y pago."
+            meta={<Stack direction="row" wrap align="center" gap={2}>
+              <Badge label={protocol.expedientNumber} />
+              <ProtocolStatusBadge status={protocol.status} />
+            </Stack>}>
+            <Stack gap={5}>
               <DetailSection title="Expediente">
                 <Row label="Título" value={protocol.title} />
                 <Row label="Diseño del estudio" value={protocol.studyDesign} />
@@ -219,7 +188,6 @@ export function ProtocolDetailPage() {
                 <Row label="Fecha de recepción" value={protocol.receptionDate.slice(0, 10)} />
                 <Row label="Institucional" value={protocol.isInstitutional ? 'Sí' : 'No'} />
               </DetailSection>
-              <Separator />
               <DetailSection title="Evaluación ética">
                 {protocol.usesClinicalHistory && (
                   <Row label="Certificado de buenas prácticas" value={protocol.goodPracticesCertificate ? 'Sí' : 'No'} />
@@ -230,21 +198,20 @@ export function ProtocolDetailPage() {
                     <Row label="Código de Inscripción" value={ethicsCertificate.codigoInscripcion} />
                     <Row
                       label="Estado de constancia"
-                      value={<Badge tone={isExpired ? 'danger' : 'success'}>{isExpired ? 'Expirada' : 'Vigente'}</Badge>}
+                      value={<Badge tone={isExpired ? 'crit' : 'ok'} label={isExpired ? 'Expirada' : 'Vigente'} />}
                     />
                     <Row label="Fecha de emisión" value={ethicsCertificate.fechaEmision.slice(0, 10)} />
                     <Row label="Vigencia hasta" value={ethicsCertificate.fechaExpiracion.slice(0, 10)} />
-                    <div className="pt-3">
+                    <Stack align="start" gap={2}>
                       <Button
-                        variant="secondary"
+                        tone="ghost"
                         onClick={handleDownloadCertificate}
                         size="sm"
-                        className="gap-1.5"
+                        icon="sh-export"
                       >
-                        <DownloadSimpleIcon size={16} />
                         Descargar constancia en PDF
                       </Button>
-                    </div>
+                    </Stack>
                   </>
                 ) : (
                   // Datos históricos: ya no se piden al registrar, pero los protocolos antiguos pueden tenerlos.
@@ -268,7 +235,6 @@ export function ProtocolDetailPage() {
                   }
                 />
               </DetailSection>
-              <Separator />
               <DetailSection title="Equipo y líneas">
                 <Row
                   label="Investigador principal"
@@ -282,14 +248,12 @@ export function ProtocolDetailPage() {
                 <Row label="Línea HRL" value={protocol.hrlResearchLine.name} />
                 <Row label="Línea Meta 2030" value={protocol.meta2030ResearchLine.name} />
               </DetailSection>
-              <Separator />
               <DetailSection title="Institución y modalidad">
                 <Row label="Institución" value={protocol.institution?.name ?? ''} />
                 <Row label="Facultad" value={protocol.faculty?.name ?? ''} />
                 <Row label="Destinos" value={protocol.destinations.map((d) => d.name).join(', ')} />
                 <Row label="Modalidad" value={`${protocol.modality.name} · S/ ${protocol.modality.fee.toFixed(2)}`} />
               </DetailSection>
-              <Separator />
               <DetailSection title="Pago e historia clínica">
                 {protocol.reviewPurpose && <Row label="Propósito de revisión" value={protocol.reviewPurpose} />}
                 {protocol.reviewDate && <Row label="Fecha de revisión (histórica)" value={protocol.reviewDate.slice(0, 10)} />}
@@ -298,7 +262,8 @@ export function ProtocolDetailPage() {
                   <Row
                     label="Enmienda de"
                     value={
-                      <Link to={`/protocolos/${protocol.originalProtocol.id}`} className="text-brand-700 hover:underline">
+                      // hrl-nativo: enlace de React Router para navegar a la enmienda sin recargar.
+                      <Link to={`/protocolos/${protocol.originalProtocol.id}`} className="ex-protocol-detail-link">
                         {protocol.originalProtocol.expedientNumber}
                       </Link>
                     }
@@ -320,8 +285,8 @@ export function ProtocolDetailPage() {
                   />
                 )}
               </DetailSection>
-            </CardContent>
-          </StructuredCard>
+            </Stack>
+          </Card>
 
           <ProtocolReviewDialog
             open={reviewDialogOpen}
@@ -342,6 +307,6 @@ export function ProtocolDetailPage() {
           />
         </>
       )}
-    </div>
+    </Stack>
   )
 }

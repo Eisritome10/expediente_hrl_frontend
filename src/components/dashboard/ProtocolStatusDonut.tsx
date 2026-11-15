@@ -1,20 +1,13 @@
-import type { CSSProperties, ReactElement } from 'react'
-import { Cell, Pie, PieChart } from 'recharts'
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/shadcn/chart'
-import type { ChartConfig } from '@/components/shadcn/chart'
-import { useTheme } from '@/lib/theme'
+import type { ReactElement } from 'react'
+import { SplitBar, Stack, token } from '@hrl/core-ui'
 import type { ProtocolStatus } from '@/types/entities'
-import { groupProtocolStatuses, PROTOCOL_STATUS_GROUPS } from './protocol-status-groups'
+import { groupProtocolStatuses } from './protocol-status-groups'
 import type { ProtocolStatusGroupKey } from './protocol-status-groups'
 
-const groupThemes: Record<ProtocolStatusGroupKey, { light: string; dark: string }> = {
-  inProgress: { light: '#2563eb', dark: '#6aa5f0' },
-  observed: { light: '#b45309', dark: '#f0bf5e' },
-  finalized: { light: '#2e7d32', dark: '#4fb072' },
+const groupColors: Record<ProtocolStatusGroupKey, string> = {
+  inProgress: token('serie-2'),
+  observed: token('serie-3'),
+  finalized: token('serie-1'),
 }
 
 export function ProtocolStatusDonut({
@@ -22,24 +15,12 @@ export function ProtocolStatusDonut({
 }: {
   byStatus: Record<ProtocolStatus, number>
 }): ReactElement {
-  const { isDark } = useTheme()
-  const config: ChartConfig = Object.fromEntries(
-    PROTOCOL_STATUS_GROUPS.map((group) => [group.key, {
-      label: group.label,
-      theme: groupThemes[group.key],
-    }]),
-  )
-  const data = groupProtocolStatuses(byStatus).map((group) => ({
-    ...group,
-    fill: `var(--color-${group.key})`,
-  }))
+  const data = groupProtocolStatuses(byStatus)
   const total = data.reduce((sum, row) => sum + row.count, 0)
-  const reduceMotion = typeof window !== 'undefined'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   if (total === 0) {
     return (
-      <p className="py-10 text-center text-sm text-text-muted">
+      <p className="ex-dashboard-chart-empty">
         No hay protocolos en este periodo.
       </p>
     )
@@ -53,60 +34,34 @@ export function ProtocolStatusDonut({
         : row.label.toLocaleLowerCase('es-PE')
     return `${row.count} ${label}`
   }).join(', ')
-  // The HTML legend sits outside ChartContainer and needs the same color variables.
-  const cssVars = Object.fromEntries(
-    PROTOCOL_STATUS_GROUPS.map((group) => [
-      `--color-${group.key}`,
-      groupThemes[group.key][isDark ? 'dark' : 'light'],
-    ]),
-  ) as CSSProperties
 
   return (
-    <div
-      role="img"
-      aria-label={`Gráfico de dona: ${summary}. Total ${total} protocolos`}
-      style={cssVars}
+    <Stack
+      gap={5}
+      role="group"
+      aria-label={`Gráfico de barras: ${summary}. Total ${total} protocolos`}
     >
-      <div className="relative">
-        <ChartContainer config={config} className="h-56 w-full">
-          <PieChart>
-            <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-            <Pie
-              data={data}
-              dataKey="count"
-              nameKey="label"
-              innerRadius="62%"
-              outerRadius="88%"
-              paddingAngle={2}
-              strokeWidth={0}
-              isAnimationActive={!reduceMotion}
-            >
-              {data.map((row) => <Cell key={row.key} fill={row.fill} />)}
-            </Pie>
-          </PieChart>
-        </ChartContainer>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl font-semibold tabular-nums text-text">
-            {total.toLocaleString('es-PE')}
-          </span>
-          <span className="text-xs text-text-muted">protocolos</span>
-        </div>
-      </div>
-      <ul className="mt-4 grid gap-2">
+      <Stack gap={1} align="center">
+        <span className="ex-dashboard-chart-total">
+          {total.toLocaleString('es-PE')}
+        </span>
+        <span className="ex-dashboard-chart-caption">protocolos</span>
+      </Stack>
+      <Stack as="ul" gap={4} className="ex-dashboard-chart-groups">
         {data.map((row) => (
-          <li key={row.key} className="flex items-center gap-2 text-sm text-text">
-            <span
-              aria-hidden
-              className="size-2.5 rounded-full"
-              style={{ backgroundColor: row.fill }}
-            />
-            <span>{row.label}</span>
-            <span className="ml-auto tabular-nums">
-              {row.count.toLocaleString('es-PE')} ({Math.round((row.count / total) * 100)}%)
+          <Stack as="li" key={row.key} gap={2}>
+            <Stack direction="row" align="center" justify="between" gap={2} wrap>
+              <span>{row.label}</span>
+              <span className="ex-dashboard-chart-count">
+                {row.count.toLocaleString('es-PE')} ({Math.round((row.count / total) * 100)}%)
+              </span>
+            </Stack>
+            <span aria-hidden="true">
+              <SplitBar value={row.count} total={total} color={groupColors[row.key]} />
             </span>
-          </li>
+          </Stack>
         ))}
-      </ul>
-    </div>
+      </Stack>
+    </Stack>
   )
 }

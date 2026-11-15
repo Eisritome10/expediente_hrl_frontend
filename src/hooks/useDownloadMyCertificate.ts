@@ -1,4 +1,4 @@
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { downloadMyProtocolEthicsCertificate } from '@/api/protocols'
 import { useDownloadTask } from '@/hooks/useDownloadTask'
 
@@ -15,7 +15,7 @@ export function useDownloadMyCertificate() {
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch {
-      toast.error('No se pudo descargar la constancia. Intenta nuevamente.')
+      notify.error('No se pudo descargar la constancia. Intenta nuevamente.')
     }
   }
 }

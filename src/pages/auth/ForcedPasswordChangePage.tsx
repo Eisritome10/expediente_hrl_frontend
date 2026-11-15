@@ -2,12 +2,11 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { toast } from 'sonner'
-import { CheckCircleIcon } from '@phosphor-icons/react'
-import { AuthFormPanel } from '@/components/layout/AuthFormPanel'
-import { Button } from '@/components/ui/Button'
-import { FormField, PasswordInput } from '@/components/ui/Input'
-import { FormAlert } from '@/components/ui/FormAlert'
+import { notify } from '@/lib/notify'
+import { AuthScreen } from '@/components/shared/AuthScreen'
+import { Button, Icon } from '@hrl/core-ui'
+import { FormInput } from '@/components/shared/form/FormInput'
+import { FormAlert } from '@/components/shared/FormAlert'
 import { useAuth } from '@/hooks/useAuth'
 import { useForceChangeOwnPassword } from '@/hooks/useSettings'
 import { getChangePasswordErrorMessage } from '@/pages/auth/auth-error-messages'
@@ -26,10 +25,10 @@ export function ForcedPasswordChangePage() {
   const [formError, setFormError] = useState<string | null>(null)
 
   const {
-    register,
+    control,
     handleSubmit,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<ForcedPasswordChangeFormValues>({
     resolver: zodResolver(forcedPasswordChangeSchema),
     mode: 'onChange',
@@ -50,7 +49,7 @@ export function ForcedPasswordChangePage() {
     setFormError(null)
     try {
       await forceChange.mutateAsync(values.newPassword)
-      toast.success('Contraseña actualizada. Inicia sesión con tu nueva contraseña.')
+      notify.success('Contraseña actualizada. Inicia sesión con tu nueva contraseña.')
       logout()
       navigate('/login', { replace: true })
     } catch (error) {
@@ -67,66 +66,59 @@ export function ForcedPasswordChangePage() {
   if (!user) return null
 
   return (
-    <AuthFormPanel
+    <AuthScreen
       title="Crea tu nueva contraseña"
       description="Es tu primer ingreso o tu contraseña fue restablecida. Elige una contraseña nueva para continuar."
     >
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <FormField
+      <form className="hrl-login__form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <FormInput
+          control={control}
+          name="newPassword"
           label="Contraseña nueva"
-          htmlFor="newPassword"
+          id="newPassword"
+          type="password"
+          autoComplete="new-password"
+          autoFocus
           hint={STRONG_PASSWORD_MESSAGE}
-          error={errors.newPassword?.message}
           required
-        >
-          <PasswordInput
-            id="newPassword"
-            autoComplete="new-password"
-            autoFocus
-            error={errors.newPassword?.message}
-            {...register('newPassword')}
-          />
-        </FormField>
+        />
 
         {newPassword.length > 0 && (
-          <ul className="-mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs" aria-label="Requisitos de la contraseña">
+          <ul className="ex-auth-requirements" aria-label="Requisitos de la contraseña">
             {passwordRequirements.map((requirement) => (
               <li
                 key={requirement.label}
-                className={requirement.met ? 'flex items-center gap-1 text-emerald-700' : 'flex items-center gap-1 text-text-muted'}
+                className="ex-auth-requirement"
+                data-met={requirement.met}
               >
-                {requirement.met ? <CheckCircleIcon size={13} weight="fill" aria-hidden /> : <span aria-hidden>•</span>}
+                {requirement.met ? <Icon name="sh-ok" size={13} /> : <span aria-hidden>•</span>}
                 {requirement.label}
               </li>
             ))}
           </ul>
         )}
 
-        <FormField
+        <FormInput
+          control={control}
+          name="confirmPassword"
           label="Confirmar contraseña nueva"
-          htmlFor="confirmPassword"
-          error={errors.confirmPassword?.message}
+          id="confirmPassword"
+          type="password"
+          autoComplete="new-password"
           required
-        >
-          <PasswordInput
-            id="confirmPassword"
-            autoComplete="new-password"
-            error={errors.confirmPassword?.message}
-            {...register('confirmPassword')}
-          />
-        </FormField>
+        />
 
         {formError && <FormAlert>{formError}</FormAlert>}
 
-        <Button type="submit" loading={isSubmitting} size="lg" className="mt-1 w-full">
+        <Button type="submit" loading={isSubmitting} loadingText="Guardando..." className="ex-auth-button">
           {isSubmitting ? 'Guardando...' : 'Guardar contraseña'}
         </Button>
       </form>
 
       <Button
         type="button"
-        variant="secondary"
-        className="mt-3 w-full"
+        tone="ghost"
+        className="ex-auth-button"
         onClick={() => {
           logout()
           navigate('/login', { replace: true })
@@ -134,6 +126,6 @@ export function ForcedPasswordChangePage() {
       >
         Cerrar sesión
       </Button>
-    </AuthFormPanel>
+    </AuthScreen>
   )
 }

@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Dialog } from '@/components/ui/Dialog'
-import { Button } from '@/components/ui/Button'
-import { Input, FormField } from '@/components/ui/Input'
+import { Button, Dialog, Stack } from '@hrl/core-ui'
+import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { FormInput } from '@/components/shared/form/FormInput'
 import { useCreateModality, useUpdateModality } from '@/hooks/useModalities'
 import { modalityFormSchema, type ModalityFormValues } from '@/schemas/modality.schema'
 import { getModalityErrorMessage } from '@/pages/modalities/modality-error-messages'
 import type { Modality } from '@/types/entities'
-import { FormAlert } from '@/components/ui/FormAlert'
+import { FormAlert } from '@/components/shared/FormAlert'
 
 export function ModalityFormDialog({
   open,
@@ -19,9 +19,13 @@ export function ModalityFormDialog({
   onClose: () => void
   modality: Modality | null
 }) {
+  if (!open) return null
+
   return (
-    <Dialog open={open} onClose={onClose} title={modality ? 'Editar modalidad' : 'Nueva modalidad'}>
-      {open && <ModalityFormFields key={modality?.id ?? 'new'} modality={modality} onClose={onClose} />}
+    <Dialog maxWidth="calc(var(--space-6) * 16)" onClose={onClose} title={modality ? 'Editar modalidad' : 'Nueva modalidad'}>
+      <SharedDialogBody onClose={onClose}>
+        <ModalityFormFields key={modality?.id ?? 'new'} modality={modality} onClose={onClose} />
+      </SharedDialogBody>
     </Dialog>
   )
 }
@@ -32,11 +36,7 @@ function ModalityFormFields({ modality, onClose }: { modality: Modality | null; 
   const createModality = useCreateModality()
   const updateModality = useUpdateModality()
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<ModalityFormValues>({
+  const methods = useForm<ModalityFormValues>({
     resolver: zodResolver(modalityFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
@@ -45,6 +45,8 @@ function ModalityFormFields({ modality, onClose }: { modality: Modality | null; 
       fee: modality?.fee ?? 0,
     },
   })
+
+  const { handleSubmit, formState: { isSubmitting } } = methods
 
   const onSubmit = async (values: ModalityFormValues) => {
     setFormError(null)
@@ -61,41 +63,23 @@ function ModalityFormFields({ modality, onClose }: { modality: Modality | null; 
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-      <FormField label="Nombre" htmlFor="name" error={errors.name?.message} required>
-        <Input
-          id="name"
-          autoFocus
-          placeholder="Investigación con financiamiento"
-          error={errors.name?.message}
-          {...register('name')}
-        />
-      </FormField>
+    <FormProvider {...methods}>
+      {/* hrl-nativo: formulario semántico para el envío y la validación de react-hook-form. */}
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack gap={4}>
+          <FormInput name="name" label="Nombre" required autoFocus
+            placeholder="Investigación con financiamiento" />
+          <FormInput name="fee" label="Costo" type="number" valueAsNumber required
+            step="0.01" min="0" placeholder="150.50" />
 
-      <FormField label="Costo" htmlFor="fee" error={errors.fee?.message} required>
-        <Input
-          id="fee"
-          type="number"
-          step="0.01"
-          min="0"
-          placeholder="150.50"
-          error={errors.fee?.message}
-          {...register('fee', { valueAsNumber: true })}
-        />
-      </FormField>
+          {formError && <FormAlert>{formError}</FormAlert>}
 
-      {formError && (
-        <FormAlert>{formError}</FormAlert>
-      )}
-
-      <div className="mt-1 flex justify-end gap-2 border-t border-border pt-4">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="submit" loading={isSubmitting}>
-          Guardar
-        </Button>
-      </div>
-    </form>
+          <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
+            <Button type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" loading={isSubmitting} loadingText="Guardar">Guardar</Button>
+          </Stack>
+        </Stack>
+      </form>
+    </FormProvider>
   )
 }

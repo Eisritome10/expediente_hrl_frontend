@@ -1,9 +1,9 @@
-import { useState, type JSX } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Dialog } from '@/components/ui/Dialog'
-import { Button } from '@/components/ui/Button'
-import { FormAlert } from '@/components/ui/FormAlert'
-import { FormField, Textarea } from '@/components/ui/Input'
+import { Alert, Button, Card, Dialog, Stack } from '@hrl/core-ui'
+import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { FormAlert } from '@/components/shared/FormAlert'
+import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/shared/form'
 import { useProtocolCorrectionForm } from '@/hooks/useProtocolCorrectionForm'
 import { useUpdateProtocol } from '@/hooks/useProtocols'
 import { ObservationList } from '@/pages/protocols/ObservationList'
@@ -34,10 +34,14 @@ export function ProtocolCorrectDialog({
   /** Último dictamen OBSERVED: se muestra aquí para corregir sin salir del formulario. */
   observation: ObservedReview | null
   draft?: ProtocolCorrectionDraft
-}): JSX.Element {
+}) {
+  if (!open) return null
+
   return (
-    <Dialog open={open} onClose={onClose} title="Corregir observación" className="max-w-3xl!">
-      {open && <CorrectForm protocol={protocol} observation={observation} onClose={onClose} draft={draft} />}
+    <Dialog onClose={onClose} title="Corregir observación" maxWidth="calc(var(--space-6) * 24)">
+      <SharedDialogBody onClose={onClose}>
+        <CorrectForm protocol={protocol} observation={observation} onClose={onClose} draft={draft} />
+      </SharedDialogBody>
     </Dialog>
   )
 }
@@ -57,13 +61,17 @@ function CorrectForm({
   const updateProtocol = useUpdateProtocol()
   const [formError, setFormError] = useState<string | null>(null)
   const [hasDraft, setHasDraft] = useState(draft !== undefined)
+  const [fieldsOpen, setFieldsOpen] = useState(false)
   const { methods, initial, initialModalityFee, modalityFeeOf } = useProtocolCorrectionForm(protocol, draft?.values)
   const {
-    register,
+    control,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = methods
   const saving = isSubmitting || updateProtocol.isPending
+  const exonerated = methods.watch('isAmendment') || methods.watch('isAgreement')
+  const usesClinicalHistory = methods.watch('usesClinicalHistory')
+  const isInstitutional = methods.watch('isInstitutional')
 
   const submitCorrection = async (payload: UpdateProtocolInput) => {
     try {
@@ -80,7 +88,10 @@ function CorrectForm({
 
   const onValid = async (values: ProtocolCorrectionFormValues) => {
     const modalityFee = modalityFeeOf(values.modalityId)
-    await submitCorrection(toUpdateProtocolInput({ values, initial, modalityFee, initialModalityFee }))
+    const payload = toUpdateProtocolInput({ values, initial, modalityFee, initialModalityFee })
+    // Los campos de pago vacíos se envían como null para limpiar el dato histórico.
+    if (!exonerated && !Number.isFinite(values.reviewPayment)) payload.reviewPayment = null
+    await submitCorrection(payload)
   }
 
   const onInvalid = () => {
@@ -91,82 +102,127 @@ function CorrectForm({
     if (saving) return
     setFormError(null)
     if (!hasDraft) {
-      await submitCorrection({ correctionComment: methods.getValues('correctionComment').trim() || undefined })
+      const values = methods.getValues()
+      const inlineChanged = (['title', 'executionLocation', 'receiptType', 'reviewReceipt', 'goodPracticesCertificate'] as const)
+        .some((name) => values[name] !== initial[name])
+      if (!inlineChanged) {
+        await submitCorrection({ correctionComment: values.correctionComment.trim() || undefined })
+        return
+      }
+      // Valida los campos corregibles; ambos datos del comprobante vacíos permiten limpiarlo con null.
+      const valid = await methods.trigger([
+        'title', 'executionLocation', 'correctionComment', 'goodPracticesCertificate',
+        ...(!exonerated && (values.receiptType.trim() || values.reviewReceipt.trim())
+          ? ['receiptType', 'reviewReceipt'] as const : []),
+      ])
+      if (valid) await onValid(values)
       return
     }
     await methods.handleSubmit(onValid, onInvalid)()
   }
 
   return (
-    <form onSubmit={(e) => e.preventDefault()} className="flex flex-col gap-5" noValidate>
-      {observation && observation.observations.length > 0 && (
-        <div className="flex max-h-56 flex-col gap-2 overflow-y-auto rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
-          <p className="text-xs font-medium text-amber-900">
-            Observaciones del {COMMITTEE_NAMES[observation.committee]}
-          </p>
-          <ObservationList observations={observation.observations} />
-        </div>
-      )}
-
-      <div className="flex flex-col items-start gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => navigate(protocolEditPath(protocol.id), {
-            state: { correctionDraft: { values: methods.getValues() } },
-          })}
-        >
-          {hasDraft ? 'Seguir editando el protocolo' : 'Editar protocolo completo'}
-        </Button>
-        {!hasDraft && (
-          <p className="text-xs text-text-muted">
-            Si la corrección se hizo fuera del sistema, no hace falta editar el protocolo: deja un comentario y envía.
-          </p>
+    // hrl-nativo: formulario semántico que conserva el envío explícito de la corrección.
+    <form onSubmit={(e) => e.preventDefault()} noValidate>
+      <Stack gap={5}>
+        {observation && observation.observations.length > 0 && (
+          <Card title={`Observaciones del ${COMMITTEE_NAMES[observation.committee]}`} headingLevel={3}>
+            <Stack className="ex-protocol-correction-observations">
+              <ObservationList observations={observation.observations} />
+            </Stack>
+          </Card>
         )}
-      </div>
 
-      {hasDraft && (
-        <div className="flex flex-col items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
-          <p className="text-sm text-amber-900">
-            Hay cambios en el expediente que se enviarán junto con la corrección.
-          </p>
+        <Stack align="start" gap={2}>
+          <Button type="button" tone="ghost" aria-expanded={fieldsOpen} aria-controls="protocol-correct-fields"
+            onClick={() => setFieldsOpen((value) => !value)}>
+            {fieldsOpen ? 'Ocultar campos corregibles' : 'Mostrar campos corregibles'}
+          </Button>
           <Button
             type="button"
-            variant="secondary"
-            onClick={() => {
-              methods.reset({ ...initial, correctionComment: methods.getValues('correctionComment') })
-              setHasDraft(false)
-            }}
+            tone="ghost"
+            onClick={() => navigate(protocolEditPath(protocol.id), {
+              state: { correctionDraft: { values: methods.getValues() } },
+            })}
           >
-            Descartar cambios
+            {hasDraft ? 'Seguir editando el protocolo' : 'Editar protocolo completo'}
           </Button>
-        </div>
-      )}
+          {!hasDraft && (
+            // hrl-nativo: ayuda de la corrección sin primitivo tipográfico en el kit.
+            <p className="ex-protocol-meta">
+              Si la corrección se hizo fuera del sistema, no hace falta editar el protocolo: deja un comentario y envía.
+            </p>
+          )}
+        </Stack>
 
-      <FormField
-        label="Comentario de la corrección (opcional)"
-        htmlFor="correctionComment"
-        hint="Describe lo que se corrigió, sobre todo si el cambio se hizo fuera del sistema o no se puede hacer aquí."
-        error={errors.correctionComment?.message}
-      >
-        <Textarea id="correctionComment" rows={3} maxLength={2000} {...register('correctionComment')} />
-      </FormField>
+        {fieldsOpen && (
+          <Stack id="protocol-correct-fields" gap={4}>
+            <FormTextarea control={control} name="title" id="correction-title" label="Título" required />
+            <FormInput control={control} name="executionLocation" id="correction-location"
+              label="Lugar de ejecución" readOnly={isInstitutional} required />
+            {!exonerated && (
+              <Card title="Pago de revisión" headingLevel={3}>
+                <Stack gap={4}>
+                  <FormInput control={control} name="reviewPayment" id="correction-payment"
+                    label="Pago de revisión (S/)" type="number" readOnly tabIndex={-1}
+                    hint="Lo establece la modalidad; no se edita." />
+                  <FormSelect control={control} name="receiptType" id="correction-receipt-type"
+                    label="Tipo de comprobante" options={[
+                      { value: '', label: 'Selecciona...' },
+                      { value: 'BOLETA', label: 'Boleta' },
+                      { value: 'FACTURA', label: 'Factura' },
+                      { value: 'TRANSFERENCIA', label: 'Transferencia' },
+                    ]} />
+                  <FormInput control={control} name="reviewReceipt" id="correction-receipt" label="N° de comprobante" />
+                </Stack>
+              </Card>
+            )}
+            {usesClinicalHistory && (
+              <FormCheckbox control={control} name="goodPracticesCertificate"
+                label="Cuenta con certificado de buenas prácticas" />
+            )}
+          </Stack>
+        )}
 
-      <p className="text-sm text-text-muted">
-        Al enviar, el protocolo pasa a estado <strong className="font-semibold text-text">Corregido</strong> y el comité
-        podrá volver a evaluarlo.
-      </p>
+        {hasDraft && (
+          <Alert tone="warning" action={
+            <Button
+              type="button"
+              tone="ghost"
+              onClick={() => {
+                methods.reset({ ...initial, correctionComment: methods.getValues('correctionComment') })
+                setHasDraft(false)
+              }}
+            >
+              Descartar cambios
+            </Button>
+          }>
+            Hay cambios en el expediente que se enviarán junto con la corrección.
+          </Alert>
+        )}
 
-      {formError && <FormAlert>{formError}</FormAlert>}
+        <FormTextarea control={control} name="correctionComment" id="correctionComment" rows={3} maxLength={2000}
+          label="Comentario de la corrección (opcional)"
+          hint="Describe lo que se corrigió, sobre todo si el cambio se hizo fuera del sistema o no se puede hacer aquí."
+        />
 
-      <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="button" loading={saving} onClick={sendCorrection}>
-          Enviar corrección
-        </Button>
-      </div>
+        {/* hrl-nativo: explicación del cambio de estado sin primitivo tipográfico en el kit. */}
+        <p className="ex-protocol-step-description">
+          Al enviar, el protocolo pasa a estado <strong>Corregido</strong> y el comité
+          podrá volver a evaluarlo.
+        </p>
+
+        {formError && <FormAlert>{formError}</FormAlert>}
+
+        <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
+          <Button type="button" tone="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="button" loading={saving} loadingText="Enviar corrección" onClick={sendCorrection}>
+            Enviar corrección
+          </Button>
+        </Stack>
+      </Stack>
     </form>
   )
 }

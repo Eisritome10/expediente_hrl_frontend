@@ -1,11 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
-import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/Button'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { IconButton } from '@/components/ui/IconButton'
-import { Pagination } from '@/components/ui/Pagination'
-import { SearchInput } from '@/components/ui/SearchInput'
-import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
+import { Alert, Button, EmptyState, FilterBar, IconButton, Input, PageActions, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteAgreement, useAgreementsList } from '@/hooks/useAgreements'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
@@ -69,87 +65,70 @@ export function AgreementsListPage() {
     setDeletingAgreement(null)
   }
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-text">Convenios</h1>
-          <p className="text-sm text-text-muted">Catálogo de convenios interinstitucionales registrados en el sistema.</p>
-        </div>
-        <Button onClick={openCreateDialog}>
-          <PlusIcon size={16} />
-          Nuevo convenio
-        </Button>
-      </div>
+  const columns: Column<Agreement>[] = [
+    { key: 'name', label: 'Nombre del Convenio' },
+    {
+      key: 'actions',
+      label: 'Acciones',
+      align: 'right',
+      render: (agreement) => (
+        <Stack direction="row" justify="end" gap={2}>
+          <Tooltip title="Editar" focusable={false}>
+            <IconButton icon="sh-pencil" onClick={() => openEditDialog(agreement)} aria-label={`Editar ${agreement.name}`} />
+          </Tooltip>
+          <Tooltip title="Eliminar" focusable={false}>
+            <IconButton icon="sh-trash" className="ex-catalog-delete"
+              onClick={() => setDeletingAgreement(agreement)} aria-label={`Eliminar ${agreement.name}`} />
+          </Tooltip>
+        </Stack>
+      ),
+    },
+  ]
 
-      <SearchInput
-        ref={searchRef}
-        value={searchInput}
-        onChange={(event) => handleSearchChange(event.target.value)}
-        onClear={() => handleSearchChange('')}
-        placeholder="Buscar por nombre de convenio..."
-        aria-label="Buscar convenio"
-      />
+  return (
+    <Stack gap={5}>
+      <PageActions>
+        <Button onClick={openCreateDialog} icon="sh-plus">Nuevo convenio</Button>
+      </PageActions>
+
+      <FilterBar columns={1}>
+        {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
+        <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
+          <Input
+            label="Buscar convenio"
+            labelHidden
+            searchIcon
+            value={searchInput}
+            onChange={(event) => handleSearchChange(event.target.value)}
+            placeholder="Buscar por nombre de convenio..."
+          />
+        </div>
+      </FilterBar>
 
       {isError ? (
-        <div className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          <WarningCircleIcon size={18} className="shrink-0" />
-          No se pudo cargar la lista de convenios. Verifica tu conexión e intenta nuevamente.
-        </div>
+        <Alert tone="error">No se pudo cargar la lista de convenios. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <>
-          <Table>
-            <TableHead>
-              <TableTh>Nombre del Convenio</TableTh>
-              <TableTh className="text-right">Acciones</TableTh>
-            </TableHead>
-            <TableBody>
-              {isPending ? (
-                <TableSkeletonRows rows={PAGE_SIZE} columns={2} />
-              ) : visibleAgreements.length > 0 ? (
-                visibleAgreements.map((agreement) => (
-                  <TableRow key={agreement.id}>
-                    <TableTd>{agreement.name}</TableTd>
-                    <TableTd>
-                      <div className="flex justify-end gap-1.5">
-                        <IconButton tooltip="Editar" onClick={() => openEditDialog(agreement)} aria-label={`Editar ${agreement.name}`}>
-                          <PencilSimpleIcon size={16} />
-                        </IconButton>
-                        <IconButton tooltip="Eliminar"
-                          tone="danger"
-                          onClick={() => setDeletingAgreement(agreement)}
-                          aria-label={`Eliminar ${agreement.name}`}
-                        >
-                          <TrashIcon size={16} />
-                        </IconButton>
-                      </div>
-                    </TableTd>
-                  </TableRow>
-                ))
-              ) : isSearching ? (
-                <TableEmptyState colSpan={2} message="No se encontraron convenios para esa búsqueda." />
-              ) : (
-                <TableEmptyState
-                  colSpan={2}
-                  message="Aún no hay convenios registrados."
-                  action={
-                    <Button variant="secondary" onClick={openCreateDialog}>
-                      <PlusIcon size={16} />
-                      Registrar el primero
-                    </Button>
-                  }
-                />
+        <ListTableCard
+          title="Listado"
+          columns={columns}
+          rows={visibleAgreements}
+          rowKey={(agreement) => agreement.id}
+          loading={isPending}
+          loadingRows={PAGE_SIZE}
+          empty={
+            <EmptyState title={isSearching ? 'No se encontraron convenios para esa búsqueda.' : 'Aún no hay convenios registrados.'}>
+              {!isSearching && (
+                <Button tone="ghost" onClick={openCreateDialog} icon="sh-plus">Registrar el primero</Button>
               )}
-            </TableBody>
-          </Table>
-
-          {paginationMeta && paginationMeta.total > 0 && (
-            <Pagination meta={paginationMeta} onPageChange={isSearching ? setSearchPage : setPage} />
-          )}
-        </>
+            </EmptyState>
+          }
+          pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }}
+        />
       )}
 
-      <AgreementFormDialog open={formOpen} onClose={() => setFormOpen(false)} agreement={editingAgreement} />
+      {formOpen && (
+        <AgreementFormDialog open={formOpen} onClose={() => setFormOpen(false)} agreement={editingAgreement} />
+      )}
 
       <ConfirmDialog
         open={Boolean(deletingAgreement)}
@@ -166,6 +145,6 @@ export function AgreementsListPage() {
           )
         }
       />
-    </div>
+    </Stack>
   )
 }

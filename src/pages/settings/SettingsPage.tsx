@@ -1,13 +1,10 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { toast } from 'sonner'
-import { CheckCircleIcon } from '@phosphor-icons/react'
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/shadcn/card'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/shadcn/tabs'
-import { Button } from '@/components/ui/Button'
-import { Input, FormField, PasswordInput } from '@/components/ui/Input'
-import { FormAlert } from '@/components/ui/FormAlert'
+import { notify } from '@/lib/notify'
+import { Alert, Avatar, Badge, Button, Card, Grid, Icon, Stack, Tabs } from '@hrl/core-ui'
+import { FormInput } from '@/components/shared/form/FormInput'
+import { FormAlert } from '@/components/shared/FormAlert'
 import { useAuth } from '@/hooks/useAuth'
 import { useChangeOwnPassword, useOwnProfile, useRequestEmailChange } from '@/hooks/useSettings'
 import { getChangePasswordErrorMessage, getEmailChangeErrorMessage } from '@/pages/auth/auth-error-messages'
@@ -27,30 +24,32 @@ const ROLE_LABELS: Record<UserRole, string> = {
 
 /** Pantalla de autoservicio de la cuenta: datos, contraseña y correo. */
 export function SettingsPage() {
-  return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Ajustes</h1>
-        <p className="mt-1 text-sm text-text-muted">Administra tu cuenta y tu forma de acceder al sistema.</p>
-      </div>
+  const [active, setActive] = useState('cuenta')
 
-      <Tabs defaultValue="cuenta">
-        <TabsList aria-label="Secciones de ajustes">
-          <TabsTrigger value="cuenta">Cuenta</TabsTrigger>
-          <TabsTrigger value="contrasena">Contraseña</TabsTrigger>
-          <TabsTrigger value="correo">Correo</TabsTrigger>
-        </TabsList>
-        <TabsContent value="cuenta" forceMount className="data-[state=inactive]:hidden">
-          <AccountCard />
-        </TabsContent>
-        <TabsContent value="contrasena" forceMount className="data-[state=inactive]:hidden">
-          <PasswordCard />
-        </TabsContent>
-        <TabsContent value="correo" forceMount className="data-[state=inactive]:hidden">
-          <EmailCard />
-        </TabsContent>
-      </Tabs>
-    </div>
+  return (
+    <Stack gap={5} className="ex-settings">
+      <Stack gap={1} role="group" aria-label="Secciones de ajustes">
+        <Tabs
+          tabs={[
+            { key: 'cuenta', label: 'Cuenta' },
+            { key: 'contrasena', label: 'Contraseña' },
+            { key: 'correo', label: 'Correo' },
+          ]}
+          active={active}
+          onChange={setActive}
+        />
+      </Stack>
+      {/* hrl-nativo: el kit no incluye paneles de Tabs; hidden conserva los formularios montados. */}
+      <div hidden={active !== 'cuenta'}>
+        <AccountCard />
+      </div>
+      <div hidden={active !== 'contrasena'}>
+        <PasswordCard />
+      </div>
+      <div hidden={active !== 'correo'}>
+        <EmailCard />
+      </div>
+    </Stack>
   )
 }
 
@@ -63,35 +62,42 @@ function AccountCard() {
   const email = isLoading ? 'Cargando…' : (profile?.email ?? user?.email ?? '—')
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg">Cuenta</CardTitle>
-        <CardDescription>
-          Estos datos los administra el sistema. Para corregirlos, contacta al administrador.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <dl className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-xs font-medium tracking-wide text-text-muted uppercase">Nombre completo</dt>
-            <dd className="mt-1 text-sm text-text">{fullName}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium tracking-wide text-text-muted uppercase">Correo electrónico</dt>
-            <dd className="mt-1 break-words text-sm text-text">{email}</dd>
-          </div>
-          <div>
-            <dt className="text-xs font-medium tracking-wide text-text-muted uppercase">Rol</dt>
-            <dd className="mt-1 text-sm text-text">{role === null ? 'Investigador' : role ? ROLE_LABELS[role] : '—'}</dd>
-          </div>
-        </dl>
+    <Card
+      title="Cuenta"
+      subtitle="Estos datos los administra el sistema. Para corregirlos, contacta al administrador."
+    >
+      <Stack gap={4}>
+        <Grid as="dl" gap={4} className="ex-settings-details">
+          <Stack gap={1}>
+            {/* hrl-nativo: dt/dd conservan la semántica de los datos de solo lectura, sin equivalente en el kit. */}
+            <dt className="ex-settings-label">Nombre completo</dt>
+            <dd className="ex-settings-value">
+              <Stack direction="row" gap={2} align="center">
+                <Avatar name={fullName} size="sm" />
+                {fullName}
+              </Stack>
+            </dd>
+          </Stack>
+          <Stack gap={1}>
+            {/* hrl-nativo: etiqueta y valor de la lista de datos de la cuenta. */}
+            <dt className="ex-settings-label">Correo electrónico</dt>
+            <dd className="ex-settings-value">{email}</dd>
+          </Stack>
+          <Stack gap={1}>
+            {/* hrl-nativo: etiqueta y valor de la lista de datos de la cuenta. */}
+            <dt className="ex-settings-label">Rol</dt>
+            <dd className="ex-settings-value">
+              <Badge label={role === null ? 'Investigador' : role ? ROLE_LABELS[role] : '—'} />
+            </dd>
+          </Stack>
+        </Grid>
 
         {isError && (
-          <p className="mt-4 text-xs text-amber-700">
+          <Alert tone="warning">
             No se pudieron cargar los datos de tu cuenta; se muestra la información de la sesión.
-          </p>
+          </Alert>
         )}
-      </CardContent>
+      </Stack>
     </Card>
   )
 }
@@ -102,11 +108,11 @@ function PasswordCard() {
   const [formError, setFormError] = useState<string | null>(null)
 
   const {
-    register,
+    control,
     handleSubmit,
     reset,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordSchema),
     mode: 'onChange',
@@ -130,7 +136,7 @@ function PasswordCard() {
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       })
-      toast.success('Contraseña actualizada. Inicia sesión con tu nueva contraseña.')
+      notify.success('Contraseña actualizada. Inicia sesión con tu nueva contraseña.')
       reset()
       logout()
     } catch (error) {
@@ -139,79 +145,67 @@ function PasswordCard() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg">Contraseña</CardTitle>
-        <CardDescription>
-          Ingresa tu contraseña actual y elige una nueva para tu cuenta.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-          <FormField
+    <Card
+      title="Contraseña"
+      subtitle="Ingresa tu contraseña actual y elige una nueva para tu cuenta."
+    >
+      {/* hrl-nativo: form conserva el envío accesible con Enter y la validación de react-hook-form. */}
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack gap={4}>
+          <FormInput
+            control={control}
+            name="currentPassword"
             label="Contraseña actual"
-            htmlFor="currentPassword"
-            error={errors.currentPassword?.message}
+            id="currentPassword"
+            type="password"
+            autoComplete="current-password"
             required
-          >
-            <PasswordInput
-              id="currentPassword"
-              autoComplete="current-password"
-              error={errors.currentPassword?.message}
-              {...register('currentPassword')}
-            />
-          </FormField>
+          />
 
-          <FormField
+          <FormInput
+            control={control}
+            name="newPassword"
             label="Contraseña nueva"
-            htmlFor="newPassword"
+            id="newPassword"
+            type="password"
+            autoComplete="new-password"
             hint={STRONG_PASSWORD_MESSAGE}
-            error={errors.newPassword?.message}
             required
-          >
-            <PasswordInput
-              id="newPassword"
-              autoComplete="new-password"
-              error={errors.newPassword?.message}
-              {...register('newPassword')}
-            />
-          </FormField>
+          />
 
           {newPassword.length > 0 && (
-            <ul className="-mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs" aria-label="Requisitos de la contraseña">
+            // hrl-nativo: ul/li y el punto decorativo expresan la lista de requisitos; el kit no tiene checklist.
+            <ul className="ex-settings-requirements" aria-label="Requisitos de la contraseña">
               {passwordRequirements.map((requirement) => (
                 <li
                   key={requirement.label}
-                  className={requirement.met ? 'flex items-center gap-1 text-emerald-700' : 'flex items-center gap-1 text-text-muted'}
+                  className="ex-settings-requirement"
+                  data-met={requirement.met}
                 >
-                  {requirement.met ? <CheckCircleIcon size={13} weight="fill" aria-hidden /> : <span aria-hidden>•</span>}
+                  {requirement.met ? <Icon name="sh-ok" size={13} /> : <span aria-hidden>•</span>}
                   {requirement.label}
                 </li>
               ))}
             </ul>
           )}
 
-          <FormField
+          <FormInput
+            control={control}
+            name="confirmPassword"
             label="Confirmar contraseña nueva"
-            htmlFor="confirmPassword"
-            error={errors.confirmPassword?.message}
+            id="confirmPassword"
+            type="password"
+            autoComplete="new-password"
             required
-          >
-            <PasswordInput
-              id="confirmPassword"
-              autoComplete="new-password"
-              error={errors.confirmPassword?.message}
-              {...register('confirmPassword')}
-            />
-          </FormField>
+          />
 
           {formError && <FormAlert>{formError}</FormAlert>}
 
-          <Button type="submit" loading={isSubmitting} className="mt-1 self-start">
+          <Button type="submit" loading={isSubmitting} loadingText="Guardando..." className="ex-settings-submit">
             {isSubmitting ? 'Guardando...' : 'Cambiar contraseña'}
           </Button>
-        </form>
-      </CardContent>
+        </Stack>
+      </form>
     </Card>
   )
 }
@@ -222,10 +216,10 @@ function EmailCard() {
   const [sentTo, setSentTo] = useState<string | null>(null)
 
   const {
-    register,
+    control,
     handleSubmit,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<ChangeEmailFormValues>({
     resolver: zodResolver(changeEmailSchema),
     mode: 'onChange',
@@ -245,52 +239,39 @@ function EmailCard() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg">Correo electrónico</CardTitle>
-        <CardDescription>
-          El cambio se confirma desde el correo nuevo: te enviaremos un enlace y tu cuenta seguirá igual hasta que lo
-          abras.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-          <FormField
+    <Card
+      title="Correo electrónico"
+      subtitle="El cambio se confirma desde el correo nuevo: te enviaremos un enlace y tu cuenta seguirá igual hasta que lo abras."
+    >
+      {/* hrl-nativo: form conserva el envío accesible con Enter y la validación de react-hook-form. */}
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack gap={4}>
+          <FormInput
+            control={control}
+            name="email"
             label="Correo nuevo"
-            htmlFor="email"
+            id="email"
+            type="email"
+            autoComplete="email"
             hint="Debe ser un correo al que tengas acceso: ahí llegará el enlace de confirmación."
-            error={errors.email?.message}
             required
-          >
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              error={errors.email?.message}
-              {...register('email')}
-            />
-          </FormField>
+          />
 
           {sentTo && (
-            <div
-              role="status"
-              className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800"
-            >
-              <CheckCircleIcon size={18} weight="fill" className="mt-px shrink-0 text-emerald-600" aria-hidden />
-              <span>
-                Te enviamos un enlace de confirmación a <span className="font-medium">{sentTo}</span>. El cambio se
-                aplicará cuando lo confirmes.
-              </span>
-            </div>
+            <Alert tone="success">
+              Te enviamos un enlace de confirmación a{' '}
+              {/* hrl-nativo: énfasis en el correo de destino dentro del aviso del kit. */}
+              <span className="ex-settings-email">{sentTo}</span>. El cambio se aplicará cuando lo confirmes.
+            </Alert>
           )}
 
           {formError && <FormAlert>{formError}</FormAlert>}
 
-          <Button type="submit" loading={isSubmitting} className="mt-1 self-start">
+          <Button type="submit" loading={isSubmitting} loadingText="Enviando..." className="ex-settings-submit">
             {isSubmitting ? 'Enviando...' : 'Solicitar cambio de correo'}
           </Button>
-        </form>
-      </CardContent>
+        </Stack>
+      </form>
     </Card>
   )
 }

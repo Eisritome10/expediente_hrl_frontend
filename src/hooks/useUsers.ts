@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { createUser, deleteUser, getUserById, listUsers, updateUser } from '@/api/users'
 import { getUserErrorMessage } from '@/pages/users/user-error-messages'
 import type { UserRole } from '@/types/auth'
@@ -28,7 +28,7 @@ export function useCreateUser() {
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
       queryClient.invalidateQueries({ queryKey: ['researchers'] })
-      toast.success('Usuario creado', { description: created.username })
+      notify.success('Usuario creado', { description: created.username })
     },
   })
 }
@@ -40,7 +40,7 @@ export function useUpdateUser() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
       queryClient.invalidateQueries({ queryKey: ['researchers'] })
-      toast.success('Usuario actualizado')
+      notify.success('Usuario actualizado')
     },
   })
 }
@@ -52,8 +52,8 @@ export function useDeleteUser() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
       queryClient.invalidateQueries({ queryKey: ['researchers'] })
-      toast.success('Usuario eliminado')
+      notify.success('Usuario eliminado')
     },
-    onError: (error) => toast.error(getUserErrorMessage(error)),
+    onError: (error) => notify.error(getUserErrorMessage(error)),
   })
 }

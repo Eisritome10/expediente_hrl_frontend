@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Controller, useFormContext, useWatch } from 'react-hook-form'
-import { Combobox, type ComboboxOption } from '@/components/ui/Combobox'
-import { MultiCombobox } from '@/components/ui/MultiCombobox'
-import { FormField } from '@/components/ui/Input'
+import { useFormContext, useWatch } from 'react-hook-form'
+import { Grid, Stack } from '@hrl/core-ui'
+import { FormCombobox, FormMultiCombobox } from '@/components/shared/form'
+import type { ComboboxOption } from '@/components/shared/Combobox'
 import { useAuth } from '@/hooks/useAuth'
 import { useResearchersList } from '@/hooks/useResearchers'
 import { useResearchLinesByType } from '@/hooks/useResearchLines'
@@ -19,10 +19,7 @@ export function EquipoStep() {
   const [openResearcherDialog, setOpenResearcherDialog] = useState(false)
   const [openResearchLineDialog, setOpenResearchLineDialog] = useState<'HRL' | 'META_2030' | null>(null)
 
-  const {
-    control,
-    formState: { errors },
-  } = useFormContext<ProtocolFormValues>()
+  const { control } = useFormContext<ProtocolFormValues>()
 
   const principalInvestigatorId = useWatch<ProtocolFormValues, 'principalInvestigatorId'>({
     control,
@@ -62,122 +59,44 @@ export function EquipoStep() {
   }))
 
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-sm text-text-muted">Equipo de trabajo responsable y líneas de investigación asociadas.</p>
+    <Stack gap={5}>
+      {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
+      <p className="ex-protocol-step-description">Equipo de trabajo responsable y líneas de investigación asociadas.</p>
 
-      <FormField label="Investigador principal" htmlFor="principalInvestigatorId" error={errors.principalInvestigatorId?.message} required>
-        <Controller
-          name="principalInvestigatorId"
-          control={control}
-          render={({ field }) => (
-            <Combobox
-              options={researcherOptions}
-              value={field.value}
-              onChange={field.onChange}
-              loading={researchers.isPending}
-              error={errors.principalInvestigatorId?.message}
-              placeholder="Busca al investigador principal"
-              label="investigador principal"
-              onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined}
-            />
-          )}
-        />
-      </FormField>
+      <FormCombobox name="principalInvestigatorId" control={control} label="Investigador principal"
+        id="principalInvestigatorId" required options={researcherOptions} loading={researchers.isPending}
+        placeholder="Busca al investigador principal"
+        onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined} />
 
-      <FormField label="Coinvestigadores" htmlFor="coinvestigatorIds" error={errors.coinvestigatorIds?.message}>
-        <Controller
-          name="coinvestigatorIds"
-          control={control}
-          render={({ field }) => (
-            <MultiCombobox
-              options={teamOptions}
-              value={field.value}
-              onChange={field.onChange}
-              loading={researchers.isPending}
-              placeholder="Agregar coinvestigador (opcional)"
-              label="coinvestigadores"
-              onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined}
-            />
-          )}
-        />
-      </FormField>
+      <FormMultiCombobox name="coinvestigatorIds" control={control} label="Coinvestigadores"
+        id="coinvestigatorIds" options={teamOptions} loading={researchers.isPending}
+        placeholder="Agregar coinvestigador (opcional)"
+        onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined} />
 
-      <FormField label="Asesores" htmlFor="advisorIds" error={errors.advisorIds?.message}>
-        <Controller
-          name="advisorIds"
-          control={control}
-          render={({ field }) => (
-            <MultiCombobox
-              options={advisorOptions}
-              value={field.value}
-              onChange={field.onChange}
-              loading={researchers.isPending}
-              placeholder="Agregar asesor (opcional)"
-              label="asesores"
-              onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined}
-            />
-          )}
-        />
-      </FormField>
+      <FormMultiCombobox name="advisorIds" control={control} label="Asesores"
+        id="advisorIds" options={advisorOptions} loading={researchers.isPending}
+        placeholder="Agregar asesor (opcional)"
+        onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined} />
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <FormField label="Línea de investigación HRL" htmlFor="hrlResearchLineId" error={errors.hrlResearchLineId?.message} required>
-          <Controller
-            name="hrlResearchLineId"
-            control={control}
-            render={({ field }) => (
-              <Combobox
-                options={hrlOptions}
-                value={field.value}
-                onChange={field.onChange}
-                loading={lineasHrl.isPending}
-                error={errors.hrlResearchLineId?.message}
-                placeholder="Selecciona la línea HRL"
-                label="línea de investigación HRL"
-                onCreateNew={() => setOpenResearchLineDialog('HRL')}
-              />
-            )}
-          />
-        </FormField>
+      <Grid gap={5}>
+        <FormCombobox name="hrlResearchLineId" control={control} label="Línea de investigación HRL"
+          id="hrlResearchLineId" required options={hrlOptions} loading={lineasHrl.isPending}
+          placeholder="Selecciona la línea HRL" onCreateNew={() => setOpenResearchLineDialog('HRL')} />
 
-        <FormField label="Línea de investigación Meta 2030" htmlFor="meta2030ResearchLineId" error={errors.meta2030ResearchLineId?.message} required>
-          <Controller
-            name="meta2030ResearchLineId"
-            control={control}
-            render={({ field }) => (
-              <Combobox
-                options={meta2030Options}
-                value={field.value}
-                onChange={field.onChange}
-                loading={lineasMeta2030.isPending}
-                error={errors.meta2030ResearchLineId?.message}
-                placeholder="Selecciona la línea Meta 2030"
-                label="línea de investigación Meta 2030"
-                onCreateNew={() => setOpenResearchLineDialog('META_2030')}
-              />
-            )}
-          />
-        </FormField>
-      </div>
+        <FormCombobox name="meta2030ResearchLineId" control={control} label="Línea de investigación Meta 2030"
+          id="meta2030ResearchLineId" required options={meta2030Options} loading={lineasMeta2030.isPending}
+          placeholder="Selecciona la línea Meta 2030" onCreateNew={() => setOpenResearchLineDialog('META_2030')} />
+      </Grid>
 
-      {createPortal(
-        <>
-          {canCreate && <UserFormDialog open={openResearcherDialog} onClose={() => setOpenResearcherDialog(false)} user={null} />}
-          <ResearchLineFormDialog
-            open={openResearchLineDialog === 'HRL'}
-            onClose={() => setOpenResearchLineDialog(null)}
-            researchLine={null}
-            type="HRL"
-          />
-          <ResearchLineFormDialog
-            open={openResearchLineDialog === 'META_2030'}
-            onClose={() => setOpenResearchLineDialog(null)}
-            researchLine={null}
-            type="META_2030"
-          />
-        </>,
+      {canCreate && openResearcherDialog && createPortal(
+        <UserFormDialog open={openResearcherDialog} onClose={() => setOpenResearcherDialog(false)} user={null} />,
         document.body,
       )}
-    </div>
+      {openResearchLineDialog && createPortal(
+        <ResearchLineFormDialog open onClose={() => setOpenResearchLineDialog(null)}
+          researchLine={null} type={openResearchLineDialog} />,
+        document.body,
+      )}
+    </Stack>
   )
 }

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Controller, useFormContext } from 'react-hook-form'
-import { Combobox, type ComboboxOption } from '@/components/ui/Combobox'
-import { FormField, Input, Select } from '@/components/ui/Input'
-import { Switch } from '@/components/ui/Switch'
+import { Alert, Grid, Stack, Switch } from '@hrl/core-ui'
+import type { ComboboxOption } from '@/components/shared/Combobox'
+import { FormCombobox, FormInput, FormSelect } from '@/components/shared/form'
+import { FormKitControl } from '@/components/shared/form/FormInput'
 import { useAgreementsList } from '@/hooks/useAgreements'
 import { useModalitiesList } from '@/hooks/useModalities'
 import { AgreementFormDialog } from '@/pages/agreements/AgreementFormDialog'
@@ -14,11 +15,9 @@ export function PagoStep() {
   const [openAgreementDialog, setOpenAgreementDialog] = useState(false)
 
   const {
-    register,
     watch,
     control,
     setValue,
-    formState: { errors },
   } = useFormContext<ProtocolFormValues>()
 
   const isAmendment = watch('isAmendment')
@@ -55,101 +54,60 @@ export function PagoStep() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-sm text-text-muted">
+    <Stack gap={5}>
+      {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
+      <p className="ex-protocol-step-description">
         Indica si el protocolo es de convenio. Si lo es, eliges el convenio; si no, registras el comprobante del pago de
         revisión, cuyo monto establece la modalidad.
       </p>
 
-      <Switch
-        checked={isAgreement}
-        onChange={handleConvenioChange}
-        label="Es convenio"
-        description="Los protocolos de convenio no pagan revisión."
-      />
+      <Controller name="isAgreement" control={control} render={({ field }) => (
+        <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
+          <Switch checked={isAgreement} onChange={handleConvenioChange} label="Es convenio"
+            description="Los protocolos de convenio no pagan revisión." />
+        </FormKitControl>
+      )} />
 
       {isAgreement && (
-        <Controller
-          name="agreementId"
-          control={control}
-          render={({ field }) => (
-            <FormField label="Convenio" htmlFor="agreementId" error={errors.agreementId?.message} required>
-              <Combobox
-                options={agreementOptions}
-                value={field.value}
-                onChange={field.onChange}
-                placeholder="Selecciona el convenio"
-                loading={loadingAgreements}
-                error={errors.agreementId?.message}
-                label="convenio"
-                onCreateNew={() => setOpenAgreementDialog(true)}
-              />
-            </FormField>
-          )}
-        />
+        <FormCombobox name="agreementId" control={control} label="Convenio" id="agreementId" required
+          options={agreementOptions} placeholder="Selecciona el convenio" loading={loadingAgreements}
+          onCreateNew={() => setOpenAgreementDialog(true)} />
       )}
 
       {exonerado ? (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 text-sm text-emerald-800">
+        <Alert tone="success">
           Exonerado del pago de revisión (S/ 0.00)
           {isAmendment ? ': las enmiendas no pagan revisión.' : ': los protocolos de convenio no pagan revisión.'}
-        </div>
+        </Alert>
       ) : (
-        <div className="grid gap-5 rounded-lg border border-border bg-surface-muted/60 p-4 sm:grid-cols-3">
-          <FormField
-            label="Pago de revisión (S/)"
-            htmlFor="reviewPayment"
-            hint={modalityFee === undefined ? 'Selecciona la modalidad para establecer el monto.' : 'Lo establece la modalidad; no se edita.'}
-            error={errors.reviewPayment?.message}
-          >
-            <Input
-              id="reviewPayment"
-              type="number"
-              readOnly
-              tabIndex={-1}
-              placeholder="Según la modalidad"
-              error={errors.reviewPayment?.message}
-              {...register('reviewPayment', { valueAsNumber: true })}
-            />
-          </FormField>
+        <Stack className="ex-protocol-payment-fields">
+          <Grid gap={5}>
+            <FormInput name="reviewPayment" control={control} label="Pago de revisión (S/)" id="reviewPayment"
+              type="number" readOnly tabIndex={-1} placeholder="Según la modalidad"
+              hint={modalityFee === undefined ? 'Selecciona la modalidad para establecer el monto.' : 'Lo establece la modalidad; no se edita.'} />
 
-          <FormField label="Tipo de comprobante" htmlFor="receiptType" error={errors.receiptType?.message} required>
-            <Controller
-              control={control}
-              name="receiptType"
-              render={({ field }) => (
-                <Select id="receiptType" error={errors.receiptType?.message} {...field}>
-                  <option value="">Selecciona...</option>
-                  <option value="BOLETA">Boleta</option>
-                  <option value="FACTURA">Factura</option>
-                  <option value="TRANSFERENCIA">Transferencia</option>
-                </Select>
-              )}
-            />
-          </FormField>
+            <FormSelect name="receiptType" control={control} label="Tipo de comprobante" id="receiptType" required
+              options={[
+                { value: '', label: 'Selecciona...' },
+                { value: 'BOLETA', label: 'Boleta' },
+                { value: 'FACTURA', label: 'Factura' },
+                { value: 'TRANSFERENCIA', label: 'Transferencia' },
+              ]} />
 
-          <FormField
-            label={isTransfer ? 'N° de transferencia' : 'N° de comprobante'}
-            htmlFor="reviewReceipt"
-            hint={isTransfer ? 'Número de operación de la transferencia.' : 'Serie y correlativo, p. ej. B001-00001234 o F001-00001234.'}
-            error={errors.reviewReceipt?.message}
-            required
-          >
-            <Input
-              id="reviewReceipt"
-              placeholder={isTransfer ? 'Número de operación' : 'B001-00001234'}
-              className="uppercase"
-              error={errors.reviewReceipt?.message}
-              {...register('reviewReceipt')}
-            />
-          </FormField>
-        </div>
+            <Stack className="ex-protocol-receipt">
+              <FormInput name="reviewReceipt" control={control} id="reviewReceipt" required
+                label={isTransfer ? 'N° de transferencia' : 'N° de comprobante'}
+                placeholder={isTransfer ? 'Número de operación' : 'B001-00001234'}
+                hint={isTransfer ? 'Número de operación de la transferencia.' : 'Serie y correlativo, p. ej. B001-00001234 o F001-00001234.'} />
+            </Stack>
+          </Grid>
+        </Stack>
       )}
 
-      {createPortal(
+      {openAgreementDialog && createPortal(
         <AgreementFormDialog open={openAgreementDialog} onClose={() => setOpenAgreementDialog(false)} agreement={null} />,
         document.body,
       )}
-    </div>
+    </Stack>
   )
 }

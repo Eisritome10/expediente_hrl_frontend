@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Controller, useFormContext } from 'react-hook-form'
-import { BuildingsIcon } from '@phosphor-icons/react'
-import { FormField, Input, Textarea } from '@/components/ui/Input'
-import { MultiCombobox, type ComboboxOption } from '@/components/ui/MultiCombobox'
-import { Switch } from '@/components/ui/Switch'
+import { Alert, Grid, Icon, Input, Stack, Switch } from '@hrl/core-ui'
+import { FormInput, FormTextarea } from '@/components/shared/form'
+import { FormKitControl } from '@/components/shared/form/FormInput'
+import { MultiCombobox, type ComboboxOption } from '@/components/shared/MultiCombobox'
+import { FormComboboxField } from '@/components/shared/form/FormCombobox'
 import { useDestinationsList } from '@/hooks/useDestinations'
 import { useInstitutionsList } from '@/hooks/useInstitutions'
 import { DestinationFormDialog } from '@/pages/destinations/DestinationFormDialog'
@@ -21,11 +22,9 @@ function formatExpedientNumber(value: string): string {
 
 export function ExpedienteStep() {
   const {
-    register,
     watch,
     setValue,
     control,
-    formState: { errors },
   } = useFormContext<ProtocolFormValues>()
 
   const [openDestinationDialog, setOpenDestinationDialog] = useState(false)
@@ -61,102 +60,64 @@ export function ExpedienteStep() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-sm text-text-muted">Datos generales del expediente que se está recibiendo.</p>
+    <Stack gap={5}>
+      {/* hrl-nativo: texto introductorio del paso sin primitivo tipográfico en el kit. */}
+      <p className="ex-protocol-step-description">Datos generales del expediente que se está recibiendo.</p>
 
-      <div className="grid gap-5 sm:grid-cols-2">
-        <FormField
-          label="N° de expediente"
-          htmlFor="expedientNumber"
-          hint='Número y año separados por "/", p. ej. 542/2026.'
-          error={errors.expedientNumber?.message}
-          required
-        >
-          <Input
-            id="expedientNumber"
-            autoFocus
-            maxLength={10}
-            placeholder="542/2026"
-            error={errors.expedientNumber?.message}
-            {...register('expedientNumber', {
-              onChange: (e) => {
-                e.target.value = formatExpedientNumber(e.target.value)
-              },
-            })}
-          />
-        </FormField>
+      <Grid gap={5}>
+        <Controller name="expedientNumber" control={control} render={({ field, fieldState }) => (
+          <FormKitControl controlRef={field.ref} onBlur={field.onBlur}
+            attributes={{ id: 'expedientNumber', maxlength: 10, 'aria-required': 'true' }}>
+            <Input label="N° de expediente" required autoFocus placeholder="542/2026"
+              hint='Número y año separados por "/", p. ej. 542/2026.'
+              value={field.value} error={fieldState.error?.message}
+              onChange={(event) => field.onChange(formatExpedientNumber(event.target.value))} />
+          </FormKitControl>
+        )} />
+        <FormInput name="receptionDate" label="Fecha de recepción" id="receptionDate" type="date" required />
+      </Grid>
 
-        <FormField label="Fecha de recepción" htmlFor="receptionDate" error={errors.receptionDate?.message} required>
-          <Input id="receptionDate" type="date" error={errors.receptionDate?.message} {...register('receptionDate')} />
-        </FormField>
-      </div>
+      <FormTextarea name="title" label="Título del proyecto" id="title"
+        placeholder="Título completo del proyecto de investigación" required />
+      <FormTextarea name="studyDesign" label="Diseño del estudio" id="studyDesign"
+        placeholder="Ej: CUANTITATIVO, OBSERVACIONAL, TRANSVERSAL Y PROSPECTIVO..." required />
 
-      <FormField label="Título del proyecto" htmlFor="title" error={errors.title?.message} required>
-        <Textarea id="title" placeholder="Título completo del proyecto de investigación" error={errors.title?.message} {...register('title')} />
-      </FormField>
-
-      <FormField label="Diseño del estudio" htmlFor="studyDesign" error={errors.studyDesign?.message} required>
-        <Textarea
-          id="studyDesign"
-          placeholder="Ej: CUANTITATIVO, OBSERVACIONAL, TRANSVERSAL Y PROSPECTIVO..."
-          error={errors.studyDesign?.message}
-          {...register('studyDesign')}
-        />
-      </FormField>
-
-      <Switch
-        checked={isInstitutional}
-        onChange={handleInstitucionalChange}
-        label="Proyecto institucional"
-        description={
-          isInstitutional
-            ? 'Se ejecuta dentro del Hospital Regional de Loreto. Los memos (destinos) aplican.'
-            : 'Se ejecuta fuera del Hospital Regional de Loreto. Los memos (destinos) no aplican.'
-        }
-      />
+      <Controller name="isInstitutional" control={control} render={({ field }) => (
+        <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
+          <Switch checked={isInstitutional} onChange={handleInstitucionalChange}
+            label="Proyecto institucional"
+            description={isInstitutional
+              ? 'Se ejecuta dentro del Hospital Regional de Loreto. Los memos (destinos) aplican.'
+              : 'Se ejecuta fuera del Hospital Regional de Loreto. Los memos (destinos) no aplican.'} />
+        </FormKitControl>
+      )} />
 
       {isInstitutional ? (
-        <div className="flex items-center gap-2.5 rounded-lg border border-border bg-surface-muted/60 px-3.5 py-2.5 text-sm text-text">
-          <BuildingsIcon size={16} className="shrink-0 text-brand-700" />
-          Lugar de ejecución: <span className="font-medium">{hospitalRegional?.name ?? 'HOSPITAL REGIONAL DE LORETO'}</span>
-        </div>
+        <Alert tone="info">
+          {/* GAP-ICON: BuildingsIcon -> sh-home */}
+          <Icon name="sh-home" size={16} />{' '}
+          Lugar de ejecución: {/* hrl-nativo: énfasis del lugar de ejecución fijo. */}
+          <strong>{hospitalRegional?.name ?? 'HOSPITAL REGIONAL DE LORETO'}</strong>
+        </Alert>
       ) : (
-        <FormField label="Lugar de ejecución" htmlFor="executionLocation" error={errors.executionLocation?.message} required>
-          <Input
-            id="executionLocation"
-            placeholder="Nombre de la institución externa"
-            error={errors.executionLocation?.message}
-            {...register('executionLocation')}
-          />
-        </FormField>
+        <FormInput name="executionLocation" label="Lugar de ejecución" id="executionLocation"
+          placeholder="Nombre de la institución externa" required />
       )}
 
       {isInstitutional && (
-        <FormField label="Destinos (memos)" htmlFor="destinationIds">
-          <Controller
-            name="destinationIds"
-            control={control}
-            render={({ field }) => (
-              <MultiCombobox
-                options={destinationOptions}
-                value={field.value}
-                onChange={field.onChange}
-                loading={destinations.isPending}
-                placeholder="Agregar destino (opcional)"
-                label="destinos"
-                onCreateNew={() => setOpenDestinationDialog(true)}
-              />
-            )}
-          />
-        </FormField>
+        <Controller name="destinationIds" control={control} render={({ field }) => (
+          <FormComboboxField label="Destinos (memos)" id="destinationIds" controlRef={field.ref} onBlur={field.onBlur}>
+            <MultiCombobox options={destinationOptions} value={field.value} onChange={field.onChange}
+              loading={destinations.isPending} label="destinos" placeholder="Agregar destino (opcional)"
+              onCreateNew={() => setOpenDestinationDialog(true)} />
+          </FormComboboxField>
+        )} />
       )}
 
-      {createPortal(
-        <>
-          <DestinationFormDialog open={openDestinationDialog} onClose={() => setOpenDestinationDialog(false)} destination={null} />
-        </>,
+      {openDestinationDialog && createPortal(
+        <DestinationFormDialog open={openDestinationDialog} onClose={() => setOpenDestinationDialog(false)} destination={null} />,
         document.body,
       )}
-    </div>
+    </Stack>
   )
 }

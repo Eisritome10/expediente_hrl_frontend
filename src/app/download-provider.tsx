@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import { DownloadContext } from '@/app/download-context'
-import { DownloadOverlay } from '@/components/ui/DownloadOverlay'
+import { DownloadOverlay } from '@/components/shared/DownloadOverlay'
 
 export function DownloadProvider({ children }: { children: ReactNode }): ReactElement {
   const [state, setState] = useState({ open: false, label: '' })

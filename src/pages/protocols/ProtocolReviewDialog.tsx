@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useForm, useFieldArray, Controller } from 'react-hook-form'
-import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
-import { Dialog } from '@/components/ui/Dialog'
-import { Button } from '@/components/ui/Button'
-import { FormAlert } from '@/components/ui/FormAlert'
-import { FormField, Select, Textarea } from '@/components/ui/Input'
-import { RadioCardGroup, type RadioCardOption } from '@/components/ui/RadioCardGroup'
+import { Alert, Button, Card, Dialog, IconButton, Stack } from '@hrl/core-ui'
+import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { FormAlert } from '@/components/shared/FormAlert'
+import { FormSelect, FormTextarea } from '@/components/shared/form'
+import { RadioCardGroup, type RadioCardOption } from '@/components/shared/RadioCardGroup'
 import { useCreateProtocolReview } from '@/hooks/useProtocolReviews'
 import { getProtocolErrorMessage } from '@/pages/protocols/protocol-error-messages'
 import { COMMITTEE_NAMES, OBSERVATION_TYPES, OBSERVATION_TYPE_LABELS } from '@/pages/protocols/protocol-review-labels'
@@ -53,9 +52,13 @@ export function ProtocolReviewDialog({
   // el dictamen corresponde al CIEI; de lo contrario, al CIC.
   const committee: Committee = cicClosed ? 'CIEI' : 'CIC'
 
+  if (!open) return null
+
   return (
-    <Dialog open={open} onClose={onClose} title="Registrar dictamen" className="max-w-xl">
-      {open && <ReviewForm protocol={protocol} committee={committee} onClose={onClose} />}
+    <Dialog onClose={onClose} title="Registrar dictamen" maxWidth="calc(var(--space-6) * 18)">
+      <SharedDialogBody onClose={onClose}>
+        <ReviewForm protocol={protocol} committee={committee} onClose={onClose} />
+      </SharedDialogBody>
     </Dialog>
   )
 }
@@ -84,12 +87,11 @@ function ReviewForm({
   const approveBlockedReason = 'Disponible cuando el CIC no tenga observaciones pendientes de corregir.'
 
   const {
-    register,
     handleSubmit,
     watch,
     control,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<ReviewFormValues>({
     defaultValues: { outcome: 'OBSERVED', observations: [EMPTY_ROW], riskLevel: '' },
   })
@@ -198,151 +200,87 @@ function ReviewForm({
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
-      <p className="text-sm text-text-muted">
-        Dictamen del <strong className="font-semibold text-text">{COMMITTEE_NAMES[committee]}</strong> sobre el expediente{' '}
-        <strong className="font-semibold text-text">{protocol.expedientNumber}</strong>.
-      </p>
+    // hrl-nativo: formulario semántico para el envío y validación de react-hook-form.
+    <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <Stack gap={5}>
+        {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
+        <p className="ex-protocol-text">
+          Dictamen del <strong>{COMMITTEE_NAMES[committee]}</strong> sobre el expediente{' '}
+          <strong>{protocol.expedientNumber}</strong>.
+        </p>
 
-      <Controller
-        name="outcome"
-        control={control}
-        render={({ field }) => (
+        <Controller name="outcome" control={control} render={({ field }) => (
           <RadioCardGroup legend="Resultado del dictamen" value={field.value} onChange={field.onChange} options={outcomeOptions} />
-        )}
-      />
+        )} />
 
-      <fieldset className="flex flex-col gap-3">
         {showRows ? (
-          <>
-            <legend className="mb-1 text-sm font-medium text-text">
-              {isObserving ? 'Observaciones' : 'Comentario (opcional)'}
-              {isObserving && (
-                <span className="text-red-700" aria-hidden>
-                  {' '}
-                  *
-                </span>
-              )}
-            </legend>
-            {isObserving && (
-              <p className="text-xs text-text-muted">
-                Cada observación lleva su tipo. El investigador las verá agrupadas por tipo para saber qué corregir.
-              </p>
-            )}
-
-            {fields.map((field, index) => (
-              <div key={field.id} className="flex flex-col gap-3 rounded-lg border border-border bg-surface-muted/60 p-3">
-                <div className="flex items-start gap-3">
-                  <div className="flex-1">
-                    <FormField
-                      label={isObserving ? 'Tipo de observación' : 'Tipo de comentario'}
-                      htmlFor={`observations.${index}.type`}
-                      error={errors.observations?.[index]?.type?.message}
-                    >
-                      <Controller
-                        control={control}
-                        name={`observations.${index}.type`}
-                        render={({ field }) => (
-                          <Select
-                            id={`observations.${index}.type`}
-                            error={errors.observations?.[index]?.type?.message}
-                            {...field}
-                          >
-                            <option value="">Selecciona un tipo</option>
-                            {OBSERVATION_TYPES.map((type) => (
-                              <option key={type} value={type}>
-                                {OBSERVATION_TYPE_LABELS[type]}
-                              </option>
-                            ))}
-                          </Select>
-                        )}
-                      />
-                    </FormField>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeRow(index)}
-                    aria-label={`Quitar ${isObserving ? 'observación' : 'comentario'} ${index + 1}`}
-                    className="mt-7 flex size-9 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-red-700"
-                  >
-                    <TrashIcon size={18} />
-                  </button>
-                </div>
-                <FormField
-                  label={isObserving ? 'Observación' : 'Comentario'}
-                  htmlFor={`observations.${index}.text`}
-                  error={errors.observations?.[index]?.text?.message}
-                >
-                  <Textarea id={`observations.${index}.text`} rows={3} {...register(`observations.${index}.text`)} />
-                </FormField>
-              </div>
-            ))}
-
-            <div>
-              <Button type="button" variant="secondary" onClick={() => append(EMPTY_ROW)}>
-                <PlusIcon size={16} />
-                {isObserving ? 'Agregar observación' : 'Agregar otro comentario'}
-              </Button>
-            </div>
-          </>
+          <Card title={isObserving ? 'Observaciones' : 'Comentario (opcional)'} headingLevel={3}
+            subtitle={isObserving ? 'Cada observación lleva su tipo. El investigador las verá agrupadas por tipo para saber qué corregir.' : undefined}>
+            <Stack gap={3}>
+              {fields.map((field, index) => (
+                <Stack key={field.id} gap={3} className="ex-protocol-review-row">
+                  <Stack direction="row" align="start" gap={3}>
+                    <Stack className="ex-protocol-review-type">
+                      <FormSelect control={control} name={`observations.${index}.type`}
+                        label={isObserving ? 'Tipo de observación' : 'Tipo de comentario'}
+                        id={`observations.${index}.type`}
+                        options={[
+                          { value: '', label: 'Selecciona un tipo' },
+                          ...OBSERVATION_TYPES.map((type) => ({ value: type, label: OBSERVATION_TYPE_LABELS[type] })),
+                        ]} />
+                    </Stack>
+                    <IconButton type="button" icon="sh-trash" onClick={() => removeRow(index)}
+                      className="ex-protocol-review-remove"
+                      aria-label={`Quitar ${isObserving ? 'observación' : 'comentario'} ${index + 1}`} />
+                  </Stack>
+                  <FormTextarea control={control} name={`observations.${index}.text`}
+                    label={isObserving ? 'Observación' : 'Comentario'} id={`observations.${index}.text`} rows={3} />
+                </Stack>
+              ))}
+              <Stack align="start">
+                <Button type="button" tone="ghost" icon="sh-plus" onClick={() => append(EMPTY_ROW)}>
+                  {isObserving ? 'Agregar observación' : 'Agregar otro comentario'}
+                </Button>
+              </Stack>
+            </Stack>
+          </Card>
         ) : (
-          <>
-            <legend className="sr-only">Comentarios</legend>
-            <div>
-              <Button type="button" variant="secondary" onClick={openComments}>
-                <PlusIcon size={16} />
-                Agregar comentario
-              </Button>
-            </div>
-          </>
+          <Stack align="start">
+            <Button type="button" tone="ghost" icon="sh-plus" onClick={openComments}>Agregar comentario</Button>
+          </Stack>
         )}
-      </fieldset>
 
-      {isCiei && isFinalizing && (
-        <fieldset className="flex flex-col gap-4 rounded-lg border border-border bg-surface-muted/60 p-4">
-          <legend className="px-1 text-sm font-semibold text-text">Evaluación ética</legend>
-
-          <FormField
-            label="Nivel de riesgo"
-            htmlFor="riskLevel"
-            hint="Solo el CIEI establece el nivel de riesgo."
-            error={errors.riskLevel?.message}
-            required
-          >
-            <Controller
-              control={control}
-              name="riskLevel"
-              render={({ field }) => (
-                <Select id="riskLevel" error={errors.riskLevel?.message} {...field}>
-                  <option value="">Selecciona un nivel</option>
-                  <option value="NO_RISK">Sin riesgo</option>
-                  <option value="MINIMAL_RISK">Riesgo mínimo</option>
-                  <option value="MODERATE_RISK">Riesgo moderado</option>
-                  <option value="HIGH_RISK">Alto riesgo</option>
-                </Select>
+        {isCiei && isFinalizing && (
+          <Card title="Evaluación ética" headingLevel={3}>
+            <Stack gap={4}>
+              <FormSelect control={control} name="riskLevel" id="riskLevel" label="Nivel de riesgo" required
+                hint="Solo el CIEI establece el nivel de riesgo."
+                options={[
+                  { value: '', label: 'Selecciona un nivel' },
+                  { value: 'NO_RISK', label: 'Sin riesgo' },
+                  { value: 'MINIMAL_RISK', label: 'Riesgo mínimo' },
+                  { value: 'MODERATE_RISK', label: 'Riesgo moderado' },
+                  { value: 'HIGH_RISK', label: 'Alto riesgo' },
+                ]} />
+              {certificateMissing && (
+                <Alert tone="warning">
+                  El protocolo requiere revisión de historia clínica y no tiene certificado de buenas prácticas registrado. Esto no
+                  impide finalizar: puedes finalizar igual o, si prefieres, observarlo para que se complete.
+                </Alert>
               )}
-            />
-          </FormField>
+            </Stack>
+          </Card>
+        )}
 
-          {certificateMissing && (
-            <p className="text-sm text-text-muted">
-              El protocolo requiere revisión de historia clínica y no tiene certificado de buenas prácticas registrado. Esto no
-              impide finalizar: puedes finalizar igual o, si prefieres, observarlo para que se complete.
-            </p>
-          )}
-        </fieldset>
-      )}
+        {formError && <FormAlert>{formError}</FormAlert>}
 
-      {formError && <FormAlert>{formError}</FormAlert>}
-
-      <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="submit" loading={isSubmitting}>
-          {SUBMIT_LABEL[outcome]}
-        </Button>
-      </div>
+        <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
+          <Button type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" loading={isSubmitting} loadingText={SUBMIT_LABEL[outcome]}>
+            {SUBMIT_LABEL[outcome]}
+          </Button>
+        </Stack>
+      </Stack>
     </form>
   )
 }

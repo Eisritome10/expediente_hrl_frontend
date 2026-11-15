@@ -1,15 +1,14 @@
 import type { JSX } from 'react'
-import { useFormContext, useWatch } from 'react-hook-form'
-import { FormField, Input } from '@/components/ui/Input'
-import { Switch } from '@/components/ui/Switch'
+import { Controller, useFormContext, useWatch } from 'react-hook-form'
+import { Card, Grid, Stack, Switch } from '@hrl/core-ui'
+import { FormInput } from '@/components/shared/form'
+import { FormKitControl } from '@/components/shared/form/FormInput'
 import type { ProtocolCorrectionFormValues } from '@/schemas/protocol-correction.schema'
 
 export function DocumentacionStep(): JSX.Element {
   const {
-    register,
     control,
     setValue,
-    formState: { errors },
   } = useFormContext<ProtocolCorrectionFormValues>()
   const [informedConsent, hasEthicsCertificate] = useWatch({
     control,
@@ -17,65 +16,48 @@ export function DocumentacionStep(): JSX.Element {
   })
 
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-sm text-text-muted">Documentación y autorizaciones del protocolo de investigación.</p>
+    <Stack gap={5}>
+      {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
+      <p className="ex-protocol-step-description">Documentación y autorizaciones del protocolo de investigación.</p>
 
-      <Switch
-        checked={informedConsent}
-        onChange={(checked) => setValue('informedConsent', checked, { shouldValidate: true })}
-        label="Cuenta con consentimiento informado"
-        description="Indica si el protocolo cuenta con el consentimiento informado."
-      />
+      <Controller name="informedConsent" control={control} render={({ field }) => (
+        <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
+          <Switch
+            checked={informedConsent}
+            onChange={(checked) => setValue('informedConsent', checked, { shouldValidate: true })}
+            label="Cuenta con consentimiento informado"
+            description="Indica si el protocolo cuenta con el consentimiento informado."
+          />
+        </FormKitControl>
+      )} />
 
-      <FormField
-        label="Departamento al que se dirige el permiso"
-        htmlFor="departmentDirectedPermission"
-        error={errors.departmentDirectedPermission?.message}
-      >
-        <Input
+      <Stack className="ex-protocol-documentation-uppercase">
+        <FormInput name="departmentDirectedPermission" control={control}
+          label="Departamento al que se dirige el permiso"
           id="departmentDirectedPermission"
-          className="uppercase"
           maxLength={200}
-          error={errors.departmentDirectedPermission?.message}
-          {...register('departmentDirectedPermission')}
         />
-      </FormField>
+      </Stack>
 
       {hasEthicsCertificate && (
-        <section aria-labelledby="constancia-etica-title" className="flex flex-col gap-4 border-t border-border pt-6">
-          <h3 id="constancia-etica-title" className="text-base font-semibold text-text">
-            Constancia ética (dato histórico)
-          </h3>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <FormField
-              label="N° o código de constancia ética"
-              htmlFor="ethicsCertificateId"
-              error={errors.ethicsCertificateId?.message}
-            >
-              <Input
+        <Card title="Constancia ética (dato histórico)" headingLevel={3}>
+          <Grid gap={5}>
+            <Stack className="ex-protocol-documentation-uppercase">
+              <FormInput name="ethicsCertificateId" control={control}
+                label="N° o código de constancia ética"
                 id="ethicsCertificateId"
-                className="uppercase"
                 maxLength={100}
-                error={errors.ethicsCertificateId?.message}
-                {...register('ethicsCertificateId')}
               />
-            </FormField>
+            </Stack>
 
-            <FormField
+            <FormInput name="ethicsCertificateDate" control={control}
               label="Fecha de constancia ética"
-              htmlFor="ethicsCertificateDate"
-              error={errors.ethicsCertificateDate?.message}
-            >
-              <Input
-                id="ethicsCertificateDate"
-                type="date"
-                error={errors.ethicsCertificateDate?.message}
-                {...register('ethicsCertificateDate')}
-              />
-            </FormField>
-          </div>
-        </section>
+              id="ethicsCertificateDate"
+              type="date"
+            />
+          </Grid>
+        </Card>
       )}
-    </div>
+    </Stack>
   )
 }

@@ -1,11 +1,7 @@
 import { useState, type JSX } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { FormProvider } from 'react-hook-form'
-import { ArrowLeftIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
-import { FormAlert } from '@/components/ui/FormAlert'
-import { Skeleton } from '@/components/ui/Skeleton'
+import { FormProvider, type SubmitErrorHandler } from 'react-hook-form'
+import { Alert, Button, Card, Icon, PageActions, Skeleton, Stack, Steps } from '@hrl/core-ui'
 import { useProtocolCorrectionForm } from '@/hooks/useProtocolCorrectionForm'
 import { useProtocol } from '@/hooks/useProtocols'
 import {
@@ -19,7 +15,23 @@ import { EquipoStep } from '@/pages/protocols/steps/EquipoStep'
 import { ExpedienteStep } from '@/pages/protocols/steps/ExpedienteStep'
 import { HistoriaClinicaStep } from '@/pages/protocols/steps/HistoriaClinicaStep'
 import { InstitucionPagoStep } from '@/pages/protocols/steps/InstitucionPagoStep'
+import type { ProtocolCorrectionFormValues } from '@/schemas/protocol-correction.schema'
+import { protocolStepFields } from '@/schemas/protocol.schema'
 import type { Protocol } from '@/types/entities'
+
+const EDIT_STEPS = [
+  { id: 'expediente', label: 'Expediente', Component: ExpedienteStep },
+  { id: 'equipo', label: 'Equipo y líneas', Component: EquipoStep },
+  { id: 'institucionPago', label: 'Institución y pago', Component: InstitucionPagoStep },
+  { id: 'historiaClinica', label: 'Historia clínica', Component: HistoriaClinicaStep },
+  { id: 'documentacion', label: 'Documentación', Component: DocumentacionStep },
+]
+
+function editStepFields(id: string): (keyof ProtocolCorrectionFormValues)[] {
+  return id === 'documentacion'
+    ? ['informedConsent', 'departmentDirectedPermission', 'ethicsCertificateId', 'ethicsCertificateDate']
+    : protocolStepFields[id] ?? []
+}
 
 export function ProtocolEditPage(): JSX.Element {
   const { id } = useParams<{ id: string }>()
@@ -32,45 +44,46 @@ export function ProtocolEditPage(): JSX.Element {
   const backToDetail = () => navigate(protocolDetailPath(id ?? ''), { replace: true })
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <Button type="button" variant="secondary" onClick={backToDetail} aria-label="Volver al detalle">
-          <ArrowLeftIcon size={16} aria-hidden />
+    <Stack gap={5}>
+      <PageActions>
+        <Button type="button" tone="ghost" onClick={backToDetail} aria-label="Volver al detalle">
+          {/* GAP-ICON: ArrowLeftIcon -> sh-arrow-right */}
+          <Icon name="sh-arrow-right" size={16} className="ex-protocol-chevron-back" />
         </Button>
-        <div>
-          <h1 className="text-lg font-semibold text-text">
-            Editar protocolo{protocol ? ` ${protocol.expedientNumber}` : ''}
-          </h1>
-          <p className="text-sm text-text-muted">Edita libremente cualquier campo del expediente.</p>
-        </div>
-      </div>
+      </PageActions>
 
       {isPending ? (
-        <Card className="p-6">
-          <Skeleton className="mb-3 h-4 w-1/3" />
-          <Skeleton className="mb-3 h-4 w-2/3" />
-          <Skeleton className="h-4 w-1/2" />
+        <Card title="Editar protocolo" subtitle="Edita libremente cualquier campo del expediente.">
+          <Stack gap={3} aria-busy="true">
+            <Skeleton width="33%" height="var(--space-4)" />
+            <Skeleton width="66%" height="var(--space-4)" />
+            <Skeleton width="50%" height="var(--space-4)" />
+          </Stack>
         </Card>
       ) : isError ? (
-        <div className="flex flex-col items-start gap-4">
-          <FormAlert>{getProtocolErrorMessage(error)}</FormAlert>
-          <Button type="button" variant="secondary" onClick={backToDetail}>
+        <Stack align="start" gap={4}>
+          <Alert tone="error">{getProtocolErrorMessage(error)}</Alert>
+          <Button type="button" tone="ghost" onClick={backToDetail}>
             Volver al detalle
           </Button>
-        </div>
+        </Stack>
       ) : !isObserved ? (
-        <Card className="flex flex-col items-start gap-4 p-6">
-          <p className="text-sm text-text-muted">
-            Solo se puede corregir un protocolo que esté observado por el Comité de Investigación Clínica o el Comité de Ética en Investigación.
-          </p>
-          <Button type="button" variant="secondary" onClick={backToDetail}>
-            Volver al detalle
-          </Button>
+        <Card title={`Editar protocolo${protocol ? ` ${protocol.expedientNumber}` : ''}`}
+          subtitle="Edita libremente cualquier campo del expediente.">
+          <Stack align="start" gap={4}>
+            {/* hrl-nativo: explicación de la regla de corrección sin primitivo tipográfico en el kit. */}
+            <p className="ex-protocol-step-description">
+              Solo se puede corregir un protocolo que esté observado por el Comité de Investigación Clínica o el Comité de Ética en Investigación.
+            </p>
+            <Button type="button" tone="ghost" onClick={backToDetail}>
+              Volver al detalle
+            </Button>
+          </Stack>
         </Card>
       ) : (
         <ProtocolEditForm protocol={protocol} draft={draft} />
       )}
-    </div>
+    </Stack>
   )
 }
 
@@ -85,6 +98,9 @@ function ProtocolEditForm({
   const { methods } = useProtocolCorrectionForm(protocol, draft?.values)
   const comment = draft?.values.correctionComment ?? ''
   const [formError, setFormError] = useState<string | null>(null)
+  const [stepIndex, setStepIndex] = useState(0)
+  const currentStep = EDIT_STEPS[stepIndex]
+  const goToStep = (index: number) => setStepIndex(Math.max(0, Math.min(index, EDIT_STEPS.length - 1)))
 
   const onValid = () => {
     const values = { ...methods.getValues(), correctionComment: comment }
@@ -94,8 +110,15 @@ function ProtocolEditForm({
     })
   }
 
-  const onInvalid = () => {
+  const onInvalid: SubmitErrorHandler<ProtocolCorrectionFormValues> = (errors) => {
     setFormError('Revisa los campos marcados antes de guardar.')
+    // Mostrar el primer campo inválido aunque pertenezca a un paso oculto.
+    const index = EDIT_STEPS.findIndex((step) => editStepFields(step.id).some((field) => errors[field]))
+    if (index >= 0) {
+      goToStep(index)
+      const field = editStepFields(EDIT_STEPS[index].id).find((name) => errors[name])
+      if (field) requestAnimationFrame(() => methods.setFocus(field))
+    }
   }
 
   const saveAndReturn = async () => {
@@ -113,66 +136,55 @@ function ProtocolEditForm({
 
   return (
     <FormProvider {...methods}>
-      <form onSubmit={(e) => e.preventDefault()} noValidate className="flex flex-col gap-6">
-        <p className="rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
+      {/* hrl-nativo: formulario de react-hook-form que conserva el borrador de corrección. */}
+      <form onSubmit={(e) => e.preventDefault()} noValidate className="ex-protocol-wizard-form">
+        <Card title={`Editar protocolo ${protocol.expedientNumber}`}
+          subtitle="Edita libremente cualquier campo del expediente.">
+          <Steps label="Pasos de la edición" active={currentStep.id}
+            steps={EDIT_STEPS.map((step, index) => ({
+              key: step.id, title: step.label,
+              status: editStepFields(step.id).some((field) => methods.formState.errors[field])
+                ? 'error' : index === stepIndex ? 'partial' : 'ok',
+            }))}
+            onChange={(id) => {
+              const index = EDIT_STEPS.findIndex((step) => step.id === id)
+              if (index >= 0) goToStep(index)
+            }} />
+        </Card>
+
+        <Alert tone="info">
           Los cambios aún no se envían: al guardar volverás a la corrección, donde los confirmas junto con tu comentario.
-        </p>
+        </Alert>
 
-        <Card className="p-6">
-          <section aria-labelledby="edit-expediente-title" className="flex flex-col gap-4">
-            <h2 id="edit-expediente-title" className="text-base font-semibold text-text">
-              Expediente
-            </h2>
-            <ExpedienteStep />
-          </section>
-        </Card>
+        {EDIT_STEPS.map(({ id, label, Component }, index) => (
+          // hrl-nativo: hidden mantiene montados los campos y efectos originales al navegar por los pasos.
+          <div key={id} hidden={index !== stepIndex}>
+            <Card title={label}><Component /></Card>
+          </div>
+        ))}
 
-        <Card className="p-6">
-          <section aria-labelledby="edit-equipo-title" className="flex flex-col gap-4">
-            <h2 id="edit-equipo-title" className="text-base font-semibold text-text">
-              Equipo y líneas
-            </h2>
-            <EquipoStep />
-          </section>
-        </Card>
+        {formError && <Alert tone="error">{formError}</Alert>}
 
-        <Card className="p-6">
-          <section aria-labelledby="edit-institucion-pago-title" className="flex flex-col gap-4">
-            <h2 id="edit-institucion-pago-title" className="text-base font-semibold text-text">
-              Institución y pago
-            </h2>
-            <InstitucionPagoStep />
-          </section>
-        </Card>
-
-        <Card className="p-6">
-          <section aria-labelledby="edit-historia-clinica-title" className="flex flex-col gap-4">
-            <h2 id="edit-historia-clinica-title" className="text-base font-semibold text-text">
-              Historia clínica
-            </h2>
-            <HistoriaClinicaStep />
-          </section>
-        </Card>
-
-        <Card className="p-6">
-          <section aria-labelledby="edit-documentacion-title" className="flex flex-col gap-4">
-            <h2 id="edit-documentacion-title" className="text-base font-semibold text-text">
-              Documentación
-            </h2>
-            <DocumentacionStep />
-          </section>
-        </Card>
-
-        {formError && <FormAlert>{formError}</FormAlert>}
-
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="secondary" onClick={cancel}>
-            Cancelar
+        <Stack direction="row" align="center" justify="between" gap={3} wrap>
+          <Button type="button" tone="ghost" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0}>
+            {/* GAP-ICON: CaretLeftIcon -> sh-chevron */}
+            <Icon name="sh-chevron" size={16} className="ex-protocol-chevron-back" />
+            Anterior
           </Button>
-          <Button type="button" loading={methods.formState.isSubmitting} onClick={saveAndReturn}>
-            Guardar y volver
-          </Button>
-        </div>
+          <Stack direction="row" align="center" gap={2} wrap>
+            <Button type="button" tone="ghost" onClick={cancel}>
+              Cancelar
+            </Button>
+            {stepIndex < EDIT_STEPS.length - 1 && (
+              <Button type="button" tone="ghost" onClick={() => goToStep(stepIndex + 1)}>
+                Siguiente <Icon name="sh-chevron" size={16} />
+              </Button>
+            )}
+            <Button type="button" loading={methods.formState.isSubmitting} onClick={saveAndReturn}>
+              Guardar y volver
+            </Button>
+          </Stack>
+        </Stack>
       </form>
     </FormProvider>
   )

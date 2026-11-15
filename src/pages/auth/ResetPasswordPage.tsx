@@ -2,18 +2,15 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { toast } from 'sonner'
-import { AuthFormPanel } from '@/components/layout/AuthFormPanel'
-import { Button } from '@/components/ui/Button'
-import { PasswordInput, FormField } from '@/components/ui/Input'
-import { FormAlert } from '@/components/ui/FormAlert'
+import { notify } from '@/lib/notify'
+import { AuthScreen } from '@/components/shared/AuthScreen'
+import { Button } from '@hrl/core-ui'
+import { FormInput } from '@/components/shared/form/FormInput'
+import { FormAlert } from '@/components/shared/FormAlert'
 import { useConfirmPasswordReset } from '@/hooks/usePasswordReset'
 import { getPasswordResetErrorMessage } from '@/pages/auth/auth-error-messages'
 import { resetPasswordSchema, type ResetPasswordFormValues } from '@/schemas/auth.schema'
 import { ApiError } from '@/types/common'
-
-const linkClassName =
-  'inline-flex w-full items-center justify-center rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-medium text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50'
 
 interface FormError {
   message: string
@@ -38,14 +35,14 @@ export function ResetPasswordPage() {
 
 function MissingTokenCard() {
   return (
-    <AuthFormPanel
+    <AuthScreen
       title="Enlace no válido"
       description="Este enlace no incluye un token de recuperación. Solicita uno nuevo para restablecer tu contraseña."
     >
-      <Link to="/recuperar-contrasena" className={linkClassName}>
+      <Link to="/recuperar-contrasena" className="ex-auth-link">
         Solicitar un nuevo enlace
       </Link>
-    </AuthFormPanel>
+    </AuthScreen>
   )
 }
 
@@ -55,16 +52,16 @@ function ResetPasswordForm({ token }: { token: string }) {
   const [formError, setFormError] = useState<FormError | null>(null)
 
   const {
-    register,
+    control,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { isSubmitting },
   } = useForm<ResetPasswordFormValues>({ resolver: zodResolver(resetPasswordSchema) })
 
   const onSubmit = async (values: ResetPasswordFormValues) => {
     setFormError(null)
     try {
       const response = await confirmReset.mutateAsync({ token, password: values.password })
-      toast.success(response.message)
+      notify.success(response.message)
       // No se inicia sesión automáticamente: el usuario entra con su contraseña nueva.
       navigate('/login', { replace: true })
     } catch (error) {
@@ -76,59 +73,49 @@ function ResetPasswordForm({ token }: { token: string }) {
   }
 
   return (
-    <AuthFormPanel title="Restablecer contraseña" description="Elige una contraseña nueva para tu cuenta.">
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <FormField
+    <AuthScreen
+      title="Restablecer contraseña"
+      description="Elige una contraseña nueva para tu cuenta."
+      footer={<Link to="/login" className="ex-login-recovery">Volver a iniciar sesión</Link>}
+    >
+      <form className="hrl-login__form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <FormInput
+          control={control}
+          name="password"
           label="Contraseña nueva"
-          htmlFor="password"
+          id="password"
+          type="password"
+          autoComplete="new-password"
+          autoFocus
           hint="Mínimo 8 caracteres."
-          error={errors.password?.message}
           required
-        >
-          <PasswordInput
-            id="password"
-            autoComplete="new-password"
-            autoFocus
-            error={errors.password?.message}
-            {...register('password')}
-          />
-        </FormField>
+        />
 
-        <FormField
+        <FormInput
+          control={control}
+          name="confirmPassword"
           label="Confirmar contraseña"
-          htmlFor="confirmPassword"
-          error={errors.confirmPassword?.message}
+          id="confirmPassword"
+          type="password"
+          autoComplete="new-password"
           required
-        >
-          <PasswordInput
-            id="confirmPassword"
-            autoComplete="new-password"
-            error={errors.confirmPassword?.message}
-            {...register('confirmPassword')}
-          />
-        </FormField>
+        />
 
         {formError && (
           <FormAlert>
-            <span className="block">{formError.message}</span>
+            <span className="ex-auth-error-message">{formError.message}</span>
             {formError.showRequestNewLink && (
-              <Link to="/recuperar-contrasena" className="mt-1 inline-block font-medium underline">
+              <Link to="/recuperar-contrasena" className="ex-auth-error-link">
                 Solicitar un nuevo enlace
               </Link>
             )}
           </FormAlert>
         )}
 
-        <Button type="submit" loading={isSubmitting} size="lg" className="mt-1 w-full">
+        <Button type="submit" loading={isSubmitting} loadingText="Guardando..." className="ex-auth-button">
           {isSubmitting ? 'Guardando...' : 'Guardar contraseña'}
         </Button>
       </form>
-
-      <p className="mt-4 text-center text-sm">
-        <Link to="/login" className="font-medium text-brand-700 hover:underline">
-          Volver a iniciar sesión
-        </Link>
-      </p>
-    </AuthFormPanel>
+    </AuthScreen>
   )
 }

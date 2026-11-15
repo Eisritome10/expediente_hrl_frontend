@@ -1,5 +1,4 @@
-import { PencilSimpleIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/Button'
+﻿import { Alert, Button, Card, Icon, Stack } from '@hrl/core-ui'
 import { CIEI_CONTACT_EMAIL } from '@/lib/contact'
 import { ObservationList } from '@/pages/protocols/ObservationList'
 import { COMMITTEE_NAMES, formatReviewDate } from '@/pages/protocols/protocol-review-labels'
@@ -23,55 +22,40 @@ export function PendingObservationPanel({
   onCorrect?: () => void
 }) {
   return (
-    <section
-      aria-labelledby="pending-observation-title"
-      className="flex flex-col gap-4 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950"
+    <Card
+      title={
+        <Stack as="span" direction="row" gap={2} align="center" id="pending-observation-title">
+          <Icon name="sh-crit" size={22} />
+          {observation ? `${COMMITTEE_NAMES[observation.committee]} dejó observaciones` : 'Observaciones pendientes'}
+        </Stack>
+      }
+      subtitle={observation && <>
+        {formatReviewDate(observation.createdAt)}
+        {observation.reviewer && ` por ${observation.reviewer.fullName || observation.reviewer.username}`}
+      </>}
     >
-      <div className="flex items-start gap-3">
-        <WarningCircleIcon size={22} weight="fill" className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 id="pending-observation-title" className="text-base font-semibold">
-            {observation ? `${COMMITTEE_NAMES[observation.committee]} dejó observaciones` : 'Observaciones pendientes'}
-          </h2>
-          {observation && (
-            <p className="text-xs text-amber-900">
-              {formatReviewDate(observation.createdAt)}
-              {observation.reviewer && ` por ${observation.reviewer.fullName || observation.reviewer.username}`}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {observation && observation.observations.length > 0 && (
-        <div className="rounded-lg bg-white/70 px-4 py-3">
+      <Stack gap={4} className="ex-pending-observation" aria-labelledby="pending-observation-title">
+        {observation && observation.observations.length > 0 && (
           <ObservationList observations={observation.observations} />
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {onCorrect ? (
-          <p className="max-w-prose text-sm text-amber-900">
-            Corrige el expediente según estas observaciones. Al enviar la corrección, el comité podrá volver a evaluarlo.
-          </p>
-        ) : (
-          <div className="flex max-w-prose flex-col gap-1">
-            <p className="text-sm text-amber-900">Acércate a la oficina de investigación para corregirlas.</p>
-            <p className="text-sm text-amber-900">
-              También puedes comunicarte con el CIEI y/o enviar tus correcciones a{' '}
-              <a href={`mailto:${CIEI_CONTACT_EMAIL}`} className="font-medium underline">
-                {CIEI_CONTACT_EMAIL}
-              </a>
-              .
-            </p>
-          </div>
         )}
-        {onCorrect && (
-          <Button onClick={onCorrect} className="shrink-0">
-            <PencilSimpleIcon size={16} />
-            Corregir observación
-          </Button>
-        )}
-      </div>
-    </section>
+        <Alert
+          tone="warning"
+          action={onCorrect && <Button onClick={onCorrect} icon="sh-pencil">Corregir observación</Button>}
+        >
+          {onCorrect ? (
+            'Corrige el expediente según estas observaciones. Al enviar la corrección, el comité podrá volver a evaluarlo.'
+          ) : (
+            // hrl-nativo: fragmentos de texto y enlace mailto; el kit no ofrece enlace de correo.
+            <>
+              <span className="ex-protocol-line">Acércate a la oficina de investigación para corregirlas.</span>
+              <span className="ex-protocol-line">
+                También puedes comunicarte con el CIEI y/o enviar tus correcciones a{' '}
+                <a href={`mailto:${CIEI_CONTACT_EMAIL}`} className="ex-protocol-email">{CIEI_CONTACT_EMAIL}</a>.
+              </span>
+            </>
+          )}
+        </Alert>
+      </Stack>
+    </Card>
   )
 }

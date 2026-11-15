@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Caché local de graphify (se regenera con `graphify update .`)
+graphify-out/
+
 # Environment variables
 .env
 .env.*
