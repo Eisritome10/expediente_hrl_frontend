@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Button, Input, Stack } from '@hrl/core-ui'
+import { Button, Icon, Input, Stack } from '@hrl/core-ui'
 import { parseIsoDate } from '@/lib/iso-date'
 
 export interface DateRangeValue {
@@ -33,7 +33,9 @@ export function DateRangeFilter({ value, onChange, action }: {
   return (
     <Stack gap={2} className="ex-dashboard-range">
       <Stack direction="row" align="end" gap={3} wrap>
-        <Stack direction="row" gap={2} wrap role="group" aria-label="Rango de fechas del reporte">
+        <Stack direction="row" align="end" gap={2} wrap role="group" aria-label="Rango de fechas del reporte">
+          {/* // GAP-ICON: CalendarIcon -> sh-calendar */}
+          <Icon name="sh-calendar" size={16} className="ex-dashboard-range-icon" />
           <Input kind="date" label="Desde" value={draft.from}
             onChange={(event) => update('from', event.target.value)} />
           <Input kind="date" label="Hasta" value={draft.to}

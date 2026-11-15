@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert, Button, EmptyState, FilterBar, Icon, Input, PageActions, Stack, type Column } from '@hrl/core-ui'
+import { Alert, Button, EmptyState, FilterBar, Icon, Input, Stack, type Column } from '@hrl/core-ui'
 import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useProtocolsList } from '@/hooks/useProtocols'
@@ -78,12 +78,10 @@ export function ProtocolsListPage() {
 
   return (
     <Stack gap={5}>
-      <PageActions>
-        {/* GAP-ICON: FilePlusIcon -> sh-doc */}
+      <FilterBar columns={3} actions={
+        // GAP-ICON: FilePlusIcon -> sh-doc
         <Button onClick={() => navigate('/protocolos/nuevo')} icon="sh-doc">Nuevo protocolo</Button>
-      </PageActions>
-
-      <FilterBar columns={2}>
+      }>
         {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
         <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
           <Input label="Buscar protocolo" labelHidden searchIcon value={searchInput}

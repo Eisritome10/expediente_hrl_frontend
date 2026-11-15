@@ -1322,6 +1322,13 @@
   min-inline-size: calc(var(--space-6) * 4);
 }
 
+.ex-dashboard-range-icon {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  /* Centrado con la caja del campo (44px), no con la etiqueta de arriba. */
+  margin-block-end: 14px;
+}
+
 .ex-dashboard-range-hint {
   color: var(--muted-foreground);
   font-size: var(--text-xs);

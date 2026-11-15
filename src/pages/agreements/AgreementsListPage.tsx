@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Alert, Button, EmptyState, FilterBar, IconButton, Input, PageActions, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import { Alert, Button, EmptyState, FilterBar, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -87,11 +87,9 @@ export function AgreementsListPage() {
 
   return (
     <Stack gap={5}>
-      <PageActions>
+      <FilterBar columns={2} actions={
         <Button onClick={openCreateDialog} icon="sh-plus">Nuevo convenio</Button>
-      </PageActions>
-
-      <FilterBar columns={1}>
+      }>
         {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
         <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
           <Input
