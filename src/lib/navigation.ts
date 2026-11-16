@@ -56,6 +56,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   { label: 'Modalidades', to: '/modalidades', icon: 'sh-flask', group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'] },
   // GAP-ICON: HandshakeIcon -> sh-people
   { label: 'Convenios', to: '/convenios', icon: 'sh-people', group: 'catalogs', keywords: ['exoneracion'] },
+  { label: 'Tipos de revisión', to: '/tipos-revision', icon: 'sh-stamp', group: 'catalogs', keywords: ['revision', 'completa', 'expedita'] },
   // GAP-ICON: TreeStructureIcon -> sh-lines
   { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: 'sh-lines', group: 'catalogs', keywords: ['meta 2030', 'hrl'] },
 ]

@@ -97,6 +97,7 @@ export function MyProtocolDetailPage() {
                 <Row label="Enmienda de" value={`N° ${protocol.originalProtocol.expedientNumber}`} />
               )}
               <Row label="Fecha de recepción" value={formatReviewDate(protocol.receptionDate)} />
+              {protocol.reviewType && <Row label="Tipo de revisión" value={protocol.reviewType.name} />}
               <Row
                 label="Investigador principal"
                 value={`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}
