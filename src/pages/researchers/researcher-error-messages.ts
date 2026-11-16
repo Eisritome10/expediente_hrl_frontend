@@ -13,8 +13,12 @@ export function getResearcherErrorMessage(error: unknown): string {
         return 'Ya existe una cuenta de acceso con ese usuario. El DNI del investigador se usa como usuario y ya está en uso.'
       case 'USER_EMAIL_ALREADY_EXISTS':
         return 'Ya existe una cuenta de acceso con ese correo electrónico.'
+      case 'USER_ALREADY_LINKED_TO_RESEARCHER':
+        return 'Este usuario ya está vinculado a un investigador.'
       case 'RESEARCHER_NOT_FOUND':
         return 'El investigador ya no existe. Actualiza la lista e intenta nuevamente.'
+      case 'LAST_ACTIVE_ADMIN':
+        return 'No se puede eliminar, desactivar ni cambiar el rol del único Administrador OADI activo.'
       default:
         return error.message || 'No se pudo completar la operación.'
     }

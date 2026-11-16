@@ -3,7 +3,7 @@ import { ApiError } from '@/types/common'
 export function getProtocolErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     switch (error.body?.errorCode) {
-      case 'PROTOCOL_NRO_EXPEDIENTE_ALREADY_EXISTS':
+      case 'PROTOCOL_EXPEDIENT_NUMBER_ALREADY_EXISTS':
         return 'Ya existe un protocolo registrado con ese número de expediente.'
       case 'PROTOCOL_NOT_FOUND':
         return 'El protocolo ya no existe. Actualiza la lista e intenta nuevamente.'
@@ -17,27 +17,25 @@ export function getProtocolErrorMessage(error: unknown): string {
         return 'La línea de investigación seleccionada no corresponde al tipo esperado.'
       case 'AGREEMENT_NOT_FOUND':
         return 'El convenio seleccionado no existe o fue dado de baja.'
-      case 'STUDY_DESIGN_NOT_FOUND':
-        return 'Uno de los diseños de estudio seleccionados ya no es válido.'
-      case 'PROTOCOLO_INVESTIGADOR_DUPLICADO':
+      case 'PROTOCOL_RESEARCHER_DUPLICATE':
         return 'Un investigador no puede figurar en más de un rol dentro del mismo protocolo.'
-      case 'PROTOCOLO_REVISION_HC_INCOMPLETA':
+      case 'PROTOCOL_CLINICAL_HISTORY_REVIEW_INCOMPLETE':
         return 'Completa el monto, tipo y número de comprobante de la revisión de historia clínica.'
-      case 'PROTOCOLO_LUGAR_EJECUCION_INCONSISTENTE':
+      case 'PROTOCOL_EXECUTION_LOCATION_INCONSISTENT':
         return 'El lugar de ejecución no puede ser el Hospital Regional si el protocolo no es institucional.'
-      case 'PROTOCOLO_MEMOS_NO_APLICABLES':
+      case 'PROTOCOL_DESTINATIONS_NOT_APPLICABLE':
         return 'Los memos (destinos) no aplican si el protocolo no es institucional.'
-      case 'PROTOCOLO_FACULTAD_REQUIERE_UNIVERSIDAD':
+      case 'PROTOCOL_FACULTY_REQUIRES_UNIVERSITY':
         return 'La facultad solo puede asociarse a una institución marcada como universidad.'
       case 'PROTOCOL_REVIEW_INVALID_REVIEWER':
         return 'El usuario revisor no existe o está inactivo. Vuelve a iniciar sesión e intenta nuevamente.'
       case 'PROTOCOL_REVIEW_PROTOCOL_ALREADY_FINALIZED':
         return 'El protocolo ya fue finalizado y no admite nuevos dictámenes.'
-      case 'PROTOCOLO_FACULTAD_NO_PERTENECE_INSTITUCION':
+      case 'PROTOCOL_FACULTY_NOT_FROM_INSTITUTION':
         return 'La facultad seleccionada no pertenece a la universidad elegida. Vuelve a seleccionarla.'
-      case 'PROTOCOLO_COMPROBANTE_INVALIDO':
+      case 'PROTOCOL_RECEIPT_INVALID':
         return 'El comprobante no cumple el formato de SUNAT: boleta B001-00001234 o factura F001-00001234 (serie de 4 caracteres y correlativo de hasta 8 dígitos).'
-      case 'PROTOCOLO_CONSTANCIA_ETICA_INCOMPLETA':
+      case 'PROTOCOL_ETHICS_CERTIFICATE_INCOMPLETE':
         return 'Si el protocolo cuenta con constancia ética, completa su N° o código y su fecha.'
       case 'PROTOCOL_REVIEW_OBSERVATIONS_REQUIRED':
         return 'Un dictamen observado necesita al menos una observación, y cada observación debe tener su tipo y su texto.'
@@ -46,7 +44,7 @@ export function getProtocolErrorMessage(error: unknown): string {
       case 'PROTOCOL_REVIEW_COMMITTEE_CLOSED':
         return 'El comité seleccionado ya ha emitido una aprobación definitiva para este protocolo.'
       case 'PROTOCOL_REVIEW_OBSERVATION_PENDING':
-        return 'No se puede finalizar el protocolo mientras existan observaciones pendientes del CIEI.'
+        return 'No se puede aprobar ni finalizar el protocolo mientras existan observaciones pendientes de corregir.'
       case 'PROTOCOL_REVIEW_FINALIZATION_INCOMPLETE':
         return 'Para finalizar, el CIEI debe establecer el nivel de riesgo del protocolo.'
       case 'PROTOCOL_REVIEW_ETHICS_FIELDS_NOT_ALLOWED':

@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { createInstitutionFaculty } from '@/api/institutions'
-import { Dialog } from '@/components/ui/Dialog'
-import { Button } from '@/components/ui/Button'
-import { FormAlert } from '@/components/ui/FormAlert'
-import { Input, FormField } from '@/components/ui/Input'
-import { RadioCardGroup, type RadioCardOption } from '@/components/ui/RadioCardGroup'
+import { Button, Dialog, Stack } from '@hrl/core-ui'
+import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { FormAlert } from '@/components/shared/FormAlert'
+import { FormInput } from '@/components/shared/form/FormInput'
+import { RadioCardGroup, type RadioCardOption } from '@/components/shared/RadioCardGroup'
 import { useCreateInstitution, useUpdateInstitution } from '@/hooks/useInstitutions'
 import { institutionFormSchema, type InstitutionFormValues } from '@/schemas/institution.schema'
 import { getInstitutionErrorMessage } from '@/pages/institutions/institution-error-messages'
@@ -25,14 +25,17 @@ export function InstitutionFormDialog({
   onClose: () => void
   institution: Institution | null
 }) {
+  if (!open) return null
+
   return (
     <Dialog
-      open={open}
       onClose={onClose}
       title={institution ? 'Editar institución' : 'Nueva institución'}
-      className="max-w-lg"
+      maxWidth="calc(var(--space-6) * 16)"
     >
-      {open && <InstitutionFormFields key={institution?.id ?? 'new'} institution={institution} onClose={onClose} />}
+      <SharedDialogBody onClose={onClose}>
+        <InstitutionFormFields key={institution?.id ?? 'new'} institution={institution} onClose={onClose} />
+      </SharedDialogBody>
     </Dialog>
   )
 }
@@ -52,13 +55,7 @@ function InstitutionFormFields({ institution, onClose }: { institution: Institut
   const createInstitution = useCreateInstitution()
   const updateInstitution = useUpdateInstitution()
 
-  const {
-    register,
-    handleSubmit,
-    watch,
-    control,
-    formState: { errors, isSubmitting },
-  } = useForm<InstitutionFormValues>({
+  const methods = useForm<InstitutionFormValues>({
     resolver: zodResolver(institutionFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
@@ -69,6 +66,7 @@ function InstitutionFormFields({ institution, onClose }: { institution: Institut
     },
   })
 
+  const { handleSubmit, watch, control, formState: { isSubmitting } } = methods
   const type = watch('type')
   const isUniversity = type === 'UNIVERSITY'
 
@@ -83,7 +81,7 @@ function InstitutionFormFields({ institution, onClose }: { institution: Institut
     }
     await queryClient.invalidateQueries({ queryKey: ['institutions', 'faculties'] })
     if (failed.length > 0) {
-      toast.error(`La institución se guardó, pero no se pudieron guardar estas facultades: ${failed.join(', ')}.`)
+      notify.error(`La institución se guardó, pero no se pudieron guardar estas facultades: ${failed.join(', ')}.`)
     }
   }
 
@@ -109,47 +107,41 @@ function InstitutionFormFields({ institution, onClose }: { institution: Institut
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={handleSubmit(onSubmit)} noValidate>
-      <FormField label="Nombre" htmlFor="name" error={errors.name?.message} required>
-        <Input
-          id="name"
-          autoFocus
-          placeholder="Hospital Rebagliati"
-          error={errors.name?.message}
-          {...register('name')}
-        />
-      </FormField>
+    <FormProvider {...methods}>
+      {/* hrl-nativo: formulario semántico para el envío y la validación de react-hook-form. */}
+      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack gap={5}>
+          <FormInput name="name" id="name" label="Nombre" required autoFocus placeholder="Hospital Rebagliati" />
+          <FormInput name="abbreviation" id="abbreviation" label="Abreviatura" placeholder="opcional" />
 
-      <FormField label="Abreviatura" htmlFor="abbreviation" error={errors.abbreviation?.message}>
-        <Input id="abbreviation" placeholder="opcional" error={errors.abbreviation?.message} {...register('abbreviation')} />
-      </FormField>
+          <Controller
+            name="type"
+            control={control}
+            render={({ field }) => (
+              <RadioCardGroup legend="Tipo de institución" value={field.value} onChange={field.onChange} options={typeOptions} />
+            )}
+          />
 
-      <Controller
-        name="type"
-        control={control}
-        render={({ field }) => (
-          <RadioCardGroup legend="Tipo de institución" value={field.value} onChange={field.onChange} options={typeOptions} />
-        )}
-      />
+          {isUniversity && (
+            <UniversityFacultiesEditor
+              institutionId={institution?.type === 'UNIVERSITY' ? institution.id : null}
+              drafts={facultyDrafts}
+              onDraftsChange={setFacultyDrafts}
+            />
+          )}
 
-      {isUniversity && (
-        <UniversityFacultiesEditor
-          institutionId={institution?.type === 'UNIVERSITY' ? institution.id : null}
-          drafts={facultyDrafts}
-          onDraftsChange={setFacultyDrafts}
-        />
-      )}
+          {formError && <FormAlert>{formError}</FormAlert>}
 
-      {formError && <FormAlert>{formError}</FormAlert>}
-
-      <div className="mt-1 flex justify-end gap-2 border-t border-border pt-4">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="submit" loading={isSubmitting}>
-          Guardar
-        </Button>
-      </div>
-    </form>
+          <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
+            <Button type="button" tone="ghost" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" loading={isSubmitting} loadingText="Guardar">
+              Guardar
+            </Button>
+          </Stack>
+        </Stack>
+      </form>
+    </FormProvider>
   )
 }

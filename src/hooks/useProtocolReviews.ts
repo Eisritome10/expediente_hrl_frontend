@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { createProtocolReview, listProtocolReviews } from '@/api/protocol-reviews'
 import type { CreateProtocolReviewInput } from '@/types/entities'
 
@@ -18,7 +18,7 @@ export function useCreateProtocolReview(protocolId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['protocols'] })
       queryClient.invalidateQueries({ queryKey: ['protocol-reviews', protocolId] })
-      toast.success('Dictamen de revisión registrado')
+      notify.success('Dictamen de revisión registrado')
     },
   })
 }

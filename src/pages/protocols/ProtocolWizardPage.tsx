@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { Stepper, type StepDefinition } from '@/components/ui/Stepper'
+import { Alert, Button, Card, Icon, Stack, Steps } from '@hrl/core-ui'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { useCreateProtocol, useProtocol } from '@/hooks/useProtocols'
 import { getProtocolErrorMessage } from '@/pages/protocols/protocol-error-messages'
 import { TipoRegistroStep } from '@/pages/protocols/steps/TipoRegistroStep'
@@ -19,12 +16,13 @@ import { HistoriaClinicaStep } from '@/pages/protocols/steps/HistoriaClinicaStep
 import { ResumenStep } from '@/pages/protocols/steps/ResumenStep'
 import { HC_REVIEW_FEE, protocolFormDefaultValues, protocolFormSchema, protocolStepFields, type ProtocolFormValues } from '@/schemas/protocol.schema'
 import type { CreateProtocolInput } from '@/types/entities'
-import { FormAlert } from '@/components/ui/FormAlert'
 
-const STEPS: (StepDefinition & {
+const STEPS: {
+  id: string
+  label: string
   key: keyof typeof protocolStepFields
   render: (goToStep: (index: number) => void) => ReactElement
-})[] = [
+}[] = [
   { id: 'tipo', label: 'Tipo de registro', key: 'tipo', render: () => <TipoRegistroStep /> },
   { id: 'expediente', label: 'Expediente', key: 'expediente', render: () => <ExpedienteStep /> },
   { id: 'equipo', label: 'Equipo y líneas', key: 'equipo', render: () => <EquipoStep /> },
@@ -42,38 +40,38 @@ function numberOrUndefined(value: number | undefined): number | undefined {
 }
 
 function toCreateProtocolInput(values: ProtocolFormValues): CreateProtocolInput {
-  const convenioId = values.esConvenio ? emptyToUndefined(values.convenioId) : undefined
-  const exonerado = values.esEnmienda || values.esConvenio
-  const usaHistoriaClinica = values.usaHistoriaClinica
-  const requiereRevisionHc = usaHistoriaClinica ? values.requiereRevisionHc : false
+  const agreementId = values.isAgreement ? emptyToUndefined(values.agreementId) : undefined
+  const exonerado = values.isAmendment || values.isAgreement
+  const usesClinicalHistory = values.usesClinicalHistory
+  const requiresClinicalHistoryReview = usesClinicalHistory ? values.requiresClinicalHistoryReview : false
   return {
-    numeroExpediente: values.numeroExpediente,
-    fechaRecepcion: values.fechaRecepcion,
-    titulo: values.titulo,
-    lugarEjecucion: values.lugarEjecucion,
-    esInstitucional: values.esInstitucional,
-    investigadorPrincipalId: values.investigadorPrincipalId,
-    coinvestigadorIds: values.coinvestigadorIds,
-    asesorIds: values.asesorIds,
-    institucionId: emptyToUndefined(values.institucionId),
-    facultadId: emptyToUndefined(values.facultadId),
-    destinoIds: values.destinoIds,
-    studyDesignIds: values.studyDesignIds,
-    lineaHrlId: values.lineaHrlId,
-    lineaMeta2030Id: values.lineaMeta2030Id,
-    modalidadId: values.modalidadId,
-    propositoRevision: values.propositoRevision.trim().toUpperCase(),
-    convenioId,
-    pagoRevision: exonerado ? 0 : numberOrUndefined(values.pagoRevision),
-    tipoComprobante: exonerado ? undefined : emptyToUndefined(values.tipoComprobante),
-    comprobanteRevision: exonerado ? undefined : emptyToUndefined(values.comprobanteRevision)?.trim().toUpperCase(),
-    protocoloOriginalId: emptyToUndefined(values.protocoloOriginalId),
-    usaHistoriaClinica,
-    requiereRevisionHc,
-    montoHc: requiereRevisionHc ? HC_REVIEW_FEE : undefined,
-    tipoComprobanteHc: requiereRevisionHc ? emptyToUndefined(values.tipoComprobanteHc) : undefined,
-    nroComprobanteHc: requiereRevisionHc ? emptyToUndefined(values.nroComprobanteHc) : undefined,
-    certificadoBuenasPracticas: usaHistoriaClinica ? values.certificadoBuenasPracticas : false,
+    expedientNumber: values.expedientNumber,
+    receptionDate: values.receptionDate,
+    title: values.title,
+    executionLocation: values.executionLocation,
+    isInstitutional: values.isInstitutional,
+    principalInvestigatorId: values.principalInvestigatorId,
+    coinvestigatorIds: values.coinvestigatorIds,
+    advisorIds: values.advisorIds,
+    institutionId: emptyToUndefined(values.institutionId),
+    facultyId: emptyToUndefined(values.facultyId),
+    destinationIds: values.destinationIds,
+    studyDesign: values.studyDesign.trim().toUpperCase(),
+    hrlResearchLineId: values.hrlResearchLineId,
+    meta2030ResearchLineId: values.meta2030ResearchLineId,
+    modalityId: values.modalityId,
+    reviewPurpose: values.reviewPurpose.trim().toUpperCase(),
+    agreementId,
+    reviewPayment: exonerado ? 0 : numberOrUndefined(values.reviewPayment),
+    receiptType: exonerado ? undefined : emptyToUndefined(values.receiptType),
+    reviewReceipt: exonerado ? undefined : emptyToUndefined(values.reviewReceipt)?.trim().toUpperCase(),
+    originalProtocolId: emptyToUndefined(values.originalProtocolId),
+    usesClinicalHistory,
+    requiresClinicalHistoryReview,
+    clinicalHistoryReviewAmount: requiresClinicalHistoryReview ? HC_REVIEW_FEE : undefined,
+    clinicalHistoryReceiptType: requiresClinicalHistoryReview ? emptyToUndefined(values.clinicalHistoryReceiptType) : undefined,
+    clinicalHistoryReceiptNumber: requiresClinicalHistoryReview ? emptyToUndefined(values.clinicalHistoryReceiptNumber) : undefined,
+    goodPracticesCertificate: usesClinicalHistory ? values.goodPracticesCertificate : false,
   }
 }
 
@@ -84,6 +82,7 @@ export function ProtocolWizardPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
+  const stepsRef = useRef<HTMLDivElement>(null)
   const createProtocol = useCreateProtocol()
 
   const methods = useForm<ProtocolFormValues>({
@@ -105,12 +104,19 @@ export function ProtocolWizardPage() {
     setMaxStepReached((current) => Math.max(current, stepIndex))
   }, [stepIndex])
 
+  // Steps no expone disabled: conservar también el bloqueo de foco y clic del Stepper.
+  useLayoutEffect(() => {
+    stepsRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]').forEach((button, index) => {
+      button.disabled = index > maxStepReached || index === stepIndex
+    })
+  }, [maxStepReached, stepIndex])
+
   const currentStep = STEPS[stepIndex]
   const isLastStep = stepIndex === STEPS.length - 1
-  const numeroExpediente = methods.watch('numeroExpediente')
-  const esEnmienda = methods.watch('esEnmienda')
-  const protocoloOriginalId = methods.watch('protocoloOriginalId')
-  const { data: originalProtocol } = useProtocol(esEnmienda && protocoloOriginalId ? protocoloOriginalId : null)
+  const expedientNumber = methods.watch('expedientNumber')
+  const isAmendment = methods.watch('isAmendment')
+  const originalProtocolId = methods.watch('originalProtocolId')
+  const { data: originalProtocol } = useProtocol(isAmendment && originalProtocolId ? originalProtocolId : null)
 
   const goToStep = (index: number) => setStepIndex(Math.max(0, Math.min(index, STEPS.length - 1)))
 
@@ -135,33 +141,51 @@ export function ProtocolWizardPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-lg font-semibold text-text">Nuevo protocolo</h1>
-        <p className="text-sm text-text-muted">Completa los pasos para registrar un nuevo protocolo de investigación.</p>
-      </div>
-
-      <Card className="p-5">
-        <Stepper steps={STEPS} currentIndex={stepIndex} maxReachedIndex={maxStepReached} onStepClick={goToStep} />
+    <Stack gap={5}>
+      <Card title="Nuevo protocolo" subtitle="Completa los pasos para registrar un nuevo protocolo de investigación.">
+        <Stack gap={4}>
+          {/* hrl-nativo: referencia para suplir disabled, ausente en la API de Steps. */}
+          <div ref={stepsRef} className="ex-protocol-wizard-steps">
+            <Steps
+              label="Pasos del registro"
+              steps={STEPS.map((step, index) => ({
+                key: step.id,
+                title: step.label,
+                status: index === stepIndex ? 'partial' : index <= maxStepReached ? 'ok' : 'empty',
+              }))}
+              active={currentStep.id}
+              onChange={(id) => {
+                const index = STEPS.findIndex((step) => step.id === id)
+                if (index >= 0 && index <= maxStepReached && index !== stepIndex) goToStep(index)
+              }}
+            />
+          </div>
+          {/* hrl-nativo: el kit no tiene barra de progreso; progress conserva su semántica accesible. */}
+          <progress value={stepIndex + 1} max={STEPS.length} aria-label="Avance del registro"
+            aria-valuetext={`Paso ${stepIndex + 1} de ${STEPS.length}`} className="ex-protocol-wizard-progress" />
+        </Stack>
       </Card>
 
       <FormProvider {...methods}>
+        {/* hrl-nativo: formulario de react-hook-form, con validación por paso. */}
         <form
           onSubmit={(event) => event.preventDefault()}
           noValidate
-          className="flex flex-col gap-6"
+          className="ex-protocol-wizard-form"
         >
-          <Card className="p-6">
+          <Card title={currentStep.label}>
+            {/* hrl-nativo: referencia del panel para conservar la animación GSAP entre pasos. */}
             <div ref={panelRef}>{currentStep.render(goToStep)}</div>
           </Card>
 
           {formError && (
-            <FormAlert>{formError}</FormAlert>
+            <Alert tone="error">{formError}</Alert>
           )}
 
-          <div className="flex items-center justify-between gap-3">
-            <Button type="button" variant="secondary" onClick={goBack} disabled={stepIndex === 0}>
-              <CaretLeftIcon size={16} />
+          <Stack direction="row" align="center" justify="between" gap={3} wrap>
+            <Button type="button" tone="ghost" onClick={goBack} disabled={stepIndex === 0}>
+              {/* GAP-ICON: CaretLeftIcon -> sh-chevron */}
+              <Icon name="sh-chevron" size={16} className="ex-protocol-chevron-back" />
               Anterior
             </Button>
 
@@ -172,14 +196,14 @@ export function ProtocolWizardPage() {
             ) : (
               <Button type="button" onClick={goNext}>
                 Siguiente
-                <CaretRightIcon size={16} />
+                <Icon name="sh-chevron" size={16} />
               </Button>
             )}
-          </div>
+          </Stack>
         </form>
       </FormProvider>
 
-      <ConfirmDialog
+      {confirmOpen && <ConfirmDialog
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         onConfirm={methods.handleSubmit(onSubmit)}
@@ -188,24 +212,26 @@ export function ProtocolWizardPage() {
         tone="brand"
         title="Confirmar registro"
         description={
-          esEnmienda ? (
+          isAmendment ? (
             <>
               ¿Confirmas registrar la enmienda del protocolo original{' '}
-              <strong>N° {originalProtocol?.nroExpediente ?? 'seleccionado'}</strong>? Revisa los datos del resumen antes
+              {/* hrl-nativo: énfasis semántico del protocolo que se confirma. */}
+              <strong>N° {originalProtocol?.expedientNumber ?? 'seleccionado'}</strong>? Revisa los datos del resumen antes
               de continuar. Una vez registrada no se puede editar.
             </>
           ) : (
             <>
               ¿Confirmas registrar el protocolo{' '}
+              {/* hrl-nativo: énfasis semántico del expediente que se confirma. */}
               <strong>
-                {numeroExpediente || 'sin número de expediente'}
+                {expedientNumber || 'sin número de expediente'}
               </strong>
               ? Revisa los
               datos del resumen antes de continuar. Una vez registrado no se puede editar.
             </>
           )
         }
-      />
-    </div>
+      />}
+    </Stack>
   )
 }

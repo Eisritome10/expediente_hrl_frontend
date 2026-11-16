@@ -1,22 +1,29 @@
-import { useState } from 'react'
-import { InfoIcon } from '@phosphor-icons/react'
-import { useForm } from 'react-hook-form'
+import { useEffect, useState } from 'react'
+import { Alert, Button, Dialog, Grid, Icon, Input, Stack, Switch } from '@hrl/core-ui'
+import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Dialog } from '@/components/ui/Dialog'
-import { Button } from '@/components/ui/Button'
-import { Input, FormField } from '@/components/ui/Input'
-import { Switch } from '@/components/ui/Switch'
+import { Combobox, type ComboboxOption } from '@/components/shared/Combobox'
+import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { FormInput, FormKitControl } from '@/components/shared/form/FormInput'
+import { FormComboboxField } from '@/components/shared/form/FormCombobox'
+import { FormAlert } from '@/components/shared/FormAlert'
 import { useCreateUser, useUpdateUser } from '@/hooks/useUsers'
-import { userCreateFormSchema, userEditFormSchema, type UserCreateFormValues, type UserEditFormValues } from '@/schemas/user.schema'
+import { useReniecLookup, useResearcher } from '@/hooks/useResearchers'
+import {
+  userCreateFormSchema,
+  userEditPersonFormSchema,
+  userEditLegacyFormSchema,
+  type UserCreateFormValues,
+  type UserEditPersonFormValues,
+  type UserEditLegacyFormValues,
+} from '@/schemas/user.schema'
 import { getUserErrorMessage } from '@/pages/users/user-error-messages'
-import type { User } from '@/types/entities'
-import type { UserRole } from '@/types/auth'
-import { FormAlert } from '@/components/ui/FormAlert'
-
-const roleLabels: Record<UserRole, string> = {
-  ADMIN: 'Administrador',
-  RESEARCHER: 'Investigador',
-}
+import { ASSIGNABLE_USER_ROLES, USER_ROLE_LABELS } from '@/pages/users/user-roles'
+import {
+  getReniecLookupMessage,
+  isDuplicateResearcherError,
+} from '@/pages/researchers/researcher-error-messages'
+import type { Researcher, User } from '@/types/entities'
 
 export function UserFormDialog({
   open,
@@ -27,45 +34,101 @@ export function UserFormDialog({
   onClose: () => void
   user: User | null
 }) {
+  if (!open) return null
+
   return (
-    <Dialog open={open} onClose={onClose} title={user ? 'Editar usuario' : 'Nuevo usuario'}>
-      {open &&
-        (user ? (
-          <UserEditFields key={user.id} user={user} onClose={onClose} />
+    <Dialog maxWidth="calc(var(--space-6) * 16)" onClose={onClose} title={user ? 'Editar usuario' : 'Nuevo usuario'}>
+      <SharedDialogBody onClose={onClose}>
+        {user ? (
+          user.personId ? (
+            <UserEditPerson key={user.id} user={user} onClose={onClose} />
+          ) : (
+            <UserEditLegacyFields key={user.id} user={user} onClose={onClose} />
+          )
         ) : (
           <UserCreateFields onClose={onClose} />
-        ))}
+        )}
+      </SharedDialogBody>
     </Dialog>
+  )
+}
+
+function userRoleComboboxOptions(includeResearcher = true): ComboboxOption[] {
+  return [
+    ...ASSIGNABLE_USER_ROLES.map((role) => ({ id: role, label: USER_ROLE_LABELS[role] })),
+    ...(includeResearcher
+      ? [{ id: 'NONE', label: 'Solo investigador (sin acceso al panel)' }]
+      : []),
+  ]
+}
+
+function FormActions({ onClose, isSubmitting, disabled = false }: {
+  onClose: () => void
+  isSubmitting: boolean
+  disabled?: boolean
+}) {
+  return (
+    <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
+      <Button type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
+      <Button type="submit" loading={isSubmitting} loadingText="Guardar" disabled={disabled}>Guardar</Button>
+    </Stack>
   )
 }
 
 function UserCreateFields({ onClose }: { onClose: () => void }) {
   const [formError, setFormError] = useState<string | null>(null)
   const createUser = useCreateUser()
-
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    formState: { errors, isSubmitting },
-  } = useForm<UserCreateFormValues>({
+  const methods = useForm<UserCreateFormValues>({
     resolver: zodResolver(userCreateFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
-    defaultValues: { username: '', fullName: '', password: '', status: 'ACTIVE' },
+    defaultValues: {
+      dni: '', firstName: '', lastName: '', email: '', phone: '', role: 'OADI_USER', status: 'ACTIVE',
+    },
   })
 
-  const status = watch('status')
+  const { control, handleSubmit, setValue, formState: { errors, isSubmitting } } = methods
+
+  const status = useWatch({ control, name: 'status' })
+  const dni = useWatch({ control, name: 'dni' })
+  const lookup = useReniecLookup(dni, true)
+  const lookupError = lookup.isError ? lookup.error : null
+  const lookupData = lookup.data
+  const isDuplicate = lookupError !== null && isDuplicateResearcherError(lookupError)
+  const isManualFallback = lookupError !== null && !isDuplicate
+  const isLookingUp = lookup.isFetching
+  const namesLocked = !isManualFallback
+  const canSubmit = !isDuplicate && !isLookingUp && Boolean(lookupData || isManualFallback)
+
+  useEffect(() => {
+    setValue('firstName', '')
+    setValue('lastName', '')
+  }, [dni, setValue])
+
+  useEffect(() => {
+    if (!lookupData) return
+    setValue('firstName', lookupData.firstName, { shouldValidate: true })
+    setValue('lastName', lookupData.lastName, { shouldValidate: true })
+  }, [dni, lookupData, setValue])
+
+  const dniHint = isLookingUp
+    ? 'Consultando RENIEC…'
+    : lookupData || lookupError
+      ? undefined
+      : 'Al ingresar el DNI se completan los nombres y apellidos desde RENIEC.'
+  const dniMessage = lookupError && !isLookingUp ? getReniecLookupMessage(lookupError) : undefined
 
   const onSubmit = async (values: UserCreateFormValues) => {
+    if (!canSubmit) return
     setFormError(null)
     try {
       await createUser.mutateAsync({
-        username: values.username.trim(),
-        fullName: values.fullName.trim(),
-        password: values.password,
-        role: 'ADMIN',
+        dni: values.dni,
+        firstName: values.firstName,
+        lastName: values.lastName,
+        email: values.email.trim(),
+        phone: values.phone || undefined,
+        role: values.role === 'NONE' ? null : values.role,
         status: values.status,
       })
       onClose()
@@ -75,82 +138,133 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-      <FormField label="Usuario" htmlFor="username" error={errors.username?.message} required>
-        <Input id="username" autoFocus placeholder="jperez" error={errors.username?.message} {...register('username')} />
-      </FormField>
+    <FormProvider {...methods}>
+      {/* hrl-nativo: formulario semantico para envio y validacion de react-hook-form. */}
+      <form className="ex-user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack gap={4}>
+          <Controller
+            control={control}
+            name="role"
+            render={({ field }) => (
+              <FormComboboxField id="role" label="Rol" required error={errors.role?.message} hint="El rol OADI permite acceder al panel. Solo investigador permite consultar sus propios protocolos."
+                controlRef={field.ref} onBlur={field.onBlur}>
+                <Combobox
+                  label="rol"
+                  options={userRoleComboboxOptions()}
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  placeholder="Selecciona un rol"
+                  error={errors.role?.message}
+                />
+              </FormComboboxField>
+            )}
+          />
 
-      <FormField label="Nombre completo" htmlFor="fullName" error={errors.fullName?.message} required>
-        <Input id="fullName" placeholder="Juan Pérez" error={errors.fullName?.message} {...register('fullName')} />
-      </FormField>
+          <FormInput name="dni" label="DNI" hint={dniHint} error={errors.dni?.message ?? (isDuplicate ? dniMessage : undefined)} required
+            id="dni"
+            maxLength={8}
+            inputMode="numeric"
+            placeholder="12345678" />
 
-      <FormField label="Contraseña" htmlFor="password" error={errors.password?.message} required>
-        <Input
-          id="password"
-          type="password"
-          autoComplete="new-password"
-          placeholder="Mínimo 8 caracteres"
-          error={errors.password?.message}
-          {...register('password')}
-        />
-      </FormField>
+          {lookupData && (
+            <Stack as="p" direction="row" align="center" gap={2} className="ex-user-form-success">
+              <Icon name="sh-ok" size={16} />
+              Datos obtenidos de RENIEC. Completa el correo (obligatorio) y el teléfono si lo tienes.
+            </Stack>
+          )}
+          {isManualFallback && dniMessage && !isLookingUp && (
+            <Stack as="p" role="status" direction="row" align="start" gap={2} className="ex-user-form-warning">
+              <Icon name="sh-info" size={16} />
+              {dniMessage}
+            </Stack>
+          )}
 
-      <FormField label="Rol" htmlFor="role">
-        <Input id="role" readOnly disabled value={roleLabels.ADMIN} />
-      </FormField>
+          <Grid columns={2} gap={4}>
+            <FormInput name="firstName" label="Nombres" error={errors.firstName?.message} required
+              id="firstName"
+              readOnly={namesLocked}
+              placeholder={namesLocked ? 'Se completa con el DNI' : undefined} />
+            <FormInput name="lastName" label="Apellidos" error={errors.lastName?.message} required
+              id="lastName"
+              readOnly={namesLocked}
+              placeholder={namesLocked ? 'Se completa con el DNI' : undefined} />
+          </Grid>
 
-      <Switch
-        checked={status === 'ACTIVE'}
-        onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
-        label="Cuenta activa"
-        description="Permite iniciar sesión en el panel administrativo."
-      />
+          <FormInput name="email" label="Correo electrónico" hint="Será también el usuario con el que inicia sesión." error={errors.email?.message} required id="email" type="email" placeholder="jperez@ejemplo.com" />
+          <FormInput name="phone" label="Teléfono" error={errors.phone?.message} id="phone" maxLength={9} inputMode="numeric" placeholder="9 dígitos (opcional)" />
 
-      {formError && (
-        <FormAlert>{formError}</FormAlert>
-      )}
-
-      <div className="mt-1 flex justify-end gap-2 border-t border-border pt-4">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="submit" loading={isSubmitting}>
-          Guardar
-        </Button>
-      </div>
-    </form>
+          <Alert tone="info">
+            Se enviará una contraseña temporal por correo, que deberá cambiar en su primer ingreso.
+          </Alert>
+          <Switch
+            checked={status === 'ACTIVE'}
+            onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
+            label="Cuenta activa"
+            description="Permite iniciar sesión en el sistema."
+          />
+          {formError && <FormAlert>{formError}</FormAlert>}
+          <FormActions onClose={onClose} isSubmitting={isSubmitting} disabled={!canSubmit} />
+        </Stack>
+      </form>
+    </FormProvider>
   )
 }
 
-function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) {
+function UserEditPerson({ user, onClose }: { user: User; onClose: () => void }) {
+  const person = useResearcher(user.personId ?? null)
+
+  if (!person.data || person.isError) {
+    return (
+      <Stack gap={4}>
+        {person.isError ? (
+          <>
+            <FormAlert>{getUserErrorMessage(person.error)}</FormAlert>
+            <Button tone="ghost" onClick={() => void person.refetch()} loading={person.isFetching}>
+              Reintentar
+            </Button>
+          </>
+        ) : (
+          <Stack as="p" role="status" className="ex-user-form-loading">Cargando datos personales…</Stack>
+        )}
+        <Button tone="ghost" onClick={onClose}>Cancelar</Button>
+      </Stack>
+    )
+  }
+
+  return <UserEditPersonFields user={user} person={person.data} onClose={onClose} />
+}
+
+function UserEditPersonFields({ user, person, onClose }: { user: User; person: Researcher; onClose: () => void }) {
   const [formError, setFormError] = useState<string | null>(null)
   const updateUser = useUpdateUser()
-  // Las cuentas vinculadas a una persona/investigador toman su perfil del módulo de Investigadores / Personas.
-  const isProfileLinked = Boolean(user.personId || user.researcherId)
-
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    formState: { errors, isSubmitting },
-  } = useForm<UserEditFormValues>({
-    resolver: zodResolver(userEditFormSchema),
+  const methods = useForm<UserEditPersonFormValues>({
+    resolver: zodResolver(userEditPersonFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
-    defaultValues: { fullName: user.fullName, status: user.status },
+    defaultValues: {
+      firstName: person.firstName,
+      lastName: person.lastName,
+      phone: person.phone ?? '',
+      role: user.role ?? 'NONE',
+      status: user.status,
+    },
   })
+  const { control, handleSubmit, setValue, formState: { errors, isSubmitting } } = methods
 
-  const status = watch('status')
+  const status = useWatch({ control, name: 'status' })
 
-  const onSubmit = async (values: UserEditFormValues) => {
+  const onSubmit = async (values: UserEditPersonFormValues) => {
     setFormError(null)
     try {
       await updateUser.mutateAsync({
         id: user.id,
-        payload: isProfileLinked
-          ? { status: values.status }
-          : { fullName: values.fullName.trim(), status: values.status },
+        payload: {
+          firstName: values.firstName,
+          lastName: values.lastName,
+          phone: values.phone || null,
+          role: values.role === 'NONE' ? null : values.role,
+          status: values.status,
+        },
       })
       onClose()
     } catch (error) {
@@ -159,61 +273,110 @@ function UserEditFields({ user, onClose }: { user: User; onClose: () => void }) 
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-      {isProfileLinked && (
-        <div className="flex items-start gap-2 rounded-lg bg-brand-50 px-3.5 py-2.5 text-sm text-brand-700">
-          <InfoIcon size={18} className="shrink-0" />
-          <span>
-            Esta cuenta está vinculada a un investigador. El perfil personal, el nombre completo y los datos de contacto
-            se gestionan desde el módulo de Investigadores / Personas.
-          </span>
-        </div>
-      )}
+    <FormProvider {...methods}>
+      {/* hrl-nativo: formulario semantico para envio y validacion de react-hook-form. */}
+      <form className="ex-user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack gap={4}>
+          <Grid columns={2} gap={4}>
+            <FormInput name="firstName" label="Nombres" error={errors.firstName?.message} required id="firstName" autoFocus />
+            <FormInput name="lastName" label="Apellidos" error={errors.lastName?.message} required id="lastName" />
+          </Grid>
+          <FormInput name="phone" label="Teléfono" error={errors.phone?.message} id="phone" maxLength={9} inputMode="numeric" placeholder="9 dígitos (opcional)" />
+          <FormKitControl controlRef={() => { }} onBlur={() => { }}
+            attributes={{ id: 'email', type: 'email', readonly: true }}>
+            <Input label="Correo electrónico" hint="El usuario cambia su correo desde Ajustes." value={user.email} />
+          </FormKitControl>
+          <Controller
+            control={control}
+            name="role"
+            render={({ field }) => (
+              <FormComboboxField id="role" label="Rol" required error={errors.role?.message}
+                controlRef={field.ref} onBlur={field.onBlur}>
+                <Combobox
+                  label="rol"
+                  options={userRoleComboboxOptions()}
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  placeholder="Selecciona un rol"
+                  error={errors.role?.message}
+                />
+              </FormComboboxField>
+            )}
+          />
+          <Switch
+            checked={status === 'ACTIVE'}
+            onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
+            label="Cuenta activa"
+            description="Permite iniciar sesión en el sistema."
+          />
+          {formError && <FormAlert>{formError}</FormAlert>}
+          <FormActions onClose={onClose} isSubmitting={isSubmitting} />
+        </Stack>
+      </form>
+    </FormProvider>
+  )
+}
 
-      <FormField label="Usuario" htmlFor="editUsername">
-        <Input id="editUsername" readOnly disabled value={user.username} />
-      </FormField>
+function UserEditLegacyFields({ user, onClose }: { user: User; onClose: () => void }) {
+  const [formError, setFormError] = useState<string | null>(null)
+  const updateUser = useUpdateUser()
+  const methods = useForm<UserEditLegacyFormValues>({
+    resolver: zodResolver(userEditLegacyFormSchema),
+    mode: 'onBlur',
+    reValidateMode: 'onChange',
+    defaultValues: { fullName: user.fullName, email: user.email, role: user.role ?? undefined, status: user.status },
+  })
+  const { control, handleSubmit, setValue, formState: { errors, isSubmitting } } = methods
 
-      <FormField
-        label="Nombre completo"
-        htmlFor="fullName"
-        hint={isProfileLinked ? 'Se obtiene del registro de la persona vinculada.' : undefined}
-        error={errors.fullName?.message}
-        required
-      >
-        <Input
-          id="fullName"
-          autoFocus={!isProfileLinked}
-          readOnly={isProfileLinked}
-          className={isProfileLinked ? 'bg-wash' : undefined}
-          error={errors.fullName?.message}
-          {...register('fullName')}
-        />
-      </FormField>
+  const status = useWatch({ control, name: 'status' })
 
-      <FormField label="Rol" htmlFor="editRole">
-        <Input id="editRole" readOnly disabled value={roleLabels[user.role]} />
-      </FormField>
+  const onSubmit = async (values: UserEditLegacyFormValues) => {
+    setFormError(null)
+    try {
+      await updateUser.mutateAsync({
+        id: user.id,
+        payload: { fullName: values.fullName.trim(), email: values.email.trim(), role: values.role, status: values.status },
+      })
+      onClose()
+    } catch (error) {
+      setFormError(getUserErrorMessage(error))
+    }
+  }
 
-      <Switch
-        checked={status === 'ACTIVE'}
-        onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
-        label="Cuenta activa"
-        description="Permite iniciar sesión en el panel administrativo."
-      />
-
-      {formError && (
-        <FormAlert>{formError}</FormAlert>
-      )}
-
-      <div className="mt-1 flex justify-end gap-2 border-t border-border pt-4">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="submit" loading={isSubmitting}>
-          Guardar
-        </Button>
-      </div>
-    </form>
+  return (
+    <FormProvider {...methods}>
+      {/* hrl-nativo: formulario semantico para envio y validacion de react-hook-form. */}
+      <form className="ex-user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack gap={4}>
+          <FormInput name="fullName" label="Nombre completo" error={errors.fullName?.message} required id="fullName" autoFocus placeholder="Juan Pérez" />
+          <FormInput name="email" label="Correo electrónico" error={errors.email?.message} required id="email" type="email" placeholder="jperez@ejemplo.com" />
+          <Controller
+            control={control}
+            name="role"
+            render={({ field }) => (
+              <FormComboboxField id="role" label="Rol" required error={errors.role?.message}
+                controlRef={field.ref} onBlur={field.onBlur}>
+                <Combobox
+                  label="rol"
+                  options={userRoleComboboxOptions(false)}
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  placeholder="Selecciona un rol"
+                  error={errors.role?.message}
+                />
+              </FormComboboxField>
+            )}
+          />
+          <Switch
+            checked={status === 'ACTIVE'}
+            onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
+            label="Cuenta activa"
+            description="Permite iniciar sesión en el sistema."
+          />
+          {formError && <FormAlert>{formError}</FormAlert>}
+          <FormActions onClose={onClose} isSubmitting={isSubmitting} />
+        </Stack>
+      </form>
+    </FormProvider>
   )
 }

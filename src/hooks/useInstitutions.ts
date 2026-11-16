@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import {
   createInstitution,
   createInstitutionFaculty,
@@ -11,11 +11,16 @@ import {
   updateInstitution,
 } from '@/api/institutions'
 import { getInstitutionErrorMessage } from '@/pages/institutions/institution-error-messages'
-import type { CreateInstitutionFacultyInput, CreateInstitutionInput, UpdateInstitutionInput } from '@/types/entities'
+import type {
+  CreateInstitutionFacultyInput,
+  CreateInstitutionInput,
+  InstitutionType,
+  UpdateInstitutionInput,
+} from '@/types/entities'
 
-export function useInstitutionsList(params: { page: number; limit: number }) {
+export function useInstitutionsList(params: { page: number; limit: number; type?: InstitutionType }) {
   return useQuery({
-    queryKey: ['institutions', 'list', params.page, params.limit],
+    queryKey: ['institutions', 'list', params.page, params.limit, params.type ?? null],
     queryFn: () => listInstitutions(params),
     placeholderData: (previous) => previous,
   })
@@ -35,7 +40,7 @@ export function useCreateInstitution() {
     mutationFn: (payload: CreateInstitutionInput) => createInstitution(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['institutions'] })
-      toast.success('Institución creada', { description: created.name })
+      notify.success('Institución creada', { description: created.name })
     },
   })
 }
@@ -47,7 +52,7 @@ export function useUpdateInstitution() {
       updateInstitution(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['institutions'] })
-      toast.success('Institución actualizada')
+      notify.success('Institución actualizada')
     },
   })
 }
@@ -58,9 +63,9 @@ export function useDeleteInstitution() {
     mutationFn: (id: string) => deleteInstitution(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['institutions'] })
-      toast.success('Institución eliminada')
+      notify.success('Institución eliminada')
     },
-    onError: (error) => toast.error(getInstitutionErrorMessage(error)),
+    onError: (error) => notify.error(getInstitutionErrorMessage(error)),
   })
 }
 
@@ -80,7 +85,7 @@ export function useCreateInstitutionFaculty() {
       createInstitutionFaculty(institutionId, payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['institutions', 'faculties'] })
-      toast.success('Facultad agregada', { description: created.name })
+      notify.success('Facultad agregada', { description: created.name })
     },
   })
 }
@@ -92,8 +97,8 @@ export function useDeleteInstitutionFaculty() {
       deleteInstitutionFaculty(institutionId, facultyId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['institutions', 'faculties'] })
-      toast.success('Facultad eliminada')
+      notify.success('Facultad eliminada')
     },
-    onError: (error) => toast.error(getInstitutionErrorMessage(error)),
+    onError: (error) => notify.error(getInstitutionErrorMessage(error)),
   })
 }

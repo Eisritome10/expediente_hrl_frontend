@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { notify } from '@/lib/notify'
 import { createUser, deleteUser, getUserById, listUsers, updateUser } from '@/api/users'
 import { getUserErrorMessage } from '@/pages/users/user-error-messages'
+import type { UserRole } from '@/types/auth'
 import type { CreateUserInput, UpdateUserInput } from '@/types/entities'
 
-export function useUsersList(params: { page: number; limit: number }) {
+export function useUsersList(params: { page: number; limit: number; role?: UserRole; isResearcher?: boolean }) {
   return useQuery({
-    queryKey: ['users', 'list', params.page, params.limit],
+    queryKey: ['users', 'list', params.page, params.limit, params.role ?? null, params.isResearcher ?? null],
     queryFn: () => listUsers(params),
     placeholderData: (previous) => previous,
   })
@@ -26,7 +27,8 @@ export function useCreateUser() {
     mutationFn: (payload: CreateUserInput) => createUser(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
-      toast.success('Usuario creado', { description: created.username })
+      queryClient.invalidateQueries({ queryKey: ['researchers'] })
+      notify.success('Usuario creado', { description: created.username })
     },
   })
 }
@@ -37,7 +39,8 @@ export function useUpdateUser() {
     mutationFn: ({ id, payload }: { id: string; payload: UpdateUserInput }) => updateUser(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
-      toast.success('Usuario actualizado')
+      queryClient.invalidateQueries({ queryKey: ['researchers'] })
+      notify.success('Usuario actualizado')
     },
   })
 }
@@ -48,8 +51,9 @@ export function useDeleteUser() {
     mutationFn: (id: string) => deleteUser(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
-      toast.success('Usuario eliminado')
+      queryClient.invalidateQueries({ queryKey: ['researchers'] })
+      notify.success('Usuario eliminado')
     },
-    onError: (error) => toast.error(getUserErrorMessage(error)),
+    onError: (error) => notify.error(getUserErrorMessage(error)),
   })
 }

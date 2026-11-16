@@ -1,12 +1,7 @@
 import type { ReactNode } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeftIcon, ClipboardTextIcon, DownloadSimpleIcon, LinkBreakIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { useState } from 'react'
-import { toast } from 'sonner'
-import { downloadMyProtocolEthicsCertificate } from '@/api/protocols'
-import { Button } from '@/components/ui/Button'
-import { Card } from '@/components/ui/Card'
-import { Skeleton } from '@/components/ui/Skeleton'
+import { Alert, Badge, Button, Card, EmptyState, Icon, PageActions, Skeleton, Stack } from '@hrl/core-ui'
+import { useDownloadMyCertificate } from '@/hooks/useDownloadMyCertificate'
 import { useMyProtocol } from '@/hooks/useProtocols'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
 import { PendingObservationPanel } from '@/pages/protocols/PendingObservationPanel'
@@ -19,10 +14,11 @@ import type { Committee } from '@/types/entities'
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5 py-2">
-      <dt className="text-xs font-medium text-text-muted uppercase">{label}</dt>
-      <dd className="text-sm text-text">{value || '—'}</dd>
-    </div>
+    // hrl-nativo: términos y valores semánticos de la lista de datos del protocolo.
+    <Stack gap={1} className="ex-protocol-summary-row">
+      <dt className="ex-protocol-summary-label">{label}</dt>
+      <dd className="ex-protocol-summary-value">{value || '—'}</dd>
+    </Stack>
   )
 }
 
@@ -30,7 +26,7 @@ export function MyProtocolDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { data: protocol, isPending, isError, error } = useMyProtocol(id ?? null)
-  const [isDownloadingCertificate, setIsDownloadingCertificate] = useState(false)
+  const download = useDownloadMyCertificate()
 
   const isNotLinked = error instanceof ApiError && error.body?.errorCode === 'RESEARCHER_ACCOUNT_NOT_LINKED'
   const isNotFound = error instanceof ApiError && error.status === 404
@@ -41,94 +37,74 @@ export function MyProtocolDetailPage() {
   const pendingObservation =
     reviews.find((review) => review.outcome === 'OBSERVED' && review.committee === observingCommittee) ?? null
 
-  async function handleDownloadCertificate() {
-    if (!protocol) return
-    setIsDownloadingCertificate(true)
-    try {
-      const file = await downloadMyProtocolEthicsCertificate(protocol.id)
-      const url = URL.createObjectURL(file)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `constancia-etica-${protocol.nroExpediente}.pdf`
-      link.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch {
-      toast.error('No se pudo descargar la constancia. Intenta nuevamente.')
-    } finally {
-      setIsDownloadingCertificate(false)
-    }
-  }
-
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <Button variant="secondary" onClick={() => navigate('/mis-protocolos')} aria-label="Volver a mis protocolos">
-          <ArrowLeftIcon size={16} />
+    <Stack gap={5}>
+      <PageActions>
+        {/* GAP-ICON: ArrowLeftIcon -> sh-arrow-right */}
+        <Button tone="ghost" onClick={() => navigate('/mis-protocolos')} aria-label="Volver a mis protocolos">
+          <Icon name="sh-arrow-right" className="ex-protocol-chevron-back" />
         </Button>
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold text-text">{protocol ? protocol.nroExpediente : 'Protocolo'}</h1>
-            {protocol && <ProtocolStatusBadge status={protocol.status} audience="researcher" />}
-          </div>
-          {protocol && <p className="mt-1 text-sm text-text-muted">{RESEARCHER_STATUS_HINT[protocol.status]}</p>}
-        </div>
-      </div>
+        {!isNotLinked && !isNotFound && !isError && protocol?.status === 'FINALIZED' && (
+          <Button icon="sh-export" onClick={() => download(protocol)}>
+            Descargar constancia CIEI
+          </Button>
+        )}
+      </PageActions>
+      {protocol && (
+        <Stack gap={2}>
+          <Stack direction="row" wrap align="center" gap={2}>
+            <Badge label={protocol.expedientNumber} />
+            <ProtocolStatusBadge status={protocol.status} audience="researcher" />
+          </Stack>
+          {/* hrl-nativo: indicación de seguimiento específica del estado del protocolo. */}
+          <p className="ex-protocol-text">{RESEARCHER_STATUS_HINT[protocol.status]}</p>
+        </Stack>
+      )}
 
       {isNotLinked ? (
-        <NoticePanel
-          icon={<LinkBreakIcon size={28} />}
+        // GAP-ICON: LinkBreakIcon -> sh-close
+        <EmptyState
+          icon="sh-close"
           title="Tu cuenta aún no está vinculada a un investigador"
           body="Comunícate con la oficina de investigación para que vinculen tu cuenta a tu registro de investigador."
         />
       ) : isNotFound ? (
-        <NoticePanel
-          icon={<ClipboardTextIcon size={28} />}
+        <EmptyState
+          icon="sh-doc"
           title="No encontramos este protocolo"
           body="El protocolo no existe o no está asociado a tu cuenta de investigador."
         />
       ) : isError ? (
-        <div role="alert" className="flex items-center gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          <WarningCircleIcon size={18} weight="fill" className="shrink-0 text-red-600" aria-hidden />
-          No se pudo cargar el protocolo. Verifica tu conexión e intenta nuevamente.
-        </div>
+        <Alert tone="error">No se pudo cargar el protocolo. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : isPending || !protocol ? (
-        <Card className="p-6">
-          <Skeleton className="mb-3 h-4 w-1/3" />
-          <Skeleton className="mb-3 h-4 w-2/3" />
-          <Skeleton className="h-4 w-1/2" />
+        <Card title="Protocolo">
+          <Stack gap={3} aria-busy="true" aria-label="Cargando protocolo">
+            <Skeleton width="33%" />
+            <Skeleton width="66%" />
+            <Skeleton width="50%" />
+          </Stack>
         </Card>
       ) : (
         <>
           <ProtocolJourney protocol={protocol} />
 
-          {protocol.status === 'FINALIZED' && (
-            <div>
-              <Button onClick={handleDownloadCertificate} disabled={isDownloadingCertificate}>
-                <DownloadSimpleIcon size={16} />
-                {isDownloadingCertificate ? 'Generando constancia…' : 'Descargar constancia CIEI'}
-              </Button>
-            </div>
-          )}
-
           {isObserved && <PendingObservationPanel observation={pendingObservation} />}
 
-          <Card className="p-5">
-            <h2 className="mb-1 text-sm font-semibold text-text">Datos del protocolo</h2>
-            <dl className="divide-y divide-border">
-              <Row label="Título" value={protocol.titulo} />
-              {protocol.protocoloOriginal && (
-                <Row label="Enmienda de" value={`N° ${protocol.protocoloOriginal.nroExpediente}`} />
+          <Card title="Datos del protocolo">
+            <Stack as="dl" gap={1} className="ex-protocol-summary-list">
+              <Row label="Título" value={protocol.title} />
+              {protocol.originalProtocol && (
+                <Row label="Enmienda de" value={`N° ${protocol.originalProtocol.expedientNumber}`} />
               )}
-              <Row label="Fecha de recepción" value={formatReviewDate(protocol.fechaRecepcion)} />
+              <Row label="Fecha de recepción" value={formatReviewDate(protocol.receptionDate)} />
               <Row
                 label="Investigador principal"
-                value={`${protocol.investigadorPrincipal.firstName} ${protocol.investigadorPrincipal.lastName}`}
+                value={`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}
               />
-            </dl>
+            </Stack>
           </Card>
 
-          <Card className="p-5">
-            <h2 className="mb-5 text-base font-semibold text-text">Historial del seguimiento</h2>
+          <Card title="Historial del seguimiento">
             {reviews.length > 0 || protocol.corrections.length > 0 ? (
               <ProtocolReviewTimeline
                 reviews={reviews}
@@ -136,21 +112,12 @@ export function MyProtocolDetailPage() {
                 pendingId={isObserved ? pendingObservation?.id : undefined}
               />
             ) : (
-              <p className="text-sm text-text-muted">Aún no hay novedades. La primera la registra el Comité de Investigación Clínica.</p>
+              // hrl-nativo: texto de estado vacío del historial.
+              <p className="ex-protocol-text">Aún no hay novedades. La primera la registra el Comité de Investigación Clínica.</p>
             )}
           </Card>
         </>
       )}
-    </div>
-  )
-}
-
-function NoticePanel({ icon, title, body }: { icon: ReactNode; title: string; body: string }) {
-  return (
-    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border-strong bg-surface px-6 py-14 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-brand-50 text-brand-700">{icon}</span>
-      <h2 className="text-base font-semibold text-text">{title}</h2>
-      <p className="max-w-sm text-sm text-text-muted">{body}</p>
-    </div>
+    </Stack>
   )
 }

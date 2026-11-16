@@ -25,6 +25,9 @@ export const RESEARCHER_STATUS_CONFIG: Record<ProtocolStatus, { label: string; t
 
 export const RESEARCHER_STATUSES = Object.keys(RESEARCHER_STATUS_CONFIG) as ProtocolStatus[]
 
+/** Etiquetas únicas del filtro: varios estados comparten la misma etiqueta para quien investiga. */
+export const RESEARCHER_STATUS_LABELS = [...new Set(RESEARCHER_STATUSES.map((value) => RESEARCHER_STATUS_CONFIG[value].label))]
+
 /** Qué significa cada estado para quien investiga y qué le toca hacer, en una línea. */
 export const RESEARCHER_STATUS_HINT: Record<ProtocolStatus, string> = {
   CREATED: 'Registrado y en evaluación.',

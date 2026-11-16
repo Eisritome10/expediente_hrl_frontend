@@ -1,18 +1,7 @@
-import type { ComponentType } from 'react'
-import {
-  SquaresFourIcon,
-  ClipboardTextIcon,
-  UsersIcon,
-  BuildingsIcon,
-  PaperPlaneTiltIcon,
-  FlaskIcon,
-  MicroscopeIcon,
-  HandshakeIcon,
-  TreeStructureIcon,
-  UserGearIcon,
-} from '@phosphor-icons/react'
+import type { IconName } from '@hrl/core-ui'
+import type { UserRole } from '@/types/auth'
 
-export type NavIcon = ComponentType<{ size?: number; weight?: 'regular' | 'bold'; className?: string }>
+export type NavIcon = IconName
 
 export type NavGroupId = 'daily' | 'people' | 'catalogs'
 
@@ -23,6 +12,8 @@ export interface NavDestination {
   group: NavGroupId | null
   /** Palabras con las que también se debe encontrar la sección en la búsqueda. */
   keywords?: string[]
+  /** Si se define, solo los roles indicados ven la sección. */
+  roles?: UserRole[]
 }
 
 export interface NavGroup {
@@ -39,22 +30,42 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'catalogs', title: 'Catálogos', collapsible: true },
 ]
 
-export const NAV_HOME: NavDestination = { label: 'Inicio', to: '/', icon: SquaresFourIcon, group: null, keywords: ['dashboard', 'resumen'] }
+// GAP-ICON: SquaresFourIcon -> sh-table
+export const NAV_HOME: NavDestination = { label: 'Inicio', to: '/', icon: 'sh-table', group: null, keywords: ['dashboard', 'resumen'] }
 
-export const NAV_DESTINATIONS: NavDestination[] = [
-  { label: 'Protocolos', to: '/protocolos', icon: ClipboardTextIcon, group: 'daily', keywords: ['expediente', 'dictamen', 'revision'] },
-  { label: 'Investigadores', to: '/investigadores', icon: UsersIcon, group: 'people', keywords: ['dni', 'coinvestigador', 'asesor'] },
-  { label: 'Instituciones', to: '/instituciones', icon: BuildingsIcon, group: 'people', keywords: ['universidad', 'hospital', 'facultad', 'facultades'] },
-  { label: 'Usuarios', to: '/usuarios', icon: UserGearIcon, group: 'people', keywords: ['cuentas', 'roles', 'acceso'] },
-  { label: 'Destinos', to: '/destinos', icon: PaperPlaneTiltIcon, group: 'catalogs' },
-  { label: 'Modalidades', to: '/modalidades', icon: FlaskIcon, group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'] },
-  { label: 'Diseños de estudio', to: '/disenos-estudio', icon: MicroscopeIcon, group: 'catalogs', keywords: ['metodologia'] },
-  { label: 'Convenios', to: '/convenios', icon: HandshakeIcon, group: 'catalogs', keywords: ['exoneracion'] },
-  { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: TreeStructureIcon, group: 'catalogs', keywords: ['meta 2030', 'hrl'] },
+export const NAV_MODE_RESEARCHER: NavDestination = { label: 'Modo investigador', to: '/mis-protocolos', icon: 'sh-swap', group: null }
+
+export const NAV_MODE_ADMIN: NavDestination = { label: 'Modo administrativo', to: '/', icon: 'sh-swap', group: null }
+
+export const NAV_RESEARCHER_DESTINATIONS: NavDestination[] = [
+  { label: 'Mis protocolos', to: '/mis-protocolos', icon: 'sh-doc', group: null },
+  // GAP-ICON: CertificateIcon -> sh-stamp
+  { label: 'Mis constancias', to: '/mis-constancias', icon: 'sh-stamp', group: null },
 ]
 
-export function destinationsOf(group: NavGroupId): NavDestination[] {
-  return NAV_DESTINATIONS.filter((destination) => destination.group === group)
+/** Ajustes de la cuenta: no va en el menú lateral, se llega desde el menú de usuario y el header del investigador. */
+export const NAV_SETTINGS: NavDestination = { label: 'Ajustes', to: '/ajustes', icon: 'sh-gear', group: null, keywords: ['cuenta', 'contrasena', 'correo', 'perfil'] }
+
+export const NAV_DESTINATIONS: NavDestination[] = [
+  { label: 'Protocolos', to: '/protocolos', icon: 'sh-doc', group: 'daily', keywords: ['expediente', 'dictamen', 'revision'] },
+  // GAP-ICON: BuildingsIcon -> sh-home
+  { label: 'Instituciones', to: '/instituciones', icon: 'sh-home', group: 'people', keywords: ['universidad', 'hospital', 'facultad', 'facultades'] },
+  // GAP-ICON: UserGearIcon -> sh-profile
+  { label: 'Usuarios', to: '/usuarios', icon: 'sh-profile', group: 'people', keywords: ['cuentas', 'roles', 'acceso'], roles: ['OADI_ADMIN'] },
+  { label: 'Destinos', to: '/destinos', icon: 'sh-send', group: 'catalogs' },
+  { label: 'Modalidades', to: '/modalidades', icon: 'sh-flask', group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'] },
+  // GAP-ICON: HandshakeIcon -> sh-people
+  { label: 'Convenios', to: '/convenios', icon: 'sh-people', group: 'catalogs', keywords: ['exoneracion'] },
+  // GAP-ICON: TreeStructureIcon -> sh-lines
+  { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: 'sh-lines', group: 'catalogs', keywords: ['meta 2030', 'hrl'] },
+]
+
+export function destinationsOf(group: NavGroupId, userRole?: UserRole | null): NavDestination[] {
+  return NAV_DESTINATIONS.filter(
+    (destination) =>
+      destination.group === group &&
+      (!destination.roles || (userRole && destination.roles.includes(userRole))),
+  )
 }
 
 export function isPathInDestination(pathname: string, destination: NavDestination): boolean {
@@ -67,9 +78,19 @@ export interface Crumb {
   to?: string
 }
 
+export function getResearcherBreadcrumbs(pathname: string): Crumb[] {
+  if (pathname === '/ajustes') return [{ label: 'Ajustes' }]
+  if (pathname === '/mis-constancias') return [{ label: 'Mis constancias' }]
+  if (pathname.startsWith('/mis-protocolos/')) {
+    return [{ label: 'Mis protocolos', to: '/mis-protocolos' }, { label: 'Detalle' }]
+  }
+  return [{ label: 'Mis protocolos' }]
+}
+
 /** Dónde está la persona: grupo del menú, sección y, si aplica, la pantalla dentro de la sección. */
 export function getBreadcrumbs(pathname: string): Crumb[] {
   if (pathname === '/') return [{ label: NAV_HOME.label }]
+  if (pathname === NAV_SETTINGS.to) return [{ label: NAV_SETTINGS.label }]
 
   const destination = NAV_DESTINATIONS.find((item) => isPathInDestination(pathname, item))
   if (!destination) return [{ label: NAV_HOME.label, to: '/' }]

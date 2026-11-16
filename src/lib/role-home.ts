@@ -1,6 +1,9 @@
 import type { UserRole } from '@/types/auth'
 
-/** Pantalla de inicio de cada rol: el panel administrativo solo existe para ADMIN. */
-export function homePathForRole(role: UserRole): string {
-  return role === 'RESEARCHER' ? '/mis-protocolos' : '/'
+/** Ruta de la pantalla de cambio de contraseña obligatorio (primer ingreso). */
+export const FORCED_PASSWORD_CHANGE_PATH = '/cambiar-contrasena-obligatorio'
+
+/** Pantalla de inicio: el personal OADI ve el panel; las cuentas sin rol, sus protocolos. */
+export function homePathForRole(role: UserRole | null): string {
+  return role === null ? '/mis-protocolos' : '/'
 }

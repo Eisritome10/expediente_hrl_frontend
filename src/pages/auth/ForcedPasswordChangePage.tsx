@@ -1,0 +1,131 @@
+import { useState } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { notify } from '@/lib/notify'
+import { AuthScreen } from '@/components/shared/AuthScreen'
+import { Button, Icon } from '@hrl/core-ui'
+import { FormInput } from '@/components/shared/form/FormInput'
+import { FormAlert } from '@/components/shared/FormAlert'
+import { useAuth } from '@/hooks/useAuth'
+import { useForceChangeOwnPassword } from '@/hooks/useSettings'
+import { getChangePasswordErrorMessage } from '@/pages/auth/auth-error-messages'
+import { STRONG_PASSWORD_MESSAGE } from '@/lib/password-policy'
+import { homePathForRole } from '@/lib/role-home'
+import { forcedPasswordChangeSchema, type ForcedPasswordChangeFormValues } from '@/schemas/auth.schema'
+
+/**
+ * Cambio de contraseña obligatorio (primer ingreso o contraseña restablecida).
+ * Pantalla mínima: solo nueva contraseña + confirmación, sin accesos al resto del panel.
+ */
+export function ForcedPasswordChangePage() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const forceChange = useForceChangeOwnPassword()
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const {
+    control,
+    handleSubmit,
+    watch,
+    formState: { isSubmitting },
+  } = useForm<ForcedPasswordChangeFormValues>({
+    resolver: zodResolver(forcedPasswordChangeSchema),
+    mode: 'onChange',
+    reValidateMode: 'onChange',
+  })
+
+  const newPassword = watch('newPassword') ?? ''
+
+  const passwordRequirements = [
+    { label: '8 caracteres o más', met: newPassword.length >= 8 },
+    { label: 'Una mayúscula', met: /[A-Z]/.test(newPassword) },
+    { label: 'Una minúscula', met: /[a-z]/.test(newPassword) },
+    { label: 'Un número', met: /\d/.test(newPassword) },
+    { label: 'Un símbolo especial', met: /[^A-Za-z0-9]/.test(newPassword) },
+  ]
+
+  const onSubmit = async (values: ForcedPasswordChangeFormValues) => {
+    setFormError(null)
+    try {
+      await forceChange.mutateAsync(values.newPassword)
+      notify.success('Contraseña actualizada. Inicia sesión con tu nueva contraseña.')
+      logout()
+      navigate('/login', { replace: true })
+    } catch (error) {
+      setFormError(getChangePasswordErrorMessage(error))
+    }
+  }
+
+  // Sin contraseña pendiente no hay nada que hacer acá: vuelve al inicio de su rol.
+  if (user && !user.mustChangePassword) {
+    return <Navigate to={homePathForRole(user.role)} replace />
+  }
+
+  // RequireAuth se encarga de la sesión ausente.
+  if (!user) return null
+
+  return (
+    <AuthScreen
+      title="Crea tu nueva contraseña"
+      description="Es tu primer ingreso o tu contraseña fue restablecida. Elige una contraseña nueva para continuar."
+    >
+      <form className="hrl-login__form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <FormInput
+          control={control}
+          name="newPassword"
+          label="Contraseña nueva"
+          id="newPassword"
+          type="password"
+          autoComplete="new-password"
+          autoFocus
+          hint={STRONG_PASSWORD_MESSAGE}
+          required
+        />
+
+        {newPassword.length > 0 && (
+          <ul className="ex-auth-requirements" aria-label="Requisitos de la contraseña">
+            {passwordRequirements.map((requirement) => (
+              <li
+                key={requirement.label}
+                className="ex-auth-requirement"
+                data-met={requirement.met}
+              >
+                {requirement.met ? <Icon name="sh-ok" size={13} /> : <span aria-hidden>•</span>}
+                {requirement.label}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <FormInput
+          control={control}
+          name="confirmPassword"
+          label="Confirmar contraseña nueva"
+          id="confirmPassword"
+          type="password"
+          autoComplete="new-password"
+          required
+        />
+
+        {formError && <FormAlert>{formError}</FormAlert>}
+
+        <Button type="submit" loading={isSubmitting} loadingText="Guardando..." className="ex-auth-button">
+          {isSubmitting ? 'Guardando...' : 'Guardar contraseña'}
+        </Button>
+      </form>
+
+      <Button
+        type="button"
+        tone="ghost"
+        className="ex-auth-button"
+        onClick={() => {
+          logout()
+          navigate('/login', { replace: true })
+        }}
+      >
+        Cerrar sesión
+      </Button>
+    </AuthScreen>
+  )
+}

@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFormContext } from 'react-hook-form'
-import { WarningCircleIcon } from '@phosphor-icons/react'
-import { Badge } from '@/components/ui/Badge'
-import { FormAlert } from '@/components/ui/FormAlert'
-import { RadioCardGroup, type RadioCardOption } from '@/components/ui/RadioCardGroup'
-import { SearchInput } from '@/components/ui/SearchInput'
+import { Alert, Badge, Button, Card, Icon, Input, Stack } from '@hrl/core-ui'
+import { RadioCardGroup, type RadioCardOption } from '@/components/shared/RadioCardGroup'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useProtocol, useProtocolsList } from '@/hooks/useProtocols'
 import {
@@ -48,9 +45,9 @@ export function TipoRegistroStep() {
     formState: { errors },
   } = useFormContext<ProtocolFormValues>()
 
-  const esEnmienda = watch('esEnmienda')
-  const protocoloOriginalId = watch('protocoloOriginalId')
-  const { data: selectedOriginal } = useProtocol(esEnmienda && protocoloOriginalId ? protocoloOriginalId : null)
+  const isAmendment = watch('isAmendment')
+  const originalProtocolId = watch('originalProtocolId')
+  const { data: selectedOriginal } = useProtocol(isAmendment && originalProtocolId ? originalProtocolId : null)
   const selectedCertificate = selectedOriginal?.ethicsCertificate ?? null
   const selectedCertificateExpired = isEthicsCertificateExpired(selectedCertificate)
 
@@ -60,59 +57,53 @@ export function TipoRegistroStep() {
       reset(protocolFormDefaultValues)
       return
     }
-    setValue('esEnmienda', true, { shouldValidate: true })
+    setValue('isAmendment', true, { shouldValidate: true })
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-sm text-text-muted">
+    <Stack gap={5}>
+      {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
+      <p className="ex-protocol-step-description">
         Elige si registras un protocolo nuevo o una enmienda de uno ya finalizado.
       </p>
 
-      <RadioCardGroup
-        legend="Tipo de registro"
-        value={esEnmienda ? 'enmienda' : 'nuevo'}
-        onChange={handleChange}
-        options={OPTIONS}
-      />
+      <RadioCardGroup legend="Tipo de registro" value={isAmendment ? 'enmienda' : 'nuevo'}
+        onChange={handleChange} options={OPTIONS} />
 
-      {esEnmienda && (
-        <div className="flex flex-col gap-3">
+      {isAmendment && (
+        <Stack gap={3}>
           <AmendmentPicker />
           {selectedOriginal && (
-            <div className="flex flex-col gap-1.5 text-sm text-text">
-              <p>
+            <Stack gap={2}>
+              {/* hrl-nativo: texto y énfasis del protocolo seleccionado. */}
+              <p className="ex-protocol-step-text">
                 Protocolo original seleccionado:{' '}
-                <strong className="font-semibold">N° {selectedOriginal.nroExpediente}</strong>
+                <strong>N° {selectedOriginal.expedientNumber}</strong>
               </p>
               {selectedCertificate && (
-                <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-surface px-3.5 py-2.5">
-                  <p>
-                    Codificación del documento:{' '}
-                    <strong className="font-semibold">{selectedCertificate.codigoDocumento}</strong>
-                  </p>
-                  <p>
-                    Código de inscripción:{' '}
-                    <strong className="font-semibold">{selectedCertificate.codigoInscripcion}</strong>
-                  </p>
-                  <p className="flex flex-wrap items-center gap-2 text-text-muted">
-                    Vigencia hasta {selectedCertificate.fechaExpiracion.slice(0, 10)}
-                    <Badge tone={selectedCertificateExpired ? 'danger' : 'success'}>
-                      {selectedCertificateExpired ? 'Constancia vencida' : 'Constancia vigente'}
-                    </Badge>
-                  </p>
-                </div>
+                <Card title={<>Codificación del documento:{' '}{selectedCertificate.codigoDocumento}</>} headingLevel={3}>
+                  <Stack gap={2}>
+                    {/* hrl-nativo: datos descriptivos de la constancia. */}
+                    <p className="ex-protocol-step-text">
+                      Código de inscripción:{' '}<strong>{selectedCertificate.codigoInscripcion}</strong>
+                    </p>
+                    <Stack direction="row" wrap align="center" gap={2}>
+                      {/* hrl-nativo: texto de vigencia junto a su insignia. */}
+                      <span className="ex-protocol-step-description">
+                        Vigencia hasta {selectedCertificate.fechaExpiracion.slice(0, 10)}
+                      </span>
+                      <Badge tone={selectedCertificateExpired ? 'crit' : 'ok'}
+                        label={selectedCertificateExpired ? 'Constancia vencida' : 'Constancia vigente'} />
+                    </Stack>
+                  </Stack>
+                </Card>
               )}
-            </div>
+            </Stack>
           )}
-          {errors.protocoloOriginalId && (
-            <p role="alert" className="text-sm text-red-700">
-              {errors.protocoloOriginalId.message}
-            </p>
-          )}
-        </div>
+          {errors.originalProtocolId && <Alert tone="error">{errors.originalProtocolId.message}</Alert>}
+        </Stack>
       )}
-    </div>
+    </Stack>
   )
 }
 
@@ -126,7 +117,7 @@ function AmendmentPicker() {
   const { data, isPending, isError } = useProtocolsList({
     page: 1,
     limit: 10,
-    nroExpediente: trimmedTerm,
+    expedientNumber: trimmedTerm,
     status: 'FINALIZED',
   })
   // Se carga al protocolo elegido y, una vez disponible, se precarga el formulario.
@@ -147,66 +138,63 @@ function AmendmentPicker() {
     original && isEthicsCertificateExpired(original.ethicsCertificate) ? EXPIRED_CERTIFICATE_MESSAGE : null
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border-strong bg-surface-muted/40 p-4">
-      <div className="flex items-start gap-2.5 text-sm text-amber-900">
-        <WarningCircleIcon size={18} weight="fill" className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
-        <p>Si cambias el protocolo original se reemplazarán los datos del formulario con los de ese protocolo.</p>
-      </div>
+    <Card title="Enmienda de un protocolo finalizado" headingLevel={3}>
+      <Stack gap={3}>
+        <Stack direction="row" align="start" gap={2} className="ex-protocol-amendment-warning" role="status">
+          <Icon name="sh-crit" size={18} />
+          {/* hrl-nativo: aviso con el icono WarningCircleIcon mapeado a sh-crit. */}
+          <p className="ex-protocol-step-text">Si cambias el protocolo original se reemplazarán los datos del formulario con los de ese protocolo.</p>
+        </Stack>
 
-      <SearchInput
-        value={term}
-        onChange={(event) => {
-          setTerm(event.target.value)
-          prefilledIdRef.current = null
-          setPickedId(null)
-        }}
-        onClear={() => {
-          setTerm('')
-          prefilledIdRef.current = null
-          setPickedId(null)
-        }}
-        placeholder="Buscar por N° de expediente del protocolo finalizado"
-        aria-label="Buscar protocolo finalizado"
-      />
+        <Input label="Buscar protocolo finalizado" labelHidden searchIcon value={term}
+          onChange={(event) => {
+            setTerm(event.target.value)
+            prefilledIdRef.current = null
+            setPickedId(null)
+          }}
+          placeholder="Buscar por N° de expediente del protocolo finalizado" />
 
-      {certificateError && <FormAlert>{certificateError}</FormAlert>}
+        {certificateError && <Alert tone="error">{certificateError}</Alert>}
+        {isFetching && (
+          // hrl-nativo: estado textual de carga del protocolo original.
+          <p className="ex-protocol-step-description" role="status">Cargando el protocolo original…</p>
+        )}
 
-      {isFetching && <p className="text-sm text-text-muted">Cargando el protocolo original…</p>}
-
-      {trimmedTerm && !isFetching && (
-        <div className="flex flex-col gap-2">
-          {isPending ? (
-            <p className="text-sm text-text-muted">Buscando protocolos…</p>
-          ) : isError ? (
-            <p className="text-sm text-red-700">No se pudo buscar protocolos. Intenta nuevamente.</p>
-          ) : results.length === 0 ? (
-            <p className="text-sm text-text-muted">No se encontraron protocolos finalizados con ese número.</p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
-              {results.map((protocol) => {
-                const expired = isEthicsCertificateExpired(protocol.ethicsCertificate)
-                return (
-                  <li key={protocol.id}>
-                    <button
-                      type="button"
-                      onClick={() => setPickedId(protocol.id)}
-                      className="flex w-full flex-col gap-0.5 px-3.5 py-2.5 text-left transition-colors hover:bg-surface-muted/60 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none"
-                    >
-                      <span className="flex w-full flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-text">{protocol.nroExpediente}</span>
-                        <Badge tone={expired ? 'danger' : 'success'}>
-                          {expired ? 'Constancia vencida / expirada' : 'Constancia vigente'}
-                        </Badge>
-                      </span>
-                      <span className="line-clamp-1 text-xs text-text-muted">{protocol.titulo}</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-      )}
-    </div>
+        {trimmedTerm && !isFetching && (
+          <Stack gap={2}>
+            {isPending ? (
+              // hrl-nativo: estado textual de búsqueda.
+              <p className="ex-protocol-step-description" role="status">Buscando protocolos…</p>
+            ) : isError ? (
+              <Alert tone="error">No se pudo buscar protocolos. Intenta nuevamente.</Alert>
+            ) : results.length === 0 ? (
+              // hrl-nativo: resultado vacío de la búsqueda.
+              <p className="ex-protocol-step-description">No se encontraron protocolos finalizados con ese número.</p>
+            ) : (
+              <Stack as="ul" gap={2} className="ex-protocol-amendment-results">
+                {results.map((protocol) => {
+                  const expired = isEthicsCertificateExpired(protocol.ethicsCertificate)
+                  return (
+                    // hrl-nativo: elemento semántico de la lista de protocolos encontrados.
+                    <li key={protocol.id}>
+                      <Button type="button" tone="ghost" onClick={() => setPickedId(protocol.id)}
+                        className="ex-protocol-amendment-result">
+                        {/* hrl-nativo: contenido descriptivo del botón, con texto e insignia. */}
+                        <span className="ex-protocol-amendment-result-heading">
+                          <strong>{protocol.expedientNumber}</strong>
+                          <Badge tone={expired ? 'crit' : 'ok'}
+                            label={expired ? 'Constancia vencida / expirada' : 'Constancia vigente'} />
+                        </span>
+                        <span className="ex-protocol-amendment-result-title">{protocol.title}</span>
+                      </Button>
+                    </li>
+                  )
+                })}
+              </Stack>
+            )}
+          </Stack>
+        )}
+      </Stack>
+    </Card>
   )
 }

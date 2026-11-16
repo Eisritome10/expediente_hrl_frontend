@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { useFormContext } from 'react-hook-form'
-import { PencilSimpleIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/Button'
+import { Button, Card, Icon, Stack } from '@hrl/core-ui'
 import { useAgreementsList } from '@/hooks/useAgreements'
 import { useDestinationsList } from '@/hooks/useDestinations'
 import { useInstitutionFaculties, useInstitutionsList } from '@/hooks/useInstitutions'
@@ -9,32 +8,32 @@ import { useModalitiesList } from '@/hooks/useModalities'
 import { useProtocol } from '@/hooks/useProtocols'
 import { useResearchersList } from '@/hooks/useResearchers'
 import { useResearchLinesByType } from '@/hooks/useResearchLines'
-import { useStudyDesignsList } from '@/hooks/useStudyDesigns'
 import type { ProtocolFormValues } from '@/schemas/protocol.schema'
 
 const CATALOG_LIMIT = 100
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-0.5 py-2">
-      <dt className="text-xs font-medium text-text-muted uppercase">{label}</dt>
-      <dd className="text-sm text-text">{value || '—'}</dd>
-    </div>
+    <Stack gap={1} as="div" className="ex-protocol-summary-row">
+      {/* hrl-nativo: término y definición de la lista semántica del resumen. */}
+      <dt className="ex-protocol-summary-label">{label}</dt>
+      {/* hrl-nativo: valor asociado al término anterior. */}
+      <dd className="ex-protocol-summary-value">{value || '—'}</dd>
+    </Stack>
   )
 }
 
 function SummarySection({ title, onEdit, children }: { title: string; onEdit: () => void; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-4">
-      <div className="mb-1 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-text">{title}</h3>
-        <Button type="button" variant="secondary" onClick={onEdit} className="px-3 py-1.5 text-xs">
-          <PencilSimpleIcon size={15} />
-          Editar
-        </Button>
-      </div>
-      <dl className="divide-y divide-border">{children}</dl>
-    </div>
+    <Card title={title} headingLevel={3} actions={
+      <Button type="button" tone="ghost" onClick={onEdit} size="sm">
+        <Icon name="sh-pencil" size={15} />
+        Editar
+      </Button>
+    }>
+      {/* hrl-nativo: lista de términos y valores, sin equivalente semántico en el kit. */}
+      <dl className="ex-protocol-summary-list">{children}</dl>
+    </Card>
   )
 }
 
@@ -44,18 +43,17 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
 
   const researchers = useResearchersList({ page: 1, limit: CATALOG_LIMIT })
   const institutions = useInstitutionsList({ page: 1, limit: CATALOG_LIMIT })
-  const faculties = useInstitutionFaculties(values.institucionId || null, { enabled: Boolean(values.facultadId) })
+  const faculties = useInstitutionFaculties(values.institutionId || null, { enabled: Boolean(values.facultyId) })
   const destinations = useDestinationsList({ page: 1, limit: CATALOG_LIMIT })
-  const studyDesigns = useStudyDesignsList({ page: 1, limit: CATALOG_LIMIT })
   const modalities = useModalitiesList({ page: 1, limit: CATALOG_LIMIT })
   const agreements = useAgreementsList({ limit: CATALOG_LIMIT })
   const lineasHrl = useResearchLinesByType('HRL')
   const lineasMeta2030 = useResearchLinesByType('META_2030')
   const { data: originalProtocol } = useProtocol(
-    values.esEnmienda && values.protocoloOriginalId ? values.protocoloOriginalId : null,
+    values.isAmendment && values.originalProtocolId ? values.originalProtocolId : null,
   )
 
-  const exonerado = values.esEnmienda || values.esConvenio
+  const exonerado = values.isAmendment || values.isAgreement
 
   const researcherLabel = (id: string) => {
     const researcher = researchers.data?.data.find((item) => item.id === id)
@@ -63,24 +61,21 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
   }
   const researcherList = (ids: string[]) => ids.map(researcherLabel).filter(Boolean).join(', ')
 
-  const institutionLabel = institutions.data?.data.find((item) => item.id === values.institucionId)?.name ?? ''
-  const facultyLabel = faculties.data?.find((item) => item.id === values.facultadId)?.name ?? ''
-  const destinationLabels = values.destinoIds
+  const institutionLabel = institutions.data?.data.find((item) => item.id === values.institutionId)?.name ?? ''
+  const facultyLabel = faculties.data?.find((item) => item.id === values.facultyId)?.name ?? ''
+  const destinationLabels = values.destinationIds
     .map((id) => destinations.data?.data.find((item) => item.id === id)?.description)
     .filter(Boolean)
     .join(', ')
-  const studyDesignLabels = values.studyDesignIds
-    .map((id) => studyDesigns.data?.data.find((item) => item.id === id)?.name)
-    .filter(Boolean)
-    .join(', ')
-  const modalityLabel = modalities.data?.data.find((item) => item.id === values.modalidadId)?.name ?? ''
-  const agreementLabel = agreements.data?.data.find((item) => item.id === values.convenioId)?.name ?? ''
-  const lineaHrlLabel = lineasHrl.data?.data.find((item) => item.id === values.lineaHrlId)?.name ?? ''
-  const lineaMeta2030Label = lineasMeta2030.data?.data.find((item) => item.id === values.lineaMeta2030Id)?.name ?? ''
+  const modalityLabel = modalities.data?.data.find((item) => item.id === values.modalityId)?.name ?? ''
+  const agreementLabel = agreements.data?.data.find((item) => item.id === values.agreementId)?.name ?? ''
+  const hrlResearchLineLabel = lineasHrl.data?.data.find((item) => item.id === values.hrlResearchLineId)?.name ?? ''
+  const meta2030ResearchLineLabel = lineasMeta2030.data?.data.find((item) => item.id === values.meta2030ResearchLineId)?.name ?? ''
 
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm text-text-muted">
+    <Stack gap={4}>
+      {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
+      <p className="ex-protocol-step-description">
         Revisa los datos antes de registrar el protocolo. Podés usar "Editar" o la línea de pasos de arriba para volver
         a cualquier sección y corregir algo.
       </p>
@@ -88,12 +83,12 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
       <SummarySection title="Tipo de registro" onEdit={() => onEditStep(0)}>
         <SummaryRow
           label="Tipo"
-          value={values.esEnmienda ? 'Enmienda de un protocolo finalizado' : 'Nuevo protocolo'}
+          value={values.isAmendment ? 'Enmienda de un protocolo finalizado' : 'Nuevo protocolo'}
         />
-        {values.esEnmienda && (
+        {values.isAmendment && (
           <SummaryRow
             label="Protocolo original"
-            value={originalProtocol ? `N° ${originalProtocol.nroExpediente}` : values.protocoloOriginalId}
+            value={originalProtocol ? `N° ${originalProtocol.expedientNumber}` : values.originalProtocolId}
           />
         )}
       </SummarySection>
@@ -101,29 +96,29 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
       <SummarySection title="Expediente" onEdit={() => onEditStep(1)}>
         <SummaryRow
           label="N° de expediente"
-          value={values.numeroExpediente}
+          value={values.expedientNumber}
         />
-        <SummaryRow label="Fecha de recepción" value={values.fechaRecepcion} />
-        <SummaryRow label="Título" value={values.titulo} />
-        <SummaryRow label="Diseño del estudio" value={studyDesignLabels} />
-        <SummaryRow label="Lugar de ejecución" value={values.lugarEjecucion} />
-        <SummaryRow label="Institucional" value={values.esInstitucional ? 'Sí' : 'No'} />
+        <SummaryRow label="Fecha de recepción" value={values.receptionDate} />
+        <SummaryRow label="Título" value={values.title} />
+        <SummaryRow label="Diseño del estudio" value={values.studyDesign} />
+        <SummaryRow label="Lugar de ejecución" value={values.executionLocation} />
+        <SummaryRow label="Institucional" value={values.isInstitutional ? 'Sí' : 'No'} />
         <SummaryRow label="Destinos (memos)" value={destinationLabels} />
       </SummarySection>
 
       <SummarySection title="Equipo y líneas" onEdit={() => onEditStep(2)}>
-        <SummaryRow label="Investigador principal" value={researcherLabel(values.investigadorPrincipalId)} />
-        <SummaryRow label="Coinvestigadores" value={researcherList(values.coinvestigadorIds)} />
-        <SummaryRow label="Asesores" value={researcherList(values.asesorIds)} />
-        <SummaryRow label="Línea HRL" value={lineaHrlLabel} />
-        <SummaryRow label="Línea Meta 2030" value={lineaMeta2030Label} />
+        <SummaryRow label="Investigador principal" value={researcherLabel(values.principalInvestigatorId)} />
+        <SummaryRow label="Coinvestigadores" value={researcherList(values.coinvestigatorIds)} />
+        <SummaryRow label="Asesores" value={researcherList(values.advisorIds)} />
+        <SummaryRow label="Línea HRL" value={hrlResearchLineLabel} />
+        <SummaryRow label="Línea Meta 2030" value={meta2030ResearchLineLabel} />
       </SummarySection>
 
       <SummarySection title="Institución y modalidad" onEdit={() => onEditStep(3)}>
         <SummaryRow label="Institución" value={institutionLabel} />
         <SummaryRow label="Facultad" value={facultyLabel} />
         <SummaryRow label="Modalidad" value={modalityLabel} />
-        <SummaryRow label="Propósito de revisión" value={values.propositoRevision} />
+        <SummaryRow label="Propósito de revisión" value={values.reviewPurpose} />
       </SummarySection>
 
       <SummarySection title="Pago" onEdit={() => onEditStep(3)}>
@@ -133,29 +128,29 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
           value={
             exonerado
               ? 'Exonerado (S/ 0.00)'
-              : values.pagoRevision !== undefined && !Number.isNaN(values.pagoRevision)
-                ? `S/ ${Number(values.pagoRevision).toFixed(2)} (${values.tipoComprobante} ${values.comprobanteRevision})`
+              : values.reviewPayment !== undefined && !Number.isNaN(values.reviewPayment)
+                ? `S/ ${Number(values.reviewPayment).toFixed(2)} (${values.receiptType} ${values.reviewReceipt})`
                 : ''
           }
         />
       </SummarySection>
 
       <SummarySection title="Historia clínica" onEdit={() => onEditStep(4)}>
-        <SummaryRow label="Uso de historias clínicas" value={values.usaHistoriaClinica ? 'Sí' : 'No'} />
-        {values.usaHistoriaClinica && (
-          <SummaryRow label="Requiere revisión de HC de estadística" value={values.requiereRevisionHc ? 'Sí' : 'No'} />
+        <SummaryRow label="Uso de historias clínicas" value={values.usesClinicalHistory ? 'Sí' : 'No'} />
+        {values.usesClinicalHistory && (
+          <SummaryRow label="Requiere revisión de HC de estadística" value={values.requiresClinicalHistoryReview ? 'Sí' : 'No'} />
         )}
-        {values.usaHistoriaClinica && values.requiereRevisionHc && (
+        {values.usesClinicalHistory && values.requiresClinicalHistoryReview && (
           <SummaryRow
             label="Comprobante de estadística"
-            value={`S/ ${Number(values.montoHc ?? 0).toFixed(2)} (${values.tipoComprobanteHc} ${values.nroComprobanteHc ?? ''})`}
+            value={`S/ ${Number(values.clinicalHistoryReviewAmount ?? 0).toFixed(2)} (${values.clinicalHistoryReceiptType} ${values.clinicalHistoryReceiptNumber ?? ''})`}
           />
         )}
-        {values.usaHistoriaClinica && (
-          <SummaryRow label="Certificado de buenas prácticas" value={values.certificadoBuenasPracticas ? 'Sí' : 'No'} />
+        {values.usesClinicalHistory && (
+          <SummaryRow label="Certificado de buenas prácticas" value={values.goodPracticesCertificate ? 'Sí' : 'No'} />
         )}
       </SummarySection>
 
-    </div>
+    </Stack>
   )
 }

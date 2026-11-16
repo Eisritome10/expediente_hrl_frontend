@@ -1,27 +1,26 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQuerySearch } from '@/hooks/useQuerySearch'
-import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { IconButton } from '@/components/ui/IconButton'
-import { Pagination } from '@/components/ui/Pagination'
-import { SearchInput } from '@/components/ui/SearchInput'
-import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
+import { Alert, Badge, Button, EmptyState, FilterBar, Icon, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteInstitution, useInstitutionsList } from '@/hooks/useInstitutions'
-import { INSTITUTION_TYPE_LABELS } from '@/pages/institutions/institution-types'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
+import { INSTITUTION_TYPE_LABELS, INSTITUTION_TYPES } from '@/pages/institutions/institution-types'
 import { InstitutionFormDialog } from '@/pages/institutions/InstitutionFormDialog'
 import { matchesInstitutionSearch } from '@/pages/institutions/institution-search'
-import type { Institution } from '@/types/entities'
+import type { Institution, InstitutionType } from '@/types/entities'
 
 const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
 
 export function InstitutionsListPage() {
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useQuerySearch()
+  const [selectedType, setSelectedType] = useState<InstitutionType | ''>('')
   const [formOpen, setFormOpen] = useState(false)
   const [editingInstitution, setEditingInstitution] = useState<Institution | null>(null)
   const [deletingInstitution, setDeletingInstitution] = useState<Institution | null>(null)
@@ -34,8 +33,16 @@ export function InstitutionsListPage() {
     setSearchPage(1)
   }
 
+  const handleTypeChange = (type: InstitutionType | '') => {
+    setSelectedType(type)
+    setPage(1)
+    setSearchPage(1)
+  }
+
   const { data, isPending, isError } = useInstitutionsList(
-    isSearching ? { page: 1, limit: SEARCH_FETCH_LIMIT } : { page, limit: PAGE_SIZE },
+    isSearching
+      ? { page: 1, limit: SEARCH_FETCH_LIMIT, type: selectedType || undefined }
+      : { page, limit: PAGE_SIZE, type: selectedType || undefined },
   )
   const deleteInstitution = useDeleteInstitution()
 
@@ -68,109 +75,81 @@ export function InstitutionsListPage() {
     setDeletingInstitution(null)
   }
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-text">Instituciones</h1>
-          <p className="text-sm text-text-muted">Catálogo de instituciones aliadas registradas en el sistema.</p>
-        </div>
-        <Button onClick={openCreateDialog}>
-          <PlusIcon size={16} />
-          Nueva institución
-        </Button>
-      </div>
+  const columns: Column<Institution>[] = [
+    { key: 'name', label: 'Nombre' },
+    { key: 'abbreviation', label: 'Abreviatura', render: (institution) => institution.abbreviation ?? '-' },
+    {
+      key: 'type', label: 'Tipo',
+      render: (institution) => (
+        <Badge label={INSTITUTION_TYPE_LABELS[institution.type]}
+          tone={institution.type === 'UNIVERSITY' ? 'ok' : institution.type === 'HOSPITAL' ? 'info' : 'none'} />
+      ),
+    },
+    {
+      key: 'actions', label: 'Acciones', align: 'right',
+      render: (institution) => (
+        <Stack direction="row" justify="end" gap={2}>
+          <Tooltip title="Editar" focusable={false}>
+            <IconButton icon="sh-pencil" onClick={() => openEditDialog(institution)} aria-label={`Editar ${institution.name}`} />
+          </Tooltip>
+          <Tooltip title="Eliminar" focusable={false}>
+            <IconButton icon="sh-trash" className="ex-catalog-delete"
+              onClick={() => setDeletingInstitution(institution)} aria-label={`Eliminar ${institution.name}`} />
+          </Tooltip>
+        </Stack>
+      ),
+    },
+  ]
 
-      <SearchInput
-        value={searchInput}
-        onChange={(event) => handleSearchChange(event.target.value)}
-        onClear={() => handleSearchChange('')}
-        placeholder="Buscar por nombre o abreviatura..."
-        aria-label="Buscar institución"
-      />
+  return (
+    <Stack gap={5}>
+      <FilterBar columns={3} actions={
+        <Button onClick={openCreateDialog} icon="sh-plus">Nueva institución</Button>
+      }>
+        {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
+        <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
+          <Input label="Buscar institución" labelHidden searchIcon value={searchInput}
+            onChange={(event) => handleSearchChange(event.target.value)} placeholder="Buscar por nombre o abreviatura..." />
+        </div>
+        <Stack direction="row" align="center" gap={2}>
+          {/* // GAP-ICON: FunnelIcon -> sh-search */}
+          <Icon name="sh-search" size={16} className="ex-institution-filter-icon" />
+          <Stack className="ex-institution-type-filter">
+            <Input kind="select" label="Filtrar por tipo" labelHidden value={selectedType}
+              onChange={(event) => handleTypeChange(event.target.value as InstitutionType | '')}
+              options={[{ value: '', label: 'Todos los tipos' }, ...INSTITUTION_TYPES.map((type) => ({
+                value: type, label: INSTITUTION_TYPE_LABELS[type],
+              }))]} />
+          </Stack>
+        </Stack>
+      </FilterBar>
 
       {isError ? (
-        <div className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          <WarningCircleIcon size={18} className="shrink-0" />
-          No se pudo cargar la lista de instituciones. Verifica tu conexión e intenta nuevamente.
-        </div>
+        <Alert tone="error">No se pudo cargar la lista de instituciones. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <>
-          <Table>
-            <TableHead>
-              <TableTh>Nombre</TableTh>
-              <TableTh>Abreviatura</TableTh>
-              <TableTh>Tipo</TableTh>
-              <TableTh className="text-right">Acciones</TableTh>
-            </TableHead>
-            <TableBody>
-              {isPending ? (
-                <TableSkeletonRows rows={PAGE_SIZE} columns={4} />
-              ) : visibleInstitutions.length > 0 ? (
-                visibleInstitutions.map((institution) => (
-                  <TableRow key={institution.id}>
-                    <TableTd>{institution.name}</TableTd>
-                    <TableTd className="text-text-muted">{institution.abbreviation ?? '-'}</TableTd>
-                    <TableTd>
-                      <Badge tone={institution.type === 'UNIVERSITY' ? 'brand' : institution.type === 'HOSPITAL' ? 'info' : 'neutral'}>
-                        {INSTITUTION_TYPE_LABELS[institution.type]}
-                      </Badge>
-                    </TableTd>
-                    <TableTd>
-                      <div className="flex justify-end gap-1.5">
-                        <IconButton onClick={() => openEditDialog(institution)} aria-label={`Editar ${institution.name}`}>
-                          <PencilSimpleIcon size={16} />
-                        </IconButton>
-                        <IconButton
-                          tone="danger"
-                          onClick={() => setDeletingInstitution(institution)}
-                          aria-label={`Eliminar ${institution.name}`}
-                        >
-                          <TrashIcon size={16} />
-                        </IconButton>
-                      </div>
-                    </TableTd>
-                  </TableRow>
-                ))
-              ) : isSearching ? (
-                <TableEmptyState colSpan={4} message="No se encontraron instituciones para esa búsqueda." />
-              ) : (
-                <TableEmptyState
-                  colSpan={4}
-                  message="Aún no hay instituciones registradas."
-                  action={
-                    <Button variant="secondary" onClick={openCreateDialog}>
-                      <PlusIcon size={16} />
-                      Registrar la primera
-                    </Button>
-                  }
-                />
+        <ListTableCard title="Listado" columns={columns} rows={visibleInstitutions} rowKey={(institution) => institution.id}
+          loading={isPending} loadingRows={PAGE_SIZE}
+          empty={
+            <EmptyState title={isSearching || selectedType
+              ? 'No se encontraron instituciones con los filtros aplicados.'
+              : 'Aún no hay instituciones registradas.'}>
+              {!isSearching && !selectedType && (
+                <Button tone="ghost" onClick={openCreateDialog} icon="sh-plus">Registrar la primera</Button>
               )}
-            </TableBody>
-          </Table>
-
-          {paginationMeta && paginationMeta.total > 0 && (
-            <Pagination meta={paginationMeta} onPageChange={isSearching ? setSearchPage : setPage} />
-          )}
-        </>
+            </EmptyState>
+          }
+          pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }} />
       )}
 
-      <InstitutionFormDialog open={formOpen} onClose={() => setFormOpen(false)} institution={editingInstitution} />
+      {formOpen && <InstitutionFormDialog open={formOpen} onClose={() => setFormOpen(false)} institution={editingInstitution} />}
 
-      <ConfirmDialog
-        open={Boolean(deletingInstitution)}
-        onClose={() => setDeletingInstitution(null)}
-        onConfirm={confirmDelete}
-        loading={deleteInstitution.isPending}
-        title="Eliminar institución"
-        description={
-          deletingInstitution && (
-            <>
-              ¿Seguro que deseas eliminar <strong>{deletingInstitution.name}</strong>? Esta acción no se puede deshacer.
-            </>
-          )
-        }
-      />
-    </div>
+      <ConfirmDialog open={Boolean(deletingInstitution)} onClose={() => setDeletingInstitution(null)}
+        onConfirm={confirmDelete} loading={deleteInstitution.isPending} title="Eliminar institución"
+        description={deletingInstitution && (
+          <>
+            ¿Seguro que deseas eliminar <strong>{deletingInstitution.name}</strong>? Esta acción no se puede deshacer.
+          </>
+        )} />
+    </Stack>
   )
 }

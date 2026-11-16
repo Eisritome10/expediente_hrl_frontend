@@ -1,5 +1,6 @@
 import type { DashboardReport } from '@/api/protocols'
 import type { ProtocolStatus } from '@/types/entities'
+import { DETAIL_COLUMNS, MONEY_HEADERS } from '@/utils/dashboardReportColumns'
 
 const statusLabels: Record<ProtocolStatus, string> = {
   CREATED: 'Creado',
@@ -166,6 +167,41 @@ export async function downloadDashboardReport(report: DashboardReport) {
   note.value = 'Los protocolos se cuentan según su fecha de recepción dentro del periodo indicado.'
   note.font = { name: 'Calibri', size: 9, italic: true, color: { argb: MUTED } }
   note.alignment = { wrapText: true, vertical: 'top' }
+
+  // Hoja de detalle: una fila por protocolo, con la secuencia de columnas del registro manual de Investigación.
+  const detail = workbook.addWorksheet('Detalle de protocolos', {
+    views: [{ state: 'frozen', ySplit: 1, showGridLines: true }],
+    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
+  })
+
+  detail.columns = DETAIL_COLUMNS.map((column) => ({ width: column.width }))
+
+  const detailHeader = detail.getRow(1)
+  DETAIL_COLUMNS.forEach((column, index) => {
+    const cell = detailHeader.getCell(index + 1)
+    cell.value = column.header
+    cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } }
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND } }
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+    cell.border = thinBorder
+  })
+  detailHeader.height = 36
+
+  // `?? []`: un backend aún sin el detalle no debe romper la descarga del resumen.
+  ;(report.protocols ?? []).forEach((protocol, rowIndex) => {
+    const row = detail.getRow(rowIndex + 2)
+    DETAIL_COLUMNS.forEach((column, index) => {
+      const cell = row.getCell(index + 1)
+      // Sin dato en el sistema: la celda queda vacía, pero la columna se mantiene.
+      cell.value = column.value(protocol)
+      cell.font = { name: 'Calibri', size: 10 }
+      cell.border = thinBorder
+      cell.alignment = { vertical: 'top', wrapText: true }
+      if (MONEY_HEADERS.has(column.header)) cell.numFmt = '0.00'
+    })
+  })
+
+  detail.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: DETAIL_COLUMNS.length } }
 
   const buffer = await workbook.xlsx.writeBuffer()
   const blob = new Blob([buffer], {

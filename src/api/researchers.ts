@@ -1,6 +1,6 @@
 import { apiFetch } from '@/api/client'
 import type { Paginated } from '@/types/common'
-import type { CreateResearcherInput, Researcher, UpdateResearcherInput } from '@/types/entities'
+import type { LinkUserResearcherInput, Researcher } from '@/types/entities'
 
 export function listResearchers(params: { page?: number; limit?: number } = {}) {
   const query = new URLSearchParams()
@@ -14,16 +14,8 @@ export function getResearcherById(id: string) {
   return apiFetch<Researcher>(`/researchers/${id}`)
 }
 
-export function createResearcher(payload: CreateResearcherInput) {
-  return apiFetch<Researcher>('/researchers', { method: 'POST', body: payload })
-}
-
-export function updateResearcher(id: string, payload: UpdateResearcherInput) {
-  return apiFetch<Researcher>(`/researchers/${id}`, { method: 'PATCH', body: payload })
-}
-
-export function deleteResearcher(id: string) {
-  return apiFetch<void>(`/researchers/${id}`, { method: 'DELETE' })
+export function linkUserAsResearcher(userId: string, payload: LinkUserResearcherInput) {
+  return apiFetch<Researcher>(`/researchers/from-user/${userId}`, { method: 'POST', body: payload })
 }
 
 export interface ReniecPerson {

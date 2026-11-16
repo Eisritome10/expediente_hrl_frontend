@@ -5,23 +5,17 @@ export interface Researcher {
   dni: string
   firstName: string
   lastName: string
-  email: string | null
+  email: string
   phone: string | null
   createdAt: string
   updatedAt: string
 }
 
-export interface CreateResearcherInput {
+export type LinkUserResearcherInput = {
   dni: string
   firstName: string
   lastName: string
-  email?: string
   phone?: string
-}
-
-/** `phone: null` borra el teléfono en el backend; `undefined` lo deja como estaba. */
-export type UpdateResearcherInput = Partial<Omit<CreateResearcherInput, 'dni' | 'phone'>> & {
-  phone?: string | null
 }
 
 export type InstitutionType = 'HOSPITAL' | 'UNIVERSITY' | 'OTHER'
@@ -60,12 +54,14 @@ export interface CreateInstitutionFacultyInput {
 export interface Destination {
   id: string
   description: string
+  departmentHead?: string | null
   createdAt: string
   updatedAt: string
 }
 
 export interface CreateDestinationInput {
   description: string
+  departmentHead?: string | null
 }
 
 export type UpdateDestinationInput = Partial<CreateDestinationInput>
@@ -84,19 +80,6 @@ export interface CreateModalityInput {
 }
 
 export type UpdateModalityInput = Partial<CreateModalityInput>
-
-export interface StudyDesign {
-  id: string
-  name: string
-  createdAt: string
-  updatedAt: string
-}
-
-export interface CreateStudyDesignInput {
-  name: string
-}
-
-export type UpdateStudyDesignInput = Partial<CreateStudyDesignInput>
 
 export type LineType = 'HRL' | 'META_2030'
 
@@ -119,27 +102,33 @@ export interface User {
   id: string
   username: string
   fullName: string
-  email: string | null
+  email: string
   personId?: string | null
   /** @deprecated Se mantiene por compatibilidad; usar `personId`. */
   researcherId: string | null
-  role: UserRole
+  role: UserRole | null
   status: UserStatus
   createdAt: string
   updatedAt: string
 }
 
 export interface CreateUserInput {
-  username: string
-  fullName: string
-  email?: string
-  password: string
-  role?: UserRole
+  dni: string
+  firstName: string
+  lastName: string
+  email: string
+  phone?: string
+  role: UserRole | null
   status?: UserStatus
 }
 
 export interface UpdateUserInput {
   fullName?: string
+  email?: string
+  firstName?: string
+  lastName?: string
+  phone?: string | null
+  role?: UserRole | null
   status?: UserStatus
 }
 
@@ -223,7 +212,7 @@ export interface CreateProtocolReviewInput {
   committee: Committee
   outcome: ReviewOutcome
   observations?: { type: ObservationType; text: string }[]
-  catalogadoRiesgo?: RiskLevel
+  riskLevel?: RiskLevel
 }
 
 /** Comentario con el que se corrigió un protocolo observado (historial). */
@@ -253,46 +242,46 @@ export interface EthicsCertificate {
 export interface Protocol {
   id: string
   status: ProtocolStatus
-  nroExpediente: string
-  fechaRecepcion: string
-  titulo: string
-  lugarEjecucion: string
-  esInstitucional: boolean
-  investigadorPrincipal: ProtocolRelatedResearcher
-  coinvestigadores: ProtocolRelatedResearcher[]
-  asesores: ProtocolRelatedResearcher[]
-  institucion: ProtocolRelatedEntity | null
-  facultad: ProtocolRelatedEntity | null
-  destinos: ProtocolRelatedEntity[]
-  disenosEstudio: ProtocolRelatedEntity[]
-  lineaHrl: ProtocolRelatedEntity
-  lineaMeta2030: ProtocolRelatedEntity
-  modalidad: ProtocolRelatedModality
+  expedientNumber: string
+  receptionDate: string
+  title: string
+  executionLocation: string
+  isInstitutional: boolean
+  principalInvestigator: ProtocolRelatedResearcher
+  coinvestigators: ProtocolRelatedResearcher[]
+  advisors: ProtocolRelatedResearcher[]
+  institution: ProtocolRelatedEntity | null
+  faculty: ProtocolRelatedEntity | null
+  destinations: ProtocolRelatedEntity[]
+  studyDesign: string
+  hrlResearchLine: ProtocolRelatedEntity
+  meta2030ResearchLine: ProtocolRelatedEntity
+  modality: ProtocolRelatedModality
   /** Dato histórico: ya no se pide al registrar. */
-  propositoRevision: string | null
-  fechaRevision: string | null
-  tipoComprobante: string | null
-  comprobanteRevision: string | null
-  pagoRevision: number | null
-  esEnmienda: boolean
-  protocoloOriginalId: string | null
-  protocoloOriginal: { id: string; nroExpediente: string } | null
-  esConvenio: boolean
-  convenioId: string | null
-  convenio: ProtocolRelatedEntity | null
-  usaHistoriaClinica: boolean
-  requiereRevisionHc: boolean
-  montoHc: number | null
-  tipoComprobanteHc: string | null
-  nroComprobanteHc: string | null
-  certificadoBuenasPracticas: boolean
-  tieneConstanciaEtica: boolean
-  idConstanciaEtica: string | null
-  fechaConstancia: string | null
+  reviewPurpose: string | null
+  reviewDate: string | null
+  receiptType: string | null
+  reviewReceipt: string | null
+  reviewPayment: number | null
+  isAmendment: boolean
+  originalProtocolId: string | null
+  originalProtocol: { id: string; expedientNumber: string } | null
+  isAgreement: boolean
+  agreementId: string | null
+  agreement: ProtocolRelatedEntity | null
+  usesClinicalHistory: boolean
+  requiresClinicalHistoryReview: boolean
+  clinicalHistoryReviewAmount: number | null
+  clinicalHistoryReceiptType: string | null
+  clinicalHistoryReceiptNumber: string | null
+  goodPracticesCertificate: boolean
+  hasEthicsCertificate: boolean
+  ethicsCertificateId: string | null
+  ethicsCertificateDate: string | null
   ethicsCertificate?: EthicsCertificate | null
-  catalogadoRiesgo: RiskLevel | null
-  consentimientoInformado: boolean
-  departamentoDirigidoPermiso: string | null
+  riskLevel: RiskLevel | null
+  informedConsent: boolean
+  departmentDirectedPermission: string | null
   reviews?: ProtocolReview[]
   corrections: ProtocolCorrection[]
   createdAt: string
@@ -301,38 +290,38 @@ export interface Protocol {
 
 export interface CreateProtocolInput {
   /** Expediente completo "<1-5 dígitos>/<año de 4 dígitos que empieza en 20>"; el backend lo guarda tal cual. */
-  numeroExpediente: string
-  fechaRecepcion: string
-  titulo: string
-  lugarEjecucion: string
-  esInstitucional?: boolean
-  investigadorPrincipalId: string
-  coinvestigadorIds?: string[]
-  asesorIds?: string[]
-  institucionId?: string
-  facultadId?: string
-  destinoIds?: string[]
-  studyDesignIds?: string[]
-  lineaHrlId: string
-  lineaMeta2030Id: string
-  modalidadId: string
-  propositoRevision: string
-  convenioId?: string
-  pagoRevision?: number
-  tipoComprobante?: string
-  comprobanteRevision?: string
-  protocoloOriginalId?: string
-  usaHistoriaClinica?: boolean
-  requiereRevisionHc?: boolean
-  montoHc?: number
-  tipoComprobanteHc?: string
-  nroComprobanteHc?: string
-  tieneConstanciaEtica?: boolean
-  idConstanciaEtica?: string
-  fechaConstancia?: string
-  consentimientoInformado?: boolean
-  departamentoDirigidoPermiso?: string
-  certificadoBuenasPracticas?: boolean
+  expedientNumber: string
+  receptionDate: string
+  title: string
+  executionLocation: string
+  isInstitutional?: boolean
+  principalInvestigatorId: string
+  coinvestigatorIds?: string[]
+  advisorIds?: string[]
+  institutionId?: string
+  facultyId?: string
+  destinationIds?: string[]
+  studyDesign: string
+  hrlResearchLineId: string
+  meta2030ResearchLineId: string
+  modalityId: string
+  reviewPurpose: string
+  agreementId?: string
+  reviewPayment?: number
+  receiptType?: string
+  reviewReceipt?: string
+  originalProtocolId?: string
+  usesClinicalHistory?: boolean
+  requiresClinicalHistoryReview?: boolean
+  clinicalHistoryReviewAmount?: number
+  clinicalHistoryReceiptType?: string
+  clinicalHistoryReceiptNumber?: string
+  hasEthicsCertificate?: boolean
+  ethicsCertificateId?: string
+  ethicsCertificateDate?: string
+  informedConsent?: boolean
+  departmentDirectedPermission?: string
+  goodPracticesCertificate?: boolean
 }
 
 /**
@@ -345,31 +334,41 @@ export type UpdateProtocolInput = {
 } & Partial<
   Omit<
     CreateProtocolInput,
-    'protocoloOriginalId' | 'pagoRevision' | 'tipoComprobante' | 'comprobanteRevision' | 'departamentoDirigidoPermiso'
+    | 'originalProtocolId'
+    | 'reviewPayment'
+    | 'receiptType'
+    | 'reviewReceipt'
+    | 'departmentDirectedPermission'
+    | 'institutionId'
+    | 'facultyId'
+    | 'agreementId'
   >
 > & {
-  pagoRevision?: number | null
-  tipoComprobante?: string | null
-  comprobanteRevision?: string | null
-  departamentoDirigidoPermiso?: string | null
+  reviewPayment?: number | null
+  receiptType?: string | null
+  reviewReceipt?: string | null
+  departmentDirectedPermission?: string | null
+  institutionId?: string | null
+  facultyId?: string | null
+  agreementId?: string | null
 }
 
 export interface ProtocolListFilters {
-  nroExpediente?: string
-  investigadorPrincipalId?: string
-  fechaRecepcionDesde?: string
-  fechaRecepcionHasta?: string
+  expedientNumber?: string
+  principalInvestigatorId?: string
+  receptionDateFrom?: string
+  receptionDateTo?: string
   status?: ProtocolStatus
 }
 
 /** Versión resumida que devuelve `GET /protocols/mine` (solo lectura, rol investigador). */
 export interface ProtocolSummary {
   id: string
-  nroExpediente: string
-  titulo: string
-  fechaRecepcion: string
+  expedientNumber: string
+  title: string
+  receptionDate: string
   status: ProtocolStatus
-  investigadorPrincipal: ProtocolRelatedResearcher
+  principalInvestigator: ProtocolRelatedResearcher
   createdAt: string
   updatedAt: string
 }
@@ -386,15 +385,55 @@ export interface ResearcherProtocolReview {
 /** Detalle de solo lectura de un protocolo propio (`GET /protocols/mine/:id`). */
 export interface ResearcherProtocolDetail {
   id: string
-  nroExpediente: string
-  titulo: string
-  fechaRecepcion: string
+  expedientNumber: string
+  title: string
+  receptionDate: string
   status: ProtocolStatus
-  investigadorPrincipal: ProtocolRelatedResearcher
-  esEnmienda: boolean
-  protocoloOriginal: { id: string; nroExpediente: string } | null
+  principalInvestigator: ProtocolRelatedResearcher
+  isAmendment: boolean
+  originalProtocol: { id: string; expedientNumber: string } | null
   reviews: ResearcherProtocolReview[]
   corrections: ProtocolCorrection[]
   createdAt: string
   updatedAt: string
+}
+
+export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE'
+
+export type AuditResourceType =
+  | 'DESTINATION'
+  | 'INSTITUTION'
+  | 'FACULTY'
+  | 'AGREEMENT'
+  | 'RESEARCH_LINE'
+  | 'MODALITY'
+  | 'USER'
+  | 'RESEARCHER'
+  | 'PROTOCOL'
+  | 'PROTOCOL_REVIEW'
+  | 'PROTOCOL_CORRECTION'
+
+export interface AuditLog {
+  id: string
+  actorId: string | null
+  actorName: string
+  actorEmail: string
+  actorRole: UserRole | null
+  resourceType: AuditResourceType
+  resourceId: string
+  action: AuditAction
+  changedFields: string[]
+  previousValues: Record<string, unknown> | null
+  newValues: Record<string, unknown> | null
+  createdAt: string
+}
+
+export interface ListAuditLogsParams {
+  page?: number
+  limit?: number
+  resourceType?: AuditResourceType
+  action?: AuditAction
+  actorId?: string
+  dateFrom?: string
+  dateTo?: string
 }
