@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { AppShell, Stack } from '@hrl/core-ui'
+import type { ShellNotification } from '@hrl/core-ui'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { CommandPalette } from '@/components/layout/CommandPalette'
 import { useAuth } from '@/hooks/useAuth'
+import { useMyNotifications } from '@/hooks/useNotifications'
 import { useViewMode } from '@/hooks/useViewMode'
+import { formatNotificationMeta } from '@/lib/notification-display'
 import {
   NAV_GROUPS, NAV_HOME, NAV_MODE_ADMIN, NAV_MODE_RESEARCHER,
   NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf,
@@ -20,6 +23,7 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAuth()
+  const { data: myNotifications } = useMyNotifications()
   const viewMode = useViewMode()
   const mode = requestedMode ?? viewMode
   const shellRef = useRef<HTMLDivElement>(null)
@@ -62,6 +66,16 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode }) {
   const title = crumbs.at(-1)?.label
   const subtitle = crumbs.slice(0, -1).map((crumb) => crumb.label).join(' / ')
   const onSelect = useCallback((path: string) => navigate(path), [navigate])
+  const notifications = useMemo<ShellNotification[]>(() => (myNotifications ?? []).map((n) => ({
+    id: n.id,
+    unread: !n.read,
+    bg: 'var(--warning-soft)',
+    color: 'var(--warning-text)',
+    icon: 'sh-warn',
+    title: n.title,
+    body: n.message,
+    meta: formatNotificationMeta(n.createdAt),
+  })), [myNotifications])
 
   useEffect(() => {
     if (mode !== 'admin') return
@@ -130,6 +144,7 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode }) {
           { id: 'ajustes', label: NAV_SETTINGS.label, icon: NAV_SETTINGS.icon, onSelect: () => navigate(NAV_SETTINGS.to) },
           { id: 'salir', label: 'Cerrar sesión', icon: 'sh-logout', onSelect: logout },
         ]}
+        notifications={notifications}
         onSignOut={logout}
         primaryAction={mode === 'admin' ? {
           icon: 'sh-search', label: 'Buscar en el sistema', description: 'Buscar (Ctrl K)',

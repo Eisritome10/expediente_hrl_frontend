@@ -449,3 +449,16 @@ export interface ListAuditLogsParams {
   dateFrom?: string
   dateTo?: string
 }
+
+export type NotificationType = 'CERTIFICATE_EXPIRING'
+
+export interface AppNotification {
+  id: string
+  type: NotificationType
+  title: string
+  message: string
+  resourceType: string
+  resourceId: string
+  read: boolean
+  createdAt: string
+}
