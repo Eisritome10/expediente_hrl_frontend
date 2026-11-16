@@ -2,11 +2,11 @@ import { apiFetch, apiFetchBlob } from '@/api/client'
 import type { Paginated } from '@/types/common'
 import type {
   CreateProtocolInput,
+  MyProtocolSummary,
   Protocol,
   ProtocolListFilters,
   RiskLevel,
   ProtocolStatus,
-  ProtocolSummary,
   ResearcherProtocolDetail,
   UpdateProtocolInput,
 } from '@/types/entities'
@@ -42,7 +42,7 @@ export function listMyProtocols(params: { page?: number; limit?: number } = {}) 
   if (params.page) query.set('page', String(params.page))
   if (params.limit) query.set('limit', String(params.limit))
   const qs = query.toString()
-  return apiFetch<Paginated<ProtocolSummary>>(`/protocols/mine${qs ? `?${qs}` : ''}`)
+  return apiFetch<Paginated<MyProtocolSummary>>(`/protocols/mine${qs ? `?${qs}` : ''}`)
 }
 
 export function getMyProtocolById(id: string) {

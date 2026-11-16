@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Button, DataTable, EmptyState, Stack, type Column } from '@hrl/core-ui'
-import { ListPagination } from '@/components/shared/ListPagination'
+import { Alert, Badge, Button, EmptyState, Stack, type Column } from '@hrl/core-ui'
+import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDownloadMyCertificate } from '@/hooks/useDownloadMyCertificate'
 import { useMyProtocolsList } from '@/hooks/useProtocols'
+import { getCertificateValidity, formatCertificateExpiry, CERTIFICATE_EXPIRY_WARNING_DAYS } from '@/lib/certificate-validity'
 import { ApiError } from '@/types/common'
-import type { ProtocolSummary } from '@/types/entities'
+import type { MyProtocolSummary } from '@/types/entities'
 
 const PAGE_SIZE = 8
 const FETCH_ALL_LIMIT = 100
@@ -20,7 +21,7 @@ export function MyCertificatesPage() {
   const meta = { page, limit: PAGE_SIZE, total: filtered.length }
   const isNotLinked = error instanceof ApiError && error.body?.errorCode === 'RESEARCHER_ACCOUNT_NOT_LINKED'
 
-  const columns: Column<ProtocolSummary>[] = [
+  const columns: Column<MyProtocolSummary>[] = [
     {
       key: 'expedientNumber', label: 'Expediente',
       render: (protocol) => (
@@ -36,7 +37,22 @@ export function MyCertificatesPage() {
       render: (protocol) => <span className="ex-protocol-list-title ex-protocol-list-title-wrap">{protocol.title}</span>,
     },
     {
-      key: 'certificate', label: 'Constancia',
+      key: 'validity', label: 'Vigencia',
+      render: (protocol) => {
+        if (!protocol.ethicsCertificate) return <span className="ex-protocol-meta">No disponible</span>
+        const validity = getCertificateValidity(protocol.ethicsCertificate)
+        const tone = validity.expired ? 'crit' : validity.daysRemaining <= CERTIFICATE_EXPIRY_WARNING_DAYS ? 'warn' : 'ok'
+        const label = validity.expired ? 'Vencida' : validity.daysRemaining <= CERTIFICATE_EXPIRY_WARNING_DAYS ? 'Por vencer' : 'Vigente'
+        return (
+          <Stack gap={1} align="start">
+            <Badge tone={tone} label={label} />
+            <span className="ex-protocol-meta">{formatCertificateExpiry(validity)}</span>
+          </Stack>
+        )
+      },
+    },
+    {
+      key: 'certificate', label: 'Constancia', align: 'right',
       render: (protocol) => (
         <Button onClick={() => download(protocol)} icon="sh-export">Descargar constancia</Button>
       ),
@@ -52,15 +68,11 @@ export function MyCertificatesPage() {
       ) : isError ? (
         <Alert tone="error">No se pudo cargar tu lista de constancias. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <>
-          <Stack className="ex-protocol-list-table">
-            <DataTable columns={columns} rows={visible} rowKey={(protocol) => protocol.id}
-              loading={isPending} loadingRows={PAGE_SIZE}
-              empty={<EmptyState icon="sh-doc" title="Aún no tienes constancias."
-                body="Aparecerán cuando un protocolo tuyo sea finalizado." />} />
-          </Stack>
-          {meta.total > 0 && <ListPagination meta={meta} onPageChange={setPage} />}
-        </>
+        <ListTableCard title="Listado" columns={columns} rows={visible} rowKey={(protocol) => protocol.id}
+          loading={isPending} loadingRows={PAGE_SIZE}
+          empty={<EmptyState icon="sh-doc" title="Aún no tienes constancias."
+            body="Aparecerán cuando un protocolo tuyo sea finalizado." />}
+          pagination={meta.total > 0 ? { meta, onPageChange: setPage } : undefined} />
       )}
     </Stack>
   )
