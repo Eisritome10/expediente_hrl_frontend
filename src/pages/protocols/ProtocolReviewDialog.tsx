@@ -3,9 +3,10 @@ import { useForm, useFieldArray, Controller } from 'react-hook-form'
 import { Alert, Button, Card, Dialog, IconButton, Stack } from '@hrl/core-ui'
 import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
-import { FormSelect, FormTextarea } from '@/components/shared/form'
+import { FormCombobox, FormSelect, FormTextarea } from '@/components/shared/form'
 import { RadioCardGroup, type RadioCardOption } from '@/components/shared/RadioCardGroup'
 import { useCreateProtocolReview } from '@/hooks/useProtocolReviews'
+import { useReviewTypesList } from '@/hooks/useReviewTypes'
 import { getProtocolErrorMessage } from '@/pages/protocols/protocol-error-messages'
 import { COMMITTEE_NAMES, OBSERVATION_TYPES, OBSERVATION_TYPE_LABELS } from '@/pages/protocols/protocol-review-labels'
 import type {
@@ -26,6 +27,7 @@ interface ReviewFormValues {
   outcome: ReviewOutcome
   observations: ObservationRow[]
   riskLevel: RiskLevel | ''
+  reviewTypeId: string
 }
 
 // Al observar siempre hay una observación lista; el tipo por defecto es "Otro" y se puede cambiar.
@@ -73,6 +75,8 @@ function ReviewForm({
   onClose: () => void
 }) {
   const createReview = useCreateProtocolReview(protocol.id)
+  const { data: reviewTypesData, isPending: loadingReviewTypes } = useReviewTypesList({ page: 1, limit: 100 })
+  const reviewTypeOptions = (reviewTypesData?.data ?? []).map((reviewType) => ({ id: reviewType.id, label: reviewType.name }))
   const [formError, setFormError] = useState<string | null>(null)
   const isCiei = committee === 'CIEI'
 
@@ -93,7 +97,7 @@ function ReviewForm({
     setError,
     formState: { isSubmitting },
   } = useForm<ReviewFormValues>({
-    defaultValues: { outcome: 'OBSERVED', observations: [EMPTY_ROW], riskLevel: '' },
+    defaultValues: { outcome: 'OBSERVED', observations: [EMPTY_ROW], riskLevel: '', reviewTypeId: '' },
   })
   const { fields, append, remove } = useFieldArray({ control, name: 'observations' })
 
@@ -135,7 +139,7 @@ function ReviewForm({
       ? {
           value: 'FINALIZED',
           label: 'Finalizar con aprobación ética',
-          description: 'Cierra el proceso. Solo requiere el nivel de riesgo.',
+          description: 'Cierra el proceso. Requiere el nivel de riesgo y el tipo de revisión.',
           disabled: !canFinalize,
           disabledReason: finalizeBlockedReason,
         }
@@ -181,14 +185,20 @@ function ReviewForm({
       hasErrors = true
     }
 
+    if (isCiei && values.outcome === 'FINALIZED' && !values.reviewTypeId) {
+      setError('reviewTypeId', { type: 'validate', message: 'Selecciona el tipo de revisión.' })
+      hasErrors = true
+    }
+
     if (hasErrors) return
 
     const payload: CreateProtocolReviewInput = {
       committee,
       outcome: values.outcome,
       observations: completed,
-      // El nivel de riesgo solo lo establece el CIEI.
-      ...(isCiei && values.riskLevel ? { riskLevel: values.riskLevel } : {}),
+      // El nivel de riesgo y el tipo de revisión solo los establece el CIEI al finalizar.
+      ...(isCiei && values.outcome === 'FINALIZED' && values.riskLevel ? { riskLevel: values.riskLevel } : {}),
+      ...(isCiei && values.outcome === 'FINALIZED' && values.reviewTypeId ? { reviewTypeId: values.reviewTypeId } : {}),
     }
 
     try {
@@ -262,6 +272,8 @@ function ReviewForm({
                   { value: 'MODERATE_RISK', label: 'Riesgo moderado' },
                   { value: 'HIGH_RISK', label: 'Alto riesgo' },
                 ]} />
+              <FormCombobox control={control} name="reviewTypeId" id="reviewTypeId" label="Tipo de revisión" required
+                options={reviewTypeOptions} placeholder="Selecciona el tipo de revisión" loading={loadingReviewTypes} />
               {certificateMissing && (
                 <Alert tone="warning">
                   El protocolo requiere revisión de historia clínica y no tiene certificado de buenas prácticas registrado. Esto no

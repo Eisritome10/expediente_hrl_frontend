@@ -76,6 +76,7 @@ export type DashboardReportProtocol = {
   hasEthicsCertificate: boolean
   ethicsCertificateId: string | null
   riskLevel: RiskLevel | null
+  reviewType: string | null
   ethicsCertificateDate: string | null
   informedConsent: boolean
   cieiObserved: boolean

@@ -13,6 +13,7 @@ import { InstitutionsListPage } from '@/pages/institutions/InstitutionsListPage'
 import { DestinationsListPage } from '@/pages/destinations/DestinationsListPage'
 import { ModalitiesListPage } from '@/pages/modalities/ModalitiesListPage'
 import { AgreementsListPage } from '@/pages/agreements/AgreementsListPage'
+import { ReviewTypesListPage } from '@/pages/review-types/ReviewTypesListPage'
 import { ProtocolsListPage } from '@/pages/protocols/ProtocolsListPage'
 import { ProtocolWizardPage } from '@/pages/protocols/ProtocolWizardPage'
 import { ProtocolEditPage } from '@/pages/protocols/ProtocolEditPage'
@@ -60,6 +61,7 @@ export function App() {
             <Route path="/destinos" element={<DestinationsListPage />} />
             <Route path="/modalidades" element={<ModalitiesListPage />} />
             <Route path="/convenios" element={<AgreementsListPage />} />
+            <Route path="/tipos-revision" element={<ReviewTypesListPage />} />
             <Route path="/lineas-investigacion" element={<ResearchLinesListPage />} />
             <Route
               path="/usuarios"

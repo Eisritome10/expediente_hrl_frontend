@@ -31,6 +31,7 @@ export const DETAIL_COLUMNS: { header: string; width: number; value: (row: Dashb
   { header: 'TIENE CONSTANCIA ETICA?', width: 14, value: (r) => yesNo(r.hasEthicsCertificate) },
   { header: 'ID CONST ETICA (ID-X-CIEI-2026)', width: 22, value: (r) => r.ethicsCertificateId },
   { header: 'CATALOGADO - RIESGO', width: 18, value: (r) => (r.riskLevel ? riskLabels[r.riskLevel] : null) },
+  { header: 'TIPO DE REVISION', width: 24, value: (r) => r.reviewType ?? '' },
   { header: 'FECHA DE CONSTANCIA', width: 14, value: (r) => formatDate(r.ethicsCertificateDate) },
   { header: 'CONSENTIMIENTO INFORMADO', width: 14, value: (r) => yesNo(r.informedConsent) },
   { header: 'OBSERVACION DEL CIEI', width: 14, value: (r) => yesNo(r.cieiObserved) },

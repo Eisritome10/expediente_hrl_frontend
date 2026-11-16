@@ -231,8 +231,12 @@ export function ProtocolDetailPage() {
                   value={
                     protocol.riskLevel
                       ? (riskLevelLabels[protocol.riskLevel] ?? protocol.riskLevel)
-                      : 'Lo establece el CIEI'
+                      : isFinalized ? 'Sin registrar' : 'Lo establece el CIEI'
                   }
+                />
+                <Row
+                  label="Tipo de revisión (CIEI)"
+                  value={protocol.reviewType?.name ?? (isFinalized ? 'Sin registrar' : 'Lo establece el CIEI')}
                 />
               </DetailSection>
               <DetailSection title="Equipo y líneas">

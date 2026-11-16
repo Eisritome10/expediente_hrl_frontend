@@ -145,6 +145,19 @@ export interface CreateAgreementInput {
 
 export type UpdateAgreementInput = Partial<CreateAgreementInput>
 
+export interface ReviewType {
+  id: string
+  name: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateReviewTypeInput {
+  name: string
+}
+
+export type UpdateReviewTypeInput = Partial<CreateReviewTypeInput>
+
 export type ProtocolStatus =
   | 'CREATED'
   | 'CIC_OBSERVED'
@@ -213,6 +226,7 @@ export interface CreateProtocolReviewInput {
   outcome: ReviewOutcome
   observations?: { type: ObservationType; text: string }[]
   riskLevel?: RiskLevel
+  reviewTypeId?: string
 }
 
 /** Comentario con el que se corrigió un protocolo observado (historial). */
@@ -280,6 +294,7 @@ export interface Protocol {
   ethicsCertificateDate: string | null
   ethicsCertificate?: EthicsCertificate | null
   riskLevel: RiskLevel | null
+  reviewType: ProtocolRelatedEntity | null
   informedConsent: boolean
   departmentDirectedPermission: string | null
   reviews?: ProtocolReview[]
@@ -404,6 +419,7 @@ export interface ResearcherProtocolDetail {
   principalInvestigator: ProtocolRelatedResearcher
   isAmendment: boolean
   originalProtocol: { id: string; expedientNumber: string } | null
+  reviewType: ProtocolRelatedEntity | null
   reviews: ResearcherProtocolReview[]
   corrections: ProtocolCorrection[]
   createdAt: string
@@ -417,6 +433,7 @@ export type AuditResourceType =
   | 'INSTITUTION'
   | 'FACULTY'
   | 'AGREEMENT'
+  | 'REVIEW_TYPE'
   | 'RESEARCH_LINE'
   | 'MODALITY'
   | 'USER'
