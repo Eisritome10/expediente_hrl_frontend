@@ -58,7 +58,12 @@ export function SharedDialogBody({ children, onClose, blocking = false }: {
       'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
     ))
     const focusFirst = () => (controls()[0] ?? body).focus()
-    focusFirst()
+    // Si un control ya tiene foco (p. ej. un campo con `autoFocus`, aplicado
+    // por React antes de este efecto), no se lo quitamos: eso disparaba su
+    // validación onBlur contra un campo vacío apenas se abría el diálogo.
+    if (!(document.activeElement instanceof HTMLElement) || !dialog.contains(document.activeElement)) {
+      focusFirst()
+    }
     const isTop = () => {
       const dialogs = document.querySelectorAll('[aria-modal="true"], dialog[open]')
       return dialogs[dialogs.length - 1] === dialog
