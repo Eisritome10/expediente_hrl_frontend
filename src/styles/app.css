@@ -961,6 +961,20 @@
   padding: var(--space-1) var(--space-2);
   white-space: normal;
   text-align: start;
+  /* tone="plain" no fija fondo/color: queda con el botón nativo del
+     navegador, que sigue el esquema de color del sistema operativo en vez
+     del tema de la app. Con el tema claro y el sistema en oscuro, el texto
+     secundario (--muted-foreground) quedaba casi invisible sobre ese gris.
+     Se fija un fondo propio del tema para que ambos textos siempre
+     contrasten contra él. */
+  appearance: none;
+  background: var(--muted);
+  color: var(--foreground);
+  border-radius: var(--radius-lg);
+}
+
+.ex-review-toggle.hrl-btn:hover {
+  background: var(--row-hover);
 }
 
 .ex-review-chevron {
