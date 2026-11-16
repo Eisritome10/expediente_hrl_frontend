@@ -5,10 +5,10 @@ import { ListPagination } from '@/components/shared/ListPagination'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useMyProtocolsList } from '@/hooks/useProtocols'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
-import { RESEARCHER_STATUSES, RESEARCHER_STATUS_CONFIG, RESEARCHER_STATUS_HINT } from '@/pages/protocols/protocol-status'
+import { RESEARCHER_STATUS_CONFIG, RESEARCHER_STATUS_HINT, RESEARCHER_STATUS_LABELS } from '@/pages/protocols/protocol-status'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
 import { ApiError } from '@/types/common'
-import type { ProtocolStatus, ProtocolSummary } from '@/types/entities'
+import type { ProtocolSummary } from '@/types/entities'
 
 const PAGE_SIZE = 8
 const FETCH_ALL_LIMIT = 100
@@ -41,7 +41,7 @@ export function MyProtocolsPage() {
   useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
-  const [status, setStatus] = useState<ProtocolStatus | ''>('')
+  const [status, setStatus] = useState('')
 
   const searchTerm = useDebouncedValue(searchInput, 300)
   const isFiltering = searchTerm.trim().length > 0 || status !== ''
@@ -55,7 +55,7 @@ export function MyProtocolsPage() {
   const filtered = useMemo(
     () =>
       isFiltering && data
-        ? data.data.filter((protocol) => (!status || protocol.status === status) && matchesSearch(protocol, searchTerm))
+        ? data.data.filter((protocol) => (!status || RESEARCHER_STATUS_CONFIG[protocol.status].label === status) && matchesSearch(protocol, searchTerm))
         : null,
     [isFiltering, data, status, searchTerm],
   )
@@ -122,10 +122,10 @@ export function MyProtocolsPage() {
               {/* GAP-ICON: FunnelIcon -> sh-search */}
               <Icon name="sh-search" size={16} />
               <Input label="Filtrar por estado" labelHidden kind="select" value={status}
-                onChange={(event) => { setStatus(event.target.value as ProtocolStatus | ''); resetPage() }}
+                onChange={(event) => { setStatus(event.target.value); resetPage() }}
                 options={[
                   { value: '', label: 'Todos los estados' },
-                  ...RESEARCHER_STATUSES.map((value) => ({ value, label: RESEARCHER_STATUS_CONFIG[value].label })),
+                  ...RESEARCHER_STATUS_LABELS.map((label) => ({ value: label, label })),
                 ]} />
             </Stack>
           </FilterBar>
