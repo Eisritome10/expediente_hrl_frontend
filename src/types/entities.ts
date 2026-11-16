@@ -361,6 +361,13 @@ export interface ProtocolListFilters {
   status?: ProtocolStatus
 }
 
+/** Vigencia de la constancia de ética generada al finalizar el protocolo (CIEI). */
+export interface EthicsCertificateSummary {
+  status: CertificateStatus
+  issuedAt: string
+  expiresAt: string
+}
+
 /** Versión resumida que devuelve `GET /protocols/mine` (solo lectura, rol investigador). */
 export interface ProtocolSummary {
   id: string
@@ -371,6 +378,11 @@ export interface ProtocolSummary {
   principalInvestigator: ProtocolRelatedResearcher
   createdAt: string
   updatedAt: string
+}
+
+/** `GET /protocols/mine` agrega la vigencia de la constancia a la versión resumida. */
+export interface MyProtocolSummary extends ProtocolSummary {
+  ethicsCertificate: EthicsCertificateSummary | null
 }
 
 /** Dictamen tal como lo ve el investigador: sin revisor ni montos (`GET /protocols/mine/:id`). */
