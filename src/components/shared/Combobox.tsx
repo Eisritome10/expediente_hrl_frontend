@@ -214,7 +214,7 @@ function ComboboxOptions({
           aria-busy={loading} aria-disabled={disabled} className="ex-combobox-options">
           {!loading && filtered.map((option) => (
             <div key={option.id} id={`${listId}-${option.id}`} role="option" aria-selected={value.includes(option.id)}
-              aria-disabled={disabled} data-active={option.id === current?.id || undefined} className="ex-combobox-option"
+              aria-disabled={disabled} title={option.meta} data-active={option.id === current?.id || undefined} className="ex-combobox-option"
               onMouseDown={(event) => event.preventDefault()} onMouseMove={() => setActive(option.id)}
               onClick={() => { if (!disabled) onSelect(option.id) }}>
               <span className="ex-combobox-value">{option.label}

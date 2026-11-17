@@ -1,4 +1,4 @@
-export type UserRole = 'OADI_ADMIN' | 'OADI_USER'
+export type UserRole = 'SUPERADMIN' | 'ADMIN' | 'CIC' | 'CIEI' | 'INVESTIGADOR'
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE'
 
@@ -6,9 +6,11 @@ export interface SessionUser {
   id: string
   username: string
   fullName?: string | null
+  firstName?: string | null
   email?: string | null
   role: UserRole | null
-  personId?: string | null
+  roles?: UserRole[]
+  profileId?: string | null
   mustChangePassword?: boolean
 }
 
@@ -24,7 +26,9 @@ export interface OwnProfile {
   username: string
   email: string
   fullName: string
+  firstName?: string | null
   role: UserRole | null
-  personId: string | null
+  roles?: UserRole[]
+  profileId: string | null
   mustChangePassword: boolean
 }

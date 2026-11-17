@@ -1,8 +1,6 @@
 import { AppShellLayout } from '@/layouts/AppShellLayout'
 
-/**
- * Marco de `/ajustes`: conserva la última vista para las cuentas con modo dual.
- */
+/** Conserva el ámbito desde el que se abrió la configuración de la cuenta. */
 export function RoleLayout() {
   return <AppShellLayout />
 }

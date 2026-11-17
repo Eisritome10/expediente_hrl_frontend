@@ -103,10 +103,11 @@ export interface User {
   username: string
   fullName: string
   email: string
-  personId?: string | null
-  /** @deprecated Se mantiene por compatibilidad; usar `personId`. */
+  profileId?: string | null
+  /** @deprecated Se mantiene por compatibilidad; usar `profileId`. */
   researcherId: string | null
   role: UserRole | null
+  roles: UserRole[]
   status: UserStatus
   createdAt: string
   updatedAt: string
@@ -119,6 +120,7 @@ export interface CreateUserInput {
   email: string
   phone?: string
   role: UserRole | null
+  roles?: UserRole[]
   status?: UserStatus
 }
 
@@ -129,6 +131,7 @@ export interface UpdateUserInput {
   lastName?: string
   phone?: string | null
   role?: UserRole | null
+  roles?: UserRole[]
   status?: UserStatus
 }
 
@@ -148,12 +151,14 @@ export type UpdateAgreementInput = Partial<CreateAgreementInput>
 export interface ReviewType {
   id: string
   name: string
+  description: string | null
   createdAt: string
   updatedAt: string
 }
 
 export interface CreateReviewTypeInput {
   name: string
+  description?: string | null
 }
 
 export type UpdateReviewTypeInput = Partial<CreateReviewTypeInput>
@@ -172,16 +177,17 @@ export type ReviewOutcome = 'OBSERVED' | 'APPROVED' | 'FINALIZED'
 
 export type RiskLevel = 'NO_RISK' | 'MINIMAL_RISK' | 'MODERATE_RISK' | 'HIGH_RISK'
 
-export type ObservationType =
-  | 'INFORMED_CONSENT'
-  | 'ETHICS_CONSTANCE'
-  | 'ADMINISTRATIVE'
-  | 'METHODOLOGICAL'
-  | 'LEGAL_INSTITUTIONAL'
-  | 'OTHER'
+export interface ObservationType {
+  committee: Committee | null
+  id: string
+  name: string
+  description: string
+}
 
 /** Una observación de un dictamen. `type` es null en dictámenes anteriores a la clasificación por tipo. */
 export interface ProtocolReviewObservation {
+  id: string | null
+  resolvedAt: string | null
   type: ObservationType | null
   text: string
 }
@@ -224,7 +230,7 @@ export interface ProtocolReview {
 export interface CreateProtocolReviewInput {
   committee: Committee
   outcome: ReviewOutcome
-  observations?: { type: ObservationType; text: string }[]
+  observations?: { typeId?: string; text: string }[]
   riskLevel?: RiskLevel
   reviewTypeId?: string
 }
@@ -344,6 +350,7 @@ export interface CreateProtocolInput {
  * limpia en el backend; `undefined` los deja como estaban.
  */
 export type UpdateProtocolInput = {
+  observationId?: string
   /** Comentario de la corrección (historial); opcional. */
   correctionComment?: string
 } & Partial<
@@ -369,6 +376,7 @@ export type UpdateProtocolInput = {
 }
 
 export interface ProtocolListFilters {
+  search?: string
   expedientNumber?: string
   principalInvestigatorId?: string
   receptionDateFrom?: string

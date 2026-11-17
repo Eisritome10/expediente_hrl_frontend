@@ -1,17 +1,22 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
 import { Alert, Badge, Button, Card, Icon, PageActions, Skeleton, Stack } from '@hrl/core-ui'
 import { notify } from '@/lib/notify'
 import { downloadProtocolEthicsCertificate } from '@/api/protocols'
 import { useDownloadTask } from '@/hooks/useDownloadTask'
+import { useAuth } from '@/hooks/useAuth'
 import { useProtocol } from '@/hooks/useProtocols'
-import { useProtocolReviewsList } from '@/hooks/useProtocolReviews'
+import { useAllProtocolReviews } from '@/hooks/useProtocolReviews'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
+import { EthicsAssessmentDialog } from '@/pages/protocols/EthicsAssessmentDialog'
 import { ProtocolReviewDialog } from '@/pages/protocols/ProtocolReviewDialog'
 import { ProtocolCorrectDialog } from '@/pages/protocols/ProtocolCorrectDialog'
 import { PendingObservationPanel } from '@/pages/protocols/PendingObservationPanel'
+import { pendingReviews } from '@/pages/protocols/pending-reviews'
 import { ProtocolReviewTimeline } from '@/pages/protocols/ProtocolReviewTimeline'
+import { ProtocolHistoryCard } from '@/pages/protocols/ProtocolHistoryCard'
 import { readCorrectionDraft, type ProtocolCorrectionDraft } from '@/pages/protocols/protocol-correction-draft'
+import { ApiError } from '@/types/common'
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -40,24 +45,35 @@ const riskLevelLabels: Record<string, string> = {
   HIGH_RISK: 'Alto riesgo',
 }
 
-export function ProtocolDetailPage() {
+export function ProtocolDetailPage({ committee = false }: { committee?: boolean }) {
+  const { user } = useAuth()
+  const roles = Array.from(new Set([...(user?.roles ?? []), ...(user?.role ? [user.role] : [])]))
+  const canManage = roles.includes('SUPERADMIN') || roles.includes('ADMIN')
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
-  const { data: protocol, isPending, isError } = useProtocol(id ?? null)
-  const { data: reviewsData, isPending: loadingReviews } = useProtocolReviewsList(id ?? null, { limit: 100 })
+  const { data: protocol, isPending, isError, error } = useProtocol(id ?? null)
+  const { data: reviewsData, isPending: loadingReviews, isError: reviewsError } = useAllProtocolReviews(id ?? null)
   const { run } = useDownloadTask()
 
-  const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
+  const [reviewAction, setReviewAction] = useState<'observe' | 'approve' | null>(null)
+  const [ethicsDialogOpen, setEthicsDialogOpen] = useState(false)
+  const autoOpenedFor = useRef<string | null>(null)
   const [correctionDraft, setCorrectionDraft] = useState<ProtocolCorrectionDraft | undefined>(() => readCorrectionDraft(location.state))
+  const [selectedObservationId, setSelectedObservationId] = useState<string | undefined>(() => readCorrectionDraft(location.state)?.observationId)
   const [correctDialogOpen, setCorrectDialogOpen] = useState(() => readCorrectionDraft(location.state) !== undefined)
 
   useEffect(() => {
     if (readCorrectionDraft(location.state)) navigate(location.pathname, { replace: true, state: null })
   }, [location.pathname, location.state, navigate])
 
+  useEffect(() => {
+    if (committee && error instanceof ApiError && error.status === 404) navigate('/comite/protocolos', { replace: true })
+  }, [committee, error, navigate])
+
   const isObserved = protocol?.status === 'CIC_OBSERVED' || protocol?.status === 'CIEI_OBSERVED'
   const isFinalized = protocol?.status === 'FINALIZED'
+  const canCorrect = canManage || (roles.includes('CIC') && protocol?.status === 'CIC_OBSERVED') || (roles.includes('CIEI') && protocol?.status === 'CIEI_OBSERVED')
 
   const ethicsCertificate = protocol?.ethicsCertificate ?? null
   const isExpired = ethicsCertificate
@@ -90,10 +106,21 @@ export function ProtocolDetailPage() {
     protocol?.status === 'FINALIZED' ||
     lastCicOutcome === 'APPROVED'
 
-  // La observación que hay que corregir: el último dictamen OBSERVED del comité en cuyo estado está el protocolo.
-  const observingCommittee = protocol?.status === 'CIEI_OBSERVED' ? 'CIEI' : 'CIC'
-  const pendingObservation =
-    reviewsData?.data.find((review) => review.outcome === 'OBSERVED' && review.committee === observingCommittee) ?? null
+  const canAssessEthics = cicClosed && !isFinalized && (roles.includes('CIEI') || roles.includes('SUPERADMIN'))
+  const missingEthics = Boolean(cicClosed && !isFinalized && protocol && (!protocol.riskLevel || !protocol.reviewType))
+  useEffect(() => {
+    if (protocol && canAssessEthics && missingEthics && !loadingReviews && !reviewsError && autoOpenedFor.current !== protocol.id) {
+      autoOpenedFor.current = protocol.id
+      setEthicsDialogOpen(true)
+    }
+  }, [protocol, canAssessEthics, missingEthics, loadingReviews, reviewsError])
+
+  const pending = pendingReviews(protocol?.status, reviewsData?.data ?? [])
+  const pendingItems = pending.flatMap((review) => review.observations.map((observation) => ({
+    ...review, observations: [observation], observationId: observation.id ?? undefined,
+  })))
+  const pendingObservation = pendingItems.find((item) => item.observationId === selectedObservationId) ?? null
+
 
   // El pago de revisión se registra al crear el protocolo; enmienda y convenio quedan exonerados.
   const paymentValue: ReactNode = (() => {
@@ -110,20 +137,26 @@ export function ProtocolDetailPage() {
     <Stack gap={5}>
       <PageActions>
         {/* GAP-ICON: ArrowLeftIcon -> sh-arrow-right */}
-        <Button tone="ghost" onClick={() => navigate('/protocolos')} aria-label="Volver a protocolos">
+        <Button tone="ghost" onClick={() => navigate(committee ? '/comite/protocolos' : '/protocolos')} aria-label="Volver a protocolos">
           <Icon name="sh-arrow-right" className="ex-protocol-chevron-back" />
         </Button>
-        {protocol && !isFinalized && (
-          <Button icon="sh-ok" onClick={() => setReviewDialogOpen(true)} disabled={loadingReviews}>
-            Registrar dictamen
-          </Button>
-        )}
-        {protocol && isFinalized && (
-          <Button tone="ghost" icon="sh-export" onClick={handleDownloadCertificate}>
-            Descargar constancia CIEI
-          </Button>
-        )}
+        <Stack direction="row" align="center" justify="end" gap={2} wrap className="ex-protocol-heading-actions">
+          {protocol && canAssessEthics && missingEthics && !loadingReviews && !reviewsError && (
+            <Button tone="ghost" onClick={() => setEthicsDialogOpen(true)}>Realizar evaluación ética</Button>
+          )}
+          {protocol && !isFinalized && !loadingReviews && !reviewsError && !missingEthics && (roles.includes('SUPERADMIN') || roles.includes(cicClosed ? 'CIEI' : 'CIC')) && (
+            <>
+              <Button tone="ghost" icon="sh-crit" onClick={() => setReviewAction('observe')}>Observar</Button>
+              {!isObserved && <Button icon="sh-ok" onClick={() => setReviewAction('approve')}>Aprobar</Button>}
+            </>
+          )}
+          {protocol && isFinalized && !committee && (
+            <Button tone="ghost" icon="sh-export" onClick={handleDownloadCertificate}>Descargar constancia CIEI</Button>
+          )}
+        </Stack>
       </PageActions>
+
+      {protocol && <Stack direction="row" align="center" gap={2}><span className="ex-protocol-label">N° de expediente</span><Badge label={protocol.expedientNumber} /></Stack>}
 
       {isError && (
         <Alert tone="error">No se pudo cargar el protocolo. Verifica tu conexión e intenta nuevamente.</Alert>
@@ -141,23 +174,14 @@ export function ProtocolDetailPage() {
 
       {protocol && (
         <>
-          {isObserved && (
-            <PendingObservationPanel
-              observation={pendingObservation}
-              onCorrect={() => {
-                setCorrectionDraft(undefined)
-                setCorrectDialogOpen(true)
-              }}
-            />
-          )}
+          {isObserved && loadingReviews && <Skeleton width="100%" height="96px" />}
+          {isObserved && reviewsError && <Alert tone="error">No se pudieron cargar las observaciones. Actualiza la página para intentarlo nuevamente.</Alert>}
+          {isObserved && !loadingReviews && !reviewsError && (pendingItems.length ? pendingItems.map((observation) => (
+            <PendingObservationPanel key={observation.observationId ?? observation.id} observation={observation} committeeView={committee}
+              onCorrect={canCorrect && observation.observationId ? () => { setSelectedObservationId(observation.observationId); setCorrectionDraft(undefined); setCorrectDialogOpen(true) } : undefined} />
+          )) : <PendingObservationPanel observation={null} committeeView={committee} />)}
 
-          <Card title={
-            <Stack as="span" direction="row" align="center" gap={2}>
-              {/* GAP-ICON: ClockCounterClockwiseIcon -> sh-clock */}
-              <Icon name="sh-clock" />
-              Historial de dictámenes
-            </Stack>
-          }>
+          <ProtocolHistoryCard title="Historial de dictámenes">
             {loadingReviews ? (
               <Stack gap={3}>
                 <Skeleton width="33%" />
@@ -167,18 +191,18 @@ export function ProtocolDetailPage() {
               <ProtocolReviewTimeline
                 reviews={reviewsData?.data ?? []}
                 corrections={protocol.corrections}
-                pendingId={isObserved ? pendingObservation?.id : undefined}
+                pendingIds={pending.map((review) => review.id)}
               />
             ) : (
               // hrl-nativo: texto de estado vacío del historial.
               <p className="ex-protocol-text">Aún no hay dictámenes. El primero lo registra el CIC.</p>
             )}
-          </Card>
+          </ProtocolHistoryCard>
 
           <Card title="Datos del protocolo" subtitle="Expediente, evaluación, equipo, institución y pago."
             meta={<Stack direction="row" wrap align="center" gap={2}>
               <Badge label={protocol.expedientNumber} />
-              <ProtocolStatusBadge status={protocol.status} />
+              {missingEthics ? <Badge tone="warn" label="Falta evaluación ética" /> : <ProtocolStatusBadge status={protocol.status} />}
             </Stack>}>
             <Stack gap={5}>
               <DetailSection title="Expediente">
@@ -223,20 +247,17 @@ export function ProtocolDetailPage() {
                   )
                 )}
                 {protocol.informedConsent && <Row label="Consentimiento informado" value="Sí" />}
-                {protocol.departmentDirectedPermission && (
-                  <Row label="Departamento dirigido" value={protocol.departmentDirectedPermission} />
-                )}
                 <Row
                   label="Nivel de riesgo (CIEI)"
                   value={
                     protocol.riskLevel
                       ? (riskLevelLabels[protocol.riskLevel] ?? protocol.riskLevel)
-                      : isFinalized ? 'Sin registrar' : 'Lo establece el CIEI'
+                      : isFinalized ? 'Sin registrar' : 'Lo establece el CIEI durante la evaluación ética'
                   }
                 />
                 <Row
                   label="Tipo de revisión (CIEI)"
-                  value={protocol.reviewType?.name ?? (isFinalized ? 'Sin registrar' : 'Lo establece el CIEI')}
+                  value={protocol.reviewType?.name ?? (isFinalized ? 'Sin registrar' : 'Lo establece el CIEI durante la evaluación ética')}
                 />
               </DetailSection>
               <DetailSection title="Equipo y líneas">
@@ -292,9 +313,11 @@ export function ProtocolDetailPage() {
             </Stack>
           </Card>
 
+          {ethicsDialogOpen && canAssessEthics && <EthicsAssessmentDialog protocol={protocol} onClose={() => setEthicsDialogOpen(false)} />}
+
           <ProtocolReviewDialog
-            open={reviewDialogOpen}
-            onClose={() => setReviewDialogOpen(false)}
+            action={reviewAction}
+            onClose={() => setReviewAction(null)}
             protocol={protocol}
             cicClosed={cicClosed}
           />
@@ -304,8 +327,10 @@ export function ProtocolDetailPage() {
             onClose={() => {
               setCorrectDialogOpen(false)
               setCorrectionDraft(undefined)
+              setSelectedObservationId(undefined)
             }}
             draft={correctionDraft}
+            observationId={selectedObservationId}
             protocol={protocol}
             observation={pendingObservation}
           />

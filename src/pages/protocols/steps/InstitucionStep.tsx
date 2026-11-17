@@ -1,3 +1,6 @@
+import { useAuth } from '@/hooks/useAuth'
+import { useContext } from 'react'
+import { ProtocolEditingContext } from '@/pages/protocols/steps/editing-context'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
@@ -15,12 +18,16 @@ import { PROPOSITO_REVISION_OPTIONS, type ProtocolFormValues } from '@/schemas/p
 const CATALOG_LIMIT = 100
 
 export function InstitucionStep() {
+  const editing = useContext(ProtocolEditingContext)
+  const { user } = useAuth()
+  const canCreateCatalog = (user?.roles ?? (user?.role ? [user.role] : [])).includes('SUPERADMIN')
   const [openInstitutionDialog, setOpenInstitutionDialog] = useState(false)
   const [openModalityDialog, setOpenModalityDialog] = useState(false)
 
   const {
     control,
     setValue,
+    formState: { dirtyFields },
   } = useFormContext<ProtocolFormValues>()
 
   const institutionId = useWatch<ProtocolFormValues, 'institutionId'>({ control, name: 'institutionId' })
@@ -56,10 +63,11 @@ export function InstitucionStep() {
   // Si ya había elegido una modalidad extrainstitucional y el trabajo pasa a ser institucional, se vuelve a elegir.
   const selectedModality = modalities.data?.data.find((modality) => modality.id === modalityId)
   useEffect(() => {
+    if (editing && !dirtyFields.isInstitutional && !dirtyFields.modalityId) return
     if (isInstitutional && selectedModality && isExtrainstitucional(selectedModality.name)) {
       setValue('modalityId', '', { shouldValidate: true })
     }
-  }, [isInstitutional, selectedModality, setValue])
+  }, [isInstitutional, selectedModality, setValue, editing, dirtyFields.isInstitutional, dirtyFields.modalityId])
 
   return (
     <Stack gap={5}>
@@ -80,7 +88,7 @@ export function InstitucionStep() {
               }}
               loading={institutions.isPending} error={fieldState.error?.message}
               placeholder="Selecciona la institución (opcional)" label="institución"
-              onCreateNew={() => setOpenInstitutionDialog(true)} />
+              onCreateNew={canCreateCatalog ? () => setOpenInstitutionDialog(true) : undefined} />
           </FormComboboxField>
         )} />
 
@@ -94,7 +102,7 @@ export function InstitucionStep() {
 
       <FormCombobox name="modalityId" control={control} label="Modalidad" id="modalityId" required
         options={modalityOptions} loading={modalities.isPending} placeholder="Selecciona la modalidad"
-        onCreateNew={() => setOpenModalityDialog(true)} />
+        onCreateNew={canCreateCatalog ? () => setOpenModalityDialog(true) : undefined} />
 
       <Controller name="reviewPurpose" control={control} render={({ field, fieldState }) => (
         <FormKitControl controlRef={field.ref} onBlur={field.onBlur}

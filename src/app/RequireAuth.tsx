@@ -26,11 +26,11 @@ export function RequireAuth({ children, roles, requirePerson }: { children: Reac
     return children
   }
 
-  if (roles && (user.role === null || !roles.includes(user.role))) {
+  if (roles && !roles.some((role) => user.roles?.includes(role) || user.role === role)) {
     return <Navigate to={homePathForRole(user.role)} replace />
   }
 
-  if (requirePerson && user.role !== null && !user.personId) {
+  if (requirePerson && !(user.roles?.includes('INVESTIGADOR') || (!user.roles && user.role === null))) {
     return <Navigate to={homePathForRole(user.role)} replace />
   }
 

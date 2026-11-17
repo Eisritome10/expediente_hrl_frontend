@@ -72,7 +72,9 @@ export function toUpdateProtocolInput({
       payload.reviewReceipt = null
     }
   } else {
-    payload.reviewPayment = modalityFee ?? initialModalityFee
+    if (values.modalityId !== initial.modalityId || isExonerated(initial)) {
+      payload.reviewPayment = modalityFee ?? initialModalityFee
+    }
     if (receiptChanged(values, initial)) {
       payload.receiptType = normalizeText(values.receiptType) || null
       payload.reviewReceipt = normalizeText(values.reviewReceipt) || null

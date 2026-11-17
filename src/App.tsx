@@ -24,6 +24,9 @@ import { MyProtocolDetailPage } from '@/pages/protocols/MyProtocolDetailPage'
 import { UsersListPage } from '@/pages/users/UsersListPage'
 import { ResearchLinesListPage } from '@/pages/research-lines/ResearchLinesListPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
+import { ObservationTypesPage } from '@/pages/observation-types/ObservationTypesPage'
+import { CommitteeHomePage } from '@/pages/auth/CommitteeHomePage'
+import { CommitteePendingPage } from '@/pages/auth/CommitteePendingPage'
 import { FORCED_PASSWORD_CHANGE_PATH } from '@/lib/role-home'
 
 export function App() {
@@ -35,6 +38,13 @@ export function App() {
           <Route path="/recuperar-contrasena" element={<ForgotPasswordPage />} />
           <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
           <Route path="/confirmar-correo" element={<ConfirmEmailChangePage />} />
+          <Route element={<RequireAuth roles={['CIC', 'CIEI']}><AppShellLayout mode="committee" /></RequireAuth>}>
+            <Route path="/comite" element={<CommitteeHomePage />} />
+            <Route path="/comite/tipos-observacion" element={<ObservationTypesPage />} />
+            <Route path="/comite/protocolos" element={<CommitteePendingPage />} />
+            <Route path="/comite/:id/editar" element={<RequireAuth roles={['CIC', 'CIEI']}><ProtocolEditPage committee /></RequireAuth>} />
+            <Route path="/comite/:id" element={<ProtocolDetailPage committee />} />
+          </Route>
 
           <Route
             path={FORCED_PASSWORD_CHANGE_PATH}
@@ -47,7 +57,7 @@ export function App() {
 
           <Route
             element={
-              <RequireAuth roles={['OADI_ADMIN', 'OADI_USER']}>
+              <RequireAuth roles={['SUPERADMIN', 'ADMIN']}>
                 <AppShellLayout mode="admin" />
               </RequireAuth>
             }
@@ -55,18 +65,19 @@ export function App() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/protocolos" element={<ProtocolsListPage />} />
             <Route path="/protocolos/nuevo" element={<ProtocolWizardPage />} />
-            <Route path="/protocolos/:id/editar" element={<ProtocolEditPage />} />
+            <Route path="/protocolos/:id/editar" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><ProtocolEditPage /></RequireAuth>} />
             <Route path="/protocolos/:id" element={<ProtocolDetailPage />} />
-            <Route path="/instituciones" element={<InstitutionsListPage />} />
-            <Route path="/destinos" element={<DestinationsListPage />} />
-            <Route path="/modalidades" element={<ModalitiesListPage />} />
-            <Route path="/convenios" element={<AgreementsListPage />} />
-            <Route path="/tipos-revision" element={<ReviewTypesListPage />} />
-            <Route path="/lineas-investigacion" element={<ResearchLinesListPage />} />
+            <Route path="/instituciones" element={<RequireAuth roles={['SUPERADMIN']}><InstitutionsListPage /></RequireAuth>} />
+            <Route path="/destinos" element={<RequireAuth roles={['SUPERADMIN']}><DestinationsListPage /></RequireAuth>} />
+            <Route path="/modalidades" element={<RequireAuth roles={['SUPERADMIN']}><ModalitiesListPage /></RequireAuth>} />
+            <Route path="/convenios" element={<RequireAuth roles={['SUPERADMIN']}><AgreementsListPage /></RequireAuth>} />
+            <Route path="/tipos-observacion" element={<RequireAuth roles={['SUPERADMIN']}><ObservationTypesPage /></RequireAuth>} />
+            <Route path="/tipos-revision" element={<RequireAuth roles={['SUPERADMIN']}><ReviewTypesListPage /></RequireAuth>} />
+            <Route path="/lineas-investigacion" element={<RequireAuth roles={['SUPERADMIN']}><ResearchLinesListPage /></RequireAuth>} />
             <Route
               path="/usuarios"
               element={
-                <RequireAuth roles={['OADI_ADMIN']}>
+                <RequireAuth roles={['SUPERADMIN']}>
                   <UsersListPage />
                 </RequireAuth>
               }

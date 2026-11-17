@@ -15,11 +15,12 @@ import {
   getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination,
 } from '@/lib/navigation'
 import { getUserDisplayName } from '@/lib/user-display'
+import { USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import type { ViewMode } from '@/lib/view-mode'
 
 const GRUPOS_PLEGABLES = NAV_GROUPS.filter((group) => group.collapsible).map((group) => group.title)
 
-export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode }) {
+export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'committee' }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAuth()
@@ -41,13 +42,15 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode }) {
     return 'hrl.theme'
   })
 
-  const destinations = useMemo(() => mode === 'researcher'
+  const destinations = useMemo(() => mode === 'committee'
+    ? [{ label: 'Inicio', to: '/comite', icon: 'sh-table' as const, group: null }, { label: 'Protocolos del comité', to: '/comite/protocolos', icon: 'sh-doc' as const, group: null }, { label: 'Tipos de observación', to: '/comite/tipos-observacion', icon: 'sh-lines' as const, group: null }]
+    : mode === 'researcher'
     ? NAV_RESEARCHER_DESTINATIONS
     : [NAV_HOME, ...NAV_GROUPS.flatMap((group) => destinationsOf(group.id, user?.role))],
   [mode, user?.role])
   const switchMode = mode === 'researcher'
-    ? (user?.role != null ? NAV_MODE_ADMIN : null)
-    : (user?.personId != null ? NAV_MODE_RESEARCHER : null)
+    ? (user?.role === 'SUPERADMIN' || user?.role === 'ADMIN' ? NAV_MODE_ADMIN : null)
+    : (user?.profileId != null && (user.roles?.includes('INVESTIGADOR') || (!user.roles && user.role === null)) ? NAV_MODE_RESEARCHER : null)
   const navItems = useMemo(() => {
     const items = destinations.map((item) => ({
       id: item.to,
@@ -55,12 +58,16 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode }) {
       icon: item.icon,
       group: NAV_GROUPS.find((group) => group.id === item.group)?.title,
     }))
-    return switchMode
-      ? [{ id: switchMode.to, label: switchMode.label, icon: switchMode.icon, group: undefined }, ...items]
-      : items
-  }, [destinations, switchMode])
-  const active = destinations.find((item) => isPathInDestination(pathname, item))?.to
-  const crumbs = useMemo(() => mode === 'researcher'
+    const switches = switchMode ? [{ id: switchMode.to, label: switchMode.label, icon: switchMode.icon, group: undefined }] : []
+    if (mode !== 'committee' && user?.roles?.some((role) => role === 'CIC' || role === 'CIEI')) {
+      switches.push({ id: '/comite', label: 'Modo comité', icon: 'sh-shield', group: undefined })
+    }
+    return [...switches, ...items]
+  }, [destinations, switchMode, user?.roles, mode])
+  const active = mode === 'committee' ? (pathname === '/comite' ? '/comite' : pathname === '/comite/tipos-observacion' ? '/comite/tipos-observacion' : '/comite/protocolos') : destinations.find((item) => isPathInDestination(pathname, item))?.to
+  const crumbs = useMemo(() => mode === 'committee'
+    ? pathname === '/ajustes' ? [{ label: 'Ajustes' }] : pathname === '/comite' ? [{ label: 'Inicio' }] : pathname === '/comite/tipos-observacion' ? [{ label: 'Tipos de observación' }] : pathname === '/comite/protocolos' ? [{ label: 'Protocolos del comité' }] : [{ label: 'Protocolos del comité', to: '/comite/protocolos' }, { label: 'Detalle' }]
+    : mode === 'researcher'
     ? getResearcherBreadcrumbs(pathname)
     : getBreadcrumbs(pathname), [mode, pathname])
   const title = crumbs.at(-1)?.label
@@ -139,7 +146,7 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode }) {
         breadcrumbs={crumbs.map((crumb) => ({ label: crumb.label }))}
         brand="OADI"
         themeKey={themeKey}
-        user={{ name: getUserDisplayName(user), email: user?.email ?? undefined }}
+        user={{ name: getUserDisplayName(user), email: user?.roles?.length ? user.roles.map((role) => USER_ROLE_LABELS[role]).join(' · ') : user?.role ? USER_ROLE_LABELS[user.role] : 'Investigador' }}
         accountItems={[
           { id: 'ajustes', label: NAV_SETTINGS.label, icon: NAV_SETTINGS.icon, onSelect: () => navigate(NAV_SETTINGS.to) },
           { id: 'salir', label: 'Cerrar sesión', icon: 'sh-logout', onSelect: logout },
@@ -151,7 +158,7 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode }) {
           onClick: () => setSearchOpen(true),
         } : undefined}
       >
-        <Stack className={mode === 'researcher' ? 'ex-shell-page ex-shell-page-researcher' : 'ex-shell-page'}>
+        <Stack className={mode === 'researcher' ? `ex-shell-page ex-shell-page-researcher${pathname === '/mis-protocolos' || pathname === '/mis-constancias' ? ' ex-shell-page-researcher-list' : ''}` : 'ex-shell-page'}>
           <Outlet />
         </Stack>
         {mode === 'admin' && <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />}

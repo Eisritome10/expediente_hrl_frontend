@@ -1,3 +1,4 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notify } from '@/lib/notify'
 import {
@@ -56,6 +57,6 @@ export function useDeleteDestination() {
       queryClient.invalidateQueries({ queryKey: ['destinations'] })
       notify.success('Destino eliminado')
     },
-    onError: (error) => notify.error(getDestinationErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getDestinationErrorMessage(error)) },
   })
 }

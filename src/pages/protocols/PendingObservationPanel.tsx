@@ -1,4 +1,5 @@
-﻿import { Alert, Button, Card, Icon, Stack } from '@hrl/core-ui'
+﻿import { useId } from 'react'
+import { Alert, Button, Card, Icon, Stack } from '@hrl/core-ui'
 import { CIEI_CONTACT_EMAIL } from '@/lib/contact'
 import { ObservationList } from '@/pages/protocols/ObservationList'
 import { COMMITTEE_NAMES, formatReviewDate } from '@/pages/protocols/protocol-review-labels'
@@ -16,15 +17,18 @@ export interface PendingObservation {
 export function PendingObservationPanel({
   observation,
   onCorrect,
+  committeeView = false,
 }: {
   observation: PendingObservation | null
   /** Si no se pasa, el investigador no puede corregir y se le indica acudir a la OADI. */
   onCorrect?: () => void
+  committeeView?: boolean
 }) {
+  const titleId = useId()
   return (
     <Card
       title={
-        <Stack as="span" direction="row" gap={2} align="center" id="pending-observation-title">
+        <Stack as="span" direction="row" gap={2} align="center" id={titleId}>
           <Icon name="sh-crit" size={22} />
           {observation ? `${COMMITTEE_NAMES[observation.committee]} dejó observaciones` : 'Observaciones pendientes'}
         </Stack>
@@ -34,16 +38,18 @@ export function PendingObservationPanel({
         {observation.reviewer && ` por ${observation.reviewer.fullName || observation.reviewer.username}`}
       </>}
     >
-      <Stack gap={4} className="ex-pending-observation" aria-labelledby="pending-observation-title">
+      <Stack gap={4} className="ex-pending-observation" aria-labelledby={titleId}>
         {observation && observation.observations.length > 0 && (
           <ObservationList observations={observation.observations} />
         )}
         <Alert
           tone="warning"
-          action={onCorrect && <Button onClick={onCorrect} icon="sh-pencil">Corregir observación</Button>}
+          action={onCorrect && <Button onClick={onCorrect} icon="sh-pencil">Subsanar corrección</Button>}
         >
           {onCorrect ? (
-            'Corrige el expediente según estas observaciones. Al enviar la corrección, el comité podrá volver a evaluarlo.'
+            'Corrige el expediente según estas observaciones. Al enviar la corrección se subsana esta observación.'
+          ) : committeeView ? (
+            'La subsanación está pendiente. Un administrador debe realizar la corrección antes de continuar con el dictamen.'
           ) : (
             // hrl-nativo: fragmentos de texto y enlace mailto; el kit no ofrece enlace de correo.
             <>

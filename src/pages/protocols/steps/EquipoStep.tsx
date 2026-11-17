@@ -15,7 +15,7 @@ const CATALOG_LIMIT = 100
 
 export function EquipoStep() {
   const { user } = useAuth()
-  const canCreate = user?.role === 'OADI_ADMIN'
+  const canCreate = user?.role === 'SUPERADMIN' || user?.role === 'ADMIN'
   const [openResearcherDialog, setOpenResearcherDialog] = useState(false)
   const [openResearchLineDialog, setOpenResearchLineDialog] = useState<'HRL' | 'META_2030' | null>(null)
 
@@ -81,15 +81,15 @@ export function EquipoStep() {
       <Grid gap={5}>
         <FormCombobox name="hrlResearchLineId" control={control} label="Línea de investigación HRL"
           id="hrlResearchLineId" required options={hrlOptions} loading={lineasHrl.isPending}
-          placeholder="Selecciona la línea HRL" onCreateNew={() => setOpenResearchLineDialog('HRL')} />
+          placeholder="Selecciona la línea HRL" onCreateNew={user?.role === 'SUPERADMIN' ? () => setOpenResearchLineDialog('HRL') : undefined} />
 
         <FormCombobox name="meta2030ResearchLineId" control={control} label="Línea de investigación Meta 2030"
           id="meta2030ResearchLineId" required options={meta2030Options} loading={lineasMeta2030.isPending}
-          placeholder="Selecciona la línea Meta 2030" onCreateNew={() => setOpenResearchLineDialog('META_2030')} />
+          placeholder="Selecciona la línea Meta 2030" onCreateNew={user?.role === 'SUPERADMIN' ? () => setOpenResearchLineDialog('META_2030') : undefined} />
       </Grid>
 
       {canCreate && openResearcherDialog && createPortal(
-        <UserFormDialog open={openResearcherDialog} onClose={() => setOpenResearcherDialog(false)} user={null} />,
+        <UserFormDialog open={openResearcherDialog} onClose={() => setOpenResearcherDialog(false)} user={null} researcherOnly />,
         document.body,
       )}
       {openResearchLineDialog && createPortal(

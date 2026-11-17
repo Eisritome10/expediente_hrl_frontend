@@ -8,7 +8,7 @@ import { getCertificateValidity, formatCertificateExpiry, CERTIFICATE_EXPIRY_WAR
 import { ApiError } from '@/types/common'
 import type { MyProtocolSummary } from '@/types/entities'
 
-const PAGE_SIZE = 8
+const PAGE_SIZE = 6
 const FETCH_ALL_LIMIT = 100
 
 export function MyCertificatesPage() {
@@ -70,6 +70,11 @@ export function MyCertificatesPage() {
       ) : (
         <ListTableCard title="Listado" columns={columns} rows={visible} rowKey={(protocol) => protocol.id}
           loading={isPending} loadingRows={PAGE_SIZE}
+          bodyClassName="ex-protocol-list-table" rowClass={() => 'ex-protocol-list-row'}
+          onBodyClick={(event) => {
+            if (!(event.target instanceof Element) || event.target.closest('a, button')) return
+            event.target.closest('tbody tr')?.querySelector<HTMLAnchorElement>('a')?.click()
+          }}
           empty={<EmptyState icon="sh-doc" title="Aún no tienes constancias."
             body="Aparecerán cuando un protocolo tuyo sea finalizado." />}
           pagination={meta.total > 0 ? { meta, onPageChange: setPage } : undefined} />

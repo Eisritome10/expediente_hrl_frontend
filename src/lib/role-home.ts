@@ -5,5 +5,7 @@ export const FORCED_PASSWORD_CHANGE_PATH = '/cambiar-contrasena-obligatorio'
 
 /** Pantalla de inicio: el personal OADI ve el panel; las cuentas sin rol, sus protocolos. */
 export function homePathForRole(role: UserRole | null): string {
-  return role === null ? '/mis-protocolos' : '/'
+  if (role === null || role === 'INVESTIGADOR') return '/mis-protocolos'
+  if (role === 'CIC' || role === 'CIEI') return '/comite'
+  return '/'
 }

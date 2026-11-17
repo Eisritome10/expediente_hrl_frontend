@@ -1,6 +1,8 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { ApiError } from '@/types/common'
 
 export function getProtocolErrorMessage(error: unknown): string {
+  if (error instanceof ConfirmationCancelledError) return ''
   if (error instanceof ApiError) {
     switch (error.body?.errorCode) {
       case 'PROTOCOL_EXPEDIENT_NUMBER_ALREADY_EXISTS':
@@ -48,9 +50,9 @@ export function getProtocolErrorMessage(error: unknown): string {
       case 'PROTOCOL_REVIEW_OBSERVATION_PENDING':
         return 'No se puede aprobar ni finalizar el protocolo mientras existan observaciones pendientes de corregir.'
       case 'PROTOCOL_REVIEW_FINALIZATION_INCOMPLETE':
-        return 'Para finalizar, el CIEI debe establecer el nivel de riesgo y el tipo de revisión del protocolo.'
+        return 'Para registrar el dictamen, el CIEI debe establecer el nivel de riesgo y el tipo de revisión del protocolo.'
       case 'PROTOCOL_REVIEW_ETHICS_FIELDS_NOT_ALLOWED':
-        return 'El nivel de riesgo y el tipo de revisión solo los establece el Comité de Ética (CIEI).'
+        return 'Guarda la evaluación ética antes de registrar el dictamen.'
       case 'PROTOCOL_REVIEW_CONCURRENT_UPDATE':
         return 'El estado del protocolo cambió recientemente. Actualiza la página e intenta nuevamente.'
       case 'PROTOCOL_REVIEW_INVALID_OUTCOME_FOR_COMMITTEE':

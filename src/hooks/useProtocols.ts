@@ -7,9 +7,10 @@ import {
   listMyProtocols,
   listProtocols,
   updateProtocol,
+  saveEthicsAssessment,
 } from '@/api/protocols'
 import { ApiError } from '@/types/common'
-import type { CreateProtocolInput, ProtocolListFilters, UpdateProtocolInput } from '@/types/entities'
+import type { CreateProtocolInput, ProtocolListFilters, UpdateProtocolInput, RiskLevel } from '@/types/entities'
 
 export function useProtocolsList(params: { page: number; limit: number } & ProtocolListFilters) {
   return useQuery({
@@ -38,13 +39,28 @@ export function useCreateProtocol() {
   })
 }
 
+export function useSaveEthicsAssessment() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...payload }: { id: string; riskLevel: RiskLevel; reviewTypeId: string }) => saveEthicsAssessment(id, payload),
+    onSuccess: (protocol) => {
+      queryClient.setQueryData(['protocols', 'detail', protocol.id], protocol)
+      queryClient.invalidateQueries({ queryKey: ['protocols', 'list'] })
+      notify.success('Evaluación ética guardada')
+    },
+  })
+}
+
 export function useUpdateProtocol() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateProtocolInput }) => updateProtocol(id, payload),
-    onSuccess: (protocol) => {
-      queryClient.invalidateQueries({ queryKey: ['protocols'] })
+    onSuccess: async (protocol) => {
       queryClient.setQueryData(['protocols', 'detail', protocol.id], protocol)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['protocols'] }),
+        queryClient.invalidateQueries({ queryKey: ['protocol-reviews', protocol.id] }),
+      ])
       notify.success('Protocolo actualizado')
     },
   })

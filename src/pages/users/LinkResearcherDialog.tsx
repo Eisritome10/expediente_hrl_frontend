@@ -28,7 +28,7 @@ export function LinkResearcherDialog({
   if (!open || !user) return null
 
   return (
-    <Dialog onClose={onClose} title="Vincular como investigador" maxWidth="calc(var(--space-6) * 16)">
+    <Dialog onClose={onClose} title="Vincular con perfil" maxWidth="calc(var(--space-6) * 16)">
       <SharedDialogBody onClose={onClose}>
         <LinkResearcherFormFields key={user.id} user={user} onClose={onClose} />
       </SharedDialogBody>

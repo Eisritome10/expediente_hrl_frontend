@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { ProtocolEditingContext } from '@/pages/protocols/steps/editing-context'
 import { useEffect } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 import { Grid, Stack, Switch } from '@hrl/core-ui'
@@ -6,10 +8,12 @@ import { FormKitControl } from '@/components/shared/form/FormInput'
 import { HC_REVIEW_FEE, type ProtocolFormValues } from '@/schemas/protocol.schema'
 
 export function HistoriaClinicaStep() {
+  const editing = useContext(ProtocolEditingContext)
   const {
     control,
     watch,
     setValue,
+    formState: { dirtyFields },
   } = useFormContext<ProtocolFormValues>()
 
   const usesClinicalHistory = watch('usesClinicalHistory')
@@ -20,6 +24,7 @@ export function HistoriaClinicaStep() {
 
   // El flujo es condicional en cascada: sin uso de HC no hay revisión ni certificado; con revisión, el monto es fijo.
   useEffect(() => {
+    if (editing && !dirtyFields.usesClinicalHistory && !dirtyFields.requiresClinicalHistoryReview) return
     if (!usesClinicalHistory) {
       setValue('requiresClinicalHistoryReview', false)
       setValue('clinicalHistoryReceiptType', '')
@@ -31,7 +36,7 @@ export function HistoriaClinicaStep() {
       setValue('clinicalHistoryReceiptType', '')
       setValue('clinicalHistoryReceiptNumber', '')
     }
-  }, [usesClinicalHistory, requiresClinicalHistoryReview, setValue])
+  }, [usesClinicalHistory, requiresClinicalHistoryReview, setValue, editing, dirtyFields.usesClinicalHistory, dirtyFields.requiresClinicalHistoryReview])
 
   return (
     <Stack gap={5}>
@@ -42,7 +47,7 @@ export function HistoriaClinicaStep() {
         <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
           <Switch
             checked={usesClinicalHistory}
-            onChange={(checked) => setValue('usesClinicalHistory', checked, { shouldValidate: true })}
+            onChange={(checked) => setValue('usesClinicalHistory', checked, { shouldValidate: true, shouldDirty: true })}
             label="¿Hace uso de historias clínicas?"
             description="Indica si el protocolo de investigación utiliza historias clínicas."
           />
@@ -54,7 +59,7 @@ export function HistoriaClinicaStep() {
           <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
             <Switch
               checked={requiresClinicalHistoryReview}
-              onChange={(checked) => setValue('requiresClinicalHistoryReview', checked, { shouldValidate: true })}
+              onChange={(checked) => setValue('requiresClinicalHistoryReview', checked, { shouldValidate: true, shouldDirty: true })}
               label="¿Requiere revisión de HC de estadística?"
               description="Indica si requiere la revisión de historias clínicas por el área de Estadística."
             />
@@ -97,7 +102,7 @@ export function HistoriaClinicaStep() {
           <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
             <Switch
               checked={goodPracticesCertificate}
-              onChange={(checked) => setValue('goodPracticesCertificate', checked, { shouldValidate: true })}
+              onChange={(checked) => setValue('goodPracticesCertificate', checked, { shouldValidate: true, shouldDirty: true })}
               label="Cuenta con certificado de buenas prácticas"
               description="Se solicita porque el protocolo hace uso de historias clínicas."
             />

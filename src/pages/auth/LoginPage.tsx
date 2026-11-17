@@ -42,8 +42,8 @@ export function LoginPage() {
       // Con contraseña temporal, la pantalla de cambio obligatorio es el único destino hasta cambiarla.
       const redirectTo = sessionUser.mustChangePassword
         ? FORCED_PASSWORD_CHANGE_PATH
-        : sessionUser.role === null
-          ? homePathForRole(null)
+        : sessionUser.role === null || sessionUser.role === 'CIC' || sessionUser.role === 'CIEI'
+          ? homePathForRole(sessionUser.role)
           : (from ?? '/')
       navigate(redirectTo, { replace: true })
     } catch (error) {

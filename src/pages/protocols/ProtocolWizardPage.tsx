@@ -142,8 +142,12 @@ export function ProtocolWizardPage() {
 
   return (
     <Stack gap={5}>
-      <Card title="Nuevo protocolo" subtitle="Completa los pasos para registrar un nuevo protocolo de investigación.">
-        <Stack gap={4}>
+      <section className="ex-protocol-wizard-navigation" aria-label="Avance del registro">
+        <Stack gap={3}>
+          <div className="ex-protocol-wizard-navigation-header">
+            <span>Registro de protocolo</span>
+            <strong>Paso {stepIndex + 1} de {STEPS.length}</strong>
+          </div>
           {/* hrl-nativo: referencia para suplir disabled, ausente en la API de Steps. */}
           <div ref={stepsRef} className="ex-protocol-wizard-steps">
             <Steps
@@ -164,7 +168,7 @@ export function ProtocolWizardPage() {
           <progress value={stepIndex + 1} max={STEPS.length} aria-label="Avance del registro"
             aria-valuetext={`Paso ${stepIndex + 1} de ${STEPS.length}`} className="ex-protocol-wizard-progress" />
         </Stack>
-      </Card>
+      </section>
 
       <FormProvider {...methods}>
         {/* hrl-nativo: formulario de react-hook-form, con validación por paso. */}
