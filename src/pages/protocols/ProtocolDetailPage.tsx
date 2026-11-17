@@ -4,6 +4,7 @@ import { Alert, Badge, Button, Card, Icon, PageActions, Skeleton, Stack } from '
 import { notify } from '@/lib/notify'
 import { downloadProtocolEthicsCertificate } from '@/api/protocols'
 import { useDownloadTask } from '@/hooks/useDownloadTask'
+import { useAuth } from '@/hooks/useAuth'
 import { useProtocol } from '@/hooks/useProtocols'
 import { useProtocolReviewsList } from '@/hooks/useProtocolReviews'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
@@ -12,6 +13,7 @@ import { ProtocolCorrectDialog } from '@/pages/protocols/ProtocolCorrectDialog'
 import { PendingObservationPanel } from '@/pages/protocols/PendingObservationPanel'
 import { ProtocolReviewTimeline } from '@/pages/protocols/ProtocolReviewTimeline'
 import { readCorrectionDraft, type ProtocolCorrectionDraft } from '@/pages/protocols/protocol-correction-draft'
+import { ApiError } from '@/types/common'
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -40,11 +42,14 @@ const riskLevelLabels: Record<string, string> = {
   HIGH_RISK: 'Alto riesgo',
 }
 
-export function ProtocolDetailPage() {
+export function ProtocolDetailPage({ committee = false }: { committee?: boolean }) {
+  const { user } = useAuth()
+  const roles = user?.roles ?? (user?.role ? [user.role] : [])
+  const canManage = roles.includes('SUPERADMIN') || roles.includes('ADMIN')
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
-  const { data: protocol, isPending, isError } = useProtocol(id ?? null)
+  const { data: protocol, isPending, isError, error } = useProtocol(id ?? null)
   const { data: reviewsData, isPending: loadingReviews } = useProtocolReviewsList(id ?? null, { limit: 100 })
   const { run } = useDownloadTask()
 
@@ -56,8 +61,13 @@ export function ProtocolDetailPage() {
     if (readCorrectionDraft(location.state)) navigate(location.pathname, { replace: true, state: null })
   }, [location.pathname, location.state, navigate])
 
+  useEffect(() => {
+    if (committee && error instanceof ApiError && error.status === 404) navigate('/comite', { replace: true })
+  }, [committee, error, navigate])
+
   const isObserved = protocol?.status === 'CIC_OBSERVED' || protocol?.status === 'CIEI_OBSERVED'
   const isFinalized = protocol?.status === 'FINALIZED'
+  const canCorrect = canManage || (roles.includes('CIC') && protocol?.status === 'CIC_OBSERVED')
 
   const ethicsCertificate = protocol?.ethicsCertificate ?? null
   const isExpired = ethicsCertificate
@@ -110,15 +120,15 @@ export function ProtocolDetailPage() {
     <Stack gap={5}>
       <PageActions>
         {/* GAP-ICON: ArrowLeftIcon -> sh-arrow-right */}
-        <Button tone="ghost" onClick={() => navigate('/protocolos')} aria-label="Volver a protocolos">
+        <Button tone="ghost" onClick={() => navigate(committee ? '/comite' : '/protocolos')} aria-label="Volver a protocolos">
           <Icon name="sh-arrow-right" className="ex-protocol-chevron-back" />
         </Button>
-        {protocol && !isFinalized && (
+        {protocol && !isFinalized && (roles.includes('SUPERADMIN') || roles.includes(cicClosed ? 'CIEI' : 'CIC')) && (
           <Button icon="sh-ok" onClick={() => setReviewDialogOpen(true)} disabled={loadingReviews}>
             Registrar dictamen
           </Button>
         )}
-        {protocol && isFinalized && (
+        {protocol && isFinalized && !committee && (
           <Button tone="ghost" icon="sh-export" onClick={handleDownloadCertificate}>
             Descargar constancia CIEI
           </Button>
@@ -144,10 +154,10 @@ export function ProtocolDetailPage() {
           {isObserved && (
             <PendingObservationPanel
               observation={pendingObservation}
-              onCorrect={() => {
+              onCorrect={canCorrect ? () => {
                 setCorrectionDraft(undefined)
                 setCorrectDialogOpen(true)
-              }}
+              } : undefined}
             />
           )}
 
@@ -223,20 +233,17 @@ export function ProtocolDetailPage() {
                   )
                 )}
                 {protocol.informedConsent && <Row label="Consentimiento informado" value="Sí" />}
-                {protocol.departmentDirectedPermission && (
-                  <Row label="Departamento dirigido" value={protocol.departmentDirectedPermission} />
-                )}
                 <Row
                   label="Nivel de riesgo (CIEI)"
                   value={
                     protocol.riskLevel
                       ? (riskLevelLabels[protocol.riskLevel] ?? protocol.riskLevel)
-                      : isFinalized ? 'Sin registrar' : 'Lo establece el CIEI'
+                      : isFinalized ? 'Sin registrar' : 'Lo establece el CIEI durante la evaluación ética'
                   }
                 />
                 <Row
                   label="Tipo de revisión (CIEI)"
-                  value={protocol.reviewType?.name ?? (isFinalized ? 'Sin registrar' : 'Lo establece el CIEI')}
+                  value={protocol.reviewType?.name ?? (isFinalized ? 'Sin registrar' : 'Lo establece el CIEI durante la evaluación ética')}
                 />
               </DetailSection>
               <DetailSection title="Equipo y líneas">

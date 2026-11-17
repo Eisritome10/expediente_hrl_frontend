@@ -18,8 +18,11 @@ import {
 import type { UserRole } from '@/types/auth'
 
 const ROLE_LABELS: Record<UserRole, string> = {
-  OADI_ADMIN: 'Administrador OADI',
-  OADI_USER: 'Usuario OADI',
+  SUPERADMIN: 'SUPER ADMINISTRADOR',
+  ADMIN: 'ADMINISTRADOR',
+  CIC: 'CIC',
+  CIEI: 'CIEI',
+  INVESTIGADOR: 'Investigador',
 }
 
 /** Pantalla de autoservicio de la cuenta: datos, contraseña y correo. */

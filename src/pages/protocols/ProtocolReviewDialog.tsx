@@ -75,8 +75,8 @@ function ReviewForm({
   onClose: () => void
 }) {
   const createReview = useCreateProtocolReview(protocol.id)
-  const { data: reviewTypesData, isPending: loadingReviewTypes } = useReviewTypesList({ page: 1, limit: 100 })
-  const reviewTypeOptions = (reviewTypesData?.data ?? []).map((reviewType) => ({ id: reviewType.id, label: reviewType.name }))
+  const { data: reviewTypesData, isPending: loadingReviewTypes } = useReviewTypesList({ page: 1, limit: 100 }, committee === 'CIEI')
+  const reviewTypeOptions = (reviewTypesData?.data ?? []).filter((type) => ['EXPEDITA', 'COMPLETA'].includes(type.name)).map((reviewType) => ({ id: reviewType.id, label: reviewType.name, meta: reviewType.description ?? undefined }))
   const [formError, setFormError] = useState<string | null>(null)
   const isCiei = committee === 'CIEI'
 
@@ -97,7 +97,7 @@ function ReviewForm({
     setError,
     formState: { isSubmitting },
   } = useForm<ReviewFormValues>({
-    defaultValues: { outcome: 'OBSERVED', observations: [EMPTY_ROW], riskLevel: '', reviewTypeId: '' },
+    defaultValues: { outcome: 'OBSERVED', observations: [EMPTY_ROW], riskLevel: protocol.riskLevel ?? '', reviewTypeId: protocol.reviewType?.id ?? '' },
   })
   const { fields, append, remove } = useFieldArray({ control, name: 'observations' })
 
@@ -111,7 +111,6 @@ function ReviewForm({
   useEffect(() => {
     if (isObserving && fields.length === 0) append(EMPTY_ROW)
   }, [isObserving, fields.length, append])
-  const isFinalizing = outcome === 'FINALIZED'
 
   // Cambiar de resultado vuelve a plegar los comentarios opcionales.
   useEffect(() => {
@@ -180,12 +179,12 @@ function ReviewForm({
       hasErrors = true
     }
 
-    if (isCiei && values.outcome === 'FINALIZED' && !values.riskLevel) {
+    if (isCiei && !values.riskLevel) {
       setError('riskLevel', { type: 'validate', message: 'Selecciona el nivel de riesgo.' })
       hasErrors = true
     }
 
-    if (isCiei && values.outcome === 'FINALIZED' && !values.reviewTypeId) {
+    if (isCiei && !values.reviewTypeId) {
       setError('reviewTypeId', { type: 'validate', message: 'Selecciona el tipo de revisión.' })
       hasErrors = true
     }
@@ -196,9 +195,8 @@ function ReviewForm({
       committee,
       outcome: values.outcome,
       observations: completed,
-      // El nivel de riesgo y el tipo de revisión solo los establece el CIEI al finalizar.
-      ...(isCiei && values.outcome === 'FINALIZED' && values.riskLevel ? { riskLevel: values.riskLevel } : {}),
-      ...(isCiei && values.outcome === 'FINALIZED' && values.reviewTypeId ? { reviewTypeId: values.reviewTypeId } : {}),
+      ...(isCiei && values.riskLevel ? { riskLevel: values.riskLevel } : {}),
+      ...(isCiei && values.reviewTypeId ? { reviewTypeId: values.reviewTypeId } : {}),
     }
 
     try {
@@ -260,11 +258,11 @@ function ReviewForm({
           </Stack>
         )}
 
-        {isCiei && isFinalizing && (
+        {isCiei && (
           <Card title="Evaluación ética" headingLevel={3}>
             <Stack gap={4}>
               <FormSelect control={control} name="riskLevel" id="riskLevel" label="Nivel de riesgo" required
-                hint="Solo el CIEI establece el nivel de riesgo."
+                hint="El CIEI establece el nivel de riesgo antes de registrar su dictamen."
                 options={[
                   { value: '', label: 'Selecciona un nivel' },
                   { value: 'NO_RISK', label: 'Sin riesgo' },

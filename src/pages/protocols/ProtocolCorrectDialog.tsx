@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Alert, Button, Card, Dialog, Stack } from '@hrl/core-ui'
 import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
-import { FormCheckbox, FormInput, FormSelect, FormTextarea } from '@/components/shared/form'
+import { FormTextarea } from '@/components/shared/form'
 import { useProtocolCorrectionForm } from '@/hooks/useProtocolCorrectionForm'
 import { useUpdateProtocol } from '@/hooks/useProtocols'
 import { ObservationList } from '@/pages/protocols/ObservationList'
@@ -58,10 +58,9 @@ function CorrectForm({
   draft?: ProtocolCorrectionDraft
 }) {
   const navigate = useNavigate()
+  const committee = useLocation().pathname.startsWith('/comite/')
   const updateProtocol = useUpdateProtocol()
   const [formError, setFormError] = useState<string | null>(null)
-  const [hasDraft, setHasDraft] = useState(draft !== undefined)
-  const [fieldsOpen, setFieldsOpen] = useState(false)
   const { methods, initial, initialModalityFee, modalityFeeOf } = useProtocolCorrectionForm(protocol, draft?.values)
   const {
     control,
@@ -69,9 +68,6 @@ function CorrectForm({
     formState: { isSubmitting },
   } = methods
   const saving = isSubmitting || updateProtocol.isPending
-  const exonerated = methods.watch('isAmendment') || methods.watch('isAgreement')
-  const usesClinicalHistory = methods.watch('usesClinicalHistory')
-  const isInstitutional = methods.watch('isInstitutional')
 
   const submitCorrection = async (payload: UpdateProtocolInput) => {
     try {
@@ -89,8 +85,6 @@ function CorrectForm({
   const onValid = async (values: ProtocolCorrectionFormValues) => {
     const modalityFee = modalityFeeOf(values.modalityId)
     const payload = toUpdateProtocolInput({ values, initial, modalityFee, initialModalityFee })
-    // Los campos de pago vacíos se envían como null para limpiar el dato histórico.
-    if (!exonerated && !Number.isFinite(values.reviewPayment)) payload.reviewPayment = null
     await submitCorrection(payload)
   }
 
@@ -101,21 +95,8 @@ function CorrectForm({
   const sendCorrection = async () => {
     if (saving) return
     setFormError(null)
-    if (!hasDraft) {
-      const values = methods.getValues()
-      const inlineChanged = (['title', 'executionLocation', 'receiptType', 'reviewReceipt', 'goodPracticesCertificate'] as const)
-        .some((name) => values[name] !== initial[name])
-      if (!inlineChanged) {
-        await submitCorrection({ correctionComment: values.correctionComment.trim() || undefined })
-        return
-      }
-      // Valida los campos corregibles; ambos datos del comprobante vacíos permiten limpiarlo con null.
-      const valid = await methods.trigger([
-        'title', 'executionLocation', 'correctionComment', 'goodPracticesCertificate',
-        ...(!exonerated && (values.receiptType.trim() || values.reviewReceipt.trim())
-          ? ['receiptType', 'reviewReceipt'] as const : []),
-      ])
-      if (valid) await onValid(values)
+    if (!draft) {
+      await submitCorrection({ correctionComment: methods.getValues('correctionComment').trim() || undefined })
       return
     }
     await methods.handleSubmit(onValid, onInvalid)()
@@ -133,77 +114,16 @@ function CorrectForm({
           </Card>
         )}
 
-        <Stack align="start" gap={2}>
-          <Button type="button" tone="ghost" aria-expanded={fieldsOpen} aria-controls="protocol-correct-fields"
-            onClick={() => setFieldsOpen((value) => !value)}>
-            {fieldsOpen ? 'Ocultar campos corregibles' : 'Mostrar campos corregibles'}
-          </Button>
-          <Button
-            type="button"
-            tone="ghost"
-            onClick={() => navigate(protocolEditPath(protocol.id), {
-              state: { correctionDraft: { values: methods.getValues() } },
-            })}
-          >
-            {hasDraft ? 'Seguir editando el protocolo' : 'Editar protocolo completo'}
-          </Button>
-          {!hasDraft && (
-            // hrl-nativo: ayuda de la corrección sin primitivo tipográfico en el kit.
-            <p className="ex-protocol-meta">
-              Si la corrección se hizo fuera del sistema, no hace falta editar el protocolo: deja un comentario y envía.
-            </p>
-          )}
+        <Alert tone="info">Puedes enviar la subsanación con un comentario o editar el expediente si la observación lo requiere.</Alert>
+        <Stack align="start">
+          <Button type="button" tone="ghost" onClick={() => navigate(protocolEditPath(protocol.id, committee), {
+            state: { correctionDraft: { values: methods.getValues() } },
+          })}>{draft ? 'Seguir editando el protocolo' : 'Corregir documento (opcional)'}</Button>
         </Stack>
-
-        {fieldsOpen && (
-          <Stack id="protocol-correct-fields" gap={4}>
-            <FormTextarea control={control} name="title" id="correction-title" label="Título" required />
-            <FormInput control={control} name="executionLocation" id="correction-location"
-              label="Lugar de ejecución" readOnly={isInstitutional} required />
-            {!exonerated && (
-              <Card title="Pago de revisión" headingLevel={3}>
-                <Stack gap={4}>
-                  <FormInput control={control} name="reviewPayment" id="correction-payment"
-                    label="Pago de revisión (S/)" type="number" readOnly tabIndex={-1}
-                    hint="Lo establece la modalidad; no se edita." />
-                  <FormSelect control={control} name="receiptType" id="correction-receipt-type"
-                    label="Tipo de comprobante" options={[
-                      { value: '', label: 'Selecciona...' },
-                      { value: 'BOLETA', label: 'Boleta' },
-                      { value: 'FACTURA', label: 'Factura' },
-                      { value: 'TRANSFERENCIA', label: 'Transferencia' },
-                    ]} />
-                  <FormInput control={control} name="reviewReceipt" id="correction-receipt" label="N° de comprobante" />
-                </Stack>
-              </Card>
-            )}
-            {usesClinicalHistory && (
-              <FormCheckbox control={control} name="goodPracticesCertificate"
-                label="Cuenta con certificado de buenas prácticas" />
-            )}
-          </Stack>
-        )}
-
-        {hasDraft && (
-          <Alert tone="warning" action={
-            <Button
-              type="button"
-              tone="ghost"
-              onClick={() => {
-                methods.reset({ ...initial, correctionComment: methods.getValues('correctionComment') })
-                setHasDraft(false)
-              }}
-            >
-              Descartar cambios
-            </Button>
-          }>
-            Hay cambios en el expediente que se enviarán junto con la corrección.
-          </Alert>
-        )}
 
         <FormTextarea control={control} name="correctionComment" id="correctionComment" rows={3} maxLength={2000}
           label="Comentario de la corrección (opcional)"
-          hint="Describe lo que se corrigió, sobre todo si el cambio se hizo fuera del sistema o no se puede hacer aquí."
+          hint="Describe lo que se corrigió, para facilitar la revisión del comité."
         />
 
         {/* hrl-nativo: explicación del cambio de estado sin primitivo tipográfico en el kit. */}

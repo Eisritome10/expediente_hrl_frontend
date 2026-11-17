@@ -67,6 +67,7 @@ export function ReviewTypesListPage() {
 
   const columns: Column<ReviewType>[] = [
     { key: 'name', label: 'Nombre del tipo de revisión' },
+    { key: 'description', label: 'Descripción', render: (item) => item.description || '—' },
     {
       key: 'actions',
       label: 'Acciones',

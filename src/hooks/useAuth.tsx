@@ -3,11 +3,12 @@ import { getOwnProfile, login as loginRequest } from '@/api/auth'
 import { tokenStorage } from '@/api/token-storage'
 import { ApiError } from '@/types/common'
 import type { AuthenticatedSession, SessionUser, UserRole } from '@/types/auth'
+import { useQueryClient } from '@tanstack/react-query'
 
 const SESSION_USER_KEY = 'hrl.sessionUser'
 
 function normalizeRole(role: unknown): UserRole | null {
-  return role === 'OADI_ADMIN' || role === 'OADI_USER' ? role : null
+  return role === 'SUPERADMIN' || role === 'ADMIN' || role === 'CIC' || role === 'CIEI' || role === 'INVESTIGADOR' ? role : null
 }
 
 function readStoredUser(): SessionUser | null {
@@ -37,6 +38,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<SessionUser | null>(() => readStoredUser())
 
   const login = useCallback(async (email: string, password: string) => {
@@ -48,12 +50,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new ApiError(0, { message: 'No se pudo conectar con el servidor.', statusCode: 0 })
     }
 
+    queryClient.clear()
     tokenStorage.setTokens(session.accessToken, session.refreshToken)
     const sessionUser: SessionUser = { ...session.user, role: normalizeRole(session.user.role) }
     storeUser(sessionUser)
     setUser(sessionUser)
     return sessionUser
-  }, [])
+  }, [queryClient])
 
   const refreshSession = useCallback(async (): Promise<SessionUser | null> => {
     try {
@@ -62,9 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         id: profile.id,
         username: profile.username,
         fullName: profile.fullName,
+        firstName: profile.firstName,
         email: profile.email,
         role: normalizeRole(profile.role),
-        personId: profile.personId,
+        roles: profile.roles,
+        profileId: profile.profileId,
         mustChangePassword: profile.mustChangePassword,
       }
       storeUser(sessionUser)
@@ -77,10 +82,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(() => {
+    queryClient.clear()
     tokenStorage.clear()
     localStorage.removeItem(SESSION_USER_KEY)
     setUser(null)
-  }, [])
+  }, [queryClient])
 
   // Sesiones guardadas antes de que existiera `mustChangePassword`: se sincronizan una sola vez.
   const syncedRef = useRef(false)

@@ -135,7 +135,7 @@ export function protocolToCorrectionFormValues(protocol: Protocol): ProtocolCorr
     isAmendment: protocol.isAmendment,
     originalProtocolId: protocol.originalProtocolId ?? '',
     isAgreement: protocol.isAgreement,
-    agreementId: protocol.agreementId ?? '',
+    agreementId: protocol.agreement?.id ?? '',
     reviewPayment: protocol.reviewPayment ?? undefined,
     receiptType: protocol.receiptType ?? '',
     reviewReceipt: protocol.reviewReceipt ?? '',

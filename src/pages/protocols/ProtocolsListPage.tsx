@@ -78,7 +78,7 @@ export function ProtocolsListPage() {
 
   return (
     <Stack gap={5}>
-      <FilterBar columns={3} actions={
+      <div className="ex-protocol-filters"><FilterBar columns={3} actions={
         // GAP-ICON: FilePlusIcon -> sh-doc
         <Button onClick={() => navigate('/protocolos/nuevo')} icon="sh-doc">Nuevo protocolo</Button>
       }>
@@ -103,7 +103,7 @@ export function ProtocolsListPage() {
               { value: 'FINALIZED', label: 'Finalizado' },
             ]} />
         </Stack>
-      </FilterBar>
+      </FilterBar></div>
 
       {isError ? (
         <Alert tone="error">No se pudo cargar la lista de protocolos. Verifica tu conexión e intenta nuevamente.</Alert>

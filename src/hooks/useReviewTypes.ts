@@ -10,10 +10,11 @@ import {
 import { getReviewTypeErrorMessage } from '@/pages/review-types/review-type-error-messages'
 import type { CreateReviewTypeInput, UpdateReviewTypeInput } from '@/types/entities'
 
-export function useReviewTypesList(params: { page?: number; limit?: number } = {}) {
+export function useReviewTypesList(params: { page?: number; limit?: number } = {}, enabled = true) {
   return useQuery({
     queryKey: ['review-types', 'list', params.page ?? 1, params.limit ?? 20],
     queryFn: () => listReviewTypes(params),
+    enabled,
     placeholderData: (previous) => previous,
   })
 }

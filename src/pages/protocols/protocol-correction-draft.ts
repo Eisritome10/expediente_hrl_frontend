@@ -8,12 +8,12 @@ export interface ProtocolCorrectionLocationState {
   correctionDraft: ProtocolCorrectionDraft
 }
 
-export function protocolDetailPath(id: string): string {
-  return `/protocolos/${id}`
+export function protocolDetailPath(id: string, committee = false): string {
+  return `${committee ? "/comite" : "/protocolos"}/${id}`
 }
 
-export function protocolEditPath(id: string): string {
-  return `/protocolos/${id}/editar`
+export function protocolEditPath(id: string, committee = false): string {
+  return `${committee ? "/comite" : "/protocolos"}/${id}/editar`
 }
 
 /** Lee el draft con un chequeo superficial para conservar datos legados. */

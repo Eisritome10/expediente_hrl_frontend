@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { Alert, Button, Dialog, Grid, Icon, Input, Stack, Switch } from '@hrl/core-ui'
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Combobox, type ComboboxOption } from '@/components/shared/Combobox'
+import { type ComboboxOption } from '@/components/shared/Combobox'
+import { MultiCombobox } from '@/components/shared/MultiCombobox'
 import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
 import { FormInput, FormKitControl } from '@/components/shared/form/FormInput'
 import { FormComboboxField } from '@/components/shared/form/FormCombobox'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useCreateUser, useUpdateUser } from '@/hooks/useUsers'
+import { useAuth } from '@/hooks/useAuth'
 import { useReniecLookup, useResearcher } from '@/hooks/useResearchers'
 import {
   userCreateFormSchema,
@@ -18,7 +20,7 @@ import {
   type UserEditLegacyFormValues,
 } from '@/schemas/user.schema'
 import { getUserErrorMessage } from '@/pages/users/user-error-messages'
-import { ASSIGNABLE_USER_ROLES, USER_ROLE_LABELS } from '@/pages/users/user-roles'
+import { ASSIGNABLE_USER_ROLES, USER_ROLE_DESCRIPTIONS, USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import {
   getReniecLookupMessage,
   isDuplicateResearcherError,
@@ -29,37 +31,34 @@ export function UserFormDialog({
   open,
   onClose,
   user,
+  researcherOnly = false,
 }: {
   open: boolean
   onClose: () => void
   user: User | null
+  researcherOnly?: boolean
 }) {
   if (!open) return null
 
   return (
-    <Dialog maxWidth="calc(var(--space-6) * 16)" onClose={onClose} title={user ? 'Editar usuario' : 'Nuevo usuario'}>
+    <Dialog maxWidth="calc(var(--space-6) * 16)" onClose={onClose} title={user ? 'Editar usuario' : researcherOnly ? 'Nuevo investigador' : 'Nuevo usuario'}>
       <SharedDialogBody onClose={onClose}>
         {user ? (
-          user.personId ? (
+          user.profileId ? (
             <UserEditPerson key={user.id} user={user} onClose={onClose} />
           ) : (
             <UserEditLegacyFields key={user.id} user={user} onClose={onClose} />
           )
         ) : (
-          <UserCreateFields onClose={onClose} />
+          <UserCreateFields onClose={onClose} researcherOnly={researcherOnly} />
         )}
       </SharedDialogBody>
     </Dialog>
   )
 }
 
-function userRoleComboboxOptions(includeResearcher = true): ComboboxOption[] {
-  return [
-    ...ASSIGNABLE_USER_ROLES.map((role) => ({ id: role, label: USER_ROLE_LABELS[role] })),
-    ...(includeResearcher
-      ? [{ id: 'NONE', label: 'Solo investigador (sin acceso al panel)' }]
-      : []),
-  ]
+function userRoleComboboxOptions(): ComboboxOption[] {
+  return ASSIGNABLE_USER_ROLES.map((role) => ({ id: role, label: USER_ROLE_LABELS[role], meta: USER_ROLE_DESCRIPTIONS[role] }))
 }
 
 function FormActions({ onClose, isSubmitting, disabled = false }: {
@@ -75,7 +74,8 @@ function FormActions({ onClose, isSubmitting, disabled = false }: {
   )
 }
 
-function UserCreateFields({ onClose }: { onClose: () => void }) {
+function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; researcherOnly: boolean }) {
+  const { user: currentUser } = useAuth()
   const [formError, setFormError] = useState<string | null>(null)
   const createUser = useCreateUser()
   const methods = useForm<UserCreateFormValues>({
@@ -83,7 +83,7 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
     mode: 'onBlur',
     reValidateMode: 'onChange',
     defaultValues: {
-      dni: '', firstName: '', lastName: '', email: '', phone: '', role: 'OADI_USER', status: 'ACTIVE',
+      dni: '', firstName: '', lastName: '', email: '', phone: '', roles: ['INVESTIGADOR'], status: 'ACTIVE',
     },
   })
 
@@ -128,8 +128,9 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
         lastName: values.lastName,
         email: values.email.trim(),
         phone: values.phone || undefined,
-        role: values.role === 'NONE' ? null : values.role,
-        status: values.status,
+        role: null,
+        roles: researcherOnly ? ['INVESTIGADOR'] : values.roles,
+        status: researcherOnly ? 'ACTIVE' : values.status,
       })
       onClose()
     } catch (error) {
@@ -142,23 +143,17 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
       {/* hrl-nativo: formulario semantico para envio y validacion de react-hook-form. */}
       <form className="ex-user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
         <Stack gap={4}>
-          <Controller
+          {!researcherOnly && <Controller
             control={control}
-            name="role"
+            name="roles"
             render={({ field }) => (
-              <FormComboboxField id="role" label="Rol" required error={errors.role?.message} hint="El rol OADI permite acceder al panel. Solo investigador permite consultar sus propios protocolos."
-                controlRef={field.ref} onBlur={field.onBlur}>
-                <Combobox
-                  label="rol"
-                  options={userRoleComboboxOptions()}
-                  value={field.value ?? ''}
-                  onChange={field.onChange}
-                  placeholder="Selecciona un rol"
-                  error={errors.role?.message}
-                />
+              <FormComboboxField id="roles" label="Roles" required error={errors.roles?.message}
+                hint="Selecciona uno o más roles." controlRef={field.ref} onBlur={field.onBlur}>
+                <MultiCombobox label="roles" options={currentUser?.role === 'ADMIN' ? userRoleComboboxOptions().filter((option) => option.id === 'INVESTIGADOR') : userRoleComboboxOptions()} value={field.value ?? []}
+                  onChange={field.onChange} placeholder="Agregar rol" />
               </FormComboboxField>
             )}
-          />
+          />}
 
           <FormInput name="dni" label="DNI" hint={dniHint} error={errors.dni?.message ?? (isDuplicate ? dniMessage : undefined)} required
             id="dni"
@@ -196,12 +191,12 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
           <Alert tone="info">
             Se enviará una contraseña temporal por correo, que deberá cambiar en su primer ingreso.
           </Alert>
-          <Switch
+          {!researcherOnly && <Switch
             checked={status === 'ACTIVE'}
             onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
             label="Cuenta activa"
             description="Permite iniciar sesión en el sistema."
-          />
+          />}
           {formError && <FormAlert>{formError}</FormAlert>}
           <FormActions onClose={onClose} isSubmitting={isSubmitting} disabled={!canSubmit} />
         </Stack>
@@ -211,7 +206,7 @@ function UserCreateFields({ onClose }: { onClose: () => void }) {
 }
 
 function UserEditPerson({ user, onClose }: { user: User; onClose: () => void }) {
-  const person = useResearcher(user.personId ?? null)
+  const person = useResearcher(user.profileId ?? null)
 
   if (!person.data || person.isError) {
     return (
@@ -245,7 +240,7 @@ function UserEditPersonFields({ user, person, onClose }: { user: User; person: R
       firstName: person.firstName,
       lastName: person.lastName,
       phone: person.phone ?? '',
-      role: user.role ?? 'NONE',
+      roles: user.roles?.length ? user.roles : user.role ? [user.role] : ['INVESTIGADOR'],
       status: user.status,
     },
   })
@@ -262,7 +257,7 @@ function UserEditPersonFields({ user, person, onClose }: { user: User; person: R
           firstName: values.firstName,
           lastName: values.lastName,
           phone: values.phone || null,
-          role: values.role === 'NONE' ? null : values.role,
+          roles: values.roles,
           status: values.status,
         },
       })
@@ -288,18 +283,12 @@ function UserEditPersonFields({ user, person, onClose }: { user: User; person: R
           </FormKitControl>
           <Controller
             control={control}
-            name="role"
+            name="roles"
             render={({ field }) => (
-              <FormComboboxField id="role" label="Rol" required error={errors.role?.message}
-                controlRef={field.ref} onBlur={field.onBlur}>
-                <Combobox
-                  label="rol"
-                  options={userRoleComboboxOptions()}
-                  value={field.value ?? ''}
-                  onChange={field.onChange}
-                  placeholder="Selecciona un rol"
-                  error={errors.role?.message}
-                />
+              <FormComboboxField id="roles" label="Roles" required error={errors.roles?.message}
+                hint="Selecciona uno o más roles." controlRef={field.ref} onBlur={field.onBlur}>
+                <MultiCombobox label="roles" options={userRoleComboboxOptions()} value={field.value ?? []}
+                  onChange={(roles) => field.onChange(user.roles?.includes('INVESTIGADOR') && !roles.includes('INVESTIGADOR') ? [...roles, 'INVESTIGADOR'] : roles)} placeholder="Agregar rol" />
               </FormComboboxField>
             )}
           />
@@ -324,7 +313,7 @@ function UserEditLegacyFields({ user, onClose }: { user: User; onClose: () => vo
     resolver: zodResolver(userEditLegacyFormSchema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
-    defaultValues: { fullName: user.fullName, email: user.email, role: user.role ?? undefined, status: user.status },
+    defaultValues: { fullName: user.fullName, email: user.email, roles: user.roles?.length ? user.roles : user.role ? [user.role] : ['INVESTIGADOR'], status: user.status },
   })
   const { control, handleSubmit, setValue, formState: { errors, isSubmitting } } = methods
 
@@ -335,7 +324,7 @@ function UserEditLegacyFields({ user, onClose }: { user: User; onClose: () => vo
     try {
       await updateUser.mutateAsync({
         id: user.id,
-        payload: { fullName: values.fullName.trim(), email: values.email.trim(), role: values.role, status: values.status },
+        payload: { fullName: values.fullName.trim(), email: values.email.trim(), roles: values.roles, status: values.status },
       })
       onClose()
     } catch (error) {
@@ -352,18 +341,12 @@ function UserEditLegacyFields({ user, onClose }: { user: User; onClose: () => vo
           <FormInput name="email" label="Correo electrónico" error={errors.email?.message} required id="email" type="email" placeholder="jperez@ejemplo.com" />
           <Controller
             control={control}
-            name="role"
+            name="roles"
             render={({ field }) => (
-              <FormComboboxField id="role" label="Rol" required error={errors.role?.message}
-                controlRef={field.ref} onBlur={field.onBlur}>
-                <Combobox
-                  label="rol"
-                  options={userRoleComboboxOptions(false)}
-                  value={field.value ?? ''}
-                  onChange={field.onChange}
-                  placeholder="Selecciona un rol"
-                  error={errors.role?.message}
-                />
+              <FormComboboxField id="roles" label="Roles" required error={errors.roles?.message}
+                hint="Selecciona uno o más roles." controlRef={field.ref} onBlur={field.onBlur}>
+                <MultiCombobox label="roles" options={userRoleComboboxOptions()} value={field.value ?? []}
+                  onChange={(roles) => field.onChange(user.roles?.includes('INVESTIGADOR') && !roles.includes('INVESTIGADOR') ? [...roles, 'INVESTIGADOR'] : roles)} placeholder="Agregar rol" />
               </FormComboboxField>
             )}
           />

@@ -40,7 +40,7 @@ export function PendingObservationPanel({
         )}
         <Alert
           tone="warning"
-          action={onCorrect && <Button onClick={onCorrect} icon="sh-pencil">Corregir observación</Button>}
+          action={onCorrect && <Button onClick={onCorrect} icon="sh-pencil">Subsanar corrección</Button>}
         >
           {onCorrect ? (
             'Corrige el expediente según estas observaciones. Al enviar la corrección, el comité podrá volver a evaluarlo.'

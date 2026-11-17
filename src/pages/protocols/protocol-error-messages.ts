@@ -48,9 +48,9 @@ export function getProtocolErrorMessage(error: unknown): string {
       case 'PROTOCOL_REVIEW_OBSERVATION_PENDING':
         return 'No se puede aprobar ni finalizar el protocolo mientras existan observaciones pendientes de corregir.'
       case 'PROTOCOL_REVIEW_FINALIZATION_INCOMPLETE':
-        return 'Para finalizar, el CIEI debe establecer el nivel de riesgo y el tipo de revisión del protocolo.'
+        return 'Para registrar el dictamen, el CIEI debe establecer el nivel de riesgo y el tipo de revisión del protocolo.'
       case 'PROTOCOL_REVIEW_ETHICS_FIELDS_NOT_ALLOWED':
-        return 'El nivel de riesgo y el tipo de revisión solo los establece el Comité de Ética (CIEI).'
+        return 'El nivel de riesgo y el tipo de revisión solo se pueden establecer en CIEI.'
       case 'PROTOCOL_REVIEW_CONCURRENT_UPDATE':
         return 'El estado del protocolo cambió recientemente. Actualiza la página e intenta nuevamente.'
       case 'PROTOCOL_REVIEW_INVALID_OUTCOME_FOR_COMMITTEE':

@@ -4,6 +4,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteUser, useUsersList } from '@/hooks/useUsers'
+import { useAuth } from '@/hooks/useAuth'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { UserFormDialog } from '@/pages/users/UserFormDialog'
 import { LinkResearcherDialog } from '@/pages/users/LinkResearcherDialog'
@@ -16,6 +17,8 @@ const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
 
 export function UsersListPage() {
+  const { user: currentUser } = useAuth()
+  const canManageUsers = currentUser?.role === 'SUPERADMIN'
   const searchRef = useRef<HTMLInputElement>(null)
   useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
@@ -82,20 +85,19 @@ export function UsersListPage() {
     { key: 'fullName', label: 'Nombre completo' },
     { key: 'role', label: 'Rol', render: (user) => (
       <Stack align="start" gap={1}>
-        {user.role && <Badge tone={user.role === 'OADI_ADMIN' ? 'info' : 'none'} label={USER_ROLE_LABELS[user.role]} />}
-        {(user.personId || user.researcherId) && <Badge tone="none" label="Investigador" />}
-        {!user.role && !(user.personId || user.researcherId) && <Badge tone="none" label="Sin rol" />}
+        {(user.roles ?? []).map((role) => <Badge key={role} tone={role === 'SUPERADMIN' ? 'info' : 'none'} label={USER_ROLE_LABELS[role]} />)}
+        {!user.roles?.length && <Badge tone="none" label="Sin rol" />}
       </Stack>
     ) },
     { key: 'status', label: 'Estado', render: (user) => (
       <Badge tone={user.status === 'ACTIVE' ? 'ok' : 'crit'} label={user.status === 'ACTIVE' ? 'Activo' : 'Inactivo'} />
     ) },
-    { key: 'actions', label: 'Acciones', align: 'right', render: (user) => (
+    ...(canManageUsers ? [{ key: 'actions', label: 'Acciones', align: 'right' as const, render: (user: User) => (
       <Stack direction="row" justify="end" gap={2}>
-        {!(user.personId || user.researcherId) && (
-          <Tooltip title="Vincular como investigador" focusable={false}>
+        {!(user.profileId || user.researcherId) && (
+          <Tooltip title="Vincular con perfil" focusable={false}>
             {/* // GAP-ICON: UserPlusIcon -> sh-people */}
-            <IconButton icon="sh-people" onClick={() => setLinkingUser(user)} aria-label={`Vincular ${user.username} como investigador`} />
+            <IconButton icon="sh-people" onClick={() => setLinkingUser(user)} aria-label={`Vincular ${user.username} con perfil`} />
           </Tooltip>
         )}
         <Tooltip title="Editar usuario" focusable={false}>
@@ -105,7 +107,7 @@ export function UsersListPage() {
           <IconButton icon="sh-trash" className="ex-catalog-delete" onClick={() => setDeletingUser(user)} aria-label={`Eliminar ${user.username}`} />
         </Tooltip>
       </Stack>
-    ) },
+    ) }] : []),
   ]
 
   return (

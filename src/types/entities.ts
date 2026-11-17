@@ -103,10 +103,11 @@ export interface User {
   username: string
   fullName: string
   email: string
-  personId?: string | null
-  /** @deprecated Se mantiene por compatibilidad; usar `personId`. */
+  profileId?: string | null
+  /** @deprecated Se mantiene por compatibilidad; usar `profileId`. */
   researcherId: string | null
   role: UserRole | null
+  roles: UserRole[]
   status: UserStatus
   createdAt: string
   updatedAt: string
@@ -119,6 +120,7 @@ export interface CreateUserInput {
   email: string
   phone?: string
   role: UserRole | null
+  roles?: UserRole[]
   status?: UserStatus
 }
 
@@ -129,6 +131,7 @@ export interface UpdateUserInput {
   lastName?: string
   phone?: string | null
   role?: UserRole | null
+  roles?: UserRole[]
   status?: UserStatus
 }
 
@@ -148,12 +151,14 @@ export type UpdateAgreementInput = Partial<CreateAgreementInput>
 export interface ReviewType {
   id: string
   name: string
+  description: string | null
   createdAt: string
   updatedAt: string
 }
 
 export interface CreateReviewTypeInput {
   name: string
+  description?: string | null
 }
 
 export type UpdateReviewTypeInput = Partial<CreateReviewTypeInput>

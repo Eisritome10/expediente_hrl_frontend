@@ -10,6 +10,7 @@ import {
   type ProtocolCorrectionDraft,
 } from '@/pages/protocols/protocol-correction-draft'
 import { getProtocolErrorMessage } from '@/pages/protocols/protocol-error-messages'
+import { ProtocolEditingContext } from '@/pages/protocols/steps/editing-context'
 import { DocumentacionStep } from '@/pages/protocols/steps/DocumentacionStep'
 import { EquipoStep } from '@/pages/protocols/steps/EquipoStep'
 import { ExpedienteStep } from '@/pages/protocols/steps/ExpedienteStep'
@@ -33,7 +34,7 @@ function editStepFields(id: string): (keyof ProtocolCorrectionFormValues)[] {
     : protocolStepFields[id] ?? []
 }
 
-export function ProtocolEditPage(): JSX.Element {
+export function ProtocolEditPage({ committee = false }: { committee?: boolean }): JSX.Element {
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
   const navigate = useNavigate()
@@ -41,7 +42,7 @@ export function ProtocolEditPage(): JSX.Element {
   const [draft] = useState(() => readCorrectionDraft(location.state))
   const isObserved = protocol?.status === 'CIC_OBSERVED' || protocol?.status === 'CIEI_OBSERVED'
 
-  const backToDetail = () => navigate(protocolDetailPath(id ?? ''), { replace: true })
+  const backToDetail = () => navigate(protocolDetailPath(id ?? '', committee), { replace: true })
 
   return (
     <Stack gap={5}>
@@ -81,7 +82,7 @@ export function ProtocolEditPage(): JSX.Element {
           </Stack>
         </Card>
       ) : (
-        <ProtocolEditForm protocol={protocol} draft={draft} />
+        <ProtocolEditForm protocol={protocol} draft={draft} committee={committee} />
       )}
     </Stack>
   )
@@ -90,8 +91,10 @@ export function ProtocolEditPage(): JSX.Element {
 function ProtocolEditForm({
   protocol,
   draft,
+  committee,
 }: {
   protocol: Protocol
+  committee: boolean
   draft: ProtocolCorrectionDraft | undefined
 }): JSX.Element {
   const navigate = useNavigate()
@@ -104,7 +107,7 @@ function ProtocolEditForm({
 
   const onValid = () => {
     const values = { ...methods.getValues(), correctionComment: comment }
-    navigate(protocolDetailPath(protocol.id), {
+    navigate(protocolDetailPath(protocol.id, committee), {
       replace: true,
       state: { correctionDraft: { values } },
     })
@@ -128,13 +131,14 @@ function ProtocolEditForm({
 
   const cancel = () => {
     if (draft) {
-      navigate(protocolDetailPath(protocol.id), { replace: true, state: { correctionDraft: draft } })
+      navigate(protocolDetailPath(protocol.id, committee), { replace: true, state: { correctionDraft: draft } })
       return
     }
-    navigate(protocolDetailPath(protocol.id), { replace: true })
+    navigate(protocolDetailPath(protocol.id, committee), { replace: true })
   }
 
   return (
+    <ProtocolEditingContext.Provider value>
     <FormProvider {...methods}>
       {/* hrl-nativo: formulario de react-hook-form que conserva el borrador de corrección. */}
       <form onSubmit={(e) => e.preventDefault()} noValidate className="ex-protocol-wizard-form">
@@ -187,5 +191,6 @@ function ProtocolEditForm({
         </Stack>
       </form>
     </FormProvider>
+    </ProtocolEditingContext.Provider>
   )
 }

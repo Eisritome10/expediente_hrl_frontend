@@ -66,7 +66,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   fullName: 'Nombre completo',
   role: 'Rol',
   email: 'Correo electrónico',
-  personId: 'Investigador vinculado',
+  profileId: 'Investigador vinculado',
   mustChangePassword: 'Debe cambiar contraseña',
 
   // Investigador (Person)

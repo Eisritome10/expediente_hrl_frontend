@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Button, Dialog, Stack } from '@hrl/core-ui'
 import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
 import { FormInput } from '@/components/shared/form/FormInput'
+import { FormTextarea } from '@/components/shared/form'
 import { useCreateReviewType, useUpdateReviewType } from '@/hooks/useReviewTypes'
 import { reviewTypeFormSchema, type ReviewTypeFormValues } from '@/schemas/review-type.schema'
 import { getReviewTypeErrorMessage } from '@/pages/review-types/review-type-error-messages'
@@ -42,6 +43,7 @@ function ReviewTypeFormFields({ reviewType, onClose }: { reviewType: ReviewType 
     reValidateMode: 'onChange',
     defaultValues: {
       name: reviewType?.name ?? '',
+      description: reviewType?.description ?? '',
     },
   })
 
@@ -68,6 +70,7 @@ function ReviewTypeFormFields({ reviewType, onClose }: { reviewType: ReviewType 
         <Stack gap={4}>
           <FormInput name="name" label="Nombre del tipo de revisión" required autoFocus
             placeholder="Tipo de revisión Marco Instituto Nacional de Salud - HRL" />
+          <FormTextarea name="description" label="Descripción" id="description" rows={3} control={methods.control} />
 
           {formError && <FormAlert>{formError}</FormAlert>}
 
