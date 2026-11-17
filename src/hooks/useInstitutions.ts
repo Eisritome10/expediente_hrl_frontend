@@ -1,3 +1,4 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notify } from '@/lib/notify'
 import {
@@ -65,7 +66,7 @@ export function useDeleteInstitution() {
       queryClient.invalidateQueries({ queryKey: ['institutions'] })
       notify.success('Institución eliminada')
     },
-    onError: (error) => notify.error(getInstitutionErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getInstitutionErrorMessage(error)) },
   })
 }
 
@@ -99,6 +100,6 @@ export function useDeleteInstitutionFaculty() {
       queryClient.invalidateQueries({ queryKey: ['institutions', 'faculties'] })
       notify.success('Facultad eliminada')
     },
-    onError: (error) => notify.error(getInstitutionErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getInstitutionErrorMessage(error)) },
   })
 }

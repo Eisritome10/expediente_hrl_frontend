@@ -27,6 +27,7 @@ export function ProtocolCorrectDialog({
   protocol,
   observation,
   draft,
+  observationId,
 }: {
   open: boolean
   onClose: () => void
@@ -34,13 +35,14 @@ export function ProtocolCorrectDialog({
   /** Último dictamen OBSERVED: se muestra aquí para corregir sin salir del formulario. */
   observation: ObservedReview | null
   draft?: ProtocolCorrectionDraft
+  observationId?: string
 }) {
   if (!open) return null
 
   return (
     <Dialog onClose={onClose} title="Corregir observación" maxWidth="calc(var(--space-6) * 24)">
       <SharedDialogBody onClose={onClose}>
-        <CorrectForm protocol={protocol} observation={observation} onClose={onClose} draft={draft} />
+        <CorrectForm protocol={protocol} observation={observation} onClose={onClose} draft={draft} observationId={observationId} />
       </SharedDialogBody>
     </Dialog>
   )
@@ -51,11 +53,13 @@ function CorrectForm({
   observation,
   onClose,
   draft,
+  observationId,
 }: {
   protocol: Protocol
   observation: ObservedReview | null
   onClose: () => void
   draft?: ProtocolCorrectionDraft
+  observationId?: string
 }) {
   const navigate = useNavigate()
   const committee = useLocation().pathname.startsWith('/comite/')
@@ -71,7 +75,7 @@ function CorrectForm({
 
   const submitCorrection = async (payload: UpdateProtocolInput) => {
     try {
-      await updateProtocol.mutateAsync({ id: protocol.id, payload })
+      await updateProtocol.mutateAsync({ id: protocol.id, payload: { ...payload, observationId } })
       onClose()
     } catch (error) {
       const message = getProtocolErrorMessage(error)
@@ -114,10 +118,10 @@ function CorrectForm({
           </Card>
         )}
 
-        <Alert tone="info">Puedes enviar la subsanación con un comentario o editar el expediente si la observación lo requiere.</Alert>
+        <Alert tone="info">Puedes añadir un comentario o editar el expediente para subsanar esta observación.</Alert>
         <Stack align="start">
           <Button type="button" tone="ghost" onClick={() => navigate(protocolEditPath(protocol.id, committee), {
-            state: { correctionDraft: { values: methods.getValues() } },
+            state: { correctionDraft: { values: methods.getValues(), observationId } },
           })}>{draft ? 'Seguir editando el protocolo' : 'Corregir documento (opcional)'}</Button>
         </Stack>
 
@@ -128,8 +132,7 @@ function CorrectForm({
 
         {/* hrl-nativo: explicación del cambio de estado sin primitivo tipográfico en el kit. */}
         <p className="ex-protocol-step-description">
-          Al enviar, el protocolo pasa a estado <strong>Corregido</strong> y el comité
-          podrá volver a evaluarlo.
+          El protocolo podrá aprobarse cuando se hayan subsanado todas las observaciones pendientes.
         </p>
 
         {formError && <FormAlert>{formError}</FormAlert>}

@@ -1,13 +1,6 @@
 import { AppShellLayout } from '@/layouts/AppShellLayout'
-import { useAuth } from '@/hooks/useAuth'
 
-/**
- * Marco de `/ajustes`: conserva la última vista para las cuentas con modo dual.
- */
+/** Conserva el ámbito desde el que se abrió la configuración de la cuenta. */
 export function RoleLayout() {
-  const { user } = useAuth()
-  if (user?.role === 'CIC' || user?.role === 'CIEI') {
-    return <AppShellLayout mode="committee" />
-  }
   return <AppShellLayout />
 }

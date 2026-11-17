@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { IconSprite } from '@hrl/core-ui'
+import { OperationConfirmationHost } from '@/components/shared/OperationConfirmationHost'
 import { NotifyHost } from '@/components/shared/NotifyHost'
 import { DownloadProvider } from '@/app/download-provider'
 import { AuthProvider } from '@/hooks/useAuth'
@@ -22,6 +23,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       </AuthProvider>
       <IconSprite />
       <NotifyHost />
+      <OperationConfirmationHost />
     </QueryClientProvider>
   )
 }

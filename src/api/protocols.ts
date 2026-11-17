@@ -15,6 +15,7 @@ export function listProtocols(params: { page?: number; limit?: number } & Protoc
   const query = new URLSearchParams()
   if (params.page) query.set('page', String(params.page))
   if (params.limit) query.set('limit', String(params.limit))
+  if (params.search) query.set('search', params.search)
   if (params.expedientNumber) query.set('expedientNumber', params.expedientNumber)
   if (params.principalInvestigatorId) query.set('principalInvestigatorId', params.principalInvestigatorId)
   if (params.receptionDateFrom) query.set('receptionDateFrom', params.receptionDateFrom)
@@ -30,6 +31,10 @@ export function getProtocolById(id: string) {
 
 export function createProtocol(payload: CreateProtocolInput) {
   return apiFetch<Protocol>('/protocols', { method: 'POST', body: payload })
+}
+
+export function saveEthicsAssessment(id: string, payload: { riskLevel: RiskLevel; reviewTypeId: string }) {
+  return apiFetch<Protocol>(`/protocols/${id}/ethics-assessment`, { method: 'PATCH', body: payload })
 }
 
 export function updateProtocol(id: string, payload: UpdateProtocolInput) {

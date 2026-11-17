@@ -11,12 +11,17 @@ function normalizeRole(role: unknown): UserRole | null {
   return role === 'SUPERADMIN' || role === 'ADMIN' || role === 'CIC' || role === 'CIEI' || role === 'INVESTIGADOR' ? role : null
 }
 
+function primarySessionRole(role: unknown, roles?: UserRole[]): UserRole | null {
+  const staff: UserRole[] = ['SUPERADMIN', 'ADMIN', 'CIC', 'CIEI']
+  return staff.find((candidate) => roles?.includes(candidate)) ?? (normalizeRole(role) === 'INVESTIGADOR' ? null : normalizeRole(role))
+}
+
 function readStoredUser(): SessionUser | null {
   const raw = localStorage.getItem(SESSION_USER_KEY)
   if (!raw) return null
   try {
     const storedUser = JSON.parse(raw) as SessionUser
-    return { ...storedUser, role: normalizeRole(storedUser.role) }
+    return { ...storedUser, role: primarySessionRole(storedUser.role, storedUser.roles) }
   } catch {
     return null
   }
@@ -52,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     queryClient.clear()
     tokenStorage.setTokens(session.accessToken, session.refreshToken)
-    const sessionUser: SessionUser = { ...session.user, role: normalizeRole(session.user.role) }
+    const sessionUser: SessionUser = { ...session.user, role: primarySessionRole(session.user.role, session.user.roles) }
     storeUser(sessionUser)
     setUser(sessionUser)
     return sessionUser
@@ -67,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fullName: profile.fullName,
         firstName: profile.firstName,
         email: profile.email,
-        role: normalizeRole(profile.role),
+        role: primarySessionRole(profile.role, profile.roles),
         roles: profile.roles,
         profileId: profile.profileId,
         mustChangePassword: profile.mustChangePassword,

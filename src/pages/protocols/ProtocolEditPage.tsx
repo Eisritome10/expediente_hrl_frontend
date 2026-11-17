@@ -2,6 +2,7 @@ import { useState, type JSX } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FormProvider, type SubmitErrorHandler } from 'react-hook-form'
 import { Alert, Button, Card, Icon, PageActions, Skeleton, Stack, Steps } from '@hrl/core-ui'
+import { useAuth } from '@/hooks/useAuth'
 import { useProtocolCorrectionForm } from '@/hooks/useProtocolCorrectionForm'
 import { useProtocol } from '@/hooks/useProtocols'
 import {
@@ -35,12 +36,17 @@ function editStepFields(id: string): (keyof ProtocolCorrectionFormValues)[] {
 }
 
 export function ProtocolEditPage({ committee = false }: { committee?: boolean }): JSX.Element {
+  const { user } = useAuth()
+  const roles = Array.from(new Set([...(user?.roles ?? []), ...(user?.role ? [user.role] : [])]))
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
   const navigate = useNavigate()
   const { data: protocol, isPending, isError, error } = useProtocol(id ?? null)
   const [draft] = useState(() => readCorrectionDraft(location.state))
   const isObserved = protocol?.status === 'CIC_OBSERVED' || protocol?.status === 'CIEI_OBSERVED'
+  const canCorrect = roles.includes('SUPERADMIN') || roles.includes('ADMIN') ||
+    (roles.includes('CIC') && protocol?.status === 'CIC_OBSERVED') ||
+    (roles.includes('CIEI') && protocol?.status === 'CIEI_OBSERVED')
 
   const backToDetail = () => navigate(protocolDetailPath(id ?? '', committee), { replace: true })
 
@@ -81,6 +87,10 @@ export function ProtocolEditPage({ committee = false }: { committee?: boolean })
             </Button>
           </Stack>
         </Card>
+      ) : !canCorrect ? (
+        <Card title="Sin acceso a la corrección" subtitle="La observación pertenece a otro comité.">
+          <Button type="button" tone="ghost" onClick={backToDetail}>Volver al detalle</Button>
+        </Card>
       ) : (
         <ProtocolEditForm protocol={protocol} draft={draft} committee={committee} />
       )}
@@ -109,7 +119,7 @@ function ProtocolEditForm({
     const values = { ...methods.getValues(), correctionComment: comment }
     navigate(protocolDetailPath(protocol.id, committee), {
       replace: true,
-      state: { correctionDraft: { values } },
+      state: { correctionDraft: { values, observationId: draft?.observationId } },
     })
   }
 

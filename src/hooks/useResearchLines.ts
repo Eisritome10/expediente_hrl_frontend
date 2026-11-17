@@ -1,3 +1,4 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notify } from '@/lib/notify'
 import {
@@ -65,6 +66,6 @@ export function useDeleteResearchLine() {
       queryClient.invalidateQueries({ queryKey: ['research-lines'] })
       notify.success('Línea de investigación eliminada')
     },
-    onError: (error) => notify.error(getResearchLineErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getResearchLineErrorMessage(error)) },
   })
 }

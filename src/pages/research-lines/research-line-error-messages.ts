@@ -1,6 +1,8 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { ApiError } from '@/types/common'
 
 export function getResearchLineErrorMessage(error: unknown): string {
+  if (error instanceof ConfirmationCancelledError) return ''
   if (error instanceof ApiError) {
     switch (error.body?.errorCode) {
       case 'RESEARCH_LINE_NAME_AND_TYPE_ALREADY_EXISTS':

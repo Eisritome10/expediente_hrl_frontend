@@ -1,3 +1,4 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notify } from '@/lib/notify'
 import {
@@ -57,6 +58,6 @@ export function useDeleteReviewType() {
       queryClient.invalidateQueries({ queryKey: ['review-types'] })
       notify.success('Tipo de revisión eliminado')
     },
-    onError: (error) => notify.error(getReviewTypeErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getReviewTypeErrorMessage(error)) },
   })
 }

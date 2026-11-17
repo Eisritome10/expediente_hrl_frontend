@@ -2,6 +2,7 @@ import type { ProtocolCorrectionFormValues } from '@/schemas/protocol-correction
 
 export interface ProtocolCorrectionDraft {
   values: ProtocolCorrectionFormValues
+  observationId?: string
 }
 
 export interface ProtocolCorrectionLocationState {
