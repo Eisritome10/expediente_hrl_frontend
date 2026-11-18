@@ -90,7 +90,7 @@ export function InstitutionsListPage() {
       render: (institution) => (
         <Stack direction="row" justify="end" gap={2}>
           <Tooltip title="Editar" focusable={false}>
-            <IconButton icon="sh-pencil" onClick={() => openEditDialog(institution)} aria-label={`Editar ${institution.name}`} />
+            <IconButton icon="sh-pencil" className="ex-catalog-edit" onClick={() => openEditDialog(institution)} aria-label={`Editar ${institution.name}`} />
           </Tooltip>
           <Tooltip title="Eliminar" focusable={false}>
             <IconButton icon="sh-trash" className="ex-catalog-delete"

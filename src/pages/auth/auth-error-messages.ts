@@ -1,8 +1,10 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { ApiError } from '@/types/common'
 
 const CONNECTION_ERROR_MESSAGE = 'No se pudo conectar con el servidor. Intenta nuevamente.'
 
 export function getAuthErrorMessage(error: unknown): string {
+  if (error instanceof ConfirmationCancelledError) return ''
   if (error instanceof ApiError) {
     switch (error.body?.errorCode) {
       case 'INVALID_CREDENTIALS':

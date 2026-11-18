@@ -49,15 +49,16 @@ export const NAV_SETTINGS: NavDestination = { label: 'Ajustes', to: '/ajustes', 
 export const NAV_DESTINATIONS: NavDestination[] = [
   { label: 'Protocolos', to: '/protocolos', icon: 'sh-doc', group: 'daily', keywords: ['expediente', 'dictamen', 'revision'] },
   // GAP-ICON: BuildingsIcon -> sh-home
-  { label: 'Instituciones', to: '/instituciones', icon: 'sh-home', group: 'people', keywords: ['universidad', 'hospital', 'facultad', 'facultades'] },
+  { label: 'Instituciones', to: '/instituciones', icon: 'sh-home', group: 'people', keywords: ['universidad', 'hospital', 'facultad', 'facultades'], roles: ['SUPERADMIN'] },
   // GAP-ICON: UserGearIcon -> sh-profile
-  { label: 'Usuarios', to: '/usuarios', icon: 'sh-profile', group: 'people', keywords: ['cuentas', 'roles', 'acceso'], roles: ['OADI_ADMIN'] },
-  { label: 'Destinos', to: '/destinos', icon: 'sh-send', group: 'catalogs' },
-  { label: 'Modalidades', to: '/modalidades', icon: 'sh-flask', group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'] },
+  { label: 'Usuarios', to: '/usuarios', icon: 'sh-profile', group: 'people', keywords: ['cuentas', 'roles', 'acceso'], roles: ['SUPERADMIN'] },
+  { label: 'Destinos', to: '/destinos', icon: 'sh-send', group: 'catalogs', roles: ['SUPERADMIN'] },
+  { label: 'Modalidades', to: '/modalidades', icon: 'sh-flask', group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'], roles: ['SUPERADMIN'] },
   // GAP-ICON: HandshakeIcon -> sh-people
-  { label: 'Convenios', to: '/convenios', icon: 'sh-people', group: 'catalogs', keywords: ['exoneracion'] },
-  // GAP-ICON: TreeStructureIcon -> sh-lines
-  { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: 'sh-lines', group: 'catalogs', keywords: ['meta 2030', 'hrl'] },
+  { label: 'Convenios', to: '/convenios', icon: 'sh-people', group: 'catalogs', keywords: ['exoneracion'], roles: ['SUPERADMIN'] },
+  { label: 'Tipos de observación', to: '/tipos-observacion', icon: 'sh-lines', group: 'catalogs', roles: ['SUPERADMIN'] },
+  { label: 'Tipos de revisión', to: '/tipos-revision', icon: 'sh-stamp', group: 'catalogs', keywords: ['revision', 'completa', 'expedita'], roles: ['SUPERADMIN'] },
+  { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: 'sh-chart', group: 'catalogs', keywords: ['meta 2030', 'hrl'], roles: ['SUPERADMIN'] },
 ]
 
 export function destinationsOf(group: NavGroupId, userRole?: UserRole | null): NavDestination[] {

@@ -1,3 +1,4 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notify } from '@/lib/notify'
 import { createModality, deleteModality, getModalityById, listModalities, updateModality } from '@/api/modalities'
@@ -50,6 +51,6 @@ export function useDeleteModality() {
       queryClient.invalidateQueries({ queryKey: ['modalities'] })
       notify.success('Modalidad eliminada')
     },
-    onError: (error) => notify.error(getModalityErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getModalityErrorMessage(error)) },
   })
 }

@@ -23,5 +23,5 @@ export function updateModality(id: string, payload: UpdateModalityInput) {
 }
 
 export function deleteModality(id: string) {
-  return apiFetch<void>(`/modalities/${id}`, { method: 'DELETE' })
+  return apiFetch<void>(`/modalities/${id}`, { method: 'DELETE', skipConfirm: true })
 }

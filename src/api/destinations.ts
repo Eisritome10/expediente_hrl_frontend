@@ -23,5 +23,5 @@ export function updateDestination(id: string, payload: UpdateDestinationInput) {
 }
 
 export function deleteDestination(id: string) {
-  return apiFetch<void>(`/destinations/${id}`, { method: 'DELETE' })
+  return apiFetch<void>(`/destinations/${id}`, { method: 'DELETE', skipConfirm: true })
 }

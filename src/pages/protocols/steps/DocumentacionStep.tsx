@@ -31,14 +31,6 @@ export function DocumentacionStep(): JSX.Element {
         </FormKitControl>
       )} />
 
-      <Stack className="ex-protocol-documentation-uppercase">
-        <FormInput name="departmentDirectedPermission" control={control}
-          label="Departamento al que se dirige el permiso"
-          id="departmentDirectedPermission"
-          maxLength={200}
-        />
-      </Stack>
-
       {hasEthicsCertificate && (
         <Card title="Constancia ética (dato histórico)" headingLevel={3}>
           <Grid gap={5}>

@@ -29,12 +29,12 @@ type TimelineEntry =
 export function ProtocolReviewTimeline({
   reviews,
   corrections = [],
-  pendingId,
+  pendingIds = [],
 }: {
   reviews: TimelineReview[]
   corrections?: TimelineCorrection[]
   /** Dictamen cuya observación ya se muestra destacada arriba: aquí solo se marca como pendiente. */
-  pendingId?: string
+  pendingIds?: string[]
 }) {
   const entries: TimelineEntry[] = [
     ...reviews.map((review): TimelineEntry => ({ kind: 'review', id: review.id, createdAt: review.createdAt, review })),
@@ -45,7 +45,7 @@ export function ProtocolReviewTimeline({
   const latestEntry = entries[0]
   // El kit no tiene acordeón: React conserva la apertura múltiple y el valor inicial.
   const [expanded, setExpanded] = useState<string[]>(() =>
-    latestEntry?.kind === 'review' && latestEntry.review.observations.length > 0 && latestEntry.review.id !== pendingId
+    latestEntry?.kind === 'review' && latestEntry.review.observations.length > 0 && !pendingIds.includes(latestEntry.review.id)
       ? [`${latestEntry.kind}-${latestEntry.id}`]
       : [],
   )
@@ -64,7 +64,7 @@ export function ProtocolReviewTimeline({
               {entry.kind === 'review' ? (
                 <ReviewEntry
                   review={entry.review}
-                  pending={entry.review.id === pendingId}
+                  pending={pendingIds.includes(entry.review.id)}
                   expanded={expanded.includes(key)}
                   onToggle={() => setExpanded((current) => current.includes(key) ? current.filter((id) => id !== key) : [...current, key])}
                 />
@@ -77,7 +77,7 @@ export function ProtocolReviewTimeline({
                     <span className="ex-protocol-meta">{formatReviewDate(entry.correction.createdAt)}</span>
                   </Stack>
                   {/* hrl-nativo: comentario completo de la corrección, conservando saltos de línea. */}
-                  <p className="ex-protocol-text ex-protocol-prose ex-protocol-preserve">{entry.correction.comment}</p>
+                  {entry.correction.comment && <p className="ex-protocol-text ex-protocol-prose ex-protocol-preserve">{entry.correction.comment}</p>}
                 </>
               )}
             </Stack>

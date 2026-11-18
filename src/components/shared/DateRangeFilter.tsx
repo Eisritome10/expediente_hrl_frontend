@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Button, Icon, Input, Stack } from '@hrl/core-ui'
+import { Icon, Input, SegmentedControl, Stack } from '@hrl/core-ui'
 import { parseIsoDate } from '@/lib/iso-date'
 
 export interface DateRangeValue {
@@ -7,22 +7,52 @@ export interface DateRangeValue {
   to: string
 }
 
+type Preset = 'quarter' | 'year' | 'custom'
+
+function currentYearRange(): DateRangeValue {
+  const year = new Date().getFullYear()
+  return { from: `${year}-01-01`, to: `${year}-12-31` }
+}
+
+/** El valor publicado no distingue "trimestre actual" de "personalizado vacío"
+ * (ambos son from/to sin elegir): por eso el preset activo es estado propio del
+ * control, no algo que se derive del value recibido. */
+function resolvePreset(value: DateRangeValue): Preset {
+  if (!value.from && !value.to) return 'quarter'
+  const year = currentYearRange()
+  return value.from === year.from && value.to === year.to ? 'year' : 'custom'
+}
+
 export function DateRangeFilter({ value, onChange, action }: {
   value: DateRangeValue
   onChange: (value: DateRangeValue) => void
-  /** Acción de la página (p. ej. "Descargar reporte") alineada junto a los campos,
-   * en vez de debajo de la pista de trimestre: evita que quede desalineada con ellos. */
+  /** Acción de la página (p. ej. "Descargar reporte"), alineada junto al control de periodo. */
   action?: ReactNode
 }) {
   const [draft, setDraft] = useState(value)
+  const [preset, setPreset] = useState<Preset>(() => resolvePreset(value))
   const complete = Boolean(draft.from && draft.to)
   const reversed = complete && draft.from > draft.to
   const invalid = complete && (!parseIsoDate(draft.from) || !parseIsoDate(draft.to))
 
+  function selectPreset(next: Preset) {
+    setPreset(next)
+    if (next === 'quarter') {
+      const empty = { from: '', to: '' }
+      setDraft(empty)
+      onChange(empty)
+    } else if (next === 'year') {
+      const year = currentYearRange()
+      setDraft(year)
+      onChange(year)
+    }
+    // 'custom': solo abre los campos; no publica nada hasta que ambas fechas sean válidas.
+  }
+
   function update(field: keyof DateRangeValue, date: string) {
     const next = { ...draft, [field]: date }
     setDraft(next)
-    // Igual que el selector anterior, no publica rangos parciales o inválidos.
+    // No publica rangos parciales o inválidos.
     if ((!next.from && !next.to) || (
       parseIsoDate(next.from) && parseIsoDate(next.to) && next.from <= next.to
     )) {
@@ -31,9 +61,22 @@ export function DateRangeFilter({ value, onChange, action }: {
   }
 
   return (
-    <Stack gap={2} className="ex-dashboard-range">
-      <Stack direction="row" align="end" gap={3} wrap>
-        <Stack direction="row" align="end" gap={2} wrap role="group" aria-label="Rango de fechas del reporte">
+    <Stack gap={3} className="ex-dashboard-range">
+      <Stack direction="row" align="end" justify="between" gap={3} wrap>
+        <SegmentedControl
+          label="Periodo del reporte"
+          value={preset}
+          onChange={selectPreset}
+          options={[
+            { value: 'quarter', label: 'Trimestre actual' },
+            { value: 'year', label: `Año ${new Date().getFullYear()}` },
+            { value: 'custom', label: 'Personalizado' },
+          ]}
+        />
+        {action}
+      </Stack>
+      {preset === 'custom' && (
+        <Stack direction="row" align="end" gap={2} wrap role="group" aria-label="Rango de fechas personalizado">
           {/* // GAP-ICON: CalendarIcon -> sh-calendar */}
           <Icon name="sh-calendar" size={16} className="ex-dashboard-range-icon" />
           <Input kind="date" label="Desde" value={draft.from}
@@ -43,19 +86,6 @@ export function DateRangeFilter({ value, onChange, action }: {
             error={reversed ? 'La fecha desde debe ser anterior o igual a la fecha hasta.'
               : invalid ? 'Ingresa un rango de fechas válido.' : undefined} />
         </Stack>
-        {action}
-      </Stack>
-      {draft.from || draft.to ? (
-        <Button tone="ghost" size="sm" onClick={() => {
-          const next = { from: '', to: '' }
-          setDraft(next)
-          onChange(next)
-        }}>
-          Usar trimestre actual
-        </Button>
-      ) : (
-        // hrl-nativo: pista textual del periodo por defecto; el kit no tiene primitivo de texto.
-        <span className="ex-dashboard-range-hint">Trimestre actual</span>
       )}
     </Stack>
   )

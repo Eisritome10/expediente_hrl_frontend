@@ -23,5 +23,5 @@ export function updateAgreement(id: string, payload: UpdateAgreementInput) {
 }
 
 export function deleteAgreement(id: string) {
-  return apiFetch<void>(`/agreements/${id}`, { method: 'DELETE' })
+  return apiFetch<void>(`/agreements/${id}`, { method: 'DELETE', skipConfirm: true })
 }

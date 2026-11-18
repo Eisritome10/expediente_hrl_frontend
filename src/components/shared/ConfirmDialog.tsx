@@ -57,8 +57,20 @@ export function SharedDialogBody({ children, onClose, blocking = false }: {
     const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>(
       'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
     ))
-    const focusFirst = () => (controls()[0] ?? body).focus()
-    focusFirst()
+    // La X de cerrar (hrl-modal__cerrar) es el primer control del diálogo, pero no es
+    // contenido útil para empezar: si nada más tiene foco (p. ej. un diálogo de solo
+    // botones, sin autoFocus), caía ahí y mostraba su anillo de foco apenas se abría.
+    const focusFirst = () => {
+      const items = controls()
+      const target = items.find((item) => !item.classList.contains('hrl-modal__cerrar')) ?? items[0] ?? body
+      target.focus()
+    }
+    // Si un control ya tiene foco (p. ej. un campo con `autoFocus`, aplicado
+    // por React antes de este efecto), no se lo quitamos: eso disparaba su
+    // validación onBlur contra un campo vacío apenas se abría el diálogo.
+    if (!(document.activeElement instanceof HTMLElement) || !dialog.contains(document.activeElement)) {
+      focusFirst()
+    }
     const isTop = () => {
       const dialogs = document.querySelectorAll('[aria-modal="true"], dialog[open]')
       return dialogs[dialogs.length - 1] === dialog

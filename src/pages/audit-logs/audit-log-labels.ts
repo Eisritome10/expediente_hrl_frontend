@@ -5,6 +5,7 @@ export const AUDIT_RESOURCE_LABELS: Record<AuditResourceType, string> = {
   INSTITUTION: 'Institución',
   FACULTY: 'Facultad',
   AGREEMENT: 'Convenio',
+  REVIEW_TYPE: 'Tipo de revisión',
   RESEARCH_LINE: 'Línea de investigación',
   MODALITY: 'Modalidad',
   USER: 'Usuario',
@@ -31,6 +32,7 @@ export const FILTERABLE_AUDIT_RESOURCES: AuditResourceType[] = [
   'INSTITUTION',
   'FACULTY',
   'AGREEMENT',
+  'REVIEW_TYPE',
   'RESEARCH_LINE',
   'MODALITY',
   'USER',
@@ -64,7 +66,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   fullName: 'Nombre completo',
   role: 'Rol',
   email: 'Correo electrónico',
-  personId: 'Investigador vinculado',
+  profileId: 'Investigador vinculado',
   mustChangePassword: 'Debe cambiar contraseña',
 
   // Investigador (Person)
@@ -103,6 +105,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   ethicsCertificateId: 'ID de constancia ética',
   ethicsCertificateDate: 'Fecha de constancia ética',
   riskLevel: 'Nivel de riesgo',
+  reviewTypeId: 'Tipo de revisión',
   informedConsent: 'Consentimiento informado',
   departmentDirectedPermission: 'Permiso de departamento dirigido',
   coinvestigatorIds: 'Coinvestigadores',

@@ -1,3 +1,6 @@
+import { useAuth } from '@/hooks/useAuth'
+import { useContext } from 'react'
+import { ProtocolEditingContext } from '@/pages/protocols/steps/editing-context'
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Controller, useFormContext } from 'react-hook-form'
@@ -12,12 +15,16 @@ import type { ProtocolFormValues } from '@/schemas/protocol.schema'
 
 /** Sección de pago dentro del paso "Institución y pago": el monto lo fija la modalidad elegida arriba. */
 export function PagoStep() {
+  const editing = useContext(ProtocolEditingContext)
+  const { user } = useAuth()
+  const canCreateCatalog = (user?.roles ?? (user?.role ? [user.role] : [])).includes('SUPERADMIN')
   const [openAgreementDialog, setOpenAgreementDialog] = useState(false)
 
   const {
     watch,
     control,
     setValue,
+    formState: { dirtyFields },
   } = useFormContext<ProtocolFormValues>()
 
   const isAmendment = watch('isAmendment')
@@ -32,6 +39,7 @@ export function PagoStep() {
 
   // El monto no se edita: es la tarifa de la modalidad. Enmienda y convenio no pagan revisión (0, sin comprobante).
   useEffect(() => {
+    if (editing && !dirtyFields.isAgreement && !dirtyFields.modalityId) return
     if (exonerado) {
       setValue('reviewPayment', 0)
       setValue('receiptType', '')
@@ -39,7 +47,7 @@ export function PagoStep() {
     } else {
       setValue('reviewPayment', modalityFee)
     }
-  }, [exonerado, modalityFee, setValue])
+  }, [exonerado, modalityFee, setValue, editing, dirtyFields.isAgreement, dirtyFields.modalityId])
 
   const { data: agreementsData, isPending: loadingAgreements } = useAgreementsList({ limit: 100 })
   const agreementOptions: ComboboxOption[] = useMemo(
@@ -48,9 +56,9 @@ export function PagoStep() {
   )
 
   const handleConvenioChange = (checked: boolean) => {
-    setValue('isAgreement', checked, { shouldValidate: true })
+    setValue('isAgreement', checked, { shouldValidate: true, shouldDirty: true })
     // Sin convenio no se arrastra un convenio elegido antes.
-    if (!checked) setValue('agreementId', '', { shouldValidate: true })
+    if (!checked) setValue('agreementId', '', { shouldValidate: true, shouldDirty: true })
   }
 
   return (
@@ -71,7 +79,7 @@ export function PagoStep() {
       {isAgreement && (
         <FormCombobox name="agreementId" control={control} label="Convenio" id="agreementId" required
           options={agreementOptions} placeholder="Selecciona el convenio" loading={loadingAgreements}
-          onCreateNew={() => setOpenAgreementDialog(true)} />
+          onCreateNew={canCreateCatalog ? () => setOpenAgreementDialog(true) : undefined} />
       )}
 
       {exonerado ? (

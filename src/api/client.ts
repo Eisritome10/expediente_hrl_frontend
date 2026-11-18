@@ -1,4 +1,5 @@
 import { ApiError, type ApiErrorBody } from '@/types/common'
+import { confirmOperation } from '@/lib/operation-confirmation'
 import { tokenStorage } from '@/api/token-storage'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1'
@@ -6,6 +7,8 @@ const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1'
 interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown
   auth?: boolean
+  /** La pantalla ya muestra su propia confirmación (p. ej. ConfirmDialog de eliminar): evita duplicarla. */
+  skipConfirm?: boolean
 }
 
 let refreshPromise: Promise<boolean> | null = null
@@ -26,7 +29,8 @@ async function refreshSession(): Promise<boolean> {
 }
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, auth = true, headers, ...rest } = options
+  const { body, auth = true, headers, skipConfirm, ...rest } = options
+  if (!skipConfirm) await confirmOperation(path, rest.method ?? 'GET', body)
 
   const doFetch = () => {
     const finalHeaders = new Headers(headers)

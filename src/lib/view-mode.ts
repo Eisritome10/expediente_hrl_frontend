@@ -1,13 +1,13 @@
 import type { UserRole } from '@/types/auth'
 
-export type ViewMode = 'admin' | 'researcher'
+export type ViewMode = 'admin' | 'researcher' | 'committee'
 
 export const VIEW_MODE_STORAGE_KEY = 'hrl.viewMode'
 
 export function readStoredViewMode(): ViewMode | null {
   try {
     const mode = sessionStorage.getItem(VIEW_MODE_STORAGE_KEY)
-    return mode === 'admin' || mode === 'researcher' ? mode : null
+    return mode === 'admin' || mode === 'researcher' || mode === 'committee' ? mode : null
   } catch {
     return null
   }
@@ -27,7 +27,9 @@ export function isResearcherPath(pathname: string): boolean {
 }
 
 export function resolveViewMode(pathname: string, role: UserRole | null | undefined, stored: ViewMode | null): ViewMode {
-  if (role === null || isResearcherPath(pathname)) return 'researcher'
-  if (pathname === '/ajustes') return stored ?? 'admin'
+  if (isResearcherPath(pathname)) return 'researcher'
+  if (pathname === '/comite' || pathname.startsWith('/comite/')) return 'committee'
+  if (pathname === '/ajustes') return stored ?? (role === 'CIC' || role === 'CIEI' ? 'committee' : role === null ? 'researcher' : 'admin')
+  if (role === null || role === 'INVESTIGADOR') return 'researcher'
   return 'admin'
 }

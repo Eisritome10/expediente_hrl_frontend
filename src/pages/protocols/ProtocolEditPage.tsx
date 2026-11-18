@@ -2,6 +2,7 @@ import { useState, type JSX } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FormProvider, type SubmitErrorHandler } from 'react-hook-form'
 import { Alert, Button, Card, Icon, PageActions, Skeleton, Stack, Steps } from '@hrl/core-ui'
+import { useAuth } from '@/hooks/useAuth'
 import { useProtocolCorrectionForm } from '@/hooks/useProtocolCorrectionForm'
 import { useProtocol } from '@/hooks/useProtocols'
 import {
@@ -10,6 +11,7 @@ import {
   type ProtocolCorrectionDraft,
 } from '@/pages/protocols/protocol-correction-draft'
 import { getProtocolErrorMessage } from '@/pages/protocols/protocol-error-messages'
+import { ProtocolEditingContext } from '@/pages/protocols/steps/editing-context'
 import { DocumentacionStep } from '@/pages/protocols/steps/DocumentacionStep'
 import { EquipoStep } from '@/pages/protocols/steps/EquipoStep'
 import { ExpedienteStep } from '@/pages/protocols/steps/ExpedienteStep'
@@ -33,15 +35,20 @@ function editStepFields(id: string): (keyof ProtocolCorrectionFormValues)[] {
     : protocolStepFields[id] ?? []
 }
 
-export function ProtocolEditPage(): JSX.Element {
+export function ProtocolEditPage({ committee = false }: { committee?: boolean }): JSX.Element {
+  const { user } = useAuth()
+  const roles = Array.from(new Set([...(user?.roles ?? []), ...(user?.role ? [user.role] : [])]))
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
   const navigate = useNavigate()
   const { data: protocol, isPending, isError, error } = useProtocol(id ?? null)
   const [draft] = useState(() => readCorrectionDraft(location.state))
   const isObserved = protocol?.status === 'CIC_OBSERVED' || protocol?.status === 'CIEI_OBSERVED'
+  const canCorrect = roles.includes('SUPERADMIN') || roles.includes('ADMIN') ||
+    (roles.includes('CIC') && protocol?.status === 'CIC_OBSERVED') ||
+    (roles.includes('CIEI') && protocol?.status === 'CIEI_OBSERVED')
 
-  const backToDetail = () => navigate(protocolDetailPath(id ?? ''), { replace: true })
+  const backToDetail = () => navigate(protocolDetailPath(id ?? '', committee), { replace: true })
 
   return (
     <Stack gap={5}>
@@ -80,8 +87,12 @@ export function ProtocolEditPage(): JSX.Element {
             </Button>
           </Stack>
         </Card>
+      ) : !canCorrect ? (
+        <Card title="Sin acceso a la corrección" subtitle="La observación pertenece a otro comité.">
+          <Button type="button" tone="ghost" onClick={backToDetail}>Volver al detalle</Button>
+        </Card>
       ) : (
-        <ProtocolEditForm protocol={protocol} draft={draft} />
+        <ProtocolEditForm protocol={protocol} draft={draft} committee={committee} />
       )}
     </Stack>
   )
@@ -90,8 +101,10 @@ export function ProtocolEditPage(): JSX.Element {
 function ProtocolEditForm({
   protocol,
   draft,
+  committee,
 }: {
   protocol: Protocol
+  committee: boolean
   draft: ProtocolCorrectionDraft | undefined
 }): JSX.Element {
   const navigate = useNavigate()
@@ -104,9 +117,9 @@ function ProtocolEditForm({
 
   const onValid = () => {
     const values = { ...methods.getValues(), correctionComment: comment }
-    navigate(protocolDetailPath(protocol.id), {
+    navigate(protocolDetailPath(protocol.id, committee), {
       replace: true,
-      state: { correctionDraft: { values } },
+      state: { correctionDraft: { values, observationId: draft?.observationId } },
     })
   }
 
@@ -128,13 +141,14 @@ function ProtocolEditForm({
 
   const cancel = () => {
     if (draft) {
-      navigate(protocolDetailPath(protocol.id), { replace: true, state: { correctionDraft: draft } })
+      navigate(protocolDetailPath(protocol.id, committee), { replace: true, state: { correctionDraft: draft } })
       return
     }
-    navigate(protocolDetailPath(protocol.id), { replace: true })
+    navigate(protocolDetailPath(protocol.id, committee), { replace: true })
   }
 
   return (
+    <ProtocolEditingContext.Provider value>
     <FormProvider {...methods}>
       {/* hrl-nativo: formulario de react-hook-form que conserva el borrador de corrección. */}
       <form onSubmit={(e) => e.preventDefault()} noValidate className="ex-protocol-wizard-form">
@@ -187,5 +201,6 @@ function ProtocolEditForm({
         </Stack>
       </form>
     </FormProvider>
+    </ProtocolEditingContext.Provider>
   )
 }

@@ -5,12 +5,13 @@ import { useDownloadMyCertificate } from '@/hooks/useDownloadMyCertificate'
 import { useMyProtocol } from '@/hooks/useProtocols'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
 import { PendingObservationPanel } from '@/pages/protocols/PendingObservationPanel'
+import { pendingReviews } from '@/pages/protocols/pending-reviews'
 import { ProtocolJourney } from '@/pages/protocols/ProtocolJourney'
 import { ProtocolReviewTimeline } from '@/pages/protocols/ProtocolReviewTimeline'
+import { ProtocolHistoryCard } from '@/pages/protocols/ProtocolHistoryCard'
 import { formatReviewDate } from '@/pages/protocols/protocol-review-labels'
 import { RESEARCHER_STATUS_HINT } from '@/pages/protocols/protocol-status'
 import { ApiError } from '@/types/common'
-import type { Committee } from '@/types/entities'
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -33,9 +34,8 @@ export function MyProtocolDetailPage() {
 
   const reviews = protocol?.reviews ?? []
   const isObserved = protocol?.status === 'CIC_OBSERVED' || protocol?.status === 'CIEI_OBSERVED'
-  const observingCommittee: Committee = protocol?.status === 'CIEI_OBSERVED' ? 'CIEI' : 'CIC'
-  const pendingObservation =
-    reviews.find((review) => review.outcome === 'OBSERVED' && review.committee === observingCommittee) ?? null
+  const pending = pendingReviews(protocol?.status, reviews)
+  const pendingItems = pending.flatMap((review) => review.observations.map((observation) => ({ ...review, observations: [observation], observationId: observation.id })))
 
   return (
     <Stack gap={5}>
@@ -88,7 +88,7 @@ export function MyProtocolDetailPage() {
         <>
           <ProtocolJourney protocol={protocol} />
 
-          {isObserved && <PendingObservationPanel observation={pendingObservation} />}
+          {isObserved && (pendingItems.length ? pendingItems.map((observation) => <PendingObservationPanel key={observation.observationId ?? observation.id} observation={observation} />) : <PendingObservationPanel observation={null} />)}
 
           <Card title="Datos del protocolo">
             <Stack as="dl" gap={1} className="ex-protocol-summary-list">
@@ -97,6 +97,7 @@ export function MyProtocolDetailPage() {
                 <Row label="Enmienda de" value={`N° ${protocol.originalProtocol.expedientNumber}`} />
               )}
               <Row label="Fecha de recepción" value={formatReviewDate(protocol.receptionDate)} />
+              {protocol.reviewType && <Row label="Tipo de revisión" value={protocol.reviewType.name} />}
               <Row
                 label="Investigador principal"
                 value={`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}
@@ -104,18 +105,18 @@ export function MyProtocolDetailPage() {
             </Stack>
           </Card>
 
-          <Card title="Historial del seguimiento">
+          <ProtocolHistoryCard title="Historial del seguimiento">
             {reviews.length > 0 || protocol.corrections.length > 0 ? (
               <ProtocolReviewTimeline
                 reviews={reviews}
                 corrections={protocol.corrections}
-                pendingId={isObserved ? pendingObservation?.id : undefined}
+                pendingIds={pending.map((review) => review.id)}
               />
             ) : (
               // hrl-nativo: texto de estado vacío del historial.
               <p className="ex-protocol-text">Aún no hay novedades. La primera la registra el Comité de Investigación Clínica.</p>
             )}
-          </Card>
+          </ProtocolHistoryCard>
         </>
       )}
     </Stack>

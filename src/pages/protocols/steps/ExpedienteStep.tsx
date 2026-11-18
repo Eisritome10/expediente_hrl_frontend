@@ -1,3 +1,6 @@
+import { useAuth } from '@/hooks/useAuth'
+import { useContext } from 'react'
+import { ProtocolEditingContext } from '@/pages/protocols/steps/editing-context'
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Controller, useFormContext } from 'react-hook-form'
@@ -21,9 +24,13 @@ function formatExpedientNumber(value: string): string {
 }
 
 export function ExpedienteStep() {
+  const editing = useContext(ProtocolEditingContext)
+  const { user } = useAuth()
+  const canCreateCatalog = (user?.roles ?? (user?.role ? [user.role] : [])).includes('SUPERADMIN')
   const {
     watch,
     setValue,
+    formState: { dirtyFields },
     control,
   } = useFormContext<ProtocolFormValues>()
 
@@ -44,18 +51,19 @@ export function ExpedienteStep() {
   }))
 
   useEffect(() => {
+    if (editing && !dirtyFields.isInstitutional) return
     if (isInstitutional && hospitalRegional) {
-      setValue('executionLocation', hospitalRegional.name, { shouldValidate: true })
+      setValue('executionLocation', hospitalRegional.name, { shouldValidate: true, shouldDirty: true })
     }
-  }, [isInstitutional, hospitalRegional, setValue])
+  }, [isInstitutional, hospitalRegional, setValue, editing, dirtyFields.isInstitutional])
 
   const handleInstitucionalChange = (checked: boolean) => {
-    setValue('isInstitutional', checked, { shouldValidate: true })
+    setValue('isInstitutional', checked, { shouldValidate: true, shouldDirty: true })
     if (checked) {
-      setValue('executionLocation', hospitalRegional?.name ?? 'HOSPITAL REGIONAL DE LORETO', { shouldValidate: true })
+      setValue('executionLocation', hospitalRegional?.name ?? 'HOSPITAL REGIONAL DE LORETO', { shouldValidate: true, shouldDirty: true })
     } else {
-      setValue('executionLocation', '', { shouldValidate: true })
-      setValue('destinationIds', [], { shouldValidate: true })
+      setValue('executionLocation', '', { shouldValidate: true, shouldDirty: true })
+      setValue('destinationIds', [], { shouldValidate: true, shouldDirty: true })
     }
   }
 
@@ -109,7 +117,7 @@ export function ExpedienteStep() {
           <FormComboboxField label="Destinos (memos)" id="destinationIds" controlRef={field.ref} onBlur={field.onBlur}>
             <MultiCombobox options={destinationOptions} value={field.value} onChange={field.onChange}
               loading={destinations.isPending} label="destinos" placeholder="Agregar destino (opcional)"
-              onCreateNew={() => setOpenDestinationDialog(true)} />
+              onCreateNew={canCreateCatalog ? () => setOpenDestinationDialog(true) : undefined} />
           </FormComboboxField>
         )} />
       )}

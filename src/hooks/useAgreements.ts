@@ -1,3 +1,4 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notify } from '@/lib/notify'
 import {
@@ -56,6 +57,6 @@ export function useDeleteAgreement() {
       queryClient.invalidateQueries({ queryKey: ['agreements'] })
       notify.success('Convenio eliminado')
     },
-    onError: (error) => notify.error(getAgreementErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getAgreementErrorMessage(error)) },
   })
 }

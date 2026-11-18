@@ -1,11 +1,21 @@
 import type { UserRole } from '@/types/auth'
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
-  OADI_ADMIN: 'Administrador OADI',
-  OADI_USER: 'Usuario OADI',
+  SUPERADMIN: 'SUPER ADMINISTRADOR',
+  ADMIN: 'ADMINISTRADOR',
+  CIC: 'CIC',
+  CIEI: 'CIEI',
+  INVESTIGADOR: 'Investigador',
 }
 
-export const FILTERABLE_USER_ROLES: UserRole[] = ['OADI_ADMIN', 'OADI_USER']
+export const USER_ROLE_DESCRIPTIONS: Record<UserRole, string> = {
+  SUPERADMIN: 'Tiene acceso total.',
+  ADMIN: 'Puede crear usuarios y protocolos.',
+  CIC: 'Accede únicamente a los protocolos del CIC.',
+  CIEI: 'Accede únicamente a los protocolos del CIEI.',
+  INVESTIGADOR: 'Consulta los protocolos en los que participa.',
+}
 
-/** Refleja `ASSIGNABLE_USER_ROLES` del backend: solo `OADI_ADMIN` y `OADI_USER` se pueden asignar desde el alta. */
-export const ASSIGNABLE_USER_ROLES: UserRole[] = ['OADI_ADMIN', 'OADI_USER']
+export const FILTERABLE_USER_ROLES: UserRole[] = ['SUPERADMIN', 'ADMIN', 'CIC', 'CIEI', 'INVESTIGADOR']
+
+export const ASSIGNABLE_USER_ROLES: UserRole[] = ['SUPERADMIN', 'ADMIN', 'CIC', 'CIEI', 'INVESTIGADOR']

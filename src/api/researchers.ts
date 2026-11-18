@@ -14,6 +14,16 @@ export function getResearcherById(id: string) {
   return apiFetch<Researcher>(`/researchers/${id}`)
 }
 
+export interface ResearcherStats {
+  total: number
+  quarterGrowth: { current: number; previous: number }
+}
+
+// Total de investigadores y su crecimiento trimestre actual vs. anterior, para el Dashboard.
+export function getResearcherStats() {
+  return apiFetch<ResearcherStats>('/researchers/stats')
+}
+
 export function linkUserAsResearcher(userId: string, payload: LinkUserResearcherInput) {
   return apiFetch<Researcher>(`/researchers/from-user/${userId}`, { method: 'POST', body: payload })
 }

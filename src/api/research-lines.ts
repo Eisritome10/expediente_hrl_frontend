@@ -24,5 +24,5 @@ export function updateResearchLine(id: string, payload: UpdateResearchLineInput)
 }
 
 export function deleteResearchLine(id: string) {
-  return apiFetch<void>(`/research-lines/${id}`, { method: 'DELETE' })
+  return apiFetch<void>(`/research-lines/${id}`, { method: 'DELETE', skipConfirm: true })
 }

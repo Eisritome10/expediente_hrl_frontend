@@ -51,13 +51,28 @@
   flex-shrink: 0;
 }
 
-.ex-notify-success .ex-notify-close {
-  color: var(--primary-foreground);
+/* Toast (kit) es siempre una píldora oscura, en claro y en oscuro (--toast-bg
+   nunca se aclara) y su propio texto es un #fff fijo (tokens.css: .hrl-toast).
+   Por eso este botón usa un blanco fijo y no --foreground/--primary-foreground:
+   esos tokens se invierten con el tema y, en claro, --foreground coincidía
+   exactamente con --toast-bg, volviendo el ícono invisible al pasar el mouse. */
+/* Especificidad igualada a `:is(.hrl-nuevo, .hrl-portal) .hrl-iconbtn` del kit
+   (ver .ex-catalog-delete/.ex-catalog-edit más abajo): con la misma gana el
+   orden de carga, y tokens.css no siempre queda antes en dev. */
+.hrl-nuevo .ex-notify-success .ex-notify-close,
+.hrl-portal .ex-notify-success .ex-notify-close {
+  color: rgba(255, 255, 255, 0.75);
 }
 
-.ex-notify-success .ex-notify-close:hover,
-.ex-notify-success .ex-notify-close:focus-visible {
-  color: var(--foreground);
+.hrl-nuevo .ex-notify-success .ex-notify-close:hover,
+.hrl-portal .ex-notify-success .ex-notify-close:hover,
+.hrl-nuevo .ex-notify-success .ex-notify-close:focus-visible,
+.hrl-portal .ex-notify-success .ex-notify-close:focus-visible {
+  /* El :hover genérico de IconButton pinta --muted (gris claro en modo claro):
+     se ve como un parche claro sobre la píldora oscura. Se reemplaza por un
+     velo blanco translúcido, legible en la píldora sea cual sea el tema. */
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
 }
 
 .ex-shell-page {
@@ -73,6 +88,12 @@
   inline-size: 100%;
   max-inline-size: calc(var(--space-6) * 32);
   margin-inline: auto;
+}
+
+.ex-shell-page-researcher-list {
+  inline-size: auto;
+  max-inline-size: none;
+  margin-inline: var(--hrl-borde, var(--space-5));
 }
 
 .ex-shell-crumb {
@@ -675,8 +696,16 @@
   border-block-start: thin solid var(--border);
 }
 
-.ex-catalog-delete.hrl-iconbtn {
+/* Especificidad igualada a `:is(.hrl-nuevo, .hrl-portal) .hrl-iconbtn` del kit: con
+   la misma gana el orden de carga, y tokens.css no siempre queda antes en dev. */
+.hrl-nuevo .ex-catalog-delete.hrl-iconbtn,
+.hrl-portal .ex-catalog-delete.hrl-iconbtn {
   color: var(--danger-text);
+}
+
+.hrl-nuevo .ex-catalog-edit.hrl-iconbtn,
+.hrl-portal .ex-catalog-edit.hrl-iconbtn {
+  color: var(--warning-text);
 }
 
 .ex-catalog-fee {
@@ -961,6 +990,20 @@
   padding: var(--space-1) var(--space-2);
   white-space: normal;
   text-align: start;
+  /* tone="plain" no fija fondo/color: queda con el botón nativo del
+     navegador, que sigue el esquema de color del sistema operativo en vez
+     del tema de la app. Con el tema claro y el sistema en oscuro, el texto
+     secundario (--muted-foreground) quedaba casi invisible sobre ese gris.
+     Se fija un fondo propio del tema para que ambos textos siempre
+     contrasten contra él. */
+  appearance: none;
+  background: var(--muted);
+  color: var(--foreground);
+  border-radius: var(--radius-lg);
+}
+
+.ex-review-toggle.hrl-btn:hover {
+  background: var(--row-hover);
 }
 
 .ex-review-chevron {
@@ -1043,6 +1086,29 @@
   flex-direction: column;
   gap: var(--space-5);
 }
+
+.ex-protocol-wizard-navigation {
+  background: var(--card, #fff);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg, 12px);
+  padding: 16px 20px;
+}
+
+.ex-protocol-wizard-navigation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+}
+
+.ex-protocol-wizard-navigation-header strong { color: var(--foreground); }
+.ex-protocol-wizard-steps .hrl-pasos { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ex-protocol-wizard-steps .hrl-paso { min-width: 0; padding: 8px; }
+.ex-protocol-wizard-steps .hrl-paso__nota { display: none; }
+@media (max-width: 1000px) { .ex-protocol-wizard-steps .hrl-pasos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 540px) { .ex-protocol-wizard-steps .hrl-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .ex-protocol-wizard-steps .hrl-paso:disabled {
   cursor: default;
@@ -1179,6 +1245,25 @@
 }
 
 /* Tanda 20: listas de protocolos con desplazamiento horizontal del kit. */
+.ex-protocol-filters .hrl-filtros-barra {
+  grid-template-columns: minmax(0, 1fr) auto auto !important;
+}
+
+@media (max-width: 680px) {
+  .ex-protocol-filters .hrl-filtros-barra {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+  }
+  .ex-protocol-filters .hrl-filtros-barra__acciones {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 420px) {
+  .ex-protocol-filters .hrl-filtros-barra {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
 .ex-protocol-list-table {
   min-inline-size: 0;
 }
@@ -1273,39 +1358,6 @@
   overflow-y: auto;
 }
 
-/* Tanda 23: distribución de protocolos con los gráficos del kit. */
-.ex-dashboard-chart-empty {
-  margin: 0;
-  padding-block: calc(var(--space-5) + var(--space-4));
-  text-align: center;
-  color: var(--muted-foreground);
-  font-size: var(--text-sm);
-}
-
-.ex-dashboard-chart-total {
-  color: var(--foreground);
-  font-size: var(--text-xl);
-  font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-.ex-dashboard-chart-caption {
-  color: var(--muted-foreground);
-  font-size: var(--text-xs);
-}
-
-.ex-dashboard-chart-groups {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--foreground);
-  font-size: var(--text-sm);
-}
-
-.ex-dashboard-chart-count {
-  font-variant-numeric: tabular-nums;
-}
-
 /* Tanda 24: resumen y rango de fechas del dashboard. */
 .ex-dashboard-description {
   margin: 0;
@@ -1315,6 +1367,10 @@
 
 .ex-dashboard-range {
   min-inline-size: 0;
+  /* PageActions no estira su contenido: sin esto, space-between de la fila
+     interna reparte espacio dentro de un cuadro angosto (al tamaño del
+     contenido), no a lo ancho de la cabecera. */
+  inline-size: 100%;
 }
 
 .ex-dashboard-range .hrl-field {
@@ -1329,9 +1385,47 @@
   margin-block-end: 14px;
 }
 
-.ex-dashboard-range-hint {
+.ex-dashboard-range-export-hint {
+  display: block;
   color: var(--muted-foreground);
   font-size: var(--text-xs);
+  text-align: center;
+}
+
+.ex-dashboard-gauge-caption {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+
+.ex-dashboard-section-title {
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+/* Engloba los 3 arcos por área en un bloque propio, separado visualmente del
+   detalle por estado que sigue debajo. */
+.ex-dashboard-area-panel {
+  padding: var(--space-5);
+  background: var(--muted);
+  border-radius: var(--radius-lg);
+}
+
+/* 5 columnas fijas ocupan todo el ancho en escritorio (pedido explícito), pero
+   con columns={5} del kit (repeat(5, minmax(0,1fr)) inline) las tarjetas se
+   aplastan e ilegibles por debajo del punto de quiebre del cajón (899px, el
+   mismo que usa AppShell) y en celulares; se reduce ahí con !important porque
+   es un estilo inline lo que se está pisando. */
+@media (max-width: 899px) {
+  .ex-dashboard-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .ex-dashboard-kpis {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 }
 
 
@@ -1347,3 +1441,63 @@
   padding-block: var(--space-3);
   padding-inline: var(--space-4);
 }
+
+/* Los controles secundarios mantienen un borde visible en ambos temas. */
+:is(.hrl-nuevo, .hrl-portal) .hrl-btn--ghost {
+  border-color: var(--input-border);
+  color: var(--text-primary);
+}
+:is(.hrl-nuevo, .hrl-portal) .hrl-iconbtn {
+  color: var(--text-primary);
+  border: 1px solid var(--input-border);
+}
+:is(.hrl-nuevo, .hrl-portal) .hrl-btn--enlace {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+:is(.hrl-nuevo, .hrl-portal) :is(.hrl-btn, .hrl-iconbtn):focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.ex-operation-confirmation {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(0, 0, 0, 0.35);
+}
+.ex-operation-confirmation__card {
+  width: min(100%, 420px);
+  padding: 1.25rem;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-overlay);
+}
+.ex-operation-confirmation__card p { margin: 0.75rem 0 1rem; }
+
+/* Los roles se muestran completos en la cuenta del menú lateral. */
+.hrl-nuevo .hrl-cuenta__detalle {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+
+/* La flecha mantiene la selección de texto y los estados de control accesibles. */
+:root, body, .hrl-nuevo, .hrl-portal { cursor: url('/cursor-oadi.svg') 5 4, auto; }
+:is(.hrl-nuevo, .hrl-portal) :is(button:not(:disabled), a, [role='button'], [role='option']) {
+  cursor: url('/cursor-oadi.svg') 5 4, pointer;
+}
+:is(.hrl-nuevo, .hrl-portal) :is(input, textarea, [contenteditable='true']) { cursor: text; }
+:is(.hrl-nuevo, .hrl-portal) :is(button:disabled, input:disabled, textarea:disabled) { cursor: not-allowed; }
+.ex-history-toggle { width: 100%; display: flex; justify-content: space-between; text-align: left; }
+.ex-history-chevron { transition: transform 0.2s ease; }
+.ex-history-chevron--open { transform: rotate(180deg); }

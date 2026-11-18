@@ -2,11 +2,11 @@ import { apiFetch, apiFetchBlob } from '@/api/client'
 import type { Paginated } from '@/types/common'
 import type {
   CreateProtocolInput,
+  MyProtocolSummary,
   Protocol,
   ProtocolListFilters,
   RiskLevel,
   ProtocolStatus,
-  ProtocolSummary,
   ResearcherProtocolDetail,
   UpdateProtocolInput,
 } from '@/types/entities'
@@ -15,6 +15,7 @@ export function listProtocols(params: { page?: number; limit?: number } & Protoc
   const query = new URLSearchParams()
   if (params.page) query.set('page', String(params.page))
   if (params.limit) query.set('limit', String(params.limit))
+  if (params.search) query.set('search', params.search)
   if (params.expedientNumber) query.set('expedientNumber', params.expedientNumber)
   if (params.principalInvestigatorId) query.set('principalInvestigatorId', params.principalInvestigatorId)
   if (params.receptionDateFrom) query.set('receptionDateFrom', params.receptionDateFrom)
@@ -32,6 +33,10 @@ export function createProtocol(payload: CreateProtocolInput) {
   return apiFetch<Protocol>('/protocols', { method: 'POST', body: payload })
 }
 
+export function saveEthicsAssessment(id: string, payload: { riskLevel: RiskLevel; reviewTypeId: string }) {
+  return apiFetch<Protocol>(`/protocols/${id}/ethics-assessment`, { method: 'PATCH', body: payload })
+}
+
 export function updateProtocol(id: string, payload: UpdateProtocolInput) {
   return apiFetch<Protocol>(`/protocols/${id}`, { method: 'PATCH', body: payload })
 }
@@ -42,7 +47,7 @@ export function listMyProtocols(params: { page?: number; limit?: number } = {}) 
   if (params.page) query.set('page', String(params.page))
   if (params.limit) query.set('limit', String(params.limit))
   const qs = query.toString()
-  return apiFetch<Paginated<ProtocolSummary>>(`/protocols/mine${qs ? `?${qs}` : ''}`)
+  return apiFetch<Paginated<MyProtocolSummary>>(`/protocols/mine${qs ? `?${qs}` : ''}`)
 }
 
 export function getMyProtocolById(id: string) {
@@ -76,6 +81,7 @@ export type DashboardReportProtocol = {
   hasEthicsCertificate: boolean
   ethicsCertificateId: string | null
   riskLevel: RiskLevel | null
+  reviewType: string | null
   ethicsCertificateDate: string | null
   informedConsent: boolean
   cieiObserved: boolean
@@ -97,6 +103,8 @@ export type DashboardReport = {
   total: number
   byStatus: Record<ProtocolStatus, number>
   protocols: DashboardReportProtocol[]
+  // Trimestre calendario actual vs. anterior; no depende de from/to.
+  quarterGrowth: { current: number; previous: number }
 }
 
 export function getDashboardReport(params: { from?: string; to?: string } = {}) {

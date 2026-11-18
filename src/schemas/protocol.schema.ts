@@ -72,6 +72,7 @@ export const protocolFormObjectSchema = z.object({
   clinicalHistoryReceiptNumber: z.string(),
 
   goodPracticesCertificate: z.boolean(),
+  informedConsent: z.boolean(),
 })
 
 export type ProtocolFormValues = z.infer<typeof protocolFormObjectSchema>
@@ -200,7 +201,7 @@ export const protocolStepFields: Record<string, (keyof ProtocolFormValues)[]> = 
     'receiptType',
     'reviewReceipt',
   ],
-  historiaClinica: ['usesClinicalHistory', 'requiresClinicalHistoryReview', 'clinicalHistoryReviewAmount', 'clinicalHistoryReceiptType', 'clinicalHistoryReceiptNumber', 'goodPracticesCertificate'],
+  historiaClinica: ['informedConsent', 'usesClinicalHistory', 'requiresClinicalHistoryReview', 'clinicalHistoryReviewAmount', 'clinicalHistoryReceiptType', 'clinicalHistoryReceiptNumber', 'goodPracticesCertificate'],
   resumen: [],
 }
 
@@ -240,6 +241,7 @@ export const protocolFormDefaultValues: ProtocolFormValues = {
   clinicalHistoryReceiptNumber: '',
 
   goodPracticesCertificate: false,
+  informedConsent: false,
 }
 
 /**
@@ -285,5 +287,6 @@ export function protocolToAmendmentFormValues(protocol: Protocol): ProtocolFormV
     clinicalHistoryReceiptNumber: protocol.clinicalHistoryReceiptNumber ?? '',
 
     goodPracticesCertificate: protocol.goodPracticesCertificate,
+    informedConsent: protocol.informedConsent,
   }
 }

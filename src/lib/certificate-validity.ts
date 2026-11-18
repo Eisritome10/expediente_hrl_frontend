@@ -1,0 +1,31 @@
+import type { EthicsCertificateSummary } from '@/types/entities'
+
+const MS_PER_DAY = 86_400_000
+
+/** Aviso temprano: a partir de esta cantidad de días se marca "por vencer". */
+export const CERTIFICATE_EXPIRY_WARNING_DAYS = 30
+
+export interface CertificateValidity {
+  expired: boolean
+  /** Negativo si ya venció. */
+  daysRemaining: number
+  expiresAt: Date
+}
+
+export function getCertificateValidity(certificate: EthicsCertificateSummary): CertificateValidity {
+  const expiresAt = new Date(certificate.expiresAt)
+  const daysRemaining = Math.ceil((expiresAt.getTime() - Date.now()) / MS_PER_DAY)
+  return { expired: daysRemaining < 0, daysRemaining, expiresAt }
+}
+
+const dateFormatter = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' })
+
+export function formatCertificateExpiry(validity: CertificateValidity): string {
+  const date = dateFormatter.format(validity.expiresAt)
+  if (validity.expired) {
+    const days = Math.abs(validity.daysRemaining)
+    return `Venció el ${date} (hace ${days === 1 ? '1 día' : `${days} días`})`
+  }
+  if (validity.daysRemaining === 0) return `Vence hoy (${date})`
+  return `Vigente hasta el ${date} (${validity.daysRemaining === 1 ? '1 día' : `${validity.daysRemaining} días`})`
+}

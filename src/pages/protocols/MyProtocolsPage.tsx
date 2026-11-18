@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, DataTable, EmptyState, FilterBar, Icon, Input, Stack, type Column } from '@hrl/core-ui'
-import { ListPagination } from '@/components/shared/ListPagination'
+import { Alert, EmptyState, FilterBar, Icon, Input, Stack, type Column } from '@hrl/core-ui'
+import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useMyProtocolsList } from '@/hooks/useProtocols'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
@@ -10,7 +10,7 @@ import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
 import { ApiError } from '@/types/common'
 import type { ProtocolSummary } from '@/types/entities'
 
-const PAGE_SIZE = 8
+const PAGE_SIZE = 6
 const FETCH_ALL_LIMIT = 100
 
 function normalize(value: string) {
@@ -130,23 +130,22 @@ export function MyProtocolsPage() {
             </Stack>
           </FilterBar>
 
-          <Stack className="ex-protocol-list-table" onClick={(event) => {
+          <ListTableCard title="Listado" columns={columns} rows={visible} rowKey={(protocol) => protocol.id}
+            loading={isPending} loadingRows={PAGE_SIZE} rowClass={() => 'ex-protocol-list-row'}
+            bodyClassName="ex-protocol-list-table" onBodyClick={(event) => {
             // DataTable no expone onRowClick; el enlace conserva navegación por teclado.
             if (!(event.target instanceof Element) || event.target.closest('a, button')) return
             const link = event.target.closest('tbody tr')?.querySelector<HTMLAnchorElement>('a')
             if (link) link.click()
-          }}>
-            <DataTable columns={columns} rows={visible} rowKey={(protocol) => protocol.id}
-              loading={isPending} loadingRows={PAGE_SIZE} rowClass={() => 'ex-protocol-list-row'}
+          }}
               empty={isFiltering ? (
                 <EmptyState icon="sh-doc" title="Ningún protocolo coincide"
                   body="Prueba con otro término de búsqueda o quita el filtro de estado." />
               ) : (
                 <EmptyState icon="sh-doc" title="Aún no participas en ningún protocolo"
                   body="Cuando la oficina de investigación te registre como parte de un protocolo, aparecerá en esta lista con su estado." />
-              )} />
-          </Stack>
-          {meta && meta.total > 0 && <ListPagination meta={meta} onPageChange={setPage} />}
+              )}
+            pagination={meta ? { meta, onPageChange: setPage } : undefined} />
         </>
       )}
     </Stack>

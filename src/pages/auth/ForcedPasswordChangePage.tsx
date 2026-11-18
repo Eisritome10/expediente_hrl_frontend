@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { notify } from '@/lib/notify'
 import { AuthScreen } from '@/components/shared/AuthScreen'
 import { Button, Icon } from '@hrl/core-ui'
 import { FormInput } from '@/components/shared/form/FormInput'
@@ -49,7 +48,6 @@ export function ForcedPasswordChangePage() {
     setFormError(null)
     try {
       await forceChange.mutateAsync(values.newPassword)
-      notify.success('Contraseña actualizada. Inicia sesión con tu nueva contraseña.')
       logout()
       navigate('/login', { replace: true })
     } catch (error) {

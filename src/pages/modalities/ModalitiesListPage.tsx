@@ -78,7 +78,7 @@ export function ModalitiesListPage() {
       render: (modality) => (
         <Stack direction="row" justify="end" gap={2}>
           <Tooltip title="Editar" focusable={false}>
-            <IconButton icon="sh-pencil" onClick={() => openEditDialog(modality)} aria-label={`Editar ${modality.name}`} />
+            <IconButton icon="sh-pencil" className="ex-catalog-edit" onClick={() => openEditDialog(modality)} aria-label={`Editar ${modality.name}`} />
           </Tooltip>
           <Tooltip title="Eliminar" focusable={false}>
             <IconButton icon="sh-trash" className="ex-catalog-delete"

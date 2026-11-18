@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { notify } from '@/lib/notify'
 import { AuthScreen } from '@/components/shared/AuthScreen'
 import { Button } from '@hrl/core-ui'
 import { FormInput } from '@/components/shared/form/FormInput'
@@ -60,8 +59,7 @@ function ResetPasswordForm({ token }: { token: string }) {
   const onSubmit = async (values: ResetPasswordFormValues) => {
     setFormError(null)
     try {
-      const response = await confirmReset.mutateAsync({ token, password: values.password })
-      notify.success(response.message)
+      await confirmReset.mutateAsync({ token, password: values.password })
       // No se inicia sesión automáticamente: el usuario entra con su contraseña nueva.
       navigate('/login', { replace: true })
     } catch (error) {
