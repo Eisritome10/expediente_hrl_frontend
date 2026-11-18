@@ -89,7 +89,7 @@ export function ResearchLinesListPage() {
       render: (researchLine) => (
         <Stack direction="row" justify="end" gap={2}>
           <Tooltip title="Editar" focusable={false}>
-            <IconButton icon="sh-pencil" onClick={() => openEditDialog(researchLine)} aria-label={`Editar ${researchLine.name}`} />
+            <IconButton icon="sh-pencil" className="ex-catalog-edit" onClick={() => openEditDialog(researchLine)} aria-label={`Editar ${researchLine.name}`} />
           </Tooltip>
           <Tooltip title="Eliminar" focusable={false}>
             <IconButton icon="sh-trash" className="ex-catalog-delete"

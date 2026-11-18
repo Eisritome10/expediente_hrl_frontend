@@ -72,6 +72,7 @@ function toCreateProtocolInput(values: ProtocolFormValues): CreateProtocolInput 
     clinicalHistoryReceiptType: requiresClinicalHistoryReview ? emptyToUndefined(values.clinicalHistoryReceiptType) : undefined,
     clinicalHistoryReceiptNumber: requiresClinicalHistoryReview ? emptyToUndefined(values.clinicalHistoryReceiptNumber) : undefined,
     goodPracticesCertificate: usesClinicalHistory ? values.goodPracticesCertificate : false,
+    informedConsent: values.informedConsent,
   }
 }
 

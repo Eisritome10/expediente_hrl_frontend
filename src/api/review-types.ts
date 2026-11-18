@@ -23,5 +23,5 @@ export function updateReviewType(id: string, payload: UpdateReviewTypeInput) {
 }
 
 export function deleteReviewType(id: string) {
-  return apiFetch<void>(`/review-types/${id}`, { method: 'DELETE' })
+  return apiFetch<void>(`/review-types/${id}`, { method: 'DELETE', skipConfirm: true })
 }

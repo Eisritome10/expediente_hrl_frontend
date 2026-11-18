@@ -103,6 +103,8 @@ export type DashboardReport = {
   total: number
   byStatus: Record<ProtocolStatus, number>
   protocols: DashboardReportProtocol[]
+  // Trimestre calendario actual vs. anterior; no depende de from/to.
+  quarterGrowth: { current: number; previous: number }
 }
 
 export function getDashboardReport(params: { from?: string; to?: string } = {}) {

@@ -26,5 +26,5 @@ export function updateUser(id: string, payload: UpdateUserInput) {
 }
 
 export function deleteUser(id: string) {
-  return apiFetch<void>(`/users/${id}`, { method: 'DELETE' })
+  return apiFetch<void>(`/users/${id}`, { method: 'DELETE', skipConfirm: true })
 }

@@ -74,7 +74,7 @@ export function AgreementsListPage() {
       render: (agreement) => (
         <Stack direction="row" justify="end" gap={2}>
           <Tooltip title="Editar" focusable={false}>
-            <IconButton icon="sh-pencil" onClick={() => openEditDialog(agreement)} aria-label={`Editar ${agreement.name}`} />
+            <IconButton icon="sh-pencil" className="ex-catalog-edit" onClick={() => openEditDialog(agreement)} aria-label={`Editar ${agreement.name}`} />
           </Tooltip>
           <Tooltip title="Eliminar" focusable={false}>
             <IconButton icon="sh-trash" className="ex-catalog-delete"

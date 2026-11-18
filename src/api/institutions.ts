@@ -31,7 +31,7 @@ export function updateInstitution(id: string, payload: UpdateInstitutionInput) {
 }
 
 export function deleteInstitution(id: string) {
-  return apiFetch<void>(`/institutions/${id}`, { method: 'DELETE' })
+  return apiFetch<void>(`/institutions/${id}`, { method: 'DELETE', skipConfirm: true })
 }
 
 export function listInstitutionFaculties(institutionId: string) {
@@ -43,5 +43,5 @@ export function createInstitutionFaculty(institutionId: string, payload: CreateI
 }
 
 export function deleteInstitutionFaculty(institutionId: string, facultyId: string) {
-  return apiFetch<void>(`/institutions/${institutionId}/faculties/${facultyId}`, { method: 'DELETE' })
+  return apiFetch<void>(`/institutions/${institutionId}/faculties/${facultyId}`, { method: 'DELETE', skipConfirm: true })
 }

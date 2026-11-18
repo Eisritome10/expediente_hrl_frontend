@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { notify } from '@/lib/notify'
 import { Alert, Avatar, Badge, Button, Card, Grid, Icon, Stack, Tabs } from '@hrl/core-ui'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { FormAlert } from '@/components/shared/FormAlert'
@@ -139,7 +138,6 @@ function PasswordCard() {
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       })
-      notify.success('Contraseña actualizada. Inicia sesión con tu nueva contraseña.')
       reset()
       logout()
     } catch (error) {

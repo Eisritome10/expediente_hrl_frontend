@@ -16,8 +16,8 @@ export function ObservationTypesPage() {
     { key: 'description', label: 'Descripción' },
     { key: 'committee', label: 'Comité', render: (type) => type.committee ?? 'Todos' },
     { key: 'actions', label: 'Acciones', align: 'right', render: (type) => !type.committee ? null : <Stack direction="row" justify="end" gap={2}>
-      <IconButton icon="sh-pencil" aria-label={`Editar ${type.name}`} onClick={() => setEditing(type)} />
-      <IconButton icon="sh-trash" aria-label={`Eliminar ${type.name}`} onClick={async () => {
+      <IconButton icon="sh-pencil" className="ex-catalog-edit" aria-label={`Editar ${type.name}`} onClick={() => setEditing(type)} />
+      <IconButton icon="sh-trash" className="ex-catalog-delete" aria-label={`Eliminar ${type.name}`} onClick={async () => {
         setError('')
         try { await remove.mutateAsync(type.id) } catch (err) { if (!(err instanceof ConfirmationCancelledError)) setError('No se pudo eliminar el tipo. Si está en uso, conserva las observaciones existentes.') }
       }} />

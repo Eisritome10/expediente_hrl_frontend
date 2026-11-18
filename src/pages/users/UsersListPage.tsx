@@ -101,7 +101,7 @@ export function UsersListPage() {
           </Tooltip>
         )}
         <Tooltip title="Editar usuario" focusable={false}>
-          <IconButton icon="sh-pencil" onClick={() => openEditDialog(user)} aria-label={`Editar ${user.username}`} />
+          <IconButton icon="sh-pencil" className="ex-catalog-edit" onClick={() => openEditDialog(user)} aria-label={`Editar ${user.username}`} />
         </Tooltip>
         <Tooltip title="Eliminar usuario" focusable={false}>
           <IconButton icon="sh-trash" className="ex-catalog-delete" onClick={() => setDeletingUser(user)} aria-label={`Eliminar ${user.username}`} />

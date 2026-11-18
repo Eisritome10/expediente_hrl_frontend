@@ -43,6 +43,17 @@ export function HistoriaClinicaStep() {
       {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
       <p className="ex-protocol-step-description">Uso y revisión de historias clínicas del protocolo.</p>
 
+      <Controller name="informedConsent" control={control} render={({ field }) => (
+        <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
+          <Switch
+            checked={watch('informedConsent')}
+            onChange={(checked) => setValue('informedConsent', checked, { shouldValidate: true, shouldDirty: true })}
+            label="¿Cuenta con consentimiento informado?"
+            description="Indica si el protocolo cuenta con el consentimiento informado de los participantes."
+          />
+        </FormKitControl>
+      )} />
+
       <Controller name="usesClinicalHistory" control={control} render={({ field }) => (
         <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
           <Switch
