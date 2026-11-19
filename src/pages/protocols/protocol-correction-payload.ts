@@ -15,6 +15,10 @@ export interface BuildCorrectionPayloadArgs {
   initialModalityFee: number
 }
 
+function normalizeDocuments(documents: { value: string }[]): string[] {
+  return documents.map(({ value }) => value.trim().toUpperCase()).filter(Boolean)
+}
+
 function sameIds(values: string[], initial: string[]): boolean {
   const currentIds = new Set(values)
   const initialIds = new Set(initial)
@@ -104,6 +108,13 @@ export function toUpdateProtocolInput({
   )) {
     payload.ethicsCertificateId = normalizeText(values.ethicsCertificateId)
     payload.ethicsCertificateDate = values.ethicsCertificateDate
+  }
+
+  const attachedDocuments = normalizeDocuments(values.attachedDocuments)
+  const initialDocuments = normalizeDocuments(initial.attachedDocuments)
+  if (attachedDocuments.length !== initialDocuments.length ||
+    attachedDocuments.some((document, index) => document !== initialDocuments[index])) {
+    payload.attachedDocuments = attachedDocuments
   }
 
   return payload

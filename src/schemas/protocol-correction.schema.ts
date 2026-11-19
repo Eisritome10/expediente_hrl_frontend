@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { comprobanteError } from '@/lib/comprobante'
 import {
+  addAttachedDocumentsIssues,
   addLocationAndTeamIssues,
   protocolFormObjectSchema,
   protocolToAmendmentFormValues,
@@ -60,6 +61,7 @@ export function paymentChanged(
 
 export function createProtocolCorrectionSchema({ initial, initialModalityFee, getModalityFee }: ProtocolCorrectionSchemaContext) {
   return protocolCorrectionObjectSchema.superRefine((values, ctx) => {
+    addAttachedDocumentsIssues(values, ctx)
     addLocationAndTeamIssues(values, ctx)
 
     if (values.isAgreement && !values.agreementId) {
@@ -130,6 +132,7 @@ export function createProtocolCorrectionSchema({ initial, initialModalityFee, ge
 export function protocolToCorrectionFormValues(protocol: Protocol): ProtocolCorrectionFormValues {
   return {
     ...protocolToAmendmentFormValues(protocol),
+    attachedDocuments: (protocol.attachedDocuments ?? []).map((value) => ({ value })),
     expedientNumber: protocol.expedientNumber,
     receptionDate: protocol.receptionDate.slice(0, 10),
     isAmendment: protocol.isAmendment,

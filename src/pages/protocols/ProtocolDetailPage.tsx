@@ -247,6 +247,16 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                   )
                 )}
                 {protocol.informedConsent && <Row label="Consentimiento informado" value="Sí" />}
+                {Boolean(protocol.attachedDocuments?.length) && (
+                  <Row
+                    label="Documentos adjuntados"
+                    value={
+                      <ul>
+                        {protocol.attachedDocuments.map((document) => <li key={document}>{document}</li>)}
+                      </ul>
+                    }
+                  />
+                )}
                 <Row
                   label="Nivel de riesgo (CIEI)"
                   value={
