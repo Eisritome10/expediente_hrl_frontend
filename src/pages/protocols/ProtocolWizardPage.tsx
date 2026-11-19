@@ -13,6 +13,7 @@ import { ExpedienteStep } from '@/pages/protocols/steps/ExpedienteStep'
 import { EquipoStep } from '@/pages/protocols/steps/EquipoStep'
 import { InstitucionPagoStep } from '@/pages/protocols/steps/InstitucionPagoStep'
 import { HistoriaClinicaStep } from '@/pages/protocols/steps/HistoriaClinicaStep'
+import { DocumentosAdjuntadosStep } from '@/pages/protocols/steps/DocumentosAdjuntadosStep'
 import { ResumenStep } from '@/pages/protocols/steps/ResumenStep'
 import { HC_REVIEW_FEE, protocolFormDefaultValues, protocolFormSchema, protocolStepFields, type ProtocolFormValues } from '@/schemas/protocol.schema'
 import type { CreateProtocolInput } from '@/types/entities'
@@ -28,6 +29,7 @@ const STEPS: {
   { id: 'equipo', label: 'Equipo y líneas', key: 'equipo', render: () => <EquipoStep /> },
   { id: 'institucionPago', label: 'Institución y pago', key: 'institucionPago', render: () => <InstitucionPagoStep /> },
   { id: 'historiaClinica', label: 'Historia clínica', key: 'historiaClinica', render: () => <HistoriaClinicaStep /> },
+  { id: 'documentos', label: 'Documentos adjuntados', key: 'documentos', render: () => <DocumentosAdjuntadosStep /> },
   { id: 'resumen', label: 'Resumen', key: 'resumen', render: (goToStep) => <ResumenStep onEditStep={goToStep} /> },
 ]
 
@@ -44,6 +46,7 @@ function toCreateProtocolInput(values: ProtocolFormValues): CreateProtocolInput 
   const exonerado = values.isAmendment || values.isAgreement
   const usesClinicalHistory = values.usesClinicalHistory
   const requiresClinicalHistoryReview = usesClinicalHistory ? values.requiresClinicalHistoryReview : false
+  const attachedDocuments = values.attachedDocuments.map(({ value }) => value.trim().toUpperCase()).filter(Boolean)
   return {
     expedientNumber: values.expedientNumber,
     receptionDate: values.receptionDate,
@@ -73,6 +76,7 @@ function toCreateProtocolInput(values: ProtocolFormValues): CreateProtocolInput 
     clinicalHistoryReceiptNumber: requiresClinicalHistoryReview ? emptyToUndefined(values.clinicalHistoryReceiptNumber) : undefined,
     goodPracticesCertificate: usesClinicalHistory ? values.goodPracticesCertificate : false,
     informedConsent: values.informedConsent,
+    attachedDocuments: attachedDocuments.length > 0 ? attachedDocuments : undefined,
   }
 }
 

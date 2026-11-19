@@ -108,6 +108,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   reviewTypeId: 'Tipo de revisión',
   informedConsent: 'Consentimiento informado',
   departmentDirectedPermission: 'Permiso de departamento dirigido',
+  attachedDocuments: 'Documentos adjuntados',
   coinvestigatorIds: 'Coinvestigadores',
   advisorIds: 'Asesores',
   destinationIds: 'Destinos (memos)',

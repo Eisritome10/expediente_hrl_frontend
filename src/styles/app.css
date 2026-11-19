@@ -1104,7 +1104,7 @@
 }
 
 .ex-protocol-wizard-navigation-header strong { color: var(--foreground); }
-.ex-protocol-wizard-steps .hrl-pasos { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ex-protocol-wizard-steps .hrl-pasos { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .ex-protocol-wizard-steps .hrl-paso { min-width: 0; padding: 8px; }
 .ex-protocol-wizard-steps .hrl-paso__nota { display: none; }
 @media (max-width: 1000px) { .ex-protocol-wizard-steps .hrl-pasos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -1216,6 +1216,11 @@
 /* Tanda 19: historia clínica, documentación y resumen del asistente. */
 .ex-protocol-documentation-uppercase input {
   text-transform: uppercase;
+}
+
+.ex-protocol-document-input {
+  flex: 1;
+  min-inline-size: 0;
 }
 
 .ex-protocol-summary-list {

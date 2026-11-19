@@ -40,6 +40,9 @@ function SummarySection({ title, onEdit, children }: { title: string; onEdit: ()
 export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => void }) {
   const { watch } = useFormContext<ProtocolFormValues>()
   const values = watch()
+  const attachedDocuments = (values.attachedDocuments ?? [])
+    .map(({ value }) => value.trim().toUpperCase())
+    .filter(Boolean)
 
   const researchers = useResearchersList({ page: 1, limit: CATALOG_LIMIT })
   const institutions = useInstitutionsList({ page: 1, limit: CATALOG_LIMIT })
@@ -150,6 +153,12 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
         {values.usesClinicalHistory && (
           <SummaryRow label="Certificado de buenas prácticas" value={values.goodPracticesCertificate ? 'Sí' : 'No'} />
         )}
+      </SummarySection>
+
+      <SummarySection title="Documentos adjuntados" onEdit={() => onEditStep(5)}>
+        {attachedDocuments.length ? attachedDocuments.map((document, index) => (
+          <SummaryRow key={index} label={`Documento ${index + 1}`} value={document} />
+        )) : <SummaryRow label="Documentos" value="Sin documentos" />}
       </SummarySection>
 
     </Stack>

@@ -35,7 +35,10 @@ export function useProtocolCorrectionForm(
     resolver: zodResolver(schema),
     mode: 'onBlur',
     reValidateMode: 'onChange',
-    defaultValues: draftValues ?? initial,
+    // Los borradores antiguos conservan los documentos iniciales si no incluyen el campo.
+    defaultValues: draftValues
+      ? { ...draftValues, attachedDocuments: draftValues.attachedDocuments ?? initial.attachedDocuments }
+      : initial,
   })
 
   return { methods, initial, initialModalityFee, modalityFeeOf }

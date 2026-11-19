@@ -1,6 +1,6 @@
 import { useState, type JSX } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { FormProvider, type SubmitErrorHandler } from 'react-hook-form'
+import { FormProvider, type Path, type SubmitErrorHandler } from 'react-hook-form'
 import { Alert, Button, Card, Icon, PageActions, Skeleton, Stack, Steps } from '@hrl/core-ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useProtocolCorrectionForm } from '@/hooks/useProtocolCorrectionForm'
@@ -13,6 +13,7 @@ import {
 import { getProtocolErrorMessage } from '@/pages/protocols/protocol-error-messages'
 import { ProtocolEditingContext } from '@/pages/protocols/steps/editing-context'
 import { DocumentacionStep } from '@/pages/protocols/steps/DocumentacionStep'
+import { DocumentosAdjuntadosStep } from '@/pages/protocols/steps/DocumentosAdjuntadosStep'
 import { EquipoStep } from '@/pages/protocols/steps/EquipoStep'
 import { ExpedienteStep } from '@/pages/protocols/steps/ExpedienteStep'
 import { HistoriaClinicaStep } from '@/pages/protocols/steps/HistoriaClinicaStep'
@@ -27,6 +28,7 @@ const EDIT_STEPS = [
   { id: 'institucionPago', label: 'Institución y pago', Component: InstitucionPagoStep },
   { id: 'historiaClinica', label: 'Historia clínica', Component: HistoriaClinicaStep },
   { id: 'documentacion', label: 'Documentación', Component: DocumentacionStep },
+  { id: 'documentos', label: 'Documentos adjuntados', Component: DocumentosAdjuntadosStep },
 ]
 
 function editStepFields(id: string): (keyof ProtocolCorrectionFormValues)[] {
@@ -130,7 +132,18 @@ function ProtocolEditForm({
     if (index >= 0) {
       goToStep(index)
       const field = editStepFields(EDIT_STEPS[index].id).find((name) => errors[name])
-      if (field) requestAnimationFrame(() => methods.setFocus(field))
+      let focusField: Path<ProtocolCorrectionFormValues> | undefined = field
+      if (field === 'attachedDocuments') {
+        const documentErrors = errors.attachedDocuments
+        const documentIndex = Array.isArray(documentErrors)
+          ? documentErrors.findIndex((error) => error?.value !== undefined)
+          : -1
+        focusField = documentIndex >= 0 ? `attachedDocuments.${documentIndex}.value` : undefined
+      }
+      if (focusField) {
+        const name = focusField
+        requestAnimationFrame(() => methods.setFocus(name))
+      }
     }
   }
 
