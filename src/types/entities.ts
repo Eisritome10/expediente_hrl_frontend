@@ -109,6 +109,7 @@ export interface User {
   role: UserRole | null
   roles: UserRole[]
   status: UserStatus
+  hasProtocols?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -303,6 +304,7 @@ export interface Protocol {
   reviewType: ProtocolRelatedEntity | null
   informedConsent: boolean
   departmentDirectedPermission: string | null
+  attachedDocuments: string[]
   reviews?: ProtocolReview[]
   corrections: ProtocolCorrection[]
   createdAt: string
@@ -342,6 +344,7 @@ export interface CreateProtocolInput {
   ethicsCertificateDate?: string
   informedConsent?: boolean
   departmentDirectedPermission?: string
+  attachedDocuments?: string[]
   goodPracticesCertificate?: boolean
 }
 
@@ -353,6 +356,8 @@ export type UpdateProtocolInput = {
   observationId?: string
   /** Comentario de la corrección (historial); opcional. */
   correctionComment?: string
+  /** Omitido conserva los documentos adjuntados; [] los vacía. */
+  attachedDocuments?: string[]
 } & Partial<
   Omit<
     CreateProtocolInput,
