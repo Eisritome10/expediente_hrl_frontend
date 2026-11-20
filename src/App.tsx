@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AppProviders } from '@/app/providers'
+import { AdminEntry } from '@/app/AdminEntry'
 import { RequireAuth } from '@/app/RequireAuth'
 import { AppShellLayout } from '@/layouts/AppShellLayout'
 import { RoleLayout } from '@/layouts/RoleLayout'
@@ -55,13 +56,7 @@ export function App() {
             }
           />
 
-          <Route
-            element={
-              <RequireAuth roles={['SUPERADMIN', 'ADMIN']}>
-                <AppShellLayout mode="admin" />
-              </RequireAuth>
-            }
-          >
+          <Route element={<AdminEntry />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/protocolos" element={<ProtocolsListPage />} />
             <Route path="/protocolos/nuevo" element={<ProtocolWizardPage />} />
