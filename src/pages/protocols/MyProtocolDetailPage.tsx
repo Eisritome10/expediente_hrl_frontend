@@ -29,7 +29,7 @@ export function MyProtocolDetailPage() {
   const { data: protocol, isPending, isError, error } = useMyProtocol(id ?? null)
   const download = useDownloadMyCertificate()
 
-  const isNotLinked = error instanceof ApiError && error.body?.errorCode === 'RESEARCHER_ACCOUNT_NOT_LINKED'
+  const isNotLinked = error instanceof ApiError && error.body?.code === 'RESEARCHER_ACCOUNT_NOT_LINKED'
   const isNotFound = error instanceof ApiError && error.status === 404
 
   const reviews = protocol?.reviews ?? []

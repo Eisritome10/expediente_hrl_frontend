@@ -20,7 +20,7 @@ const EXPIRED_CERTIFICATE_MESSAGE =
 function isEthicsCertificateExpired(certificate?: EthicsCertificate | null): boolean {
   if (!certificate) return true
   if (certificate.status === 'EXPIRADO') return true
-  return new Date(certificate.fechaExpiracion) < new Date()
+  return new Date(certificate.expiresAt) < new Date()
 }
 
 const OPTIONS: RadioCardOption<TipoRegistro>[] = [
@@ -81,16 +81,16 @@ export function TipoRegistroStep() {
                 <strong>N° {selectedOriginal.expedientNumber}</strong>
               </p>
               {selectedCertificate && (
-                <Card title={<>Codificación del documento:{' '}{selectedCertificate.codigoDocumento}</>} headingLevel={3}>
+                <Card title={<>Codificación del documento:{' '}{selectedCertificate.documentCode}</>} headingLevel={3}>
                   <Stack gap={2}>
                     {/* hrl-nativo: datos descriptivos de la constancia. */}
                     <p className="ex-protocol-step-text">
-                      Código de inscripción:{' '}<strong>{selectedCertificate.codigoInscripcion}</strong>
+                      Código de inscripción:{' '}<strong>{selectedCertificate.registrationCode}</strong>
                     </p>
                     <Stack direction="row" wrap align="center" gap={2}>
                       {/* hrl-nativo: texto de vigencia junto a su insignia. */}
                       <span className="ex-protocol-step-description">
-                        Vigencia hasta {selectedCertificate.fechaExpiracion.slice(0, 10)}
+                        Vigencia hasta {selectedCertificate.expiresAt.slice(0, 10)}
                       </span>
                       <Badge tone={selectedCertificateExpired ? 'crit' : 'ok'}
                         label={selectedCertificateExpired ? 'Constancia vencida' : 'Constancia vigente'} />

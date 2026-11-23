@@ -52,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session = await loginRequest(email, password)
     } catch (error) {
       if (error instanceof ApiError) throw error
-      throw new ApiError(0, { message: 'No se pudo conectar con el servidor.', statusCode: 0 })
+      throw new ApiError(0, { detail: 'No se pudo conectar con el servidor.', status: 0 })
     }
 
     queryClient.clear()

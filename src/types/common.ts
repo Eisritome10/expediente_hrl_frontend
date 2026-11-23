@@ -9,11 +9,21 @@ export interface Paginated<T> {
   meta: PaginationMeta
 }
 
+export interface ApiFieldError {
+  field: string
+  messages: string[]
+}
+
+/** Problem Details (RFC 9457, application/problem+json) que devuelve la API. */
 export interface ApiErrorBody {
-  message: string | string[]
-  statusCode: number
-  error?: string
-  errorCode?: string
+  type?: string
+  title?: string
+  status?: number
+  detail?: string
+  /** Código de dominio estable (p. ej. USER_NOT_FOUND). Ausente en errores HTTP genéricos. */
+  code?: string
+  /** Errores de validación por campo (VALIDATION_ERROR). */
+  errors?: ApiFieldError[]
 }
 
 export class ApiError extends Error {
@@ -21,7 +31,8 @@ export class ApiError extends Error {
   body: ApiErrorBody | undefined
 
   constructor(status: number, body: ApiErrorBody | undefined) {
-    super(Array.isArray(body?.message) ? body.message.join(', ') : (body?.message ?? `Error ${status}`))
+    const fields = body?.errors?.flatMap((e) => e.messages).join('. ')
+    super(fields || body?.detail || body?.title || `Error ${status}`)
     this.status = status
     this.body = body
   }

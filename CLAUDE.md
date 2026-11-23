@@ -130,7 +130,7 @@ Lint runs oxlint; build runs `tsc -b && vite build`. Strict doctor must report z
 - attaches `Authorization: Bearer <accessToken>` unless `options.auth === false`,
 - runs `confirmOperation(path, method, body)` before the request unless `options.skipConfirm === true` (see "Shared UI and styling conventions" above for what counts as destructive),
 - on a `401`, transparently calls `POST /auth/refresh` once (de-duped via a module-level `refreshPromise` so concurrent 401s don't trigger parallel refreshes), retries the original request, and clears tokens (`token-storage.ts`) if the refresh itself fails,
-- throws `ApiError(status, body)` (`src/types/common.ts`) for any non-2xx response, where `body.errorCode` is the backend's `DomainErrorCode` string.
+- throws `ApiError(status, body)` (`src/types/common.ts`) for any non-2xx response, where `body` is a Problem Details (`application/problem+json`): `body.code` is the backend's `DomainErrorCode` string, `body.detail` the message and `body.errors[]` the per-field validation errors (joined into `error.message`).
 
 Every `api/<entity>.ts` file only calls `apiFetch` — no `fetch` calls anywhere else in the codebase, and no business logic (retries, error mapping) beyond what `apiFetch` already centralizes.
 

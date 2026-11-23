@@ -94,7 +94,7 @@ export function UsersListPage() {
     ) },
     ...(canManageUsers ? [{ key: 'actions', label: 'Acciones', align: 'right' as const, render: (user: User) => (
       <Stack direction="row" justify="end" gap={2}>
-        {!(user.profileId || user.researcherId) && (
+        {!user.profileId && (
           <Tooltip title="Vincular con perfil" focusable={false}>
             {/* // GAP-ICON: UserPlusIcon -> sh-people */}
             <IconButton icon="sh-people" onClick={() => setLinkingUser(user)} aria-label={`Vincular ${user.username} con perfil`} />

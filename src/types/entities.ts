@@ -103,9 +103,7 @@ export interface User {
   username: string
   fullName: string
   email: string
-  profileId?: string | null
-  /** @deprecated Se mantiene por compatibilidad; usar `profileId`. */
-  researcherId: string | null
+  profileId: string | null
   role: UserRole | null
   roles: UserRole[]
   status: UserStatus
@@ -249,13 +247,13 @@ export type CertificateStatus = 'VIGENTE' | 'EXPIRADO' | 'REVOCADO'
 export interface EthicsCertificate {
   id: string
   protocolId: string
-  correlativo: number
-  anio: number
-  codigoDocumento: string
-  codigoInscripcion: string
+  sequence: number
+  year: number
+  documentCode: string
+  registrationCode: string
   status: CertificateStatus
-  fechaEmision: string
-  fechaExpiracion: string
+  issuedAt: string
+  expiresAt: string
   createdAt: string
   updatedAt: string
 }
