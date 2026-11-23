@@ -64,7 +64,7 @@ export function MyProtocolsPage() {
   const meta = isFiltering ? { page, limit: PAGE_SIZE, total: filtered?.length ?? 0 } : data?.meta
 
   const resetPage = () => setPage(1)
-  const isNotLinked = error instanceof ApiError && error.body?.errorCode === 'RESEARCHER_ACCOUNT_NOT_LINKED'
+  const isNotLinked = error instanceof ApiError && error.body?.code === 'RESEARCHER_ACCOUNT_NOT_LINKED'
 
   const columns: Column<ProtocolSummary>[] = [
     {

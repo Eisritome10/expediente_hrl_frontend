@@ -4,7 +4,7 @@ import { ApiError } from '@/types/common'
 export function getProtocolErrorMessage(error: unknown): string {
   if (error instanceof ConfirmationCancelledError) return ''
   if (error instanceof ApiError) {
-    switch (error.body?.errorCode) {
+    switch (error.body?.code) {
       case 'PROTOCOL_EXPEDIENT_NUMBER_ALREADY_EXISTS':
         return 'Ya existe un protocolo registrado con ese número de expediente.'
       case 'PROTOCOL_NOT_FOUND':

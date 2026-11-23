@@ -80,7 +80,7 @@ function CorrectForm({
     } catch (error) {
       const message = getProtocolErrorMessage(error)
       setFormError(message)
-      if (error instanceof ApiError && error.body?.errorCode === 'PROTOCOL_EXPEDIENT_NUMBER_ALREADY_EXISTS') {
+      if (error instanceof ApiError && error.body?.code === 'PROTOCOL_EXPEDIENT_NUMBER_ALREADY_EXISTS') {
         setError('expedientNumber', { type: 'server', message })
       }
     }
