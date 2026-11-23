@@ -19,7 +19,7 @@ export function MyCertificatesPage() {
   const filtered = useMemo(() => data?.data.filter((protocol) => protocol.status === 'FINALIZED') ?? [], [data])
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
   const meta = { page, limit: PAGE_SIZE, total: filtered.length }
-  const isNotLinked = error instanceof ApiError && error.body?.errorCode === 'RESEARCHER_ACCOUNT_NOT_LINKED'
+  const isNotLinked = error instanceof ApiError && error.body?.code === 'RESEARCHER_ACCOUNT_NOT_LINKED'
 
   const columns: Column<MyProtocolSummary>[] = [
     {

@@ -77,7 +77,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
 
   const ethicsCertificate = protocol?.ethicsCertificate ?? null
   const isExpired = ethicsCertificate
-    ? ethicsCertificate.status === 'EXPIRADO' || new Date(ethicsCertificate.fechaExpiracion) < new Date()
+    ? ethicsCertificate.status === 'EXPIRADO' || new Date(ethicsCertificate.expiresAt) < new Date()
     : false
 
   async function handleDownloadCertificate() {
@@ -218,14 +218,14 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                 )}
                 {ethicsCertificate ? (
                   <>
-                    <Row label="Codificación del documento" value={ethicsCertificate.codigoDocumento} />
-                    <Row label="Código de Inscripción" value={ethicsCertificate.codigoInscripcion} />
+                    <Row label="Codificación del documento" value={ethicsCertificate.documentCode} />
+                    <Row label="Código de Inscripción" value={ethicsCertificate.registrationCode} />
                     <Row
                       label="Estado de constancia"
                       value={<Badge tone={isExpired ? 'crit' : 'ok'} label={isExpired ? 'Expirada' : 'Vigente'} />}
                     />
-                    <Row label="Fecha de emisión" value={ethicsCertificate.fechaEmision.slice(0, 10)} />
-                    <Row label="Vigencia hasta" value={ethicsCertificate.fechaExpiracion.slice(0, 10)} />
+                    <Row label="Fecha de emisión" value={ethicsCertificate.issuedAt.slice(0, 10)} />
+                    <Row label="Vigencia hasta" value={ethicsCertificate.expiresAt.slice(0, 10)} />
                     <Stack align="start" gap={2}>
                       <Button
                         tone="ghost"

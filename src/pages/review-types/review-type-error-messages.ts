@@ -4,7 +4,7 @@ import { ApiError } from '@/types/common'
 export function getReviewTypeErrorMessage(error: unknown): string {
   if (error instanceof ConfirmationCancelledError) return ''
   if (error instanceof ApiError) {
-    switch (error.body?.errorCode) {
+    switch (error.body?.code) {
       case 'REVIEW_TYPE_NAME_ALREADY_EXISTS':
         return 'Ya existe un tipo de revisión registrado con ese nombre.'
       case 'REVIEW_TYPE_NOT_FOUND':

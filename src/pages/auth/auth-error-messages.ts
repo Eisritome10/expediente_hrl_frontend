@@ -6,7 +6,7 @@ const CONNECTION_ERROR_MESSAGE = 'No se pudo conectar con el servidor. Intenta n
 export function getAuthErrorMessage(error: unknown): string {
   if (error instanceof ConfirmationCancelledError) return ''
   if (error instanceof ApiError) {
-    switch (error.body?.errorCode) {
+    switch (error.body?.code) {
       case 'INVALID_CREDENTIALS':
         return 'Credenciales incorrectas. Verifica tu correo electrónico y tu contraseña.'
       case 'USER_INACTIVE':
@@ -20,7 +20,7 @@ export function getAuthErrorMessage(error: unknown): string {
 
 export function getPasswordResetErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    switch (error.body?.errorCode) {
+    switch (error.body?.code) {
       case 'PASSWORD_RESET_TOKEN_INVALID':
         return 'El enlace no es válido o ya fue utilizado. Solicita uno nuevo.'
       case 'PASSWORD_RESET_TOKEN_EXPIRED':
@@ -34,7 +34,7 @@ export function getPasswordResetErrorMessage(error: unknown): string {
 
 export function getChangePasswordErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    switch (error.body?.errorCode) {
+    switch (error.body?.code) {
       case 'INVALID_CURRENT_PASSWORD':
         return 'La contraseña actual no es correcta.'
       case 'NEW_PASSWORD_SAME_AS_CURRENT':
@@ -50,7 +50,7 @@ export function getChangePasswordErrorMessage(error: unknown): string {
 
 export function getEmailChangeErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    switch (error.body?.errorCode) {
+    switch (error.body?.code) {
       case 'EMAIL_CHANGE_SAME_EMAIL':
         return 'El nuevo correo debe ser distinto del actual.'
       case 'USER_EMAIL_ALREADY_EXISTS':
@@ -68,7 +68,7 @@ export function getEmailChangeErrorMessage(error: unknown): string {
 
 export function getConfirmEmailChangeErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    switch (error.body?.errorCode) {
+    switch (error.body?.code) {
       case 'EMAIL_CHANGE_TOKEN_INVALID':
         return 'El enlace no es válido o ya fue utilizado.'
       case 'EMAIL_CHANGE_TOKEN_EXPIRED':
