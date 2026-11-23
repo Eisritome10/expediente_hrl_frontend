@@ -19,7 +19,7 @@ interface FormError {
 
 function isTokenLinkError(error: unknown) {
   if (!(error instanceof ApiError)) return false
-  const code = error.body?.errorCode
+  const code = error.body?.code
   return code === 'PASSWORD_RESET_TOKEN_INVALID' || code === 'PASSWORD_RESET_TOKEN_EXPIRED'
 }
 

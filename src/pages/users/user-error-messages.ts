@@ -4,9 +4,7 @@ import { ApiError } from '@/types/common'
 export function getUserErrorMessage(error: unknown): string {
   if (error instanceof ConfirmationCancelledError) return ''
   if (error instanceof ApiError) {
-    switch (error.body?.errorCode) {
-      case 'USER_USERNAME_ALREADY_EXISTS':
-        return 'Ya existe un usuario registrado con ese nombre de usuario.'
+    switch (error.body?.code) {
       case 'USER_EMAIL_ALREADY_EXISTS':
         return 'Ya existe un usuario registrado con ese correo electrónico.'
       case 'USER_NOT_FOUND':

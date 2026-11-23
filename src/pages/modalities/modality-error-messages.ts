@@ -4,7 +4,7 @@ import { ApiError } from '@/types/common'
 export function getModalityErrorMessage(error: unknown): string {
   if (error instanceof ConfirmationCancelledError) return ''
   if (error instanceof ApiError) {
-    switch (error.body?.errorCode) {
+    switch (error.body?.code) {
       case 'MODALITY_NAME_ALREADY_EXISTS':
         return 'Ya existe una modalidad registrada con ese nombre.'
       case 'MODALITY_NOT_FOUND':
