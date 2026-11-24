@@ -1,6 +1,11 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, EmptyState, FilterBar, Icon, Input, Stack, type Column } from '@hrl/core-ui'
+import { DateRangeFilter, type DateRangeValue } from '@/components/shared/DateRangeFilter'
+import { useDashboardReport } from '@/hooks/useDashboardStats'
+import { useDownloadTask } from '@/hooks/useDownloadTask'
+import { downloadDashboardReport } from '@/utils/dashboardReport'
+import { formatDisplayDate } from '@/lib/iso-date'
 import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useProtocolsList } from '@/hooks/useProtocols'
@@ -19,6 +24,11 @@ export function ProtocolsListPage() {
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
+  const [range, setRange] = useState<DateRangeValue>({ from: '', to: '' })
+  const [validRange, setValidRange] = useState(true)
+  const [downloadError, setDownloadError] = useState('')
+  const { run } = useDownloadTask()
+  const report = useDashboardReport(range.from || undefined, range.to || undefined)
   const [selectedStatus, setSelectedStatus] = useState<ProtocolStatus | ''>('')
 
   const searchTerm = useDebouncedValue(searchInput, 300)
@@ -39,7 +49,9 @@ export function ProtocolsListPage() {
     page: isSearching ? 1 : page,
     limit: isSearching ? SEARCH_FETCH_LIMIT : PAGE_SIZE,
     status: selectedStatus || undefined,
-  })
+    receptionDateFrom: report.data?.from,
+    receptionDateTo: report.data?.to,
+  }, isSearching)
 
   const filteredProtocols = useMemo(
     () => (isSearching && data ? data.data.filter((protocol) => matchesProtocolSearch(protocol, searchTerm)) : null),
@@ -53,6 +65,25 @@ export function ProtocolsListPage() {
   const paginationMeta = isSearching
     ? { page: searchPage, limit: PAGE_SIZE, total: filteredProtocols?.length ?? 0 }
     : data?.meta
+
+  async function handleDownload() {
+    setDownloadError('')
+    if (!validRange || report.isFetching || report.isError || !report.data) return
+    const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+    const term = normalize(searchInput)
+    const protocols = report.data.protocols.filter((protocol) =>
+      (!selectedStatus || protocol.status === selectedStatus) &&
+      (!term || [protocol.expedientNumber, protocol.title, protocol.principalInvestigator].some((value) => normalize(value).includes(term))),
+    )
+    const byStatus = { ...report.data.byStatus }
+    for (const status of Object.keys(byStatus) as ProtocolStatus[]) byStatus[status] = 0
+    for (const protocol of protocols) byStatus[protocol.status]++
+    try {
+      await run('Descargando reporte Excel…', () => downloadDashboardReport({ ...report.data!, protocols, total: protocols.length, byStatus }))
+    } catch {
+      setDownloadError('No se pudo generar el archivo Excel. Intenta nuevamente.')
+    }
+  }
 
   const columns: Column<ProtocolSummary>[] = [
     {
@@ -78,6 +109,13 @@ export function ProtocolsListPage() {
 
   return (
     <Stack gap={5}>
+      <DateRangeFilter value={range} onChange={(next) => { setRange(next); setPage(1); setSearchPage(1) }}
+        onValidityChange={setValidRange}
+        action={<Stack gap={1}>
+          <Button icon="sh-export" onClick={handleDownload} disabled={!validRange || report.isFetching || report.isError || !report.data}>Descargar reporte Excel</Button>
+          <span className="ex-dashboard-range-export-hint">{report.data ? `Recepción: del ${formatDisplayDate(report.data.from)} al ${formatDisplayDate(report.data.to)} · incluye estado y búsqueda` : 'Cargando periodo…'}</span>
+        </Stack>} />
+      {(downloadError || report.isError) && <Alert tone="error">{downloadError || 'No se pudo cargar el periodo de protocolos.'}</Alert>}
       <div className="ex-protocol-filters"><FilterBar columns={3} actions={
         // GAP-ICON: FilePlusIcon -> sh-doc
         <Button onClick={() => navigate('/protocolos/nuevo')} icon="sh-doc">Nuevo protocolo</Button>

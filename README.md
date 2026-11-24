@@ -20,7 +20,7 @@ Panel de administración para el seguimiento de protocolos de investigación del
 - **Animación:** [GSAP](https://gsap.com/) (`gsap`, `@gsap/react`) para transiciones de página, modales y pasos del wizard
 - **Notificaciones:** propias (`src/lib/notify.ts`), renderizadas con el `Toast` del kit — no se usa `sonner` ni ninguna librería externa de toasts
 - **Iconos:** del propio kit (`<Icon name="sh-..." />`), sin `@phosphor-icons/react` ni otro set de iconos
-- **Exportación:** `exceljs` para el reporte Excel del dashboard
+- **Exportación:** `exceljs` para el reporte Excel de protocolos
 - **Lint:** `oxlint`
 
 No hay script ni runner de tests configurado en este repo.
@@ -32,7 +32,7 @@ No hay script ni runner de tests configurado en este repo.
 | Módulo | Ruta(s) | Rol(es) | Descripción |
 |---|---|---|---|
 | Autenticación | `/login` | — | Login **solo por correo** (`POST /auth/login`); sesión con access + refresh token. Cambio de contraseña forzado en el primer ingreso (`/cambiar-contrasena-obligatorio`), recuperación de contraseña (`/recuperar-contrasena`, `/restablecer-contrasena`) y confirmación de cambio de correo con doble opt-in (`/confirmar-correo`). |
-| Dashboard | `/` | `SUPERADMIN`, `ADMIN` | 5 KPIs con tooltip y crecimiento trimestral (protocolos, comunidad científica, instituciones aliadas, aprobados, observados), filtro de fechas con presets (trimestre/año/personalizado), gráfico de distribución por área y por estado, y descarga del reporte en Excel. Datos reales sobre `/protocols/report`, `/researchers/stats` e `/institutions`; ya no usa mocks. |
+| Dashboard | `/` | `SUPERADMIN`, `ADMIN` | 5 KPIs con tooltip y crecimiento trimestral (protocolos, comunidad científica, instituciones aliadas, aprobados, observados), filtro de fechas con presets (mes/trimestre/año/personalizado) y gráfico de distribución por área y por estado. Datos reales sobre `/protocols/report`, `/researchers/stats` e `/institutions`; ya no usa mocks. |
 | Protocolos | `/protocolos`, `/protocolos/nuevo`, `/protocolos/:id`, `/protocolos/:id/editar` | `SUPERADMIN`, `ADMIN` (editar también `ADMIN`) | Listado, wizard de registro multi-paso (nuevo o enmienda), detalle, edición completa y corrección de observaciones sobre `/protocols`. |
 | Comité | `/comite`, `/comite/protocolos`, `/comite/:id`, `/comite/:id/editar`, `/comite/tipos-observacion` | `CIC`, `CIEI` | Panel propio del comité: resumen, cola de protocolos pendientes del área, detalle/edición con dictamen (aprobar, observar, corregir) y evaluación ética (riesgo + tipo de revisión, exclusiva de `CIEI`). |
 | Mis protocolos / constancias | `/mis-protocolos`, `/mis-protocolos/:id`, `/mis-constancias` | `INVESTIGADOR` (o cuenta sin rol vinculada) | Consulta de solo lectura de los protocolos propios, su historial de revisión y descarga de constancias. |

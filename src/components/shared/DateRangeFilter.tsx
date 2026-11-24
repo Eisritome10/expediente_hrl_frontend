@@ -7,7 +7,7 @@ export interface DateRangeValue {
   to: string
 }
 
-type Preset = 'quarter' | 'year' | 'custom'
+type Preset = 'month' | 'quarter' | 'year' | 'custom'
 
 function currentYearRange(): DateRangeValue {
   const year = new Date().getFullYear()
@@ -23,9 +23,10 @@ function resolvePreset(value: DateRangeValue): Preset {
   return value.from === year.from && value.to === year.to ? 'year' : 'custom'
 }
 
-export function DateRangeFilter({ value, onChange, action }: {
+export function DateRangeFilter({ value, onChange, action, onValidityChange }: {
   value: DateRangeValue
   onChange: (value: DateRangeValue) => void
+  onValidityChange?: (valid: boolean) => void
   /** Acción de la página (p. ej. "Descargar reporte"), alineada junto al control de periodo. */
   action?: ReactNode
 }) {
@@ -37,7 +38,16 @@ export function DateRangeFilter({ value, onChange, action }: {
 
   function selectPreset(next: Preset) {
     setPreset(next)
-    if (next === 'quarter') {
+    onValidityChange?.(next !== 'custom')
+    if (next === 'month') {
+      const now = new Date()
+      const year = now.getFullYear()
+      const month = now.getMonth()
+      const iso = (day: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+      const range = { from: iso(1), to: iso(new Date(year, month + 1, 0).getDate()) }
+      setDraft(range)
+      onChange(range)
+    } else if (next === 'quarter') {
       const empty = { from: '', to: '' }
       setDraft(empty)
       onChange(empty)
@@ -52,6 +62,7 @@ export function DateRangeFilter({ value, onChange, action }: {
   function update(field: keyof DateRangeValue, date: string) {
     const next = { ...draft, [field]: date }
     setDraft(next)
+    onValidityChange?.(Boolean(parseIsoDate(next.from) && parseIsoDate(next.to) && next.from <= next.to))
     // No publica rangos parciales o inválidos.
     if ((!next.from && !next.to) || (
       parseIsoDate(next.from) && parseIsoDate(next.to) && next.from <= next.to
@@ -68,6 +79,7 @@ export function DateRangeFilter({ value, onChange, action }: {
           value={preset}
           onChange={selectPreset}
           options={[
+            { value: 'month', label: 'Mes actual' },
             { value: 'quarter', label: 'Trimestre actual' },
             { value: 'year', label: `Año ${new Date().getFullYear()}` },
             { value: 'custom', label: 'Personalizado' },

@@ -31,8 +31,8 @@ export const RESEARCHER_STATUS_LABELS = [...new Set(RESEARCHER_STATUSES.map((val
 /** Qué significa cada estado para quien investiga y qué le toca hacer, en una línea. */
 export const RESEARCHER_STATUS_HINT: Record<ProtocolStatus, string> = {
   CREATED: 'Registrado y en evaluación.',
-  CIC_OBSERVED: 'El Comité de Investigación Clínica dejó observaciones. Acércate a la oficina de investigación para corregirlas.',
-  CIC_CORRECTED: 'Observaciones corregidas, pendiente de una nueva revisión del Comité de Investigación Clínica.',
+  CIC_OBSERVED: 'El Comité de Investigación Científica (CIC) dejó observaciones. Acércate a la oficina de investigación para corregirlas.',
+  CIC_CORRECTED: 'Observaciones corregidas, pendiente de una nueva revisión del Comité de Investigación Científica (CIC).',
   CIEI_OBSERVED: 'El Comité de Ética en Investigación dejó observaciones. Acércate a la oficina de investigación para corregirlas.',
   CIEI_CORRECTED: 'Observaciones corregidas, pendiente de una nueva revisión del Comité de Ética en Investigación.',
   FINALIZED: 'Proceso concluido con aprobación ética.',

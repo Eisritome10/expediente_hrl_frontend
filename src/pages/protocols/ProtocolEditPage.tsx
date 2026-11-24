@@ -82,7 +82,7 @@ export function ProtocolEditPage({ committee = false }: { committee?: boolean })
           <Stack align="start" gap={4}>
             {/* hrl-nativo: explicación de la regla de corrección sin primitivo tipográfico en el kit. */}
             <p className="ex-protocol-step-description">
-              Solo se puede corregir un protocolo que esté observado por el Comité de Investigación Clínica o el Comité de Ética en Investigación.
+              Solo se puede corregir un protocolo que esté observado por el Comité de Investigación Científica (CIC) o el Comité de Ética en Investigación.
             </p>
             <Button type="button" tone="ghost" onClick={backToDetail}>
               Volver al detalle

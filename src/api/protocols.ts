@@ -56,6 +56,7 @@ export function getMyProtocolById(id: string) {
 
 // Fila de detalle del reporte: un protocolo con los datos de la hoja "2026" del registro de Investigación.
 export type DashboardReportProtocol = {
+  status: ProtocolStatus
   expedientNumber: string
   principalInvestigator: string
   advisors: string[]

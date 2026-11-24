@@ -210,7 +210,7 @@ export async function downloadDashboardReport(report: DashboardReport) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `reporte-dashboard-${report.from}-${report.to}.xlsx`
+  link.download = `reporte-protocolos-${report.from}-${report.to}.xlsx`
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
