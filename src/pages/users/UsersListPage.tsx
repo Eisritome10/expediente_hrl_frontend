@@ -138,7 +138,7 @@ export function UsersListPage() {
       {isError ? (
         <Alert tone="error">No se pudo cargar la lista de usuarios. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <ListTableCard title="Listado" columns={columns} rows={visibleUsers} rowKey={(user) => user.id}
+        <ListTableCard editOnRowClick={canManageUsers} title="Listado" columns={columns} rows={visibleUsers} rowKey={(user) => user.id}
           loading={isPending} loadingRows={PAGE_SIZE}
           empty={
             <EmptyState title={isSearching || selectedRole

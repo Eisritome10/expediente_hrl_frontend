@@ -72,6 +72,8 @@ export function DashboardPage() {
   const report = useDashboardReport(
     hasRange ? range.from : undefined,
     hasRange ? range.to : undefined,
+    true,
+    range.all,
   )
 
   const totalCount = report.data?.total ?? 0
@@ -84,7 +86,7 @@ export function DashboardPage() {
   return (
     <Stack gap={5}>
       <PageActions>
-        <DateRangeFilter value={range} onChange={setRange} />
+        <DateRangeFilter allowAll value={range} onChange={setRange} />
       </PageActions>
       {/* hrl-nativo: descripción de la página; el título lo proporciona AppShell. */}
       <p className="ex-dashboard-description">Resumen general de la actividad del sistema.</p>
@@ -151,7 +153,7 @@ export function DashboardPage() {
 
       <section aria-label="Estadísticas de protocolos">
         <Card title="Distribución de protocolos" subtitle={
-          <>Por área y por estado del proceso (CIC luego CIEI), entre {report.data?.from ?? '...'} y {report.data?.to ?? '...'}</>
+          <>Por área y por estado del proceso (CIC luego CIEI), {range.all ? 'todas las fechas' : `entre ${report.data?.from ?? '...'} y ${report.data?.to ?? '...'}`}</>
         }>
           <Stack gap={5}>
             {report.isError && (
