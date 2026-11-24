@@ -19,10 +19,20 @@ import type {
   UpdateInstitutionInput,
 } from '@/types/entities'
 
-export function useInstitutionsList(params: { page: number; limit: number; type?: InstitutionType }) {
+export function useInstitutionsList(params: { page: number; limit: number; type?: InstitutionType }, fetchAll = false) {
   return useQuery({
-    queryKey: ['institutions', 'list', params.page, params.limit, params.type ?? null],
-    queryFn: () => listInstitutions(params),
+    queryKey: ['institutions', 'list', params.page, params.limit, params.type ?? null, fetchAll],
+    queryFn: async () => {
+      const first = await listInstitutions(params)
+      if (!fetchAll) return first
+      const data = [...first.data]
+      for (let page = 2; data.length < first.meta.total; page++) {
+        const next = await listInstitutions({ ...params, page })
+        if (!next.data.length) break
+        data.push(...next.data)
+      }
+      return { ...first, data }
+    },
     placeholderData: (previous) => previous,
   })
 }

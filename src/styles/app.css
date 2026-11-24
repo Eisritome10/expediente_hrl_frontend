@@ -1,3 +1,18 @@
+/* Color principal institucional; se conserva la paleta de alto contraste del kit. */
+:root:not([data-contraste-hrl='alto']) .hrl-nuevo,
+:root:not([data-contraste-hrl='alto']) .hrl-portal {
+  --brand: rgb(7, 125, 14);
+  --brand-hover: #06630b;
+  --brand-deep: #06480a;
+  --brand-texto: #066b0c;
+  --primary-foreground: #fff;
+}
+
+:root[data-tema-hrl='oscuro']:not([data-contraste-hrl='alto']) .hrl-nuevo,
+:root[data-tema-hrl='oscuro']:not([data-contraste-hrl='alto']) .hrl-portal {
+  --brand-texto: #91e096;
+}
+
 .ex-notify-host {
   position: fixed;
   inset-block-end: var(--space-5);
@@ -1651,4 +1666,47 @@
 @media (max-width: 560px) {
   .ex-landing-topbar__inner { gap: var(--space-3); }
   .ex-landing-footer__inner { flex-wrap: wrap; }
+}
+
+/* Las filas editables reutilizan el botón de edición, que sigue disponible por teclado. */
+.ex-catalog-clickable tbody tr:has(button.ex-catalog-edit:not(:disabled)) { cursor: pointer; }
+.ex-header-account { gap: var(--space-2); }
+@media (max-width: 600px) { .ex-header-account-text { display: none; } }
+
+/* Mantiene visibles las seis líneas y la paginación sin reducir los controles. */
+:is(.ex-research-lines-list, .ex-compact-catalog-list) .hrl-table tbody td {
+  padding-block: var(--space-2);
+}
+
+:is(.ex-research-lines-list, .ex-compact-catalog-list) .ex-list-table-foot {
+  padding-block: var(--space-2);
+}
+
+.ex-institution-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+.ex-institution-form-grid-single { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) { .ex-institution-form-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* El avance conserva contraste en modo oscuro. */
+:root[data-tema-hrl='oscuro'] .ex-protocol-wizard-navigation { background: rgb(25, 25, 25); }
+:root[data-tema-hrl='oscuro'] .ex-protocol-wizard-navigation .hrl-paso--on { background: #214a25; }
+.ex-institution-form-page .ex-university-faculties-list {
+  max-block-size: clamp(6rem, calc(100dvh - 42rem), 12rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ex-institution-form-page .ex-university-faculties { min-block-size: 100%; }
+
+@media (min-width: 761px) and (max-height: 850px) {
+  .hrl-content:has(.ex-institution-form-page) { padding-block: var(--space-1) 0; }
+  .ex-shell-page:has(.ex-institution-form-page) { padding-block-end: 0; }
+  .ex-institution-form-page { gap: var(--space-2); }
+  .ex-institution-form-page .ex-institution-form-grid > .hrl-stack { gap: var(--space-2); }
+  .ex-institution-form-page .ex-radio-card { padding-block: var(--space-1); }
+  .ex-institution-form-page .ex-catalog-form-actions { padding-block-start: var(--space-2); }
+  .ex-institution-form-page form > .hrl-stack { gap: var(--space-2); }
 }

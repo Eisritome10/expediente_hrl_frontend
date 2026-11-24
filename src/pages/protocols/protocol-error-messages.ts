@@ -10,7 +10,7 @@ export function getProtocolErrorMessage(error: unknown): string {
       case 'PROTOCOL_NOT_FOUND':
         return 'El protocolo ya no existe. Actualiza la lista e intenta nuevamente.'
       case 'PROTOCOL_NOT_OBSERVED':
-        return 'Solo se puede corregir un protocolo que esté observado por el Comité de Investigación Clínica o el Comité de Ética en Investigación.'
+        return 'Solo se puede corregir un protocolo que esté observado por el Comité de Investigación Científica (CIC) o el Comité de Ética en Investigación.'
       case 'PROTOCOL_ORIGINAL_NOT_AMENDABLE':
         return 'Solo se puede enmendar un protocolo finalizado.'
       case 'PROTOCOL_INVALID_REFERENCE':
@@ -44,7 +44,7 @@ export function getProtocolErrorMessage(error: unknown): string {
       case 'PROTOCOL_REVIEW_OBSERVATIONS_REQUIRED':
         return 'Un dictamen observado necesita al menos una observación, y cada observación debe tener su tipo y su texto.'
       case 'PROTOCOL_REVIEW_CIC_APPROVAL_REQUIRED':
-        return 'El Comité de Ética (CIEI) solo puede dictaminar una vez que el Comité de Investigación Clínica (CIC) haya emitido su aprobación.'
+        return 'El Comité de Ética (CIEI) solo puede dictaminar una vez que el Comité de Investigación Científica (CIC) haya emitido su aprobación.'
       case 'PROTOCOL_REVIEW_COMMITTEE_CLOSED':
         return 'El comité seleccionado ya ha emitido una aprobación definitiva para este protocolo.'
       case 'PROTOCOL_REVIEW_OBSERVATION_PENDING':

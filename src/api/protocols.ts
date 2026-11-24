@@ -56,6 +56,7 @@ export function getMyProtocolById(id: string) {
 
 // Fila de detalle del reporte: un protocolo con los datos de la hoja "2026" del registro de Investigación.
 export type DashboardReportProtocol = {
+  status: ProtocolStatus
   expedientNumber: string
   principalInvestigator: string
   advisors: string[]
@@ -107,9 +108,10 @@ export type DashboardReport = {
   quarterGrowth: { current: number; previous: number }
 }
 
-export function getDashboardReport(params: { from?: string; to?: string } = {}) {
+export function getDashboardReport(params: { from?: string; to?: string; all?: boolean } = {}) {
   const query = new URLSearchParams()
 
+  if (params.all) query.set('all', 'true')
   if (params.from) query.set('from', params.from)
   if (params.to) query.set('to', params.to)
 

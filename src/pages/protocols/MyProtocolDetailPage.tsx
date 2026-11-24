@@ -114,7 +114,7 @@ export function MyProtocolDetailPage() {
               />
             ) : (
               // hrl-nativo: texto de estado vacío del historial.
-              <p className="ex-protocol-text">Aún no hay novedades. La primera la registra el Comité de Investigación Clínica.</p>
+              <p className="ex-protocol-text">Aún no hay novedades. La primera la registra el Comité de Investigación Científica (CIC).</p>
             )}
           </ProtocolHistoryCard>
         </>

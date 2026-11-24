@@ -1,7 +1,7 @@
 import type { Committee, ReviewOutcome } from '@/types/entities'
 
 export const COMMITTEE_NAMES: Record<Committee, string> = {
-  CIC: 'Comité de Investigación Clínica',
+  CIC: 'Comité de Investigación Científica (CIC)',
   CIEI: 'Comité de Ética en Investigación',
 }
 

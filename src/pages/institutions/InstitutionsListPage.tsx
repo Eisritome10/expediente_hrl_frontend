@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuerySearch } from '@/hooks/useQuerySearch'
 import { Alert, Badge, Button, EmptyState, FilterBar, Icon, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -7,7 +8,6 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteInstitution, useInstitutionsList } from '@/hooks/useInstitutions'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { INSTITUTION_TYPE_LABELS, INSTITUTION_TYPES } from '@/pages/institutions/institution-types'
-import { InstitutionFormDialog } from '@/pages/institutions/InstitutionFormDialog'
 import { matchesInstitutionSearch } from '@/pages/institutions/institution-search'
 import type { Institution, InstitutionType } from '@/types/entities'
 
@@ -15,14 +15,13 @@ const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
 
 export function InstitutionsListPage() {
+  const navigate = useNavigate()
   const searchRef = useRef<HTMLInputElement>(null)
   useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useQuerySearch()
   const [selectedType, setSelectedType] = useState<InstitutionType | ''>('')
-  const [formOpen, setFormOpen] = useState(false)
-  const [editingInstitution, setEditingInstitution] = useState<Institution | null>(null)
   const [deletingInstitution, setDeletingInstitution] = useState<Institution | null>(null)
 
   const searchTerm = useDebouncedValue(searchInput, 300)
@@ -43,6 +42,7 @@ export function InstitutionsListPage() {
     isSearching
       ? { page: 1, limit: SEARCH_FETCH_LIMIT, type: selectedType || undefined }
       : { page, limit: PAGE_SIZE, type: selectedType || undefined },
+    isSearching,
   )
   const deleteInstitution = useDeleteInstitution()
 
@@ -59,15 +59,8 @@ export function InstitutionsListPage() {
     ? { page: searchPage, limit: PAGE_SIZE, total: filteredInstitutions?.length ?? 0 }
     : data?.meta
 
-  const openCreateDialog = () => {
-    setEditingInstitution(null)
-    setFormOpen(true)
-  }
-
-  const openEditDialog = (institution: Institution) => {
-    setEditingInstitution(institution)
-    setFormOpen(true)
-  }
+  const openCreateDialog = () => navigate('/instituciones/nueva')
+  const openEditDialog = (institution: Institution) => navigate(`/instituciones/${institution.id}/editar`)
 
   const confirmDelete = async () => {
     if (!deletingInstitution) return
@@ -127,7 +120,7 @@ export function InstitutionsListPage() {
       {isError ? (
         <Alert tone="error">No se pudo cargar la lista de instituciones. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <ListTableCard title="Listado" columns={columns} rows={visibleInstitutions} rowKey={(institution) => institution.id}
+        <ListTableCard editOnRowClick title="Listado" columns={columns} rows={visibleInstitutions} rowKey={(institution) => institution.id}
           loading={isPending} loadingRows={PAGE_SIZE}
           empty={
             <EmptyState title={isSearching || selectedType
@@ -141,7 +134,6 @@ export function InstitutionsListPage() {
           pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }} />
       )}
 
-      {formOpen && <InstitutionFormDialog open={formOpen} onClose={() => setFormOpen(false)} institution={editingInstitution} />}
 
       <ConfirmDialog open={Boolean(deletingInstitution)} onClose={() => setDeletingInstitution(null)}
         onConfirm={confirmDelete} loading={deleteInstitution.isPending} title="Eliminar institución"

@@ -30,7 +30,7 @@ const GOAL = 'Aprobación ética del protocolo'
 
 const STAGE_TEXT: Record<JourneyStageId, { title: string; description: string }> = {
   registered: { title: 'Protocolo registrado', description: 'Tu expediente fue recibido.' },
-  clinical: { title: 'Comité de Investigación Clínica', description: 'Evalúa tu protocolo.' },
+  clinical: { title: 'Comité de Investigación Científica (CIC)', description: 'Evalúa tu protocolo.' },
   ethics: { title: 'Comité de Ética en Investigación', description: 'Evalúa los aspectos éticos y define el nivel de riesgo.' },
   concluded: { title: 'Proceso concluido', description: 'Tu protocolo cuenta con aprobación ética.' },
 }

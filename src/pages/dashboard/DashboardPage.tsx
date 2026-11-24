@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { Alert, Button, Card, EmptyState, Grid, Icon, PageActions, Skeleton, Stack, StatCard, Tooltip } from '@hrl/core-ui'
+import { Alert, Card, EmptyState, Grid, Icon, PageActions, Skeleton, Stack, StatCard, Tooltip } from '@hrl/core-ui'
 import {
   useResearcherStats,
   useInstitutionStats,
@@ -7,9 +7,6 @@ import {
 } from '@/hooks/useDashboardStats'
 import { INSTITUTION_TYPES, INSTITUTION_TYPE_LABELS, INSTITUTION_TYPE_LABELS_PLURAL } from '@/pages/institutions/institution-types'
 import { DateRangeFilter, type DateRangeValue } from '@/components/shared/DateRangeFilter'
-import { formatDisplayDate } from '@/lib/iso-date'
-import { useDownloadTask } from '@/hooks/useDownloadTask'
-import { downloadDashboardReport } from '@/utils/dashboardReport'
 import type { ProtocolStatus } from '@/types/entities'
 
 const ProtocolStatusOverview = lazy(() =>
@@ -70,9 +67,7 @@ export function DashboardPage() {
   const researcherStats = useResearcherStats()
   const institutionStats = useInstitutionStats()
 
-  const { run } = useDownloadTask()
   const [range, setRange] = useState<DateRangeValue>({ from: '', to: '' })
-  const [downloadError, setDownloadError] = useState('')
   const hasRange = Boolean(range.from && range.to)
   const report = useDashboardReport(
     hasRange ? range.from : undefined,
@@ -86,59 +81,14 @@ export function DashboardPage() {
   const observedCount = report.data?.protocols.filter((p) => p.cicObserved || p.cieiObserved).length ?? 0
   const observedPercent = totalCount > 0 ? Math.round((observedCount / totalCount) * 100) : 0
 
-  async function handleDownload() {
-    setDownloadError('')
-    const data = report.data
-    if (report.isFetching) {
-      setDownloadError('Espera a que se carguen los datos del reporte.')
-      return
-    }
-    if (report.isError || !data) {
-      setDownloadError('No se pudo obtener el reporte. Inténtalo nuevamente.')
-      return
-    }
-    if (hasRange && (data.from !== range.from || data.to !== range.to)) {
-      setDownloadError('El reporte recibido no corresponde al rango seleccionado.')
-      return
-    }
-    try {
-      await run('Descargando reporte Excel…', () => downloadDashboardReport(data))
-    } catch {
-      setDownloadError('No se pudo generar el archivo Excel. Intenta nuevamente.')
-    }
-  }
-
   return (
     <Stack gap={5}>
       <PageActions>
-        <DateRangeFilter
-          value={range}
-          onChange={(next) => {
-            setRange(next)
-            setDownloadError('')
-          }}
-          action={
-            <Stack gap={1}>
-              <Button
-                icon="sh-export"
-                onClick={handleDownload}
-                disabled={report.isPending || report.isError || !report.data}
-              >
-                Descargar reporte Excel
-              </Button>
-              {/* hrl-nativo: aclara qué periodo exacto se descarga; el kit no tiene primitivo de texto. */}
-              <span className="ex-dashboard-range-export-hint">
-                {report.data ? `Del ${formatDisplayDate(report.data.from)} al ${formatDisplayDate(report.data.to)}` : ' '}
-              </span>
-            </Stack>
-          }
-        />
+        <DateRangeFilter value={range} onChange={setRange} />
       </PageActions>
       {/* hrl-nativo: descripción de la página; el título lo proporciona AppShell. */}
       <p className="ex-dashboard-description">Resumen general de la actividad del sistema.</p>
-      {downloadError && (
-        <Alert tone="error">{downloadError}</Alert>
-      )}
+
 
       <Grid columns={5} gap={4} as="section" aria-label="Resumen general" className="ex-dashboard-kpis">
         <StatCard

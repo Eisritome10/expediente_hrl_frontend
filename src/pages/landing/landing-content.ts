@@ -29,7 +29,7 @@ export const PROCESS_STEPS: ProcessStep[] = [
   {
     icon: 'sh-stethoscope',
     title: 'Revisión del CIC',
-    description: 'El Comité de Investigación Clínica evalúa el protocolo y, si hace falta, deja observaciones.',
+    description: 'El Comité de Investigación Científica (CIC) evalúa el protocolo y, si hace falta, deja observaciones.',
   },
   {
     icon: 'sh-shield',

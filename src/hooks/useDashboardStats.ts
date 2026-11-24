@@ -33,10 +33,11 @@ export function useDashboardReport(
   from?: string,
   to?: string,
   enabled = true,
+  all = false,
 ) {
   return useQuery({
-    queryKey: ['dashboard', 'report', from ?? null, to ?? null],
-    queryFn: () => getDashboardReport({ from, to }),
+    queryKey: ['dashboard', 'report', from ?? null, to ?? null, all],
+    queryFn: () => getDashboardReport({ from, to, all }),
     retry: false,
     enabled,
   })

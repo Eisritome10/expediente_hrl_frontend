@@ -87,7 +87,7 @@ export function DestinationsListPage() {
   ]
 
   return (
-    <Stack gap={5}>
+    <Stack gap={5} className="ex-compact-catalog-list">
       <FilterBar columns={2} actions={
         <Button onClick={openCreateDialog} icon="sh-plus">Nuevo destino</Button>
       }>
@@ -107,7 +107,7 @@ export function DestinationsListPage() {
       {isError ? (
         <Alert tone="error">No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <ListTableCard
+        <ListTableCard editOnRowClick
           title="Listado"
           columns={columns}
           rows={visibleDestinations}

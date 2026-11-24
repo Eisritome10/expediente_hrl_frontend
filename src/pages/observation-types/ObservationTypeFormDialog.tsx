@@ -22,12 +22,12 @@ export function ObservationTypeFormDialog({ type, committee, onClose, onSaved }:
     if (!values.description.trim()) setFieldError('description', { message: 'Ingresa la descripción.' })
     if (!values.committee) setFieldError('committee', { message: 'Selecciona el comité.' })
     if (!values.name.trim() || !values.description.trim() || !values.committee) return
-    try { const result = await save.mutateAsync({ id: type?.id, name: values.name.trim(), description: values.description.trim(), ...(type ? {} : { committee: values.committee }) }); onSaved?.(result); onClose() }
+    try { const result = await save.mutateAsync({ id: type?.id, name: values.name.trim(), description: values.description.trim(), committee: values.committee }); onSaved?.(result); onClose() }
     catch (err) { if (!(err instanceof ConfirmationCancelledError)) setError(err instanceof ApiError ? err.message : 'No se pudo guardar el tipo de observación.') }
   }
   return <Dialog title={type ? 'Editar tipo de observación' : 'Nuevo tipo de observación'} onClose={onClose}>
     <SharedDialogBody onClose={onClose}><form onSubmit={handleSubmit(submit)} noValidate><Stack gap={4}>
-      {!type && !committee && <FormSelect name="committee" control={control} id="observation-type-committee" label="Comité" required options={[{ value: '', label: 'Selecciona el comité' }, ...committees.map((value) => ({ value, label: value }))]} />}
+      {(!committee || type) && <FormSelect name="committee" control={control} id="observation-type-committee" label="Comité" required options={[{ value: '', label: 'Selecciona el comité' }, ...committees.map((value) => ({ value, label: value }))]} />}
       <FormInput name="name" control={control} id="observation-type-name" label="Nombre" required />
       <FormTextarea name="description" control={control} id="observation-type-description" label="Descripción" required rows={3} />
       {error && <FormAlert>{error}</FormAlert>}

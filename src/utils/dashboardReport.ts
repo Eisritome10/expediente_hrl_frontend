@@ -80,7 +80,7 @@ export async function downloadDashboardReport(report: DashboardReport) {
 
   // Datos generales
   const meta: [string, string | number][] = [
-    ['Periodo del reporte', `${formatDate(report.from)} al ${formatDate(report.to)}`],
+    ['Periodo del reporte', report.from && report.to ? `${formatDate(report.from)} al ${formatDate(report.to)}` : 'Todas las fechas'],
     ['Fecha de generación', new Date().toLocaleDateString('es-PE')],
     ['Total de protocolos', report.total],
   ]
@@ -210,7 +210,7 @@ export async function downloadDashboardReport(report: DashboardReport) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `reporte-dashboard-${report.from}-${report.to}.xlsx`
+  link.download = `reporte-protocolos-${report.from && report.to ? `${report.from}-${report.to}` : 'todos'}.xlsx`
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
