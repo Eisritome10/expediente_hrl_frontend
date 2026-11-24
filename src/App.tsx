@@ -10,6 +10,7 @@ import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { ConfirmEmailChangePage } from '@/pages/auth/ConfirmEmailChangePage'
 import { DashboardPage } from '@/pages/dashboard/DashboardPage'
+import { InstitutionFormPage } from '@/pages/institutions/InstitutionFormPage'
 import { InstitutionsListPage } from '@/pages/institutions/InstitutionsListPage'
 import { DestinationsListPage } from '@/pages/destinations/DestinationsListPage'
 import { ModalitiesListPage } from '@/pages/modalities/ModalitiesListPage'
@@ -63,6 +64,8 @@ export function App() {
             <Route path="/protocolos/:id/editar" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><ProtocolEditPage /></RequireAuth>} />
             <Route path="/protocolos/:id" element={<ProtocolDetailPage />} />
             <Route path="/instituciones" element={<RequireAuth roles={['SUPERADMIN']}><InstitutionsListPage /></RequireAuth>} />
+            <Route path="/instituciones/nueva" element={<RequireAuth roles={['SUPERADMIN']}><InstitutionFormPage /></RequireAuth>} />
+            <Route path="/instituciones/:id/editar" element={<RequireAuth roles={['SUPERADMIN']}><InstitutionFormPage /></RequireAuth>} />
             <Route path="/destinos" element={<RequireAuth roles={['SUPERADMIN']}><DestinationsListPage /></RequireAuth>} />
             <Route path="/modalidades" element={<RequireAuth roles={['SUPERADMIN']}><ModalitiesListPage /></RequireAuth>} />
             <Route path="/convenios" element={<RequireAuth roles={['SUPERADMIN']}><AgreementsListPage /></RequireAuth>} />

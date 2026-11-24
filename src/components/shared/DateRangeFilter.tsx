@@ -5,9 +5,10 @@ import { parseIsoDate } from '@/lib/iso-date'
 export interface DateRangeValue {
   from: string
   to: string
+  all?: boolean
 }
 
-type Preset = 'month' | 'quarter' | 'year' | 'custom'
+type Preset = 'all' | 'month' | 'quarter' | 'year' | 'custom'
 
 function currentYearRange(): DateRangeValue {
   const year = new Date().getFullYear()
@@ -18,15 +19,17 @@ function currentYearRange(): DateRangeValue {
  * (ambos son from/to sin elegir): por eso el preset activo es estado propio del
  * control, no algo que se derive del value recibido. */
 function resolvePreset(value: DateRangeValue): Preset {
+  if (value.all) return 'all'
   if (!value.from && !value.to) return 'quarter'
   const year = currentYearRange()
   return value.from === year.from && value.to === year.to ? 'year' : 'custom'
 }
 
-export function DateRangeFilter({ value, onChange, action, onValidityChange }: {
+export function DateRangeFilter({ value, onChange, action, onValidityChange, allowAll = false }: {
   value: DateRangeValue
   onChange: (value: DateRangeValue) => void
   onValidityChange?: (valid: boolean) => void
+  allowAll?: boolean
   /** Acción de la página (p. ej. "Descargar reporte"), alineada junto al control de periodo. */
   action?: ReactNode
 }) {
@@ -39,7 +42,11 @@ export function DateRangeFilter({ value, onChange, action, onValidityChange }: {
   function selectPreset(next: Preset) {
     setPreset(next)
     onValidityChange?.(next !== 'custom')
-    if (next === 'month') {
+    if (next === 'all') {
+      const all = { from: '', to: '', all: true }
+      setDraft(all)
+      onChange(all)
+    } else if (next === 'month') {
       const now = new Date()
       const year = now.getFullYear()
       const month = now.getMonth()
@@ -60,7 +67,7 @@ export function DateRangeFilter({ value, onChange, action, onValidityChange }: {
   }
 
   function update(field: keyof DateRangeValue, date: string) {
-    const next = { ...draft, [field]: date }
+    const next = { ...draft, all: false, [field]: date }
     setDraft(next)
     onValidityChange?.(Boolean(parseIsoDate(next.from) && parseIsoDate(next.to) && next.from <= next.to))
     // No publica rangos parciales o inválidos.
@@ -79,6 +86,7 @@ export function DateRangeFilter({ value, onChange, action, onValidityChange }: {
           value={preset}
           onChange={selectPreset}
           options={[
+            ...(allowAll ? [{ value: 'all' as const, label: 'Todos' }] : []),
             { value: 'month', label: 'Mes actual' },
             { value: 'quarter', label: 'Trimestre actual' },
             { value: 'year', label: `Año ${new Date().getFullYear()}` },

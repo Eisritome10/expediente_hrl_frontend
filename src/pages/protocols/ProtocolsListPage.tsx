@@ -24,11 +24,11 @@ export function ProtocolsListPage() {
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
-  const [range, setRange] = useState<DateRangeValue>({ from: '', to: '' })
+  const [range, setRange] = useState<DateRangeValue>({ from: '', to: '', all: true })
   const [validRange, setValidRange] = useState(true)
   const [downloadError, setDownloadError] = useState('')
   const { run } = useDownloadTask()
-  const report = useDashboardReport(range.from || undefined, range.to || undefined)
+  const report = useDashboardReport(range.from || undefined, range.to || undefined, true, range.all)
   const [selectedStatus, setSelectedStatus] = useState<ProtocolStatus | ''>('')
 
   const searchTerm = useDebouncedValue(searchInput, 300)
@@ -49,8 +49,8 @@ export function ProtocolsListPage() {
     page: isSearching ? 1 : page,
     limit: isSearching ? SEARCH_FETCH_LIMIT : PAGE_SIZE,
     status: selectedStatus || undefined,
-    receptionDateFrom: report.data?.from,
-    receptionDateTo: report.data?.to,
+    receptionDateFrom: range.all ? undefined : report.data?.from,
+    receptionDateTo: range.all ? undefined : report.data?.to,
   }, isSearching)
 
   const filteredProtocols = useMemo(
@@ -109,11 +109,11 @@ export function ProtocolsListPage() {
 
   return (
     <Stack gap={5}>
-      <DateRangeFilter value={range} onChange={(next) => { setRange(next); setPage(1); setSearchPage(1) }}
+      <DateRangeFilter allowAll value={range} onChange={(next) => { setRange(next); setPage(1); setSearchPage(1) }}
         onValidityChange={setValidRange}
         action={<Stack gap={1}>
           <Button icon="sh-export" onClick={handleDownload} disabled={!validRange || report.isFetching || report.isError || !report.data}>Descargar reporte Excel</Button>
-          <span className="ex-dashboard-range-export-hint">{report.data ? `Recepción: del ${formatDisplayDate(report.data.from)} al ${formatDisplayDate(report.data.to)} · incluye estado y búsqueda` : 'Cargando periodo…'}</span>
+          <span className="ex-dashboard-range-export-hint">{report.data ? (range.all ? 'Todas las fechas · incluye estado y búsqueda' : `Recepción: del ${formatDisplayDate(report.data.from)} al ${formatDisplayDate(report.data.to)} · incluye estado y búsqueda`) : 'Cargando periodo…'}</span>
         </Stack>} />
       {(downloadError || report.isError) && <Alert tone="error">{downloadError || 'No se pudo cargar el periodo de protocolos.'}</Alert>}
       <div className="ex-protocol-filters"><FilterBar columns={3} actions={

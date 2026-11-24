@@ -100,7 +100,7 @@ export function getBreadcrumbs(pathname: string): Crumb[] {
   const crumbs: Crumb[] = []
   if (group && group.id !== 'daily') crumbs.push({ label: group.title })
 
-  const detail = pathname === '/protocolos/nuevo' ? 'Nuevo protocolo' : pathname !== destination.to ? 'Detalle' : null
+  const detail = pathname === '/protocolos/nuevo' ? 'Nuevo protocolo' : pathname === '/instituciones/nueva' ? 'Nueva institución' : /^\/instituciones\/[^/]+\/editar$/.test(pathname) ? 'Editar institución' : pathname !== destination.to ? 'Detalle' : null
   crumbs.push(detail ? { label: destination.label, to: destination.to } : { label: destination.label })
   if (detail) crumbs.push({ label: detail })
   return crumbs

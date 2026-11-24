@@ -83,7 +83,7 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
     mode: 'onBlur',
     reValidateMode: 'onChange',
     defaultValues: {
-      dni: '', firstName: '', lastName: '', email: '', phone: '', roles: ['INVESTIGADOR'], status: 'ACTIVE',
+      dni: '', firstName: '', lastName: '', email: '', phone: '', roles: researcherOnly ? ['INVESTIGADOR'] : [], status: 'ACTIVE',
     },
   })
 

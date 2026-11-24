@@ -10,7 +10,7 @@ import type { PaginationMeta } from '@/types/common'
  */
 export function ListTableCard<T>({
   title, columns, rows, rowKey, loading, loadingRows, empty, rowClass, onBodyClick, bodyClassName,
-  pagination,
+  pagination, editOnRowClick = false,
 }: {
   title: string
   columns: Column<T>[]
@@ -22,11 +22,16 @@ export function ListTableCard<T>({
   rowClass?: (row: T) => string | undefined
   onBodyClick?: MouseEventHandler<HTMLDivElement>
   bodyClassName?: string
+  editOnRowClick?: boolean
   pagination?: { meta: PaginationMeta; onPageChange: (page: number) => void }
 }) {
   return (
     <Card title={title} total={pagination?.meta.total || undefined} flush>
-      <div className={bodyClassName} onClick={onBodyClick}>
+      <div className={[bodyClassName, editOnRowClick ? 'ex-catalog-clickable' : ''].filter(Boolean).join(' ') || undefined} onClick={(event) => {
+        onBodyClick?.(event)
+        if (!editOnRowClick || !(event.target instanceof Element) || event.target.closest('button, a, input, select, textarea, [role="button"]')) return
+        event.target.closest('tbody tr')?.querySelector<HTMLButtonElement>('button.ex-catalog-edit:not(:disabled)')?.click()
+      }}>
         <DataTable columns={columns} rows={rows} rowKey={rowKey} loading={loading} loadingRows={loadingRows}
           empty={empty} rowClass={rowClass} />
       </div>

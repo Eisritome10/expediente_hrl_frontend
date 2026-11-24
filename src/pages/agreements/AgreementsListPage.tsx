@@ -106,7 +106,7 @@ export function AgreementsListPage() {
       {isError ? (
         <Alert tone="error">No se pudo cargar la lista de convenios. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <ListTableCard
+        <ListTableCard editOnRowClick
           title="Listado"
           columns={columns}
           rows={visibleAgreements}

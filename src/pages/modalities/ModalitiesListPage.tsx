@@ -104,7 +104,7 @@ export function ModalitiesListPage() {
       {isError ? (
         <Alert tone="error">No se pudo cargar la lista de modalidades. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <ListTableCard title="Listado" columns={columns} rows={visibleModalities} rowKey={(modality) => modality.id}
+        <ListTableCard editOnRowClick title="Listado" columns={columns} rows={visibleModalities} rowKey={(modality) => modality.id}
           loading={isPending} loadingRows={PAGE_SIZE}
           empty={
             <EmptyState title={isSearching ? 'No se encontraron modalidades para esa búsqueda.' : 'Aún no hay modalidades registradas.'}>

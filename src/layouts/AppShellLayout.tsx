@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { AppShell, Stack } from '@hrl/core-ui'
+import { AppShell, Avatar, Button, DropdownMenu, Stack } from '@hrl/core-ui'
 import type { ShellNotification } from '@hrl/core-ui'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
@@ -29,6 +30,8 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
   const mode = requestedMode ?? viewMode
   const shellRef = useRef<HTMLDivElement>(null)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null)
+  useEffect(() => { setHeaderActions(shellRef.current?.querySelector('#hrl-acciones-modulo') ?? null) }, [])
   // AppShell persiste el tema; sin preferencia previa se conserva el tema inicial.
   const [themeKey] = useState(() => {
     try {
@@ -146,7 +149,7 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
         breadcrumbs={crumbs.map((crumb) => ({ label: crumb.label }))}
         brand="OADI"
         themeKey={themeKey}
-        user={{ name: getUserDisplayName(user), email: user?.roles?.length ? user.roles.map((role) => USER_ROLE_LABELS[role]).join(' · ') : user?.role ? USER_ROLE_LABELS[user.role] : 'Investigador' }}
+        user={mode === 'admin' ? undefined : { name: getUserDisplayName(user), email: user?.roles?.length ? user.roles.map((role) => USER_ROLE_LABELS[role]).join(' · ') : user?.role ? USER_ROLE_LABELS[user.role] : 'Investigador' }}
         accountItems={[
           { id: 'ajustes', label: NAV_SETTINGS.label, icon: NAV_SETTINGS.icon, onSelect: () => navigate(NAV_SETTINGS.to) },
           { id: 'salir', label: 'Cerrar sesión', icon: 'sh-logout', onSelect: logout },
@@ -158,6 +161,16 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
           onClick: () => setSearchOpen(true),
         } : undefined}
       >
+        {mode === 'admin' && headerActions && createPortal(
+          <DropdownMenu label="Cuenta de usuario" align="right" items={[
+            { id: 'ajustes', label: NAV_SETTINGS.label, icon: NAV_SETTINGS.icon, onSelect: () => navigate(NAV_SETTINGS.to) },
+            { id: 'salir', label: 'Cerrar sesión', icon: 'sh-logout', onSelect: logout },
+          ]} trigger={<Button tone="ghost" className="ex-header-account" aria-label={`Cuenta de ${getUserDisplayName(user)}`}>
+            <Avatar name={getUserDisplayName(user)} size="sm" />
+            <span className="ex-header-account-text">{getUserDisplayName(user)}</span>
+          </Button>} />,
+          headerActions,
+        )}
         <Stack className={mode === 'researcher' ? `ex-shell-page ex-shell-page-researcher${pathname === '/mis-protocolos' || pathname === '/mis-constancias' ? ' ex-shell-page-researcher-list' : ''}` : 'ex-shell-page'}>
           <Outlet />
         </Stack>

@@ -31,7 +31,7 @@ export function InstitutionFormDialog({
     <Dialog
       onClose={onClose}
       title={institution ? 'Editar institución' : 'Nueva institución'}
-      maxWidth="calc(var(--space-6) * 16)"
+      maxWidth="min(72rem, 96vw)"
     >
       <SharedDialogBody onClose={onClose}>
         <InstitutionFormFields key={institution?.id ?? 'new'} institution={institution} onClose={onClose} />
@@ -46,7 +46,7 @@ const typeOptions: RadioCardOption<InstitutionFormValues['type']>[] = INSTITUTIO
   description: INSTITUTION_TYPE_DESCRIPTIONS[type],
 }))
 
-function InstitutionFormFields({ institution, onClose }: { institution: Institution | null; onClose: () => void }) {
+export function InstitutionFormFields({ institution, onClose }: { institution: Institution | null; onClose: () => void }) {
   const isEditing = Boolean(institution)
   const [formError, setFormError] = useState<string | null>(null)
   // Facultades de una universidad nueva: se guardan, cada una por su cuenta, después de crear la institución.
@@ -111,6 +111,8 @@ function InstitutionFormFields({ institution, onClose }: { institution: Institut
       {/* hrl-nativo: formulario semántico para el envío y la validación de react-hook-form. */}
       <form onSubmit={handleSubmit(onSubmit)} noValidate>
         <Stack gap={5}>
+          <div className={isUniversity ? 'ex-institution-form-grid' : 'ex-institution-form-grid ex-institution-form-grid-single'}>
+          <Stack gap={5}>
           <FormInput name="name" id="name" label="Nombre" required autoFocus placeholder="Hospital Rebagliati" />
           <FormInput name="abbreviation" id="abbreviation" label="Abreviatura" placeholder="opcional" />
 
@@ -122,6 +124,7 @@ function InstitutionFormFields({ institution, onClose }: { institution: Institut
             )}
           />
 
+          </Stack>
           {isUniversity && (
             <UniversityFacultiesEditor
               institutionId={institution?.type === 'UNIVERSITY' ? institution.id : null}
@@ -130,6 +133,7 @@ function InstitutionFormFields({ institution, onClose }: { institution: Institut
             />
           )}
 
+          </div>
           {formError && <FormAlert>{formError}</FormAlert>}
 
           <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">

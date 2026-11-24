@@ -101,7 +101,7 @@ export function ResearchLinesListPage() {
   ]
 
   return (
-    <Stack gap={5}>
+    <Stack gap={5} className="ex-research-lines-list">
       <FilterBar actions={
         <Button onClick={openCreateDialog} icon="sh-plus">Nueva línea</Button>
       }>
@@ -125,7 +125,7 @@ export function ResearchLinesListPage() {
       {isError ? (
         <Alert tone="error">No se pudo cargar la lista de líneas de investigación. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <ListTableCard title="Listado" columns={columns} rows={visibleResearchLines} rowKey={(researchLine) => researchLine.id}
+        <ListTableCard editOnRowClick title="Listado" columns={columns} rows={visibleResearchLines} rowKey={(researchLine) => researchLine.id}
           loading={isPending} loadingRows={PAGE_SIZE}
           empty={
             <EmptyState title={isSearching || selectedType ? 'No se encontraron líneas de investigación con los filtros aplicados.' : 'Aún no hay líneas de investigación registradas.'}>

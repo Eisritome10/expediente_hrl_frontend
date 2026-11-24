@@ -107,7 +107,7 @@ export function ReviewTypesListPage() {
       {isError ? (
         <Alert tone="error">No se pudo cargar la lista de tipos de revisión. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <ListTableCard
+        <ListTableCard editOnRowClick
           title="Listado"
           columns={columns}
           rows={visibleReviewTypes}

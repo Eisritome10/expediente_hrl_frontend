@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { Button, IconButton, Skeleton, Stack } from '@hrl/core-ui'
+import { Button, IconButton, Input, Skeleton, Stack } from '@hrl/core-ui'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormInput } from '@/components/shared/form/FormInput'
 import {
@@ -29,6 +29,7 @@ export function UniversityFacultiesEditor({
   const facultyForm = useForm<{ facultyName: string }>({ defaultValues: { facultyName: '' } })
   const name = useWatch({ control: facultyForm.control, name: 'facultyName' })
   const setName = (value: string) => facultyForm.setValue('facultyName', value)
+  const [search, setSearch] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
 
@@ -37,6 +38,8 @@ export function UniversityFacultiesEditor({
   const deleteFaculty = useDeleteInstitutionFaculty()
 
   const persisted = institutionId ? (faculties.data ?? []) : []
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+  const matches = (value: string) => normalize(value).includes(normalize(search))
   const existingNames = [...persisted.map((faculty) => faculty.name), ...drafts].map((value) => value.trim().toUpperCase())
 
   const add = async () => {
@@ -103,6 +106,8 @@ export function UniversityFacultiesEditor({
         </Stack>
         {error && <FormAlert>{error}</FormAlert>}
 
+        <Input label="Buscar facultad" searchIcon value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar facultad..." />
+        {institutionId && faculties.isError && <FormAlert>No se pudieron cargar las facultades.</FormAlert>}
         {institutionId && faculties.isPending ? (
           <Stack gap={2}>
             <Skeleton height="var(--space-6)" />
@@ -111,9 +116,11 @@ export function UniversityFacultiesEditor({
         ) : persisted.length === 0 && drafts.length === 0 ? (
           /* hrl-nativo: mensaje de lista vacía sin estructura adicional de sección. */
           <p className="ex-university-faculties-empty">Aún no hay facultades registradas para esta universidad.</p>
+        ) : !persisted.some((faculty) => matches(faculty.name)) && !drafts.some(matches) ? (
+          <p className="ex-university-faculties-empty">No se encontraron facultades para esa búsqueda.</p>
         ) : (
           <Stack as="ul" gap={2} className="ex-university-faculties-list">
-            {drafts.map((draft, index) => (
+            {drafts.map((draft, index) => matches(draft) && (
               <Stack as="li" key={`draft-${draft}-${index}`} direction="row" align="center" justify="between"
                 gap={2} className="ex-university-faculties-item">
                 {/* hrl-nativo: nombre de la facultad dentro del elemento de lista. */}
@@ -121,7 +128,7 @@ export function UniversityFacultiesEditor({
                 <IconButton icon="sh-close" onClick={() => removeDraft(index)} aria-label={`Quitar ${draft}`} />
               </Stack>
             ))}
-            {persisted.map((faculty) => (
+            {persisted.filter((faculty) => matches(faculty.name)).map((faculty) => (
               <Stack as="li" key={faculty.id} direction="row" wrap align="center" justify="between"
                 gap={2} className="ex-university-faculties-item">
                 {/* hrl-nativo: nombre de la facultad dentro del elemento de lista. */}
