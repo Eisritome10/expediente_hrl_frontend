@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Badge, Button, DataTable, Dialog, EmptyState, FilterBar, Icon, Input, Stack, type BadgeTone, type Column } from '@hrl/core-ui'
+import { Alert, Badge, Button, Dialog, EmptyState, FilterBar, Icon, Input, Stack, type BadgeTone, type Column } from '@hrl/core-ui'
 import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
 import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useAuditLogsList } from '@/hooks/useAuditLogs'
@@ -143,7 +143,7 @@ export function AuditLogsListPage() {
           maxWidth="calc(var(--space-6) * 36)">
           <SharedDialogBody onClose={() => setSelectedLog(null)}>
             <div className="ex-audit-detail">
-              <DataTable columns={detailColumns} rows={selectedLog.changedFields} rowKey={(field) => field} />
+              <ListTableCard title="Cambios" columns={detailColumns} rows={selectedLog.changedFields} rowKey={(field) => field} />
             </div>
           </SharedDialogBody>
         </Dialog>
