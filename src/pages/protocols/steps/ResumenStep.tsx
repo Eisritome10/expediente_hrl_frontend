@@ -76,10 +76,10 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
   const meta2030ResearchLineLabel = lineasMeta2030.data?.data.find((item) => item.id === values.meta2030ResearchLineId)?.name ?? ''
 
   return (
-    <Stack gap={4}>
+    <Stack gap={4} className="ex-protocol-step ex-protocol-summary">
       {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
       <p className="ex-protocol-step-description">
-        Revisa los datos antes de registrar el protocolo. Podés usar "Editar" o la línea de pasos de arriba para volver
+        Revisa los datos antes de registrar el protocolo. Puedes usar "Editar" o la ruta de pasos para volver
         a cualquier sección y corregir algo.
       </p>
 
@@ -124,7 +124,7 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
         <SummaryRow label="Propósito de revisión" value={values.reviewPurpose} />
       </SummarySection>
 
-      <SummarySection title="Pago" onEdit={() => onEditStep(3)}>
+      <SummarySection title="Pago" onEdit={() => onEditStep(4)}>
         <SummaryRow label="Convenio" value={agreementLabel ? `Sí: ${agreementLabel}` : 'No'} />
         <SummaryRow
           label="Pago de revisión"
@@ -138,7 +138,7 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
         />
       </SummarySection>
 
-      <SummarySection title="Historia clínica" onEdit={() => onEditStep(4)}>
+      <SummarySection title="Historia clínica" onEdit={() => onEditStep(5)}>
         <SummaryRow label="Consentimiento informado" value={values.informedConsent ? 'Sí' : 'No'} />
         <SummaryRow label="Uso de historias clínicas" value={values.usesClinicalHistory ? 'Sí' : 'No'} />
         {values.usesClinicalHistory && (
@@ -155,7 +155,7 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
         )}
       </SummarySection>
 
-      <SummarySection title="Documentos adjuntados" onEdit={() => onEditStep(5)}>
+      <SummarySection title="Documentos adjuntados" onEdit={() => onEditStep(6)}>
         {attachedDocuments.length ? attachedDocuments.map((document, index) => (
           <SummaryRow key={index} label={`Documento ${index + 1}`} value={document} />
         )) : <SummaryRow label="Documentos" value="Sin documentos" />}

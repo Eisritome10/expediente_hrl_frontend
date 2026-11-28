@@ -16,7 +16,7 @@ export function DocumentacionStep(): JSX.Element {
   })
 
   return (
-    <Stack gap={5}>
+    <Stack gap={4} className="ex-protocol-step">
       {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
       <p className="ex-protocol-step-description">Documentación y autorizaciones del protocolo de investigación.</p>
 
@@ -33,7 +33,8 @@ export function DocumentacionStep(): JSX.Element {
 
       {hasEthicsCertificate && (
         <Card title="Constancia ética (dato histórico)" headingLevel={3}>
-          <Grid gap={5}>
+          <Grid gap={4} className="ex-protocol-fields ex-protocol-fields-halves"
+            style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' }}>
             <Stack className="ex-protocol-documentation-uppercase">
               <FormInput name="ethicsCertificateId" control={control}
                 label="N° o código de constancia ética"

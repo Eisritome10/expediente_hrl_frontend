@@ -1,7 +1,7 @@
 import { useAuth } from '@/hooks/useAuth'
 import { useContext } from 'react'
 import { ProtocolEditingContext } from '@/pages/protocols/steps/editing-context'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Controller, useFormContext } from 'react-hook-form'
 import { Alert, Grid, Stack, Switch } from '@hrl/core-ui'
@@ -9,45 +9,30 @@ import type { ComboboxOption } from '@/components/shared/Combobox'
 import { FormCombobox, FormInput, FormSelect } from '@/components/shared/form'
 import { FormKitControl } from '@/components/shared/form/FormInput'
 import { useAgreementsList } from '@/hooks/useAgreements'
-import { useModalitiesList } from '@/hooks/useModalities'
+import { useProtocolPayment } from '@/hooks/useProtocolPayment'
 import { AgreementFormDialog } from '@/pages/agreements/AgreementFormDialog'
 import type { ProtocolFormValues } from '@/schemas/protocol.schema'
 
-/** Sección de pago dentro del paso "Institución y pago": el monto lo fija la modalidad elegida arriba. */
-export function PagoStep() {
+/** El monto de revisión lo fija la modalidad. */
+export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: boolean }) {
   const editing = useContext(ProtocolEditingContext)
   const { user } = useAuth()
   const canCreateCatalog = (user?.roles ?? (user?.role ? [user.role] : [])).includes('SUPERADMIN')
   const [openAgreementDialog, setOpenAgreementDialog] = useState(false)
 
+  const methods = useFormContext<ProtocolFormValues>()
   const {
     watch,
     control,
     setValue,
-    formState: { dirtyFields },
-  } = useFormContext<ProtocolFormValues>()
+  } = methods
+  const modalityFee = useProtocolPayment(methods, editing, synchronizePayment)
 
   const isAmendment = watch('isAmendment')
   const isAgreement = watch('isAgreement')
-  const modalityId = watch('modalityId')
   const receiptType = watch('receiptType')
   const isTransfer = receiptType === 'TRANSFERENCIA'
   const exonerado = isAmendment || isAgreement
-
-  const { data: modalitiesData } = useModalitiesList({ page: 1, limit: 100 })
-  const modalityFee = modalitiesData?.data.find((modality) => modality.id === modalityId)?.fee
-
-  // El monto no se edita: es la tarifa de la modalidad. Enmienda y convenio no pagan revisión (0, sin comprobante).
-  useEffect(() => {
-    if (editing && !dirtyFields.isAgreement && !dirtyFields.modalityId) return
-    if (exonerado) {
-      setValue('reviewPayment', 0)
-      setValue('receiptType', '')
-      setValue('reviewReceipt', '')
-    } else {
-      setValue('reviewPayment', modalityFee)
-    }
-  }, [exonerado, modalityFee, setValue, editing, dirtyFields.isAgreement, dirtyFields.modalityId])
 
   const { data: agreementsData, isPending: loadingAgreements } = useAgreementsList({ limit: 100 })
   const agreementOptions: ComboboxOption[] = useMemo(
@@ -62,7 +47,7 @@ export function PagoStep() {
   }
 
   return (
-    <Stack gap={5}>
+    <Stack gap={4} className="ex-protocol-step">
       {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
       <p className="ex-protocol-step-description">
         Indica si el protocolo es de convenio. Si lo es, eliges el convenio; si no, registras el comprobante del pago de
@@ -89,7 +74,8 @@ export function PagoStep() {
         </Alert>
       ) : (
         <Stack className="ex-protocol-payment-fields">
-          <Grid gap={5}>
+          <Grid gap={4} className="ex-protocol-fields ex-protocol-fields-payment"
+            style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' }}>
             <FormInput name="reviewPayment" control={control} label="Pago de revisión (S/)" id="reviewPayment"
               type="number" readOnly tabIndex={-1} placeholder="Según la modalidad"
               hint={modalityFee === undefined ? 'Selecciona la modalidad para establecer el monto.' : 'Lo establece la modalidad; no se edita.'} />

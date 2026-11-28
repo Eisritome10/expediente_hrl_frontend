@@ -70,11 +70,12 @@ export function InstitucionStep() {
   }, [isInstitutional, selectedModality, setValue, editing, dirtyFields.isInstitutional, dirtyFields.modalityId])
 
   return (
-    <Stack gap={5}>
+    <Stack gap={4} className="ex-protocol-step">
       {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
       <p className="ex-protocol-step-description">Institución, facultad y modalidad de revisión del protocolo.</p>
 
-      <Grid gap={5} columns={facultadEnabled ? undefined : 1}>
+      <Grid gap={4} className="ex-protocol-fields ex-protocol-fields-halves"
+        style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' }}>
         <Controller name="institutionId" control={control} render={({ field, fieldState }) => (
           <FormComboboxField label="Institución" id="institutionId" controlRef={field.ref}
             onBlur={field.onBlur} error={fieldState.error?.message}
@@ -100,18 +101,21 @@ export function InstitucionStep() {
         )}
       </Grid>
 
-      <FormCombobox name="modalityId" control={control} label="Modalidad" id="modalityId" required
-        options={modalityOptions} loading={modalities.isPending} placeholder="Selecciona la modalidad"
-        onCreateNew={canCreateCatalog ? () => setOpenModalityDialog(true) : undefined} />
+      <Grid gap={4} className="ex-protocol-fields ex-protocol-fields-halves"
+        style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' }}>
+        <FormCombobox name="modalityId" control={control} label="Modalidad" id="modalityId" required
+          options={modalityOptions} loading={modalities.isPending} placeholder="Selecciona la modalidad"
+          onCreateNew={canCreateCatalog ? () => setOpenModalityDialog(true) : undefined} />
 
-      <Controller name="reviewPurpose" control={control} render={({ field, fieldState }) => (
-        <FormKitControl controlRef={field.ref} onBlur={field.onBlur}
-          attributes={{ id: 'reviewPurpose', list: 'proposito-revision-options', 'aria-required': 'true' }}>
-          <Input label="Propósito de revisión" required
-            placeholder="Ej. TITULO PROFESIONAL DE MEDICO CIRUJANO" error={fieldState.error?.message}
-            value={field.value ?? ''} onChange={field.onChange} />
-        </FormKitControl>
-      )} />
+        <Controller name="reviewPurpose" control={control} render={({ field, fieldState }) => (
+          <FormKitControl controlRef={field.ref} onBlur={field.onBlur}
+            attributes={{ id: 'reviewPurpose', list: 'proposito-revision-options', 'aria-required': 'true' }}>
+            <Input label="Propósito de revisión" required
+              placeholder="Ej. TITULO PROFESIONAL DE MEDICO CIRUJANO" error={fieldState.error?.message}
+              value={field.value ?? ''} onChange={field.onChange} />
+          </FormKitControl>
+        )} />
+      </Grid>
       {/* hrl-nativo: sugerencias de texto libre; el kit no ofrece datalist. */}
       <datalist id="proposito-revision-options">
         {PROPOSITO_REVISION_OPTIONS.map((opt) => (

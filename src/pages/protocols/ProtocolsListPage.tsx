@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Alert, Button, EmptyState, FilterBar, Icon, Input, Stack, type Column } from '@hrl/core-ui'
 import { DateRangeFilter, type DateRangeValue } from '@/components/shared/DateRangeFilter'
 import { useDashboardReport } from '@/hooks/useDashboardStats'
@@ -10,6 +10,8 @@ import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useProtocolsList } from '@/hooks/useProtocols'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
+import { useAuth } from '@/hooks/useAuth'
+import { readProtocolDraft } from '@/pages/protocols/protocol-wizard-draft'
 import { matchesProtocolSearch } from '@/pages/protocols/protocol-search'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
 import type { ProtocolStatus, ProtocolSummary } from '@/types/entities'
@@ -18,6 +20,35 @@ const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
 
 export function ProtocolsListPage() {
+  const { user } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const userId = user?.id
+  const shouldCheckDraft = location.pathname === '/protocolos' && location.search === ''
+    && (user?.role === 'SUPERADMIN' || user?.role === 'ADMIN')
+    && location.state?.skipDraftRedirect !== true
+  const [checked, setChecked] = useState<{ location: typeof location; userId: string } | null>(null)
+
+  useEffect(() => {
+    if (!shouldCheckDraft || !userId) return
+    let active = true
+    // Esperar al volcado del wizard al desmontar; cancelar la primera pasada de StrictMode.
+    queueMicrotask(() => {
+      if (!active) return
+      if (readProtocolDraft(userId).status === 'ok') {
+        navigate('/protocolos/nuevo', { replace: true })
+      } else {
+        setChecked({ location, userId })
+      }
+    })
+    return () => { active = false }
+  }, [shouldCheckDraft, userId, location, navigate])
+
+  if (shouldCheckDraft && (checked?.location !== location || checked?.userId !== userId)) return null
+  return <ProtocolsListContent />
+}
+
+function ProtocolsListContent() {
   const searchRef = useRef<HTMLInputElement>(null)
   useSlashFocus(searchRef)
   const navigate = useNavigate()

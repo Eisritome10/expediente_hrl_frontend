@@ -59,26 +59,30 @@ export function EquipoStep() {
   }))
 
   return (
-    <Stack gap={5}>
+    <Stack gap={4} className="ex-protocol-step">
       {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
       <p className="ex-protocol-step-description">Equipo de trabajo responsable y líneas de investigación asociadas.</p>
 
-      <FormCombobox name="principalInvestigatorId" control={control} label="Investigador principal"
-        id="principalInvestigatorId" required options={researcherOptions} loading={researchers.isPending}
-        placeholder="Busca al investigador principal"
-        onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined} />
+      <Grid gap={4} className="ex-protocol-fields ex-protocol-fields-halves ex-protocol-team-fields"
+        style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' }}>
+        <FormCombobox name="principalInvestigatorId" control={control} label="Investigador principal"
+          id="principalInvestigatorId" required options={researcherOptions} loading={researchers.isPending}
+          placeholder="Busca al investigador principal"
+          onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined} />
 
-      <FormMultiCombobox name="coinvestigatorIds" control={control} label="Coinvestigadores"
-        id="coinvestigatorIds" options={teamOptions} loading={researchers.isPending}
-        placeholder="Agregar coinvestigador (opcional)"
-        onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined} />
+        <FormMultiCombobox name="coinvestigatorIds" control={control} label="Coinvestigadores"
+          id="coinvestigatorIds" options={teamOptions} loading={researchers.isPending}
+          placeholder="Agregar coinvestigador (opcional)"
+          onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined} />
 
-      <FormMultiCombobox name="advisorIds" control={control} label="Asesores"
-        id="advisorIds" options={advisorOptions} loading={researchers.isPending}
-        placeholder="Agregar asesor (opcional)"
-        onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined} />
+        <FormMultiCombobox name="advisorIds" control={control} label="Asesores"
+          id="advisorIds" options={advisorOptions} loading={researchers.isPending}
+          placeholder="Agregar asesor (opcional)"
+          onCreateNew={canCreate ? () => setOpenResearcherDialog(true) : undefined} />
+      </Grid>
 
-      <Grid gap={5}>
+      <Grid gap={4} className="ex-protocol-fields ex-protocol-fields-halves"
+        style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' }}>
         <FormCombobox name="hrlResearchLineId" control={control} label="Línea de investigación HRL"
           id="hrlResearchLineId" required options={hrlOptions} loading={lineasHrl.isPending}
           placeholder="Selecciona la línea HRL" onCreateNew={user?.role === 'SUPERADMIN' ? () => setOpenResearchLineDialog('HRL') : undefined} />

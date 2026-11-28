@@ -32,6 +32,7 @@ const EDIT_STEPS = [
 ]
 
 function editStepFields(id: string): (keyof ProtocolCorrectionFormValues)[] {
+  if (id === 'institucionPago') return [...protocolStepFields.institucion, ...protocolStepFields.pago]
   return id === 'documentacion'
     ? ['informedConsent', 'departmentDirectedPermission', 'ethicsCertificateId', 'ethicsCertificateDate']
     : protocolStepFields[id] ?? []

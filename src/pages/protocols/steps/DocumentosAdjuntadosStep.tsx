@@ -8,7 +8,7 @@ export function DocumentosAdjuntadosStep() {
   const { fields, append, remove } = useFieldArray({ control, name: 'attachedDocuments' })
 
   return (
-    <Stack gap={5}>
+    <Stack gap={4} className="ex-protocol-step">
       {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
       <p className="ex-protocol-step-description">
         Opcional. Agrega los documentos que se adjuntan al protocolo; figurarán en la constancia de ética.
@@ -20,7 +20,7 @@ export function DocumentosAdjuntadosStep() {
       )}
 
       {fields.map((field, i) => (
-        <Stack key={field.id} direction="row" align="end" gap={2}>
+        <Stack key={field.id} direction="row" align="end" gap={2} className="ex-protocol-document-row">
           <Stack className="ex-protocol-document-input">
             <FormInput control={control} name={`attachedDocuments.${i}.value`}
               id={`attached-document-${i}`} label={`Documento ${i + 1}`} maxLength={ATTACHED_DOCUMENT_MAX_LENGTH} />

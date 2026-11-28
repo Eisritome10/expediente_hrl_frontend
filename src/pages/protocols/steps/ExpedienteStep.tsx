@@ -68,11 +68,12 @@ export function ExpedienteStep() {
   }
 
   return (
-    <Stack gap={5}>
+    <Stack gap={4} className="ex-protocol-step ex-protocol-expedient">
       {/* hrl-nativo: texto introductorio del paso sin primitivo tipográfico en el kit. */}
       <p className="ex-protocol-step-description">Datos generales del expediente que se está recibiendo.</p>
 
-      <Grid gap={5}>
+      <Grid gap={4} className="ex-protocol-fields ex-protocol-expedient-header"
+        style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' }}>
         <Controller name="expedientNumber" control={control} render={({ field, fieldState }) => (
           <FormKitControl controlRef={field.ref} onBlur={field.onBlur}
             attributes={{ id: 'expedientNumber', maxlength: 10, 'aria-required': 'true' }}>
@@ -83,22 +84,16 @@ export function ExpedienteStep() {
           </FormKitControl>
         )} />
         <FormInput name="receptionDate" label="Fecha de recepción" id="receptionDate" type="date" required />
+        <Controller name="isInstitutional" control={control} render={({ field }) => (
+          <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
+            <Switch checked={isInstitutional} onChange={handleInstitucionalChange}
+              label="Proyecto institucional"
+              description={isInstitutional
+                ? 'Se ejecuta dentro del Hospital Regional de Loreto. Los memos (destinos) aplican.'
+                : 'Se ejecuta fuera del Hospital Regional de Loreto. Los memos (destinos) no aplican.'} />
+          </FormKitControl>
+        )} />
       </Grid>
-
-      <FormTextarea name="title" label="Título del proyecto" id="title"
-        placeholder="Título completo del proyecto de investigación" required />
-      <FormTextarea name="studyDesign" label="Diseño del estudio" id="studyDesign"
-        placeholder="Ej: CUANTITATIVO, OBSERVACIONAL, TRANSVERSAL Y PROSPECTIVO..." required />
-
-      <Controller name="isInstitutional" control={control} render={({ field }) => (
-        <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
-          <Switch checked={isInstitutional} onChange={handleInstitucionalChange}
-            label="Proyecto institucional"
-            description={isInstitutional
-              ? 'Se ejecuta dentro del Hospital Regional de Loreto. Los memos (destinos) aplican.'
-              : 'Se ejecuta fuera del Hospital Regional de Loreto. Los memos (destinos) no aplican.'} />
-        </FormKitControl>
-      )} />
 
       {isInstitutional ? (
         <Alert tone="info">
@@ -111,6 +106,14 @@ export function ExpedienteStep() {
         <FormInput name="executionLocation" label="Lugar de ejecución" id="executionLocation"
           placeholder="Nombre de la institución externa" required />
       )}
+
+      <Grid gap={4} className="ex-protocol-fields ex-protocol-fields-halves"
+        style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' }}>
+        <FormTextarea name="title" label="Título del proyecto" id="title"
+          placeholder="Título completo del proyecto de investigación" rows={3} required />
+        <FormTextarea name="studyDesign" label="Diseño del estudio" id="studyDesign"
+          placeholder="Ej: CUANTITATIVO, OBSERVACIONAL, TRANSVERSAL Y PROSPECTIVO..." rows={3} required />
+      </Grid>
 
       {isInstitutional && (
         <Controller name="destinationIds" control={control} render={({ field }) => (

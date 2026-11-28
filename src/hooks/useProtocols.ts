@@ -1,4 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { NUMERO_EXPEDIENTE_PATTERN } from '@/lib/comprobante'
 import { notify } from '@/lib/notify'
 import {
   createProtocol,
@@ -10,7 +12,44 @@ import {
   saveEthicsAssessment,
 } from '@/api/protocols'
 import { ApiError } from '@/types/common'
-import type { CreateProtocolInput, ProtocolListFilters, UpdateProtocolInput, RiskLevel } from '@/types/entities'
+import type { CreateProtocolInput, Protocol, ProtocolListFilters, UpdateProtocolInput, RiskLevel } from '@/types/entities'
+
+export function useRegisteredExpedient(
+  expedientNumber: string,
+  { enabled = true }: { enabled?: boolean } = {},
+): UseQueryResult<Protocol | null> {
+  const canCheck = enabled && NUMERO_EXPEDIENTE_PATTERN.test(expedientNumber)
+  const query = useQuery<Protocol | null>({
+    networkMode: 'always',
+    queryKey: ['protocols', 'expedient', expedientNumber],
+    queryFn: async () => {
+      if (!NUMERO_EXPEDIENTE_PATTERN.test(expedientNumber)) return null
+      let read = 0
+      for (let page = 1; ; page++) {
+        const result = await listProtocols({ expedientNumber, page, limit: 100 })
+        const match = result.data.find((protocol) => protocol.expedientNumber === expedientNumber)
+        if (match) return match
+        read += result.data.length
+        if (!result.data.length || read >= result.meta.total) return null
+      }
+    },
+    enabled: canCheck,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchOnReconnect: 'always',
+    retry: 1,
+  })
+  const { refetch } = query
+  useEffect(() => {
+    if (!canCheck) return
+    // React Query observa visibilidad; cubrir también el regreso a la ventana.
+    const onFocus = () => { void refetch({ cancelRefetch: false }) }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [canCheck, refetch])
+  return query
+}
 
 export function useProtocolsList(params: { page: number; limit: number } & ProtocolListFilters, fetchAll = false) {
   return useQuery({
@@ -41,6 +80,7 @@ export function useProtocol(id: string | null) {
 export function useCreateProtocol() {
   const queryClient = useQueryClient()
   return useMutation({
+    networkMode: 'always',
     mutationFn: (payload: CreateProtocolInput) => createProtocol(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['protocols'] })

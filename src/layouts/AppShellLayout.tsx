@@ -15,7 +15,6 @@ import {
   NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf,
   getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination,
 } from '@/lib/navigation'
-import { getUserDisplayName } from '@/lib/user-display'
 import { USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import type { ViewMode } from '@/lib/view-mode'
 
@@ -25,13 +24,16 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAuth()
-  const { data: myNotifications } = useMyNotifications()
   const viewMode = useViewMode()
   const mode = requestedMode ?? viewMode
+  const { data: myNotifications } = useMyNotifications(mode !== 'admin')
+  const accountName = user?.fullName?.trim() || user?.firstName?.trim() || 'Usuario'
+  const accountRoles = (user?.roles ?? (user?.role ? [user.role] : []))
+    .map((role) => USER_ROLE_LABELS[role]).join(' · ')
   const shellRef = useRef<HTMLDivElement>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null)
-  useEffect(() => { setHeaderActions(shellRef.current?.querySelector('#hrl-acciones-modulo') ?? null) }, [])
+  useEffect(() => { setHeaderActions(shellRef.current?.querySelector('#hrl-acciones-modulo') ?? null) }, [mode])
   // AppShell persiste el tema; sin preferencia previa se conserva el tema inicial.
   const [themeKey] = useState(() => {
     try {
@@ -75,6 +77,9 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
     : getBreadcrumbs(pathname), [mode, pathname])
   const title = crumbs.at(-1)?.label
   const subtitle = crumbs.slice(0, -1).map((crumb) => crumb.label).join(' / ')
+  const visibleCrumbs = useMemo(() => mode === 'admin' && pathname === '/protocolos/nuevo'
+    ? [{ label: 'Protocolos', to: '/protocolos' }]
+    : crumbs, [mode, pathname, crumbs])
   const onSelect = useCallback((path: string) => navigate(path), [navigate])
   const notifications = useMemo<ShellNotification[]>(() => (myNotifications ?? []).map((n) => ({
     id: n.id,
@@ -105,7 +110,7 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
     const steps = shellRef.current?.querySelectorAll('.hrl-migas__paso > span:last-child')
     const cleanups: (() => void)[] = []
     steps?.forEach((step, index) => {
-      const path = crumbs[index]?.to
+      const path = visibleCrumbs[index]?.to
       if (!path) return
       step.setAttribute('role', 'link')
       step.setAttribute('tabindex', '0')
@@ -128,7 +133,7 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
       })
     })
     return () => cleanups.forEach((cleanup) => cleanup())
-  }, [crumbs, navigate])
+  }, [visibleCrumbs, navigate])
 
   useGSAP(() => {
     const content = shellRef.current?.querySelector('.ex-shell-page')
@@ -138,23 +143,24 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
 
   return (
     // hrl-nativo: contenedor de referencia para la animación y las migas del AppShell.
-    <div ref={shellRef} className="ex-shell-layout">
+    <div ref={shellRef} className={`ex-shell-layout${mode === 'admin' ? ' ex-shell-layout-admin' : ''}`}>
       <AppShell
+        key={mode}
         navItems={navItems}
         collapsibleGroups={GRUPOS_PLEGABLES}
         active={active}
         onSelect={onSelect}
         title={title}
         subtitle={subtitle}
-        breadcrumbs={crumbs.map((crumb) => ({ label: crumb.label }))}
+        breadcrumbs={visibleCrumbs.map((crumb) => ({ label: crumb.label }))}
         brand="OADI"
         themeKey={themeKey}
-        user={mode === 'admin' ? undefined : { name: getUserDisplayName(user), email: user?.roles?.length ? user.roles.map((role) => USER_ROLE_LABELS[role]).join(' · ') : user?.role ? USER_ROLE_LABELS[user.role] : 'Investigador' }}
+        user={mode === 'admin' ? undefined : { name: accountName, role: accountRoles }}
         accountItems={[
           { id: 'ajustes', label: NAV_SETTINGS.label, icon: NAV_SETTINGS.icon, onSelect: () => navigate(NAV_SETTINGS.to) },
           { id: 'salir', label: 'Cerrar sesión', icon: 'sh-logout', onSelect: logout },
         ]}
-        notifications={notifications}
+        notifications={mode === 'admin' ? [] : notifications}
         onSignOut={logout}
         primaryAction={mode === 'admin' ? {
           icon: 'sh-search', label: 'Buscar en el sistema', description: 'Buscar (Ctrl K)',
@@ -165,9 +171,13 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
           <DropdownMenu label="Cuenta de usuario" align="right" items={[
             { id: 'ajustes', label: NAV_SETTINGS.label, icon: NAV_SETTINGS.icon, onSelect: () => navigate(NAV_SETTINGS.to) },
             { id: 'salir', label: 'Cerrar sesión', icon: 'sh-logout', onSelect: logout },
-          ]} trigger={<Button tone="ghost" className="ex-header-account" aria-label={`Cuenta de ${getUserDisplayName(user)}`}>
-            <Avatar name={getUserDisplayName(user)} size="sm" />
-            <span className="ex-header-account-text">{getUserDisplayName(user)}</span>
+          ]} trigger={<Button tone="ghost" className="ex-header-account" aria-label={`Cuenta de ${accountName}: ${accountRoles}`}>
+            <Avatar name={accountName} size="sm" />
+            {/* hrl-nativo: textos de cuenta en la ranura de acciones del AppShell. */}
+            <span className="ex-header-account-text">
+              <span className="ex-header-account-name">{accountName}</span>
+              <span className="ex-header-account-roles">{accountRoles}</span>
+            </span>
           </Button>} />,
           headerActions,
         )}
