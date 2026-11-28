@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useProtocolsList } from '@/hooks/useProtocols'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
+import { ProtocolCommitteeBadge } from '@/pages/protocols/ProtocolCommitteeBadge'
 import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useState } from 'react'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -20,6 +21,7 @@ export function CommitteePendingPage() {
     { key: 'expedientNumber', label: 'Expediente', render: (protocol) => <Link className="ex-protocol-list-link" to={`/comite/${protocol.id}`}>{protocol.expedientNumber}</Link> },
     { key: 'title', label: 'Título', render: (protocol) => <span className="ex-protocol-list-title ex-protocol-list-title-wrap">{protocol.title}</span> },
     { key: 'status', label: 'Estado', render: (protocol) => user?.role === 'CIEI' && protocol.status !== 'FINALIZED' && (!protocol.riskLevel || !protocol.reviewType) ? <Badge tone="warn" label="Falta evaluación ética" /> : <ProtocolStatusBadge status={protocol.status} /> },
+    { key: 'currentCommittee', label: 'Comité', render: (protocol) => <ProtocolCommitteeBadge currentCommittee={protocol.currentCommittee} /> },
     { key: 'principalInvestigator', label: 'Investigador principal', render: (protocol) => `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}` },
     { key: 'receptionDate', label: 'Recepción', render: (protocol) => protocol.receptionDate.slice(0, 10) },
   ]

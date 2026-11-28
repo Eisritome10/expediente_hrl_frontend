@@ -9,13 +9,22 @@ export function useProtocolPayment(
   editing = false,
   enabled = true,
 ) {
-  const [isAmendment, isAgreement, modalityId, reviewPayment, receiptType, reviewReceipt] = useWatch({
-    control, name: ['isAmendment', 'isAgreement', 'modalityId', 'reviewPayment', 'receiptType', 'reviewReceipt'],
+  const [isAmendment, isAgreement, modalityId, reviewPayment, receiptType, reviewReceipt, isInstitutional] = useWatch({
+    control, name: ['isAmendment', 'isAgreement', 'modalityId', 'reviewPayment', 'receiptType', 'reviewReceipt', 'isInstitutional'],
   })
   const { data: modalities } = useModalitiesList({ page: 1, limit: 100 })
-  const modalityFee = modalities?.data.find((modality) => modality.id === modalityId)?.fee
+  const selectedModality = modalities?.data.find((modality) => modality.id === modalityId)
+  const invalidModality = isInstitutional && selectedModality?.name.toLowerCase().replace(/[^a-z]/g, '').includes('extrainstitucional')
+  const preserveModality = editing && !dirtyFields.isInstitutional && !dirtyFields.modalityId
+  const modalityFee = invalidModality && !preserveModality ? undefined : selectedModality?.fee
   const exonerado = isAmendment || isAgreement
   const invalidExemption = exonerado && (reviewPayment !== 0 || Boolean(receiptType) || Boolean(reviewReceipt))
+
+  useEffect(() => {
+    if (!enabled || preserveModality || !invalidModality) return
+    setValue('modalityId', '', { shouldValidate: true })
+    setValue('reviewPayment', exonerado ? 0 : undefined)
+  }, [enabled, preserveModality, invalidModality, exonerado, setValue])
 
   useEffect(() => {
     if (!enabled || (editing && !dirtyFields.isAgreement && !dirtyFields.modalityId)) return

@@ -14,7 +14,8 @@ import { useAuth } from '@/hooks/useAuth'
 import { readProtocolDraft } from '@/pages/protocols/protocol-wizard-draft'
 import { matchesProtocolSearch } from '@/pages/protocols/protocol-search'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
-import type { ProtocolStatus, ProtocolSummary } from '@/types/entities'
+import { ProtocolCommitteeBadge } from '@/pages/protocols/ProtocolCommitteeBadge'
+import type { ProtocolStatus, Protocol } from '@/types/entities'
 
 const PAGE_SIZE = 6
 const SEARCH_FETCH_LIMIT = 100
@@ -116,7 +117,7 @@ function ProtocolsListContent() {
     }
   }
 
-  const columns: Column<ProtocolSummary>[] = [
+  const columns: Column<Protocol>[] = [
     {
       key: 'expedientNumber', label: 'N° Expediente',
       render: (protocol) => (
@@ -131,6 +132,7 @@ function ProtocolsListContent() {
       render: (protocol) => <span className="ex-protocol-list-title">{protocol.title}</span>,
     },
     { key: 'status', label: 'Estado', render: (protocol) => <ProtocolStatusBadge status={protocol.status} /> },
+    { key: 'currentCommittee', label: 'Comité', render: (protocol) => <ProtocolCommitteeBadge currentCommittee={protocol.currentCommittee} /> },
     {
       key: 'principalInvestigator', label: 'Investigador principal',
       render: (protocol) => `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`,

@@ -220,10 +220,10 @@ export const protocolStepFields: Record<string, (keyof ProtocolFormValues)[]> = 
   institucion: [
     'institutionId',
     'facultyId',
-    'modalityId',
-    'reviewPurpose',
   ],
   pago: [
+    'modalityId',
+    'reviewPurpose',
     'isAgreement',
     'agreementId',
     'reviewPayment',

@@ -105,7 +105,7 @@ const REFERENCES: { field: DraftReferenceField; label: string; step: ReferenceSt
   { field: 'meta2030ResearchLineId', label: 'Línea de investigación Meta 2030', step: 'equipo' },
   { field: 'institutionId', label: 'Institución', step: 'institucion' },
   { field: 'facultyId', label: 'Facultad', step: 'institucion' },
-  { field: 'modalityId', label: 'Modalidad', step: 'institucion' },
+  { field: 'modalityId', label: 'Modalidad', step: 'pago' },
   { field: 'agreementId', label: 'Convenio', step: 'pago' },
 ]
 
