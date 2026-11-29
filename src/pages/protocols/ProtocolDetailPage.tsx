@@ -295,7 +295,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                 <Row label="Destinos" value={protocol.destinations.map((d) => d.name).join(', ')} />
                 <Row label="Modalidad" value={`${protocol.modality.name} · S/ ${protocol.modality.fee.toFixed(2)}`} />
               </DetailSection>
-              <DetailSection title="Pago e historia clínica">
+              <DetailSection title="Pago, Técnicas e Instrumentos">
                 {protocol.reviewPurpose && <Row label="Propósito de revisión" value={protocol.reviewPurpose} />}
                 {protocol.reviewDate && <Row label="Fecha de revisión (histórica)" value={protocol.reviewDate.slice(0, 10)} />}
                 <Row label="Enmienda" value={protocol.isAmendment ? 'Sí' : 'No'} />

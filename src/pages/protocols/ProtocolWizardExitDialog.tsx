@@ -25,13 +25,13 @@ export function ProtocolWizardExitDialog({
       }>
       <SharedDialogBody onClose={onClose}>
         <Stack gap={3}>
-          Puedes guardar el borrador para continuar después o descartarlo y salir.
+          Puedes guardar este borrador para continuar desde la vista Borradores o descartarlo y salir.
           {externalChange && (
             <Alert tone="warning" title="El borrador cambió en otra pestaña">
               {externalChange === 'removed'
                 ? 'Otra pestaña eliminó el borrador.'
                 : 'Otra pestaña actualizó el borrador.'}
-              {' '}Guardar reemplazará ese cambio con esta versión. Descartar eliminará el borrador compartido.
+              {' '}Guardar reemplazará ese cambio con esta versión. Descartar eliminará este borrador en ambas pestañas.
             </Alert>
           )}
           {error && <FormAlert>{error}</FormAlert>}

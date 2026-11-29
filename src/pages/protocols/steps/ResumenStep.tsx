@@ -166,7 +166,7 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
           </>}
         </SummarySection>
 
-        <SummarySection title="Historia clínica" incomplete={!validity.historiaClinica} onEdit={() => onEditStep(5)}>
+        <SummarySection title="Técnicas e Instrumentos" incomplete={!validity.historiaClinica} onEdit={() => onEditStep(5)}>
           <SummaryRow label="Consentimiento informado" value={values.informedConsent ? 'Sí' : 'No'} />
           <SummaryRow label="Uso de historias clínicas" value={values.usesClinicalHistory ? 'Sí' : 'No'} />
           {values.usesClinicalHistory && (

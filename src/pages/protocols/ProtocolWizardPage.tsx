@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { FormProvider, useForm, type FieldErrors, type FieldPathValue } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useGSAP } from '@gsap/react'
@@ -14,7 +14,7 @@ import { useDraftReferenceReview } from '@/hooks/useDraftReferenceReview'
 import {
   getDraftReferenceCorrection, type DraftReferenceCorrection, type DraftReferenceReview,
 } from '@/pages/protocols/protocol-draft-references'
-import { protocolDraftKey, protocolDraftProgress, readProtocolDraft } from '@/pages/protocols/protocol-wizard-draft'
+import { createProtocolDraftId, isProtocolDraftId, protocolDraftKey, protocolDraftProgress, readProtocolDraft } from '@/pages/protocols/protocol-wizard-draft'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { getProtocolErrorMessage } from '@/pages/protocols/protocol-error-messages'
 import { ProtocolWizardExitDialog } from '@/pages/protocols/ProtocolWizardExitDialog'
@@ -30,23 +30,20 @@ import { DocumentosAdjuntadosStep } from '@/pages/protocols/steps/DocumentosAdju
 import { ResumenStep } from '@/pages/protocols/steps/ResumenStep'
 import { HC_REVIEW_FEE, createProtocolFormDefaultValues, protocolFormSchema, protocolStepFields, type ProtocolFormValues } from '@/schemas/protocol.schema'
 import type { CreateProtocolInput } from '@/types/entities'
+import { PROTOCOL_WIZARD_STEPS } from './protocol-wizard-steps'
 import { protocolStepValidity } from './protocol-wizard-validation'
 
-const STEPS: {
-  id: string
-  label: string
-  key: keyof typeof protocolStepFields
-  render: (goToStep: (index: number) => void) => ReactElement
-}[] = [
-  { id: 'tipo', label: 'Tipo de registro', key: 'tipo', render: () => <TipoRegistroStep /> },
-  { id: 'expediente', label: 'Expediente', key: 'expediente', render: () => <ExpedienteStep /> },
-  { id: 'equipo', label: 'Equipo y líneas', key: 'equipo', render: () => <EquipoStep /> },
-  { id: 'institucion', label: 'Institución', key: 'institucion', render: () => <InstitucionStep /> },
-  { id: 'pago', label: 'Pago', key: 'pago', render: () => <PagoStep synchronizePayment={false} /> },
-  { id: 'historiaClinica', label: 'Historia clínica', key: 'historiaClinica', render: () => <HistoriaClinicaStep /> },
-  { id: 'documentos', label: 'Documentos adjuntados', key: 'documentos', render: () => <DocumentosAdjuntadosStep /> },
-  { id: 'resumen', label: 'Resumen', key: 'resumen', render: (goToStep) => <ResumenStep onEditStep={goToStep} /> },
-]
+const STEP_RENDERERS: Record<keyof typeof protocolStepFields, (goToStep: (index: number) => void) => ReactElement> = {
+  tipo: () => <TipoRegistroStep />,
+  expediente: () => <ExpedienteStep />,
+  equipo: () => <EquipoStep />,
+  institucion: () => <InstitucionStep />,
+  pago: () => <PagoStep synchronizePayment={false} />,
+  historiaClinica: () => <HistoriaClinicaStep />,
+  documentos: () => <DocumentosAdjuntadosStep />,
+  resumen: (goToStep) => <ResumenStep onEditStep={goToStep} />,
+}
+const STEPS = PROTOCOL_WIZARD_STEPS.map((step) => ({ ...step, render: STEP_RENDERERS[step.key] }))
 
 function emptyToUndefined(value: string | undefined): string | undefined {
   return value && value.trim().length > 0 ? value : undefined
@@ -97,16 +94,31 @@ function toCreateProtocolInput(values: ProtocolFormValues): CreateProtocolInput 
 
 export function ProtocolWizardPage() {
   const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
   const [instance, setInstance] = useState(0)
-  if (!user) return null
-  return <ProtocolWizard key={`${user.id}:${instance}`} userId={user.id}
+  const generatedId = useRef<string | null>(null)
+  const requestedId = params.get('borrador')
+  const validId = isProtocolDraftId(requestedId) ? requestedId : null
+  useEffect(() => {
+    if (validId) {
+      generatedId.current = null
+      return
+    }
+    // Reutilizar el id en la segunda instalación del efecto de StrictMode.
+    generatedId.current ??= createProtocolDraftId()
+    const next = new URLSearchParams(params)
+    next.set('borrador', generatedId.current)
+    setParams(next, { replace: true })
+  }, [params, setParams, validId])
+  if (!user || !validId) return null
+  return <ProtocolWizard key={`${user.id}:${validId}:${instance}`} userId={user.id} draftId={validId}
     onRestart={() => setInstance((current) => current + 1)} />
 }
 
-function ProtocolWizard({ userId, onRestart }: { userId: string; onRestart: () => void }) {
+function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftId: string; onRestart: () => void }) {
   const navigate = useNavigate()
   const [baseline] = useState(createProtocolFormDefaultValues)
-  const [initial] = useState(() => readProtocolDraft(userId))
+  const [initial] = useState(() => readProtocolDraft(userId, draftId))
   const [initialProgress] = useState(() => initial.status === 'ok'
     ? protocolDraftProgress(initial.draft.stepIndex, initial.draft.maxStepReached)
     : { stepIndex: 0, maxStepReached: 0 })
@@ -139,9 +151,9 @@ function ProtocolWizard({ userId, onRestart }: { userId: string; onRestart: () =
   useProtocolPayment(methods)
   const stepValidity = protocolStepValidity(methods.watch())
   const { savedAt, storageFailed, externalChange, saveNow, discard } = useProtocolDraft({
-    userId, methods, stepIndex, maxStepReached, baseline, initial,
+    userId, draftId, methods, stepIndex, maxStepReached, baseline, initial,
   })
-  const referenceReview = useDraftReferenceReview(initial.status === 'ok' ? initial.draft : null)
+  const referenceReview = useDraftReferenceReview(draftId, initial.status === 'ok' ? initial.draft : null)
   const [referenceNotice, setReferenceNotice] = useState<{
     review: DraftReferenceReview; correction: DraftReferenceCorrection
   } | null>(null)
@@ -160,7 +172,7 @@ function ProtocolWizard({ userId, onRestart }: { userId: string; onRestart: () =
     mounted.current = true
     // Bloquear de inmediato aunque React todavía no haya renderizado externalChange.
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== protocolDraftKey(userId)) return
+      if (event.key !== null && event.key !== protocolDraftKey(userId, draftId)) return
       try {
         if (event.storageArea !== window.localStorage) return
         latestExternalChange.current = event.newValue === null ? 'removed' : 'updated'
@@ -173,7 +185,7 @@ function ProtocolWizard({ userId, onRestart }: { userId: string; onRestart: () =
       mounted.current = false
       window.removeEventListener('storage', onStorage)
     }
-  }, [userId])
+  }, [userId, draftId])
 
   // Cierra confirmOpen cuando esas condiciones ponen el diálogo fuera de visibilidad
   // sin POST pendiente.
@@ -423,7 +435,7 @@ function ProtocolWizard({ userId, onRestart }: { userId: string; onRestart: () =
 
       <Stack gap={4} className="ex-protocol-wizard-content">
         {initial.status === 'invalid' && (
-          <Alert tone="warning">El borrador estaba dañado o era de otra versión y se descartó.</Alert>
+          <Alert tone="warning">Este borrador está dañado o es incompatible. Puedes descartarlo o guardar una nueva versión.</Alert>
         )}
         {referenceNotice && referenceNotice.correction.labels.length > 0 && (
           <Alert tone="warning" title="Datos del borrador actualizados">
@@ -538,7 +550,7 @@ function ProtocolWizard({ userId, onRestart }: { userId: string; onRestart: () =
         onClose={() => setExitOpen(false)}
         onDiscard={discardAndExit}
         onSave={() => {
-          if (saveNow()) navigate('/protocolos', { state: { skipDraftRedirect: true } })
+          if (saveNow()) navigate('/protocolos?vista=borradores')
           else setExitError('No se pudo guardar el borrador. Intenta nuevamente antes de salir.')
         }}
       />}

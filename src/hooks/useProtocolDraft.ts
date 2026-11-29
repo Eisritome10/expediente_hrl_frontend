@@ -9,6 +9,7 @@ import {
 
 interface UseProtocolDraftOptions {
   userId: string
+  draftId: string
   methods: UseFormReturn<ProtocolFormValues>
   stepIndex: number
   maxStepReached: number
@@ -21,7 +22,7 @@ function snapshot(values: ProtocolFormValues, stepIndex: number, maxStepReached:
 }
 
 export function useProtocolDraft({
-  userId, methods, stepIndex, maxStepReached, baseline, initial,
+  userId, draftId, methods, stepIndex, maxStepReached, baseline, initial,
 }: UseProtocolDraftOptions) {
   const { getValues, subscribe } = methods
   const [savedAt, setSavedAt] = useState<string | null>(() => initial.status === 'ok' ? initial.draft.savedAt : null)
@@ -59,7 +60,7 @@ export function useProtocolDraft({
     const currentSnapshot = snapshot(values, progress.current.stepIndex, progress.current.maxStepReached)
     if (!force && currentSnapshot === lastSnapshot.current) return !failed.current
 
-    const stored = readProtocolDraft(userId)
+    const stored = readProtocolDraft(userId, draftId)
     if (stored.status === 'unavailable') {
       reportFailure(true)
       return false
@@ -74,7 +75,7 @@ export function useProtocolDraft({
     const hasContent = hasProtocolDraftContent(values, baseline)
     // Una pestaña vacía solo puede limpiar su propio borrador o hacerlo por decisión explícita.
     if (!hasContent) {
-      if ((force || expected.current !== null) && !removeProtocolDraft(userId)) {
+      if ((force || expected.current !== null) && !removeProtocolDraft(userId, draftId)) {
         reportFailure(true)
         return false
       }
@@ -88,7 +89,7 @@ export function useProtocolDraft({
         ...progress.current,
         values,
       }
-      if (!writeProtocolDraft(draft)) {
+      if (!writeProtocolDraft(draft, draftId)) {
         reportFailure(true)
         return false
       }
@@ -101,7 +102,7 @@ export function useProtocolDraft({
     setExternalChange(null)
     reportFailure(false)
     return true
-  }, [baseline, cancelTimer, getValues, pauseForExternalChange, reportFailure, userId])
+  }, [baseline, cancelTimer, getValues, pauseForExternalChange, reportFailure, userId, draftId])
 
   const scheduleSave = useCallback(() => {
     cancelTimer()
@@ -116,22 +117,11 @@ export function useProtocolDraft({
   }, [stepIndex, maxStepReached, scheduleSave])
 
   useEffect(() => {
-    let active = true
-    // Leer no borra; la eliminación de borradores incompatibles sucede después del montaje.
-    if (initial.status === 'invalid' && readProtocolDraft(userId).status === 'invalid') {
-      if (!removeProtocolDraft(userId)) {
-        queueMicrotask(() => { if (active) reportFailure(true) })
-      }
-    }
-    return () => { active = false }
-  }, [initial, reportFailure, userId])
-
-  useEffect(() => {
     const unsubscribe = subscribe({ formState: { values: true }, callback: scheduleSave })
     const flush = () => { save() }
     const onVisibilityChange = () => { if (document.visibilityState === 'hidden') flush() }
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== protocolDraftKey(userId)) return
+      if (event.key !== null && event.key !== protocolDraftKey(userId, draftId)) return
       try {
         if (event.storageArea !== window.localStorage) return
       } catch {
@@ -151,7 +141,7 @@ export function useProtocolDraft({
       // No marcar stopped: StrictMode vuelve a instalar el efecto en la misma instancia.
       flush()
     }
-  }, [subscribe, scheduleSave, save, pauseForExternalChange, reportFailure, userId])
+  }, [subscribe, scheduleSave, save, pauseForExternalChange, reportFailure, userId, draftId])
 
   useEffect(() => {
     if (!storageFailed) return
@@ -170,14 +160,14 @@ export function useProtocolDraft({
     // Detener primero, incluso si falla el almacenamiento, para no resucitar un registro exitoso.
     stopped.current = true
     cancelTimer()
-    const removed = removeProtocolDraft(userId)
+    const removed = removeProtocolDraft(userId, draftId)
     reportFailure(!removed)
     if (removed) {
       expected.current = null
       setSavedAt(null)
     }
     return removed
-  }, [cancelTimer, reportFailure, userId])
+  }, [cancelTimer, reportFailure, userId, draftId])
 
   return { savedAt, storageFailed, externalChange, saveNow, discard }
 }

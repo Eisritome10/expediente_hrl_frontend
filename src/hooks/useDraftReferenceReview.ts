@@ -2,10 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import type { ProtocolDraft } from '@/schemas/protocol-draft.schema'
 import { reviewDraftReferences } from '@/pages/protocols/protocol-draft-references'
 
-export function useDraftReferenceReview(draft: ProtocolDraft | null | undefined) {
+export function useDraftReferenceReview(draftId: string, draft: ProtocolDraft | null | undefined) {
   return useQuery({
     networkMode: 'always',
-    queryKey: ['protocol-draft-references', draft?.userId, draft?.savedAt],
+    queryKey: ['protocol-draft-references', draft?.userId, draftId, draft?.savedAt],
     queryFn: () => reviewDraftReferences(draft!.values),
     enabled: !!draft,
     staleTime: Infinity,
