@@ -39,31 +39,34 @@ export function HistoriaClinicaStep() {
   }, [usesClinicalHistory, requiresClinicalHistoryReview, setValue, editing, dirtyFields.usesClinicalHistory, dirtyFields.requiresClinicalHistoryReview])
 
   return (
-    <Stack gap={5}>
+    <Stack gap={4} className="ex-protocol-step">
       {/* hrl-nativo: texto introductorio sin primitivo tipográfico en el kit. */}
       <p className="ex-protocol-step-description">Uso y revisión de historias clínicas del protocolo.</p>
 
-      <Controller name="informedConsent" control={control} render={({ field }) => (
-        <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
-          <Switch
-            checked={watch('informedConsent')}
-            onChange={(checked) => setValue('informedConsent', checked, { shouldValidate: true, shouldDirty: true })}
-            label="¿Cuenta con consentimiento informado?"
-            description="Indica si el protocolo cuenta con el consentimiento informado de los participantes."
-          />
-        </FormKitControl>
-      )} />
+      <Grid gap={4} className="ex-protocol-fields ex-protocol-fields-halves"
+        style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' }}>
+        <Controller name="informedConsent" control={control} render={({ field }) => (
+          <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
+            <Switch
+              checked={watch('informedConsent')}
+              onChange={(checked) => setValue('informedConsent', checked, { shouldValidate: true, shouldDirty: true })}
+              label="¿Cuenta con consentimiento informado?"
+              description="Indica si el protocolo cuenta con el consentimiento informado de los participantes."
+            />
+          </FormKitControl>
+        )} />
 
-      <Controller name="usesClinicalHistory" control={control} render={({ field }) => (
-        <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
-          <Switch
-            checked={usesClinicalHistory}
-            onChange={(checked) => setValue('usesClinicalHistory', checked, { shouldValidate: true, shouldDirty: true })}
-            label="¿Hace uso de historias clínicas?"
-            description="Indica si el protocolo de investigación utiliza historias clínicas."
-          />
-        </FormKitControl>
-      )} />
+        <Controller name="usesClinicalHistory" control={control} render={({ field }) => (
+          <FormKitControl controlRef={field.ref} onBlur={field.onBlur}>
+            <Switch
+              checked={usesClinicalHistory}
+              onChange={(checked) => setValue('usesClinicalHistory', checked, { shouldValidate: true, shouldDirty: true })}
+              label="¿Hace uso de historias clínicas?"
+              description="Indica si el protocolo de investigación utiliza historias clínicas."
+            />
+          </FormKitControl>
+        )} />
+      </Grid>
 
       {usesClinicalHistory && (
         <Controller name="requiresClinicalHistoryReview" control={control} render={({ field }) => (
@@ -79,7 +82,8 @@ export function HistoriaClinicaStep() {
       )}
 
       {usesClinicalHistory && requiresClinicalHistoryReview && (
-        <Grid gap={5} className="ex-protocol-payment-fields">
+        <Grid gap={4} className="ex-protocol-fields ex-protocol-payment-fields ex-protocol-fields-payment"
+          style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' }}>
           <FormInput name="clinicalHistoryReviewAmount" control={control} label="Monto (S/)"
             hint="Monto fijo de la revisión; no se edita."
             id="clinicalHistoryReviewAmount"

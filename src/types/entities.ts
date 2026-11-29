@@ -261,6 +261,7 @@ export interface EthicsCertificate {
 export interface Protocol {
   id: string
   status: ProtocolStatus
+  currentCommittee?: Committee | null
   expedientNumber: string
   receptionDate: string
   title: string

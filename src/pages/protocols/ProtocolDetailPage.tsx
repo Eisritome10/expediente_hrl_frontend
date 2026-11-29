@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useProtocol } from '@/hooks/useProtocols'
 import { useAllProtocolReviews } from '@/hooks/useProtocolReviews'
 import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
+import { ProtocolCommitteeBadge } from '@/pages/protocols/ProtocolCommitteeBadge'
 import { EthicsAssessmentDialog } from '@/pages/protocols/EthicsAssessmentDialog'
 import { ProtocolReviewDialog } from '@/pages/protocols/ProtocolReviewDialog'
 import { ProtocolCorrectDialog } from '@/pages/protocols/ProtocolCorrectDialog'
@@ -203,6 +204,11 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
             meta={<Stack direction="row" wrap align="center" gap={2}>
               <Badge label={protocol.expedientNumber} />
               {missingEthics ? <Badge tone="warn" label="Falta evaluación ética" /> : <ProtocolStatusBadge status={protocol.status} />}
+              <Stack direction="row" align="center" gap={1}>
+                {/* hrl-nativo: etiqueta textual del comité junto al estado del protocolo. */}
+                <span>Comité:</span>
+                <ProtocolCommitteeBadge currentCommittee={protocol.currentCommittee} />
+              </Stack>
             </Stack>}>
             <Stack gap={5}>
               <DetailSection title="Expediente">
@@ -289,7 +295,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                 <Row label="Destinos" value={protocol.destinations.map((d) => d.name).join(', ')} />
                 <Row label="Modalidad" value={`${protocol.modality.name} · S/ ${protocol.modality.fee.toFixed(2)}`} />
               </DetailSection>
-              <DetailSection title="Pago e historia clínica">
+              <DetailSection title="Pago, Técnicas e Instrumentos">
                 {protocol.reviewPurpose && <Row label="Propósito de revisión" value={protocol.reviewPurpose} />}
                 {protocol.reviewDate && <Row label="Fecha de revisión (histórica)" value={protocol.reviewDate.slice(0, 10)} />}
                 <Row label="Enmienda" value={protocol.isAmendment ? 'Sí' : 'No'} />

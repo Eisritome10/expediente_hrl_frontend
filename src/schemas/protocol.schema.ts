@@ -217,9 +217,11 @@ export const protocolStepFields: Record<string, (keyof ProtocolFormValues)[]> = 
     'studyDesign',
   ],
   equipo: ['principalInvestigatorId', 'coinvestigatorIds', 'advisorIds', 'hrlResearchLineId', 'meta2030ResearchLineId'],
-  institucionPago: [
+  institucion: [
     'institutionId',
     'facultyId',
+  ],
+  pago: [
     'modalityId',
     'reviewPurpose',
     'isAgreement',
@@ -271,6 +273,18 @@ export const protocolFormDefaultValues: ProtocolFormValues = {
   goodPracticesCertificate: false,
   informedConsent: false,
   attachedDocuments: [],
+}
+
+/** Crea valores independientes y calcula la fecha al iniciar o reiniciar el registro. */
+export function createProtocolFormDefaultValues(): ProtocolFormValues {
+  return {
+    ...protocolFormDefaultValues,
+    receptionDate: new Date().toISOString().slice(0, 10),
+    coinvestigatorIds: [],
+    advisorIds: [],
+    destinationIds: [],
+    attachedDocuments: [],
+  }
 }
 
 /**

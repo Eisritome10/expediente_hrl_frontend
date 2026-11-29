@@ -1,4 +1,11 @@
-import type { EthicsCertificateSummary } from '@/types/entities'
+import type { EthicsCertificate, EthicsCertificateSummary } from '@/types/entities'
+
+/** Una constancia vencida o inexistente impide registrar enmiendas. */
+export function isEthicsCertificateExpired(certificate?: EthicsCertificate | null): boolean {
+  if (!certificate) return true
+  if (certificate.status === 'EXPIRADO') return true
+  return new Date(certificate.expiresAt) < new Date()
+}
 
 const MS_PER_DAY = 86_400_000
 

@@ -26,12 +26,13 @@ const EDIT_STEPS = [
   { id: 'expediente', label: 'Expediente', Component: ExpedienteStep },
   { id: 'equipo', label: 'Equipo y líneas', Component: EquipoStep },
   { id: 'institucionPago', label: 'Institución y pago', Component: InstitucionPagoStep },
-  { id: 'historiaClinica', label: 'Historia clínica', Component: HistoriaClinicaStep },
+  { id: 'historiaClinica', label: 'Técnicas e Instrumentos', Component: HistoriaClinicaStep },
   { id: 'documentacion', label: 'Documentación', Component: DocumentacionStep },
   { id: 'documentos', label: 'Documentos adjuntados', Component: DocumentosAdjuntadosStep },
 ]
 
 function editStepFields(id: string): (keyof ProtocolCorrectionFormValues)[] {
+  if (id === 'institucionPago') return [...protocolStepFields.institucion, ...protocolStepFields.pago]
   return id === 'documentacion'
     ? ['informedConsent', 'departmentDirectedPermission', 'ethicsCertificateId', 'ethicsCertificateDate']
     : protocolStepFields[id] ?? []

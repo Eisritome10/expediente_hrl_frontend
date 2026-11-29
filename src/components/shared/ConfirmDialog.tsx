@@ -9,13 +9,14 @@ export interface ConfirmDialogProps {
   description: ReactNode
   confirmLabel?: string
   cancelLabel?: string
+  cancelTone?: 'ghost' | 'danger'
   loading?: boolean
   tone?: 'danger' | 'brand'
 }
 
 export function ConfirmDialog({
   open, onClose, onConfirm, title, description, confirmLabel = 'Eliminar',
-  cancelLabel = 'Cancelar', loading = false, tone = 'danger',
+  cancelLabel = 'Cancelar', cancelTone = 'ghost', loading = false, tone = 'danger',
 }: ConfirmDialogProps) {
   if (!open) return null
 
@@ -24,7 +25,7 @@ export function ConfirmDialog({
       maxWidth="calc(var(--space-6) * 14)"
       footer={
         <Stack direction="row" wrap justify="end" gap={2}>
-          <Button tone="ghost" onClick={onClose}>{cancelLabel}</Button>
+          <Button tone={cancelTone} onClick={onClose}>{cancelLabel}</Button>
           <Button tone={tone === 'danger' ? 'danger' : 'cta'} loading={loading} loadingText={confirmLabel} onClick={onConfirm}>
             {confirmLabel}
           </Button>

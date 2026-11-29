@@ -5,23 +5,16 @@ import { RadioCardGroup, type RadioCardOption } from '@/components/shared/RadioC
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useProtocol, useProtocolsList } from '@/hooks/useProtocols'
 import {
-  protocolFormDefaultValues,
+  createProtocolFormDefaultValues,
   protocolToAmendmentFormValues,
   type ProtocolFormValues,
 } from '@/schemas/protocol.schema'
-import type { EthicsCertificate } from '@/types/entities'
+import { isEthicsCertificateExpired } from '@/lib/certificate-validity'
 
 type TipoRegistro = 'nuevo' | 'enmienda'
 
 const EXPIRED_CERTIFICATE_MESSAGE =
   'El protocolo original seleccionado no cuenta con una constancia de ética vigente. Venció o no dispone de certificado, por lo que no es posible realizar enmiendas.'
-
-/** Una constancia vencida o inexistente impide registrar enmiendas. */
-function isEthicsCertificateExpired(certificate?: EthicsCertificate | null): boolean {
-  if (!certificate) return true
-  if (certificate.status === 'EXPIRADO') return true
-  return new Date(certificate.expiresAt) < new Date()
-}
 
 const OPTIONS: RadioCardOption<TipoRegistro>[] = [
   {
@@ -54,7 +47,7 @@ export function TipoRegistroStep() {
   const handleChange = (value: TipoRegistro) => {
     if (value === 'nuevo') {
       // Volver a "Nuevo protocolo" parte de cero y descarta la precarga de la enmienda.
-      reset(protocolFormDefaultValues)
+      reset(createProtocolFormDefaultValues())
       return
     }
     setValue('isAmendment', true, { shouldValidate: true })
