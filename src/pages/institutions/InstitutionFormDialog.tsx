@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Controller, FormProvider, useForm } from 'react-hook-form'
+import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { notify } from '@/lib/notify'
 import { createInstitutionFaculty } from '@/api/institutions'
-import { Button, Dialog, Stack } from '@hrl/core-ui'
-import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { Button } from '@/components/ui/button'
+import { FormDialog } from '@/components/shared/FormDialog'
+import { cn } from '@/lib/utils'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { RadioCardGroup, type RadioCardOption } from '@/components/shared/RadioCardGroup'
@@ -28,15 +29,20 @@ export function InstitutionFormDialog({
   if (!open) return null
 
   return (
-    <Dialog
+    <FormDialog
+      variant="sheet"
+      size="md"
+      className="has-[[data-university=true]]:sm:max-w-5xl"
+      bodyClassName="flex flex-col overflow-hidden"
+      onEscapeKeyDown={(event) => {
+        // Radix escucha Escape en captura, antes del onKeyDown del editor.
+        if (document.activeElement?.closest('[data-faculty-editing]')) event.preventDefault()
+      }}
       onClose={onClose}
       title={institution ? 'Editar institución' : 'Nueva institución'}
-      maxWidth="min(72rem, 96vw)"
     >
-      <SharedDialogBody onClose={onClose}>
-        <InstitutionFormFields key={institution?.id ?? 'new'} institution={institution} onClose={onClose} />
-      </SharedDialogBody>
-    </Dialog>
+      <InstitutionFormFields key={institution?.id ?? 'new'} institution={institution} onClose={onClose} />
+    </FormDialog>
   )
 }
 
@@ -55,10 +61,8 @@ export function InstitutionFormFields({ institution, onClose }: { institution: I
   const createInstitution = useCreateInstitution()
   const updateInstitution = useUpdateInstitution()
 
-  const methods = useForm<InstitutionFormValues>({
+  const methods = useForm<InstitutionFormValues>({ mode: 'onTouched', reValidateMode: 'onChange',
     resolver: zodResolver(institutionFormSchema),
-    mode: 'onBlur',
-    reValidateMode: 'onChange',
     defaultValues: {
       name: institution?.name ?? '',
       abbreviation: institution?.abbreviation ?? '',
@@ -66,8 +70,8 @@ export function InstitutionFormFields({ institution, onClose }: { institution: I
     },
   })
 
-  const { handleSubmit, watch, control, formState: { isSubmitting } } = methods
-  const type = watch('type')
+  const { handleSubmit, control, formState: { isSubmitting } } = methods
+  const type = useWatch({ control, name: 'type' })
   const isUniversity = type === 'UNIVERSITY'
 
   const saveFacultyDrafts = async (institutionId: string) => {
@@ -96,6 +100,7 @@ export function InstitutionFormFields({ institution, onClose }: { institution: I
     try {
       if (isEditing && institution) {
         await updateInstitution.mutateAsync({ id: institution.id, payload })
+        if (values.type === 'UNIVERSITY' && facultyDrafts.length > 0) await saveFacultyDrafts(institution.id)
       } else {
         const created = await createInstitution.mutateAsync(payload)
         if (values.type === 'UNIVERSITY' && facultyDrafts.length > 0) await saveFacultyDrafts(created.id)
@@ -108,23 +113,20 @@ export function InstitutionFormFields({ institution, onClose }: { institution: I
 
   return (
     <FormProvider {...methods}>
-      {/* hrl-nativo: formulario semántico para el envío y la validación de react-hook-form. */}
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <Stack gap={5}>
-          <div className={isUniversity ? 'ex-institution-form-grid' : 'ex-institution-form-grid ex-institution-form-grid-single'}>
-          <Stack gap={5}>
-          <FormInput name="name" id="name" label="Nombre" required autoFocus placeholder="Hospital Rebagliati" />
-          <FormInput name="abbreviation" id="abbreviation" label="Abreviatura" placeholder="opcional" />
+      <form data-slot="institution-form" data-university={isUniversity} className="flex min-h-0 flex-1 flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <div data-slot="institution-form-grid" className={cn('grid min-h-0 min-w-0 flex-1 items-start gap-4 overflow-y-auto', isUniversity && 'min-[761px]:grid-cols-2')}>
+          <div data-slot="institution-form-fields" className="grid min-w-0 gap-4">
+            <FormInput name="name" id="name" label="Nombre" required autoFocus placeholder="Hospital Rebagliati" />
+            <FormInput name="abbreviation" id="abbreviation" label="Abreviatura" placeholder="opcional" />
 
-          <Controller
-            name="type"
-            control={control}
-            render={({ field }) => (
-              <RadioCardGroup legend="Tipo de institución" value={field.value} onChange={field.onChange} options={typeOptions} />
-            )}
-          />
-
-          </Stack>
+            <Controller
+              name="type"
+              control={control}
+              render={({ field }) => (
+                <RadioCardGroup legend="Tipo de institución" value={field.value} onChange={field.onChange} options={typeOptions} />
+              )}
+            />
+          </div>
           {isUniversity && (
             <UniversityFacultiesEditor
               institutionId={institution?.type === 'UNIVERSITY' ? institution.id : null}
@@ -132,19 +134,17 @@ export function InstitutionFormFields({ institution, onClose }: { institution: I
               onDraftsChange={setFacultyDrafts}
             />
           )}
+          {formError && <div data-slot="institution-form-error" className="col-span-full"><FormAlert>{formError}</FormAlert></div>}
+        </div>
 
-          </div>
-          {formError && <FormAlert>{formError}</FormAlert>}
-
-          <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
-            <Button type="button" tone="ghost" onClick={onClose}>
-              Cancelar
-            </Button>
-            <Button type="submit" loading={isSubmitting} loadingText="Guardar">
-              Guardar
-            </Button>
-          </Stack>
-        </Stack>
+        <div data-slot="institution-form-actions" className="mt-1 flex shrink-0 flex-wrap justify-end gap-2 pt-4">
+          <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" loading={isSubmitting}>
+            Guardar
+          </Button>
+        </div>
       </form>
     </FormProvider>
   )

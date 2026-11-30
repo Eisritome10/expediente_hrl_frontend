@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { pendingReviews } from '../src/pages/protocols/pending-reviews.ts'
+import { pendingReviews } from '../src/features/protocolos/components/pending-reviews.ts'
 const review = (id, committee, outcome, observations) => ({ id, committee, outcome, observations })
 const observation = (id, resolvedAt = null) => ({ id, resolvedAt })
 test('muestra todas las observaciones pendientes de la etapa activa', () => {

@@ -1,5 +1,5 @@
-import { ComboboxControl, type ComboboxProps } from './Combobox'
-export type { ComboboxOption } from './Combobox'
+import { ComboboxControl, type ComboboxProps } from '@/components/shared/Combobox'
+export type { ComboboxOption } from '@/components/shared/Combobox'
 
 export type MultiComboboxProps = Omit<ComboboxProps, 'value' | 'onChange' | 'error'> & {
   value: string[]

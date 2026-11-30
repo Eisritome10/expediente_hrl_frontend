@@ -1,7 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
-import { Alert, Button, EmptyState, FilterBar, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { ListTableCard } from '@/components/shared/ListTableCard'
+import { DataTable, DataTableRowActions, DataTableToolbar } from '@/components/shared/data-table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteAgreement, useAgreementsList } from '@/hooks/useAgreements'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
@@ -9,7 +12,7 @@ import { AgreementFormDialog } from '@/pages/agreements/AgreementFormDialog'
 import { matchesAgreementSearch } from '@/pages/agreements/agreement-search'
 import type { Agreement } from '@/types/entities'
 
-const PAGE_SIZE = 6
+const PAGE_SIZE = 8
 const SEARCH_FETCH_LIMIT = 100
 
 export function AgreementsListPage() {
@@ -65,60 +68,46 @@ export function AgreementsListPage() {
     setDeletingAgreement(null)
   }
 
-  const columns: Column<Agreement>[] = [
-    { key: 'name', label: 'Nombre del Convenio' },
+  const columns: ColumnDef<Agreement>[] = [
+    { accessorKey: 'name', meta: { label: 'Nombre del Convenio' } },
     {
-      key: 'actions',
-      label: 'Acciones',
-      align: 'right',
-      render: (agreement) => (
-        <Stack direction="row" justify="end" gap={2}>
-          <Tooltip title="Editar" focusable={false}>
-            <IconButton icon="sh-pencil" className="ex-catalog-edit" onClick={() => openEditDialog(agreement)} aria-label={`Editar ${agreement.name}`} />
-          </Tooltip>
-          <Tooltip title="Eliminar" focusable={false}>
-            <IconButton icon="sh-trash" className="ex-catalog-delete"
-              onClick={() => setDeletingAgreement(agreement)} aria-label={`Eliminar ${agreement.name}`} />
-          </Tooltip>
-        </Stack>
+      id: 'actions', meta: { label: 'Acciones', align: 'right' },
+      cell: ({ row: { original: agreement } }) => (
+        <DataTableRowActions label={`Acciones de ${agreement.name}`} actions={[
+          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(agreement) },
+          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingAgreement(agreement) },
+        ]} />
       ),
     },
   ]
 
   return (
-    <Stack gap={5}>
-      <FilterBar columns={2} actions={
-        <Button onClick={openCreateDialog} icon="sh-plus">Nuevo convenio</Button>
-      }>
-        {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
-        <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
-          <Input
-            label="Buscar convenio"
-            labelHidden
-            searchIcon
-            value={searchInput}
-            onChange={(event) => handleSearchChange(event.target.value)}
-            placeholder="Buscar por nombre de convenio..."
-          />
-        </div>
-      </FilterBar>
+    <div data-slot="agreement-list" className="flex min-w-0 flex-col gap-5">
+      <DataTableToolbar search={{
+        inputRef: searchRef, value: searchInput, onChange: handleSearchChange,
+        label: 'Buscar convenio', placeholder: 'Buscar por nombre de convenio...',
+      }} actions={
+        <Button onClick={openCreateDialog}><Plus aria-hidden="true" />Nuevo convenio</Button>
+      } />
 
       {isError ? (
-        <Alert tone="error">No se pudo cargar la lista de convenios. Verifica tu conexión e intenta nuevamente.</Alert>
+        <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de convenios. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
       ) : (
-        <ListTableCard editOnRowClick
+        <DataTable
           title="Listado"
           columns={columns}
-          rows={visibleAgreements}
-          rowKey={(agreement) => agreement.id}
+          data={visibleAgreements}
+          getRowId={(agreement) => agreement.id}
           loading={isPending}
           loadingRows={PAGE_SIZE}
+          onRowClick={openEditDialog}
           empty={
-            <EmptyState title={isSearching ? 'No se encontraron convenios para esa búsqueda.' : 'Aún no hay convenios registrados.'}>
+            <div data-slot="agreement-list-empty" className="flex flex-col items-start gap-3 text-left">
+              <strong data-slot="agreement-list-empty-title" className="text-sm font-semibold">{isSearching ? 'No se encontraron convenios para esa búsqueda.' : 'Aún no hay convenios registrados.'}</strong>
               {!isSearching && (
-                <Button tone="ghost" onClick={openCreateDialog} icon="sh-plus">Registrar el primero</Button>
+                <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar el primero</Button>
               )}
-            </EmptyState>
+            </div>
           }
           pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }}
         />
@@ -143,6 +132,6 @@ export function AgreementsListPage() {
           )
         }
       />
-    </Stack>
+    </div>
   )
 }

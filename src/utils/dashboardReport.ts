@@ -1,32 +1,6 @@
 import type { DashboardReport } from '@/api/protocols'
-import type { ProtocolStatus } from '@/types/entities'
+import { PROTOCOL_STAGE_CONFIG, PROTOCOL_STAGES } from '@/features/protocolos/components/protocol-status'
 import { DETAIL_COLUMNS, MONEY_HEADERS } from '@/utils/dashboardReportColumns'
-
-const statusLabels: Record<ProtocolStatus, string> = {
-  CREATED: 'Creado',
-  CIC_OBSERVED: 'Observado por comité CIC',
-  CIC_CORRECTED: 'Corregido por comité CIC',
-  CIEI_OBSERVED: 'Observado por comité CIEI',
-  CIEI_CORRECTED: 'Corregido por comité CIEI',
-  FINALIZED: 'Finalizado',
-}
-
-const statusOrder: ProtocolStatus[] = [
-  'CREATED',
-  'CIC_OBSERVED',
-  'CIC_CORRECTED',
-  'CIEI_OBSERVED',
-  'CIEI_CORRECTED',
-  'FINALIZED',
-]
-
-// Agrupación por etapa del proceso, para leer el reporte de un vistazo.
-const stages: { label: string; statuses: ProtocolStatus[] }[] = [
-  { label: 'Recibidos (sin revisión)', statuses: ['CREATED'] },
-  { label: 'En revisión CIC', statuses: ['CIC_OBSERVED', 'CIC_CORRECTED'] },
-  { label: 'En revisión CIEI', statuses: ['CIEI_OBSERVED', 'CIEI_CORRECTED'] },
-  { label: 'Finalizados', statuses: ['FINALIZED'] },
-]
 
 const BRAND = 'FF146C43'
 const BRAND_DARK = 'FF0F4C29'
@@ -82,7 +56,7 @@ export async function downloadDashboardReport(report: DashboardReport) {
   const meta: [string, string | number][] = [
     ['Periodo del reporte', report.from && report.to ? `${formatDate(report.from)} al ${formatDate(report.to)}` : 'Todas las fechas'],
     ['Fecha de generación', new Date().toLocaleDateString('es-PE')],
-    ['Total de protocolos', report.total],
+    ['Total de protocolos', report.protocols.length],
   ]
 
   meta.forEach(([label, value], index) => {
@@ -96,7 +70,7 @@ export async function downloadDashboardReport(report: DashboardReport) {
   })
 
   // Tabla genérica con encabezado verde, filas alternadas, % del total y fila de total
-  const percentOf = (count: number) => (report.total > 0 ? count / report.total : 0)
+  const percentOf = (count: number) => (report.protocols.length > 0 ? count / report.protocols.length : 0)
 
   function writeTable(startRow: number, heading: string, rows: { label: string; count: number }[]): number {
     const header = sheet.getRow(startRow)
@@ -144,23 +118,14 @@ export async function downloadDashboardReport(report: DashboardReport) {
     return totalRowIndex
   }
 
-  const statusRows = statusOrder.map((status) => ({
-    label: statusLabels[status],
-    count: report.byStatus[status] ?? 0,
-  }))
-  const stageRows = stages.map((stage) => ({
-    label: stage.label,
-    count: stage.statuses.reduce((sum, status) => sum + (report.byStatus[status] ?? 0), 0),
+  const statusRows = PROTOCOL_STAGES.map((stage) => ({
+    label: PROTOCOL_STAGE_CONFIG[stage].label,
+    count: report.protocols.filter((protocol) => protocol.stage === stage).length,
   }))
 
-  sheet.getCell('A8').value = 'Resumen por etapa del proceso'
+  sheet.getCell('A8').value = 'Resumen por estado'
   sheet.getCell('A8').font = { name: 'Calibri', size: 12, bold: true, color: { argb: BRAND_DARK } }
-  const stageEnd = writeTable(9, 'Etapa', stageRows)
-
-  const detailTitleRow = stageEnd + 2
-  sheet.getCell(`A${detailTitleRow}`).value = 'Detalle por estado'
-  sheet.getCell(`A${detailTitleRow}`).font = { name: 'Calibri', size: 12, bold: true, color: { argb: BRAND_DARK } }
-  const detailEnd = writeTable(detailTitleRow + 1, 'Estado', statusRows)
+  const detailEnd = writeTable(9, 'Estado', statusRows)
 
   sheet.mergeCells(`A${detailEnd + 2}:C${detailEnd + 2}`)
   const note = sheet.getCell(`A${detailEnd + 2}`)

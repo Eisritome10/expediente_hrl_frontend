@@ -1,7 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
-import { Alert, Button, EmptyState, FilterBar, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { ListTableCard } from '@/components/shared/ListTableCard'
+import { DataTable, DataTableRowActions, DataTableToolbar } from '@/components/shared/data-table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteReviewType, useReviewTypesList } from '@/hooks/useReviewTypes'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
@@ -9,7 +12,7 @@ import { ReviewTypeFormDialog } from '@/pages/review-types/ReviewTypeFormDialog'
 import { matchesReviewTypeSearch } from '@/pages/review-types/review-type-search'
 import type { ReviewType } from '@/types/entities'
 
-const PAGE_SIZE = 6
+const PAGE_SIZE = 8
 const SEARCH_FETCH_LIMIT = 100
 
 export function ReviewTypesListPage() {
@@ -65,61 +68,50 @@ export function ReviewTypesListPage() {
     setDeletingReviewType(null)
   }
 
-  const columns: Column<ReviewType>[] = [
-    { key: 'name', label: 'Nombre del tipo de revisión' },
-    { key: 'description', label: 'Descripción', render: (item) => item.description || '—' },
+  const columns: ColumnDef<ReviewType>[] = [
+    { accessorKey: 'name', meta: { label: 'Nombre del tipo de revisión' } },
     {
-      key: 'actions',
-      label: 'Acciones',
-      align: 'right',
-      render: (reviewType) => (
-        <Stack direction="row" justify="end" gap={2}>
-          <Tooltip title="Editar" focusable={false}>
-            <IconButton icon="sh-pencil" className="ex-catalog-edit" onClick={() => openEditDialog(reviewType)} aria-label={`Editar ${reviewType.name}`} />
-          </Tooltip>
-          <Tooltip title="Eliminar" focusable={false}>
-            <IconButton icon="sh-trash" className="ex-catalog-delete"
-              onClick={() => setDeletingReviewType(reviewType)} aria-label={`Eliminar ${reviewType.name}`} />
-          </Tooltip>
-        </Stack>
+      accessorKey: 'description', meta: { label: 'Descripción' },
+      cell: ({ row }) => row.original.description || '—',
+    },
+    {
+      id: 'actions', meta: { label: 'Acciones', align: 'right' },
+      cell: ({ row: { original: reviewType } }) => (
+        <DataTableRowActions label={`Acciones de ${reviewType.name}`} actions={[
+          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(reviewType) },
+          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingReviewType(reviewType) },
+        ]} />
       ),
     },
   ]
 
   return (
-    <Stack gap={5}>
-      <FilterBar columns={2} actions={
-        <Button onClick={openCreateDialog} icon="sh-plus">Nuevo tipo de revisión</Button>
-      }>
-        {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
-        <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
-          <Input
-            label="Buscar tipo de revisión"
-            labelHidden
-            searchIcon
-            value={searchInput}
-            onChange={(event) => handleSearchChange(event.target.value)}
-            placeholder="Buscar por nombre de tipo de revisión..."
-          />
-        </div>
-      </FilterBar>
+    <div data-slot="review-type-list" className="flex min-w-0 flex-col gap-5">
+      <DataTableToolbar search={{
+        inputRef: searchRef, value: searchInput, onChange: handleSearchChange,
+        label: 'Buscar tipo de revisión', placeholder: 'Buscar por nombre de tipo de revisión...',
+      }} actions={
+        <Button onClick={openCreateDialog}><Plus aria-hidden="true" />Nuevo tipo de revisión</Button>
+      } />
 
       {isError ? (
-        <Alert tone="error">No se pudo cargar la lista de tipos de revisión. Verifica tu conexión e intenta nuevamente.</Alert>
+        <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de tipos de revisión. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
       ) : (
-        <ListTableCard editOnRowClick
+        <DataTable
           title="Listado"
           columns={columns}
-          rows={visibleReviewTypes}
-          rowKey={(reviewType) => reviewType.id}
+          data={visibleReviewTypes}
+          getRowId={(reviewType) => reviewType.id}
           loading={isPending}
           loadingRows={PAGE_SIZE}
+          onRowClick={openEditDialog}
           empty={
-            <EmptyState title={isSearching ? 'No se encontraron tipos de revisión para esa búsqueda.' : 'Aún no hay tipos de revisión registrados.'}>
+            <div data-slot="review-type-list-empty" className="flex flex-col items-start gap-3 text-left">
+              <strong data-slot="review-type-list-empty-title" className="text-sm font-semibold">{isSearching ? 'No se encontraron tipos de revisión para esa búsqueda.' : 'Aún no hay tipos de revisión registrados.'}</strong>
               {!isSearching && (
-                <Button tone="ghost" onClick={openCreateDialog} icon="sh-plus">Registrar el primero</Button>
+                <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar el primero</Button>
               )}
-            </EmptyState>
+            </div>
           }
           pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }}
         />
@@ -144,6 +136,6 @@ export function ReviewTypesListPage() {
           )
         }
       />
-    </Stack>
+    </div>
   )
 }

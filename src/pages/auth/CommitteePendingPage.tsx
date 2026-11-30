@@ -1,42 +1,45 @@
-import { Alert, Badge, EmptyState, Input, Stack, type Column } from '@hrl/core-ui'
-import { Link } from 'react-router-dom'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
-import { useProtocolsList } from '@/hooks/useProtocols'
-import { ProtocolStatusBadge } from '@/pages/protocols/ProtocolStatusBadge'
-import { ProtocolCommitteeBadge } from '@/pages/protocols/ProtocolCommitteeBadge'
-import { ListTableCard } from '@/components/shared/ListTableCard'
+import { useProtocolsList } from '@/features/protocolos/hooks/useProtocols'
+import { ProtocolStatusBadge } from '@/features/protocolos/components/ProtocolStatusBadge'
+import { ProtocolCommitteeBadge } from '@/features/protocolos/components/ProtocolCommitteeBadge'
+import { DataTable, DataTableToolbar } from '@/components/shared/data-table'
 import { useState } from 'react'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import type { Protocol } from '@/types/entities'
 
-const PAGE_SIZE = 6
+const PAGE_SIZE = 8
 
 export function CommitteePendingPage() {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const searchTerm = useDebouncedValue(search, 300)
   const { data, isPending, isError } = useProtocolsList({ page, limit: PAGE_SIZE, search: searchTerm.trim() || undefined })
-  const columns: Column<Protocol>[] = [
-    { key: 'expedientNumber', label: 'Expediente', render: (protocol) => <Link className="ex-protocol-list-link" to={`/comite/${protocol.id}`}>{protocol.expedientNumber}</Link> },
-    { key: 'title', label: 'Título', render: (protocol) => <span className="ex-protocol-list-title ex-protocol-list-title-wrap">{protocol.title}</span> },
-    { key: 'status', label: 'Estado', render: (protocol) => user?.role === 'CIEI' && protocol.status !== 'FINALIZED' && (!protocol.riskLevel || !protocol.reviewType) ? <Badge tone="warn" label="Falta evaluación ética" /> : <ProtocolStatusBadge status={protocol.status} /> },
-    { key: 'currentCommittee', label: 'Comité', render: (protocol) => <ProtocolCommitteeBadge currentCommittee={protocol.currentCommittee} /> },
-    { key: 'principalInvestigator', label: 'Investigador principal', render: (protocol) => `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}` },
-    { key: 'receptionDate', label: 'Recepción', render: (protocol) => protocol.receptionDate.slice(0, 10) },
+  const columns: ColumnDef<Protocol>[] = [
+    { accessorKey: 'expedientNumber', meta: { label: 'Expediente', mono: true }, cell: ({ row: { original: protocol } }) => <Link data-slot="protocol-expedient-link" className="font-mono font-semibold tabular-nums whitespace-nowrap hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4" to={`/comite/${protocol.id}`}>{protocol.expedientNumber}</Link> },
+    { accessorKey: 'title', meta: { label: 'Título' }, cell: ({ row: { original: protocol } }) => <span data-slot="protocol-title" className="line-clamp-2 min-w-48 max-w-72 whitespace-normal max-sm:block max-sm:overflow-visible">{protocol.title}</span> },
+    { accessorKey: 'stage', meta: { label: 'Estado' }, cell: ({ row: { original: protocol } }) => <div className="flex flex-col items-start gap-1"><ProtocolStatusBadge stage={protocol.stage} />{user?.role === 'CIEI' && protocol.status !== 'FINALIZED' && (!protocol.riskLevel || !protocol.reviewType) && <span className="text-2xs text-warning-foreground">Falta evaluación ética</span>}</div> },
+    { accessorKey: 'currentCommittee', meta: { label: 'Comité' }, cell: ({ row: { original: protocol } }) => <ProtocolCommitteeBadge currentCommittee={protocol.currentCommittee} /> },
+    { accessorKey: 'principalInvestigator', meta: { label: 'Investigador principal' }, cell: ({ row: { original: protocol } }) => `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}` },
+    { accessorKey: 'receptionDate', meta: { label: 'Recepción', mono: true }, cell: ({ row: { original: protocol } }) => protocol.receptionDate.slice(0, 10) },
   ]
-  return <Stack gap={5}>
-    <Input label="Buscar protocolo" searchIcon value={search}
-      onChange={(event) => { setSearch(event.target.value.slice(0, 150)); setPage(1) }}
-      placeholder="Buscar por expediente, título o investigador principal" />
-    {isError ? <Alert tone="error">No se pudieron cargar los protocolos del comité.</Alert> :
-      <ListTableCard title="Protocolos" columns={columns} rows={data?.data ?? []} rowKey={(protocol) => protocol.id}
-        loading={isPending} loadingRows={PAGE_SIZE} rowClass={() => 'ex-protocol-list-row'} bodyClassName="ex-protocol-list-table"
-        empty={<EmptyState title={searchTerm.trim() ? 'No se encontraron protocolos.' : 'No hay protocolos en esta área.'} body={searchTerm.trim() ? 'Prueba con otros términos de búsqueda.' : 'Los protocolos asignados al comité aparecerán aquí.'} />}
-        onBodyClick={(event) => {
-          if (!(event.target instanceof Element) || event.target.closest('a, button')) return
-          event.target.closest('tbody tr')?.querySelector<HTMLAnchorElement>('a')?.click()
-        }}
+  return <div data-slot="committee-pending" className="mx-auto grid w-full max-w-6xl min-w-0 gap-5 text-sm">
+    <DataTableToolbar search={{
+      value: search, onChange: (value) => { setSearch(value.slice(0, 150)); setPage(1) },
+      label: 'Buscar protocolo', placeholder: 'Buscar por expediente, título o investigador principal',
+    }} />
+    {isError ? <Alert variant="destructive"><AlertDescription>No se pudieron cargar los protocolos del comité.</AlertDescription></Alert> :
+      <DataTable title="Protocolos" columns={columns} data={data?.data ?? []} getRowId={(protocol) => protocol.id}
+        loading={isPending} loadingRows={PAGE_SIZE}
+        empty={<div data-slot="protocol-empty" className="grid gap-2 py-8 text-left">
+          <strong data-slot="protocol-empty-title" className="text-sm font-semibold">{searchTerm.trim() ? 'No se encontraron protocolos.' : 'No hay protocolos en esta área.'}</strong>
+          <p data-slot="protocol-empty-body" className="m-0 max-w-prose text-sm text-muted-foreground">{searchTerm.trim() ? 'Prueba con otros términos de búsqueda.' : 'Los protocolos asignados al comité aparecerán aquí.'}</p>
+        </div>}
+        onRowClick={(protocol) => navigate(`/comite/${protocol.id}`)}
         pagination={data?.meta ? { meta: data.meta, onPageChange: setPage } : undefined} />}
-  </Stack>
+  </div>
 }

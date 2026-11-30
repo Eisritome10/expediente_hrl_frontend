@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Dialog, Grid, Icon, Input, Stack, Switch } from '@hrl/core-ui'
+import { CheckCircle2, Info } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { type ComboboxOption } from '@/components/shared/Combobox'
 import { MultiCombobox } from '@/components/shared/MultiCombobox'
-import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
-import { FormInput, FormKitControl } from '@/components/shared/form/FormInput'
-import { FormComboboxField } from '@/components/shared/form/FormCombobox'
+import { FormInput } from '@/components/shared/form/FormInput'
+import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Skeleton } from '@/components/ui/skeleton'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useCreateUser, useUpdateUser } from '@/hooks/useUsers'
 import { useAuth } from '@/hooks/useAuth'
@@ -41,19 +46,17 @@ export function UserFormDialog({
   if (!open) return null
 
   return (
-    <Dialog maxWidth="calc(var(--space-6) * 16)" onClose={onClose} title={user ? 'Editar usuario' : researcherOnly ? 'Nuevo investigador' : 'Nuevo usuario'}>
-      <SharedDialogBody onClose={onClose}>
-        {user ? (
-          user.profileId ? (
-            <UserEditPerson key={user.id} user={user} onClose={onClose} />
-          ) : (
-            <UserEditLegacyFields key={user.id} user={user} onClose={onClose} />
-          )
+    <FormDialog variant="dialog" size="lg" onClose={onClose} title={user ? 'Editar usuario' : researcherOnly ? 'Nuevo investigador' : 'Nuevo usuario'}>
+      {user ? (
+        user.profileId ? (
+          <UserEditPerson key={user.id} user={user} onClose={onClose} />
         ) : (
-          <UserCreateFields onClose={onClose} researcherOnly={researcherOnly} />
-        )}
-      </SharedDialogBody>
-    </Dialog>
+          <UserEditLegacyFields key={user.id} user={user} onClose={onClose} />
+        )
+      ) : (
+        <UserCreateFields onClose={onClose} researcherOnly={researcherOnly} />
+      )}
+    </FormDialog>
   )
 }
 
@@ -67,10 +70,10 @@ function FormActions({ onClose, isSubmitting, disabled = false }: {
   disabled?: boolean
 }) {
   return (
-    <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
-      <Button type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
-      <Button type="submit" loading={isSubmitting} loadingText="Guardar" disabled={disabled}>Guardar</Button>
-    </Stack>
+    <div data-slot="catalog-form-actions" className="mt-1 flex flex-wrap justify-end gap-2 pt-4">
+      <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
+      <Button type="submit" loading={isSubmitting} disabled={disabled}>Guardar</Button>
+    </div>
   )
 }
 
@@ -78,16 +81,14 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
   const { user: currentUser } = useAuth()
   const [formError, setFormError] = useState<string | null>(null)
   const createUser = useCreateUser()
-  const methods = useForm<UserCreateFormValues>({
+  const methods = useForm<UserCreateFormValues>({ mode: 'onTouched', reValidateMode: 'onChange',
     resolver: zodResolver(userCreateFormSchema),
-    mode: 'onBlur',
-    reValidateMode: 'onChange',
     defaultValues: {
       dni: '', firstName: '', lastName: '', email: '', phone: '', roles: researcherOnly ? ['INVESTIGADOR'] : [], status: 'ACTIVE',
     },
   })
 
-  const { control, handleSubmit, setValue, formState: { errors, isSubmitting } } = methods
+  const { control, handleSubmit, getFieldState, setValue, formState: { errors, isSubmitting } } = methods
 
   const status = useWatch({ control, name: 'status' })
   const dni = useWatch({ control, name: 'dni' })
@@ -107,9 +108,9 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
 
   useEffect(() => {
     if (!lookupData) return
-    setValue('firstName', lookupData.firstName, { shouldValidate: true })
-    setValue('lastName', lookupData.lastName, { shouldValidate: true })
-  }, [dni, lookupData, setValue])
+    setValue('firstName', lookupData.firstName, { shouldValidate: getFieldState('firstName').isTouched || Boolean(getFieldState('firstName').error) })
+    setValue('lastName', lookupData.lastName, { shouldValidate: getFieldState('lastName').isTouched || Boolean(getFieldState('lastName').error) })
+  }, [dni, lookupData, setValue, getFieldState])
 
   const dniHint = isLookingUp
     ? 'Consultando RENIEC…'
@@ -140,18 +141,30 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
 
   return (
     <FormProvider {...methods}>
-      {/* hrl-nativo: formulario semantico para envio y validacion de react-hook-form. */}
-      <form className="ex-user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <Stack gap={4}>
+      <form data-slot="user-form" className="[&_input[readonly]]:bg-muted [&_input[readonly]]:text-muted-foreground [&_input[id=dni]]:font-mono [&_input[id=dni]]:tabular-nums" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <div data-slot="user-form-fields" className="flex flex-col gap-4">
           {!researcherOnly && <Controller
             control={control}
             name="roles"
             render={({ field }) => (
-              <FormComboboxField id="roles" label="Roles" required error={errors.roles?.message}
-                hint="Selecciona uno o más roles." controlRef={field.ref} onBlur={field.onBlur}>
-                <MultiCombobox label="roles" options={currentUser?.role === 'ADMIN' ? userRoleComboboxOptions().filter((option) => option.id === 'INVESTIGADOR') : userRoleComboboxOptions()} value={field.value ?? []}
+              <Field className="gap-1.5" data-invalid={Boolean(errors.roles)} onBlur={(event) => {
+                if (!event.currentTarget.contains(event.target)) return
+                const trigger = event.currentTarget.querySelector('[data-combobox-trigger]')
+                if (trigger?.getAttribute('aria-expanded') === 'true') return
+                if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+                field.onBlur()
+              }}>
+                <FieldLabel id="roles-label" htmlFor="roles" className="text-[11px] font-medium">Roles
+                  <span data-slot="form-required" aria-hidden="true" className="text-destructive"> *</span>
+                </FieldLabel>
+                <MultiCombobox id="roles" ref={field.ref} label="roles"
+                  aria-labelledby="roles-label" aria-required aria-invalid={errors.roles?.message ? true : undefined}
+                  aria-describedby={[errors.roles?.message && 'roles-error', 'roles-hint'].filter(Boolean).join(' ')}
+                  options={currentUser?.role === 'ADMIN' ? userRoleComboboxOptions().filter((option) => option.id === 'INVESTIGADOR') : userRoleComboboxOptions()} value={field.value ?? []}
                   onChange={field.onChange} placeholder="Agregar rol" />
-              </FormComboboxField>
+                {errors.roles?.message && <FieldError id="roles-error" className="text-[11px]">{errors.roles.message}</FieldError>}
+                <FieldDescription id="roles-hint" className="text-[11px]">Selecciona uno o más roles.</FieldDescription>
+              </Field>
             )}
           />}
 
@@ -162,19 +175,19 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
             placeholder="12345678" />
 
           {lookupData && (
-            <Stack as="p" direction="row" align="center" gap={2} className="ex-user-form-success">
-              <Icon name="sh-ok" size={16} />
+            <p data-slot="user-form-success" className="m-0 flex items-center gap-2 text-[11px] font-medium text-success-foreground">
+              <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
               Datos obtenidos de RENIEC. Completa el correo (obligatorio) y el teléfono si lo tienes.
-            </Stack>
+            </p>
           )}
           {isManualFallback && dniMessage && !isLookingUp && (
-            <Stack as="p" role="status" direction="row" align="start" gap={2} className="ex-user-form-warning">
-              <Icon name="sh-info" size={16} />
+            <p data-slot="reniec-warning" role="status" className="m-0 flex items-start gap-2 text-[11px] text-warning-foreground">
+              <Info aria-hidden="true" className="size-4 shrink-0" />
               {dniMessage}
-            </Stack>
+            </p>
           )}
 
-          <Grid columns={2} gap={4}>
+          <div data-slot="user-name-fields" className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
             <FormInput name="firstName" label="Nombres" error={errors.firstName?.message} required
               id="firstName"
               readOnly={namesLocked}
@@ -183,23 +196,28 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
               id="lastName"
               readOnly={namesLocked}
               placeholder={namesLocked ? 'Se completa con el DNI' : undefined} />
-          </Grid>
+          </div>
 
           <FormInput name="email" label="Correo electrónico" hint="Será también el usuario con el que inicia sesión." error={errors.email?.message} required id="email" type="email" placeholder="jperez@ejemplo.com" />
           <FormInput name="phone" label="Teléfono" error={errors.phone?.message} id="phone" maxLength={9} inputMode="numeric" placeholder="9 dígitos (opcional)" />
 
-          <Alert tone="info">
-            Se enviará una contraseña temporal por correo, que deberá cambiar en su primer ingreso.
+          <Alert role="status">
+            <AlertDescription className="block">
+              Se enviará una contraseña temporal por correo, que deberá cambiar en su primer ingreso.
+            </AlertDescription>
           </Alert>
-          {!researcherOnly && <Switch
-            checked={status === 'ACTIVE'}
-            onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
-            label="Cuenta activa"
-            description="Permite iniciar sesión en el sistema."
-          />}
+          {!researcherOnly && <Field className="gap-1.5">
+            <div data-slot="user-status-control" className="flex min-h-8 items-center gap-2">
+              <Switch id="status" checked={status === 'ACTIVE'}
+                onCheckedChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
+                aria-describedby="status-description" />
+              <FieldLabel htmlFor="status" className="text-[11px] font-medium">Cuenta activa</FieldLabel>
+            </div>
+            <FieldDescription id="status-description" className="text-[11px]">Permite iniciar sesión en el sistema.</FieldDescription>
+          </Field>}
           {formError && <FormAlert>{formError}</FormAlert>}
           <FormActions onClose={onClose} isSubmitting={isSubmitting} disabled={!canSubmit} />
-        </Stack>
+        </div>
       </form>
     </FormProvider>
   )
@@ -210,19 +228,22 @@ function UserEditPerson({ user, onClose }: { user: User; onClose: () => void }) 
 
   if (!person.data || person.isError) {
     return (
-      <Stack gap={4}>
+      <div data-slot="user-form-fields" className="flex flex-col gap-4">
         {person.isError ? (
           <>
             <FormAlert>{getUserErrorMessage(person.error)}</FormAlert>
-            <Button tone="ghost" onClick={() => void person.refetch()} loading={person.isFetching}>
+            <Button type="button" variant="ghost" onClick={() => void person.refetch()} loading={person.isFetching}>
               Reintentar
             </Button>
           </>
         ) : (
-          <Stack as="p" role="status" className="ex-user-form-loading">Cargando datos personales…</Stack>
+          <div data-slot="user-form-loading" className="flex flex-col gap-2">
+            <p data-slot="user-form-loading-message" role="status" className="m-0 text-[13px] text-muted-foreground">Cargando datos personales…</p>
+            <Skeleton className="h-8 w-full" />
+          </div>
         )}
-        <Button tone="ghost" onClick={onClose}>Cancelar</Button>
-      </Stack>
+        <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
+      </div>
     )
   }
 
@@ -232,10 +253,8 @@ function UserEditPerson({ user, onClose }: { user: User; onClose: () => void }) 
 function UserEditPersonFields({ user, person, onClose }: { user: User; person: Researcher; onClose: () => void }) {
   const [formError, setFormError] = useState<string | null>(null)
   const updateUser = useUpdateUser()
-  const methods = useForm<UserEditPersonFormValues>({
+  const methods = useForm<UserEditPersonFormValues>({ mode: 'onTouched', reValidateMode: 'onChange',
     resolver: zodResolver(userEditPersonFormSchema),
-    mode: 'onBlur',
-    reValidateMode: 'onChange',
     defaultValues: {
       firstName: person.firstName,
       lastName: person.lastName,
@@ -269,38 +288,54 @@ function UserEditPersonFields({ user, person, onClose }: { user: User; person: R
 
   return (
     <FormProvider {...methods}>
-      {/* hrl-nativo: formulario semantico para envio y validacion de react-hook-form. */}
-      <form className="ex-user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <Stack gap={4}>
-          <Grid columns={2} gap={4}>
+      <form data-slot="user-form" className="[&_input[readonly]]:bg-muted [&_input[readonly]]:text-muted-foreground [&_input[id=dni]]:font-mono [&_input[id=dni]]:tabular-nums" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <div data-slot="user-form-fields" className="flex flex-col gap-4">
+          <div data-slot="user-name-fields" className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
             <FormInput name="firstName" label="Nombres" error={errors.firstName?.message} required id="firstName" autoFocus />
             <FormInput name="lastName" label="Apellidos" error={errors.lastName?.message} required id="lastName" />
-          </Grid>
+          </div>
           <FormInput name="phone" label="Teléfono" error={errors.phone?.message} id="phone" maxLength={9} inputMode="numeric" placeholder="9 dígitos (opcional)" />
-          <FormKitControl controlRef={() => { }} onBlur={() => { }}
-            attributes={{ id: 'email', type: 'email', readonly: true }}>
-            <Input label="Correo electrónico" hint="El usuario cambia su correo desde Ajustes." value={user.email} />
-          </FormKitControl>
+          <Field className="gap-1.5">
+            <FieldLabel htmlFor="email" className="text-[11px] font-medium">Correo electrónico</FieldLabel>
+            <Input id="email" type="email" readOnly value={user.email} aria-describedby="email-hint" />
+            <FieldDescription id="email-hint" className="text-[11px]">El usuario cambia su correo desde Ajustes.</FieldDescription>
+          </Field>
           <Controller
             control={control}
             name="roles"
             render={({ field }) => (
-              <FormComboboxField id="roles" label="Roles" required error={errors.roles?.message}
-                hint="Selecciona uno o más roles." controlRef={field.ref} onBlur={field.onBlur}>
-                <MultiCombobox label="roles" options={userRoleComboboxOptions()} value={field.value ?? []}
+              <Field className="gap-1.5" data-invalid={Boolean(errors.roles)} onBlur={(event) => {
+                if (!event.currentTarget.contains(event.target)) return
+                const trigger = event.currentTarget.querySelector('[data-combobox-trigger]')
+                if (trigger?.getAttribute('aria-expanded') === 'true') return
+                if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+                field.onBlur()
+              }}>
+                <FieldLabel id="roles-label" htmlFor="roles" className="text-[11px] font-medium">Roles
+                  <span data-slot="form-required" aria-hidden="true" className="text-destructive"> *</span>
+                </FieldLabel>
+                <MultiCombobox id="roles" ref={field.ref} label="roles"
+                  aria-labelledby="roles-label" aria-required aria-invalid={errors.roles?.message ? true : undefined}
+                  aria-describedby={[errors.roles?.message && 'roles-error', 'roles-hint'].filter(Boolean).join(' ')}
+                  options={userRoleComboboxOptions()} value={field.value ?? []}
                   onChange={(roles) => field.onChange(user.roles?.includes('INVESTIGADOR') && !roles.includes('INVESTIGADOR') ? [...roles, 'INVESTIGADOR'] : roles)} placeholder="Agregar rol" />
-              </FormComboboxField>
+                {errors.roles?.message && <FieldError id="roles-error" className="text-[11px]">{errors.roles.message}</FieldError>}
+                <FieldDescription id="roles-hint" className="text-[11px]">Selecciona uno o más roles.</FieldDescription>
+              </Field>
             )}
           />
-          <Switch
-            checked={status === 'ACTIVE'}
-            onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
-            label="Cuenta activa"
-            description="Permite iniciar sesión en el sistema."
-          />
+          <Field className="gap-1.5">
+            <div data-slot="user-status-control" className="flex min-h-8 items-center gap-2">
+              <Switch id="status" checked={status === 'ACTIVE'}
+                onCheckedChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
+                aria-describedby="status-description" />
+              <FieldLabel htmlFor="status" className="text-[11px] font-medium">Cuenta activa</FieldLabel>
+            </div>
+            <FieldDescription id="status-description" className="text-[11px]">Permite iniciar sesión en el sistema.</FieldDescription>
+          </Field>
           {formError && <FormAlert>{formError}</FormAlert>}
           <FormActions onClose={onClose} isSubmitting={isSubmitting} />
-        </Stack>
+        </div>
       </form>
     </FormProvider>
   )
@@ -309,10 +344,8 @@ function UserEditPersonFields({ user, person, onClose }: { user: User; person: R
 function UserEditLegacyFields({ user, onClose }: { user: User; onClose: () => void }) {
   const [formError, setFormError] = useState<string | null>(null)
   const updateUser = useUpdateUser()
-  const methods = useForm<UserEditLegacyFormValues>({
+  const methods = useForm<UserEditLegacyFormValues>({ mode: 'onTouched', reValidateMode: 'onChange',
     resolver: zodResolver(userEditLegacyFormSchema),
-    mode: 'onBlur',
-    reValidateMode: 'onChange',
     defaultValues: { fullName: user.fullName, email: user.email, roles: user.roles?.length ? user.roles : user.role ? [user.role] : ['INVESTIGADOR'], status: user.status },
   })
   const { control, handleSubmit, setValue, formState: { errors, isSubmitting } } = methods
@@ -334,31 +367,46 @@ function UserEditLegacyFields({ user, onClose }: { user: User; onClose: () => vo
 
   return (
     <FormProvider {...methods}>
-      {/* hrl-nativo: formulario semantico para envio y validacion de react-hook-form. */}
-      <form className="ex-user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <Stack gap={4}>
+      <form data-slot="user-form" className="[&_input[readonly]]:bg-muted [&_input[readonly]]:text-muted-foreground [&_input[id=dni]]:font-mono [&_input[id=dni]]:tabular-nums" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <div data-slot="user-form-fields" className="flex flex-col gap-4">
           <FormInput name="fullName" label="Nombre completo" error={errors.fullName?.message} required id="fullName" autoFocus placeholder="Juan Pérez" />
           <FormInput name="email" label="Correo electrónico" error={errors.email?.message} required id="email" type="email" placeholder="jperez@ejemplo.com" />
           <Controller
             control={control}
             name="roles"
             render={({ field }) => (
-              <FormComboboxField id="roles" label="Roles" required error={errors.roles?.message}
-                hint="Selecciona uno o más roles." controlRef={field.ref} onBlur={field.onBlur}>
-                <MultiCombobox label="roles" options={userRoleComboboxOptions()} value={field.value ?? []}
+              <Field className="gap-1.5" data-invalid={Boolean(errors.roles)} onBlur={(event) => {
+                if (!event.currentTarget.contains(event.target)) return
+                const trigger = event.currentTarget.querySelector('[data-combobox-trigger]')
+                if (trigger?.getAttribute('aria-expanded') === 'true') return
+                if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+                field.onBlur()
+              }}>
+                <FieldLabel id="roles-label" htmlFor="roles" className="text-[11px] font-medium">Roles
+                  <span data-slot="form-required" aria-hidden="true" className="text-destructive"> *</span>
+                </FieldLabel>
+                <MultiCombobox id="roles" ref={field.ref} label="roles"
+                  aria-labelledby="roles-label" aria-required aria-invalid={errors.roles?.message ? true : undefined}
+                  aria-describedby={[errors.roles?.message && 'roles-error', 'roles-hint'].filter(Boolean).join(' ')}
+                  options={userRoleComboboxOptions()} value={field.value ?? []}
                   onChange={(roles) => field.onChange(user.roles?.includes('INVESTIGADOR') && !roles.includes('INVESTIGADOR') ? [...roles, 'INVESTIGADOR'] : roles)} placeholder="Agregar rol" />
-              </FormComboboxField>
+                {errors.roles?.message && <FieldError id="roles-error" className="text-[11px]">{errors.roles.message}</FieldError>}
+                <FieldDescription id="roles-hint" className="text-[11px]">Selecciona uno o más roles.</FieldDescription>
+              </Field>
             )}
           />
-          <Switch
-            checked={status === 'ACTIVE'}
-            onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
-            label="Cuenta activa"
-            description="Permite iniciar sesión en el sistema."
-          />
+          <Field className="gap-1.5">
+            <div data-slot="user-status-control" className="flex min-h-8 items-center gap-2">
+              <Switch id="status" checked={status === 'ACTIVE'}
+                onCheckedChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
+                aria-describedby="status-description" />
+              <FieldLabel htmlFor="status" className="text-[11px] font-medium">Cuenta activa</FieldLabel>
+            </div>
+            <FieldDescription id="status-description" className="text-[11px]">Permite iniciar sesión en el sistema.</FieldDescription>
+          </Field>
           {formError && <FormAlert>{formError}</FormAlert>}
           <FormActions onClose={onClose} isSubmitting={isSubmitting} />
-        </Stack>
+        </div>
       </form>
     </FormProvider>
   )

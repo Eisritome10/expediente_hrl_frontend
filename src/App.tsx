@@ -16,13 +16,13 @@ import { DestinationsListPage } from '@/pages/destinations/DestinationsListPage'
 import { ModalitiesListPage } from '@/pages/modalities/ModalitiesListPage'
 import { AgreementsListPage } from '@/pages/agreements/AgreementsListPage'
 import { ReviewTypesListPage } from '@/pages/review-types/ReviewTypesListPage'
-import { ProtocolsListPage } from '@/pages/protocols/ProtocolsListPage'
-import { ProtocolWizardPage } from '@/pages/protocols/ProtocolWizardPage'
-import { ProtocolEditPage } from '@/pages/protocols/ProtocolEditPage'
-import { ProtocolDetailPage } from '@/pages/protocols/ProtocolDetailPage'
-import { MyProtocolsPage } from '@/pages/protocols/MyProtocolsPage'
-import { MyCertificatesPage } from '@/pages/protocols/MyCertificatesPage'
-import { MyProtocolDetailPage } from '@/pages/protocols/MyProtocolDetailPage'
+import { ProtocolsListPage } from '@/features/protocolos/components/ProtocolsListPage'
+import { ProtocolWizardPage } from '@/features/protocolos/components/ProtocolWizardPage'
+import { ProtocolEditPage } from '@/features/protocolos/components/ProtocolEditPage'
+import { ProtocolDetailPage } from '@/features/protocolos/components/ProtocolDetailPage'
+import { MyProtocolsPage } from '@/features/protocolos/components/MyProtocolsPage'
+import { MyCertificatesPage } from '@/features/protocolos/components/MyCertificatesPage'
+import { MyProtocolDetailPage } from '@/features/protocolos/components/MyProtocolDetailPage'
 import { UsersListPage } from '@/pages/users/UsersListPage'
 import { ResearchLinesListPage } from '@/pages/research-lines/ResearchLinesListPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
@@ -44,7 +44,6 @@ export function App() {
             <Route path="/comite" element={<CommitteeHomePage />} />
             <Route path="/comite/tipos-observacion" element={<ObservationTypesPage />} />
             <Route path="/comite/protocolos" element={<CommitteePendingPage />} />
-            <Route path="/comite/:id/editar" element={<RequireAuth roles={['CIC', 'CIEI']}><ProtocolEditPage committee /></RequireAuth>} />
             <Route path="/comite/:id" element={<ProtocolDetailPage committee />} />
           </Route>
 
@@ -57,11 +56,14 @@ export function App() {
             }
           />
 
+          <Route path="/protocolos/nuevo" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><ProtocolWizardPage /></RequireAuth>} />
+
+          <Route path="/comite/:id/editar" element={<RequireAuth roles={['CIC', 'CIEI']}><ProtocolEditPage committee /></RequireAuth>} />
+          <Route path="/protocolos/:id/editar" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><ProtocolEditPage /></RequireAuth>} />
+
           <Route element={<AdminEntry />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/protocolos" element={<ProtocolsListPage />} />
-            <Route path="/protocolos/nuevo" element={<ProtocolWizardPage />} />
-            <Route path="/protocolos/:id/editar" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><ProtocolEditPage /></RequireAuth>} />
             <Route path="/protocolos/:id" element={<ProtocolDetailPage />} />
             <Route path="/instituciones" element={<RequireAuth roles={['SUPERADMIN']}><InstitutionsListPage /></RequireAuth>} />
             <Route path="/instituciones/nueva" element={<RequireAuth roles={['SUPERADMIN']}><InstitutionFormPage /></RequireAuth>} />

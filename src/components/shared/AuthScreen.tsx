@@ -1,7 +1,10 @@
+import { ignoreNonUserBlur } from '@/lib/field-blur'
 import { useId, type ReactNode } from 'react'
-import { backdropForHour, HrlLogo, Sprite, Stack } from '@hrl/core-ui'
+import { Moon, Sun } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { useTheme } from '@/lib/theme'
 
-/** Pantalla propia sobre las piezas públicas y las clases de acceso del kit. */
 export function AuthScreen({ title, description, children, footer }: {
   title: string
   description?: ReactNode
@@ -9,17 +12,26 @@ export function AuthScreen({ title, description, children, footer }: {
   footer?: ReactNode
 }) {
   const titleId = useId()
-  const backdrop = backdropForHour(new Date().getHours())
+  const { theme, toggleTheme } = useTheme()
 
   return (
-    <div className={`hrl-nuevo hrl-login hrl-login--${backdrop}`}>
-      <Sprite />
-      <main className="hrl-login__tarjeta" aria-labelledby={titleId}>
-        <HrlLogo width="calc(var(--space-6) * 8)" className="hrl-login__logo ex-auth-logo" />
-        <h1 id={titleId} className="hrl-login__titulo">{title}</h1>
-        {description != null && <p className="hrl-login__intro">{description}</p>}
-        <Stack gap={4} className="ex-auth-content">{children}</Stack>
-        {footer != null && <div className="hrl-login__pie">{footer}</div>}
+    <div data-slot="auth-screen" onBlurCapture={ignoreNonUserBlur} className="flex min-h-dvh flex-col bg-background p-4 font-sans text-sm text-foreground sm:p-8">
+      <main data-slot="auth-main" className="my-auto w-full max-w-sm self-center py-4" aria-labelledby={titleId}>
+        <Card className="gap-6 p-6 text-left">
+          <header data-slot="auth-brand" className="flex items-center gap-3">
+            <img data-slot="auth-logo" src="/icono-hrl.png" alt="" className="size-8 shrink-0 object-contain" />
+            <span data-slot="auth-brand-name" className="min-w-0 flex-1 text-xs font-semibold">Hospital Regional de Loreto · OADI</span>
+            <Button type="button" variant="ghost" size="icon" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro'}>
+              {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+            </Button>
+          </header>
+          <div data-slot="auth-heading" className="flex flex-col gap-2">
+            <h1 data-slot="auth-title" id={titleId} className="text-title font-semibold">{title}</h1>
+            {description != null && <p data-slot="auth-description" className="text-xs leading-relaxed text-muted-foreground">{description}</p>}
+          </div>
+          <div data-slot="auth-content" className="flex flex-col gap-4">{children}</div>
+          {footer != null && <div data-slot="auth-footer" className="text-center">{footer}</div>}
+        </Card>
       </main>
     </div>
   )

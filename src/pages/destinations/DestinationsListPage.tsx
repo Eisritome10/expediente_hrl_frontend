@@ -1,7 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
-import { Alert, Button, EmptyState, FilterBar, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { ListTableCard } from '@/components/shared/ListTableCard'
+import { DataTable, DataTableRowActions, DataTableToolbar } from '@/components/shared/data-table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteDestination, useDestinationsList } from '@/hooks/useDestinations'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
@@ -9,7 +12,7 @@ import { DestinationFormDialog } from '@/pages/destinations/DestinationFormDialo
 import { matchesDestinationSearch } from '@/pages/destinations/destination-search'
 import type { Destination } from '@/types/entities'
 
-const PAGE_SIZE = 6
+const PAGE_SIZE = 8
 const SEARCH_FETCH_LIMIT = 100
 
 export function DestinationsListPage() {
@@ -65,61 +68,50 @@ export function DestinationsListPage() {
     setDeletingDestination(null)
   }
 
-  const columns: Column<Destination>[] = [
-    { key: 'description', label: 'Descripción' },
-    { key: 'departmentHead', label: 'Jefe de departamento', render: (destination) => destination.departmentHead || '—' },
+  const columns: ColumnDef<Destination>[] = [
+    { accessorKey: 'description', meta: { label: 'Descripción' } },
     {
-      key: 'actions',
-      label: 'Acciones',
-      align: 'right',
-      render: (destination) => (
-        <Stack direction="row" justify="end" gap={2}>
-          <Tooltip title="Editar" focusable={false}>
-            <IconButton icon="sh-pencil" className="ex-catalog-edit" onClick={() => openEditDialog(destination)} aria-label={`Editar ${destination.description}`} />
-          </Tooltip>
-          <Tooltip title="Eliminar" focusable={false}>
-            <IconButton icon="sh-trash" className="ex-catalog-delete"
-              onClick={() => setDeletingDestination(destination)} aria-label={`Eliminar ${destination.description}`} />
-          </Tooltip>
-        </Stack>
+      accessorKey: 'departmentHead', meta: { label: 'Jefe de departamento' },
+      cell: ({ row }) => row.original.departmentHead || '—',
+    },
+    {
+      id: 'actions', meta: { label: 'Acciones', align: 'right' },
+      cell: ({ row: { original: destination } }) => (
+        <DataTableRowActions label={`Acciones de ${destination.description}`} actions={[
+          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(destination) },
+          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingDestination(destination) },
+        ]} />
       ),
     },
   ]
 
   return (
-    <Stack gap={5} className="ex-compact-catalog-list">
-      <FilterBar columns={2} actions={
-        <Button onClick={openCreateDialog} icon="sh-plus">Nuevo destino</Button>
-      }>
-        {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
-        <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
-          <Input
-            label="Buscar destino"
-            labelHidden
-            searchIcon
-            value={searchInput}
-            onChange={(event) => handleSearchChange(event.target.value)}
-            placeholder="Buscar por descripción..."
-          />
-        </div>
-      </FilterBar>
+    <div data-slot="destination-list" className="flex min-w-0 flex-col gap-5">
+      <DataTableToolbar search={{
+        inputRef: searchRef, value: searchInput, onChange: handleSearchChange,
+        label: 'Buscar destino', placeholder: 'Buscar por descripción...',
+      }} actions={
+        <Button onClick={openCreateDialog}><Plus aria-hidden="true" />Nuevo destino</Button>
+      } />
 
       {isError ? (
-        <Alert tone="error">No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente.</Alert>
+        <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
       ) : (
-        <ListTableCard editOnRowClick
+        <DataTable
           title="Listado"
           columns={columns}
-          rows={visibleDestinations}
-          rowKey={(destination) => destination.id}
+          data={visibleDestinations}
+          getRowId={(destination) => destination.id}
           loading={isPending}
           loadingRows={PAGE_SIZE}
+          onRowClick={openEditDialog}
           empty={
-            <EmptyState title={isSearching ? 'No se encontraron destinos para esa búsqueda.' : 'Aún no hay destinos registrados.'}>
+            <div data-slot="destination-list-empty" className="flex flex-col items-start gap-3 text-left">
+              <strong data-slot="destination-list-empty-title" className="text-sm font-semibold">{isSearching ? 'No se encontraron destinos para esa búsqueda.' : 'Aún no hay destinos registrados.'}</strong>
               {!isSearching && (
-                <Button tone="ghost" onClick={openCreateDialog} icon="sh-plus">Registrar el primero</Button>
+                <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar el primero</Button>
               )}
-            </EmptyState>
+            </div>
           }
           pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }}
         />
@@ -144,6 +136,6 @@ export function DestinationsListPage() {
           )
         }
       />
-    </Stack>
+    </div>
   )
 }

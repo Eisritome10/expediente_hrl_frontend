@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Dialog, Stack } from '@hrl/core-ui'
-import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { Button } from '@/components/ui/button'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { useCreateDestination, useUpdateDestination } from '@/hooks/useDestinations'
 import { destinationFormSchema, type DestinationFormValues } from '@/schemas/destination.schema'
@@ -22,11 +22,9 @@ export function DestinationFormDialog({
   if (!open) return null
 
   return (
-    <Dialog maxWidth="calc(var(--space-6) * 16)" onClose={onClose} title={destination ? 'Editar destino' : 'Nuevo destino'}>
-      <SharedDialogBody onClose={onClose}>
-        <DestinationFormFields key={destination?.id ?? 'new'} destination={destination} onClose={onClose} />
-      </SharedDialogBody>
-    </Dialog>
+    <FormDialog variant="sheet" onClose={onClose} title={destination ? 'Editar destino' : 'Nuevo destino'}>
+      <DestinationFormFields key={destination?.id ?? 'new'} destination={destination} onClose={onClose} />
+    </FormDialog>
   )
 }
 
@@ -36,10 +34,8 @@ function DestinationFormFields({ destination, onClose }: { destination: Destinat
   const createDestination = useCreateDestination()
   const updateDestination = useUpdateDestination()
 
-  const methods = useForm<DestinationFormValues>({
+  const methods = useForm<DestinationFormValues>({ mode: 'onTouched', reValidateMode: 'onChange',
     resolver: zodResolver(destinationFormSchema),
-    mode: 'onBlur',
-    reValidateMode: 'onChange',
     defaultValues: {
       description: destination?.description ?? '',
       departmentHead: destination?.departmentHead ?? '',
@@ -67,19 +63,16 @@ function DestinationFormFields({ destination, onClose }: { destination: Destinat
 
   return (
     <FormProvider {...methods}>
-      {/* hrl-nativo: formulario semántico para el envío y la validación de react-hook-form. */}
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <Stack gap={4}>
-          <FormInput name="description" label="Descripción" required autoFocus placeholder="Comité de Ética" />
-          <FormInput name="departmentHead" label="Jefe de departamento" placeholder="Dr. Juan Pérez" />
+      <form data-slot="catalog-form" className="grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <FormInput name="description" label="Descripción" required autoFocus placeholder="Comité de Ética" />
+        <FormInput name="departmentHead" label="Jefe de departamento" placeholder="Dr. Juan Pérez" />
 
-          {formError && <FormAlert>{formError}</FormAlert>}
+        {formError && <FormAlert>{formError}</FormAlert>}
 
-          <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
-            <Button type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
-            <Button type="submit" loading={isSubmitting} loadingText="Guardar">Guardar</Button>
-          </Stack>
-        </Stack>
+        <div data-slot="catalog-form-actions" className="mt-1 flex flex-wrap justify-end gap-2 pt-4">
+          <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" loading={isSubmitting}>Guardar</Button>
+        </div>
       </form>
     </FormProvider>
   )

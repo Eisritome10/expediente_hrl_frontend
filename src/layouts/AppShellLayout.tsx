@@ -1,54 +1,54 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { AppShell, Avatar, Button, DropdownMenu, Stack } from '@hrl/core-ui'
-import type { ShellNotification } from '@hrl/core-ui'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Bell, TriangleAlert, Search, Sun, Moon, LogOut, Settings, UserRound, Shield, LayoutDashboard, FileText, ListChecks } from 'lucide-react'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
-import { CommandPalette } from '@/components/layout/CommandPalette'
+import { CommandPalette, searchShortcut } from '@/components/layout/CommandPalette'
+import { AppSidebar } from '@/components/layout/AppSidebar'
+import { PageBreadcrumbs, PageHeader } from '@/components/shared/page-header'
+import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { useAuth } from '@/hooks/useAuth'
 import { useMyNotifications } from '@/hooks/useNotifications'
 import { useViewMode } from '@/hooks/useViewMode'
+import { useTheme } from '@/lib/theme'
+import { cn } from '@/lib/utils'
 import { formatNotificationMeta } from '@/lib/notification-display'
-import {
-  NAV_GROUPS, NAV_HOME, NAV_MODE_ADMIN, NAV_MODE_RESEARCHER,
-  NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf,
-  getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination,
-} from '@/lib/navigation'
+import { NAV_GROUPS, NAV_HOME, NAV_MODE_ADMIN, NAV_MODE_RESEARCHER, NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf, getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination, type NavDestination } from '@/lib/navigation'
 import { USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import type { ViewMode } from '@/lib/view-mode'
 
-const GRUPOS_PLEGABLES = NAV_GROUPS.filter((group) => group.collapsible).map((group) => group.title)
+type ShellMode = ViewMode | 'committee'
 
-export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'committee' }) {
-  const { pathname } = useLocation()
-  const navigate = useNavigate()
-  const { user, logout } = useAuth()
+export function AppShellLayout({ mode: requestedMode }: { mode?: ShellMode }) {
   const viewMode = useViewMode()
   const mode = requestedMode ?? viewMode
+  return <ShellContent key={mode} mode={mode} />
+}
+
+function ShellContent({ mode }: { mode: ShellMode }) {
+  const { pathname } = useLocation()
+  const { user, logout } = useAuth()
+  const { theme, toggleTheme } = useTheme()
   const { data: myNotifications } = useMyNotifications(mode !== 'admin')
   const accountName = user?.fullName?.trim() || user?.firstName?.trim() || 'Usuario'
-  const accountRoles = (user?.roles ?? (user?.role ? [user.role] : []))
-    .map((role) => USER_ROLE_LABELS[role]).join(' · ')
+  const accountRoles = (user?.roles ?? (user?.role ? [user.role] : [])).map((role) => USER_ROLE_LABELS[role]).join(' · ')
   const shellRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null)
-  useEffect(() => { setHeaderActions(shellRef.current?.querySelector('#hrl-acciones-modulo') ?? null) }, [mode])
-  // AppShell persiste el tema; sin preferencia previa se conserva el tema inicial.
-  const [themeKey] = useState(() => {
-    try {
-      const stored = localStorage.getItem('hrl.theme')
-      if (stored !== 'light' && stored !== 'dark') {
-        localStorage.setItem('hrl.theme', document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
-      }
-    } catch {
-      // AppShell también funciona sin persistencia.
-    }
-    return 'hrl.theme'
+  const [readIds, setReadIds] = useState<Set<string | number>>(() => new Set())
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    try { return localStorage.getItem('hrl_menu') !== 'plegado' } catch { return true }
   })
-
+  const onSidebarChange = (open: boolean) => {
+    setSidebarOpen(open)
+    try { localStorage.setItem('hrl_menu', open ? 'desplegado' : 'plegado') } catch { /* La navegación funciona sin almacenamiento. */ }
+  }
   const destinations = useMemo(() => mode === 'committee'
-    ? [{ label: 'Inicio', to: '/comite', icon: 'sh-table' as const, group: null }, { label: 'Protocolos del comité', to: '/comite/protocolos', icon: 'sh-doc' as const, group: null }, { label: 'Tipos de observación', to: '/comite/tipos-observacion', icon: 'sh-lines' as const, group: null }]
+    ? [{ label: 'Inicio', to: '/comite', icon: LayoutDashboard, group: null }, { label: 'Protocolos del comité', to: '/comite/protocolos', icon: FileText, group: null }, { label: 'Tipos de observación', to: '/comite/tipos-observacion', icon: ListChecks, group: null }]
     : mode === 'researcher'
     ? NAV_RESEARCHER_DESTINATIONS
     : [NAV_HOME, ...NAV_GROUPS.flatMap((group) => destinationsOf(group.id, user?.role))],
@@ -56,19 +56,10 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
   const switchMode = mode === 'researcher'
     ? (user?.role === 'SUPERADMIN' || user?.role === 'ADMIN' ? NAV_MODE_ADMIN : null)
     : (user?.profileId != null && (user.roles?.includes('INVESTIGADOR') || (!user.roles && user.role === null)) ? NAV_MODE_RESEARCHER : null)
-  const navItems = useMemo(() => {
-    const items = destinations.map((item) => ({
-      id: item.to,
-      label: item.label,
-      icon: item.icon,
-      group: NAV_GROUPS.find((group) => group.id === item.group)?.title,
-    }))
-    const switches = switchMode ? [{ id: switchMode.to, label: switchMode.label, icon: switchMode.icon, group: undefined }] : []
-    if (mode !== 'committee' && user?.roles?.some((role) => role === 'CIC' || role === 'CIEI')) {
-      switches.push({ id: '/comite', label: 'Modo comité', icon: 'sh-shield', group: undefined })
-    }
-    return [...switches, ...items]
-  }, [destinations, switchMode, user?.roles, mode])
+  const switches: NavDestination[] = switchMode ? [switchMode] : []
+  if (mode !== 'committee' && user?.roles?.some((role) => role === 'CIC' || role === 'CIEI')) {
+    switches.push({ label: 'Modo comité', to: '/comite', icon: Shield, group: null })
+  }
   const active = mode === 'committee' ? (pathname === '/comite' ? '/comite' : pathname === '/comite/tipos-observacion' ? '/comite/tipos-observacion' : '/comite/protocolos') : destinations.find((item) => isPathInDestination(pathname, item))?.to
   const crumbs = useMemo(() => mode === 'committee'
     ? pathname === '/ajustes' ? [{ label: 'Ajustes' }] : pathname === '/comite' ? [{ label: 'Inicio' }] : pathname === '/comite/tipos-observacion' ? [{ label: 'Tipos de observación' }] : pathname === '/comite/protocolos' ? [{ label: 'Protocolos del comité' }] : [{ label: 'Protocolos del comité', to: '/comite/protocolos' }, { label: 'Detalle' }]
@@ -76,22 +67,14 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
     ? getResearcherBreadcrumbs(pathname)
     : getBreadcrumbs(pathname), [mode, pathname])
   const title = crumbs.at(-1)?.label
-  const subtitle = crumbs.slice(0, -1).map((crumb) => crumb.label).join(' / ')
-  const visibleCrumbs = useMemo(() => mode === 'admin' && pathname === '/protocolos/nuevo'
-    ? [{ label: 'Protocolos', to: '/protocolos' }]
-    : crumbs, [mode, pathname, crumbs])
-  const onSelect = useCallback((path: string) => navigate(path), [navigate])
-  const notifications = useMemo<ShellNotification[]>(() => (myNotifications ?? []).map((n) => ({
-    id: n.id,
-    unread: !n.read,
-    bg: 'var(--warning-soft)',
-    color: 'var(--warning-text)',
-    icon: 'sh-warn',
-    title: n.title,
-    body: n.message,
-    meta: formatNotificationMeta(n.createdAt),
-  })), [myNotifications])
 
+  const notifications = (myNotifications ?? []).map((notification) => ({ ...notification, unread: !notification.read && !readIds.has(notification.id) }))
+  const unread = notifications.filter((notification) => notification.unread).length
+  const notificationTabs = [
+    { label: 'Todas', entries: notifications },
+    { label: 'No leídas', entries: notifications.filter((notification) => notification.unread) },
+    { label: 'Archivadas', entries: notifications.filter((notification) => !notification.unread) },
+  ]
   useEffect(() => {
     if (mode !== 'admin') return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -104,88 +87,94 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ViewMode | 'com
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [mode])
 
-  useEffect(() => {
-    // El kit solo admite label/href en las migas. Sin href dibuja texto:
-    // añadimos semántica de enlace e interceptamos ratón y teclado sin recargar.
-    const steps = shellRef.current?.querySelectorAll('.hrl-migas__paso > span:last-child')
-    const cleanups: (() => void)[] = []
-    steps?.forEach((step, index) => {
-      const path = visibleCrumbs[index]?.to
-      if (!path) return
-      step.setAttribute('role', 'link')
-      step.setAttribute('tabindex', '0')
-      step.classList.add('ex-shell-crumb')
-      const onClick = (event: Event) => {
-        event.preventDefault()
-        navigate(path)
-      }
-      const onKeyDown = (event: Event) => {
-        if ((event as KeyboardEvent).key === 'Enter') onClick(event)
-      }
-      step.addEventListener('click', onClick)
-      step.addEventListener('keydown', onKeyDown)
-      cleanups.push(() => {
-        step.removeEventListener('click', onClick)
-        step.removeEventListener('keydown', onKeyDown)
-        step.removeAttribute('role')
-        step.removeAttribute('tabindex')
-        step.classList.remove('ex-shell-crumb')
-      })
-    })
-    return () => cleanups.forEach((cleanup) => cleanup())
-  }, [visibleCrumbs, navigate])
-
   useGSAP(() => {
-    const content = shellRef.current?.querySelector('.ex-shell-page')
-    if (!content) return
-    gsap.fromTo(content, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' })
+    if (!contentRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    gsap.fromTo(contentRef.current, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out', clearProps: 'all' })
   }, { dependencies: [pathname], scope: shellRef, revertOnUpdate: true })
 
   return (
-    // hrl-nativo: contenedor de referencia para la animación y las migas del AppShell.
-    <div ref={shellRef} className={`ex-shell-layout${mode === 'admin' ? ' ex-shell-layout-admin' : ''}`}>
-      <AppShell
-        key={mode}
-        navItems={navItems}
-        collapsibleGroups={GRUPOS_PLEGABLES}
-        active={active}
-        onSelect={onSelect}
-        title={title}
-        subtitle={subtitle}
-        breadcrumbs={visibleCrumbs.map((crumb) => ({ label: crumb.label }))}
-        brand="OADI"
-        themeKey={themeKey}
-        user={mode === 'admin' ? undefined : { name: accountName, role: accountRoles }}
-        accountItems={[
-          { id: 'ajustes', label: NAV_SETTINGS.label, icon: NAV_SETTINGS.icon, onSelect: () => navigate(NAV_SETTINGS.to) },
-          { id: 'salir', label: 'Cerrar sesión', icon: 'sh-logout', onSelect: logout },
-        ]}
-        notifications={mode === 'admin' ? [] : notifications}
-        onSignOut={logout}
-        primaryAction={mode === 'admin' ? {
-          icon: 'sh-search', label: 'Buscar en el sistema', description: 'Buscar (Ctrl K)',
-          onClick: () => setSearchOpen(true),
-        } : undefined}
-      >
-        {mode === 'admin' && headerActions && createPortal(
-          <DropdownMenu label="Cuenta de usuario" align="right" items={[
-            { id: 'ajustes', label: NAV_SETTINGS.label, icon: NAV_SETTINGS.icon, onSelect: () => navigate(NAV_SETTINGS.to) },
-            { id: 'salir', label: 'Cerrar sesión', icon: 'sh-logout', onSelect: logout },
-          ]} trigger={<Button tone="ghost" className="ex-header-account" aria-label={`Cuenta de ${accountName}: ${accountRoles}`}>
-            <Avatar name={accountName} size="sm" />
-            {/* hrl-nativo: textos de cuenta en la ranura de acciones del AppShell. */}
-            <span className="ex-header-account-text">
-              <span className="ex-header-account-name">{accountName}</span>
-              <span className="ex-header-account-roles">{accountRoles}</span>
-            </span>
-          </Button>} />,
-          headerActions,
-        )}
-        <Stack className={mode === 'researcher' ? `ex-shell-page ex-shell-page-researcher${pathname === '/mis-protocolos' || pathname === '/mis-constancias' ? ' ex-shell-page-researcher-list' : ''}` : 'ex-shell-page'}>
-          <Outlet />
-        </Stack>
-        {mode === 'admin' && <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />}
-      </AppShell>
+    <div ref={shellRef} data-slot="app-shell" className="min-h-svh bg-background font-sans text-sm text-foreground">
+      <a data-slot="skip-link" href="#contenido-principal" className="sr-only fixed left-4 top-2 z-50 bg-primary p-3 text-primary-foreground! focus:not-sr-only focus:fixed focus:p-3 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2" onClick={(event) => {
+        event.preventDefault()
+        document.getElementById('contenido-principal')?.focus()
+      }}>Saltar al contenido</a>
+      <SidebarProvider open={sidebarOpen} onOpenChange={onSidebarChange}>
+        <AppSidebar destinations={destinations} switches={switches} active={active} />
+        <div data-slot="shell-main" className="flex min-w-0 flex-1 flex-col">
+          <header data-slot="shell-topbar" className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-3 bg-card px-4">
+            <SidebarTrigger aria-label="Alternar menú lateral" className="size-8 shrink-0" />
+            <PageBreadcrumbs breadcrumbs={crumbs} />
+            {mode === 'admin' ? <Button variant="ghost" className="ml-auto h-8 w-8 shrink-0 bg-muted px-2 focus-visible:outline-solid sm:w-56 sm:justify-start" aria-label="Buscar en el sistema" aria-keyshortcuts="Control+K Meta+K" onClick={() => setSearchOpen(true)}>
+              <Search aria-hidden="true" className="shrink-0" />
+              <span className="hidden min-w-0 truncate sm:inline">Buscar opciones…</span>
+              <kbd aria-hidden="true" className="ml-auto hidden shrink-0 font-mono text-2xs text-muted-foreground sm:inline">{searchShortcut}</kbd>
+            </Button> : (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" size="icon" className="relative" aria-label={`Notificaciones${unread ? `: ${unread} sin leer` : ''}`}>
+                    <Bell aria-hidden="true" />
+                    {unread > 0 && <span data-slot="unread-count" className="absolute -right-1 -top-1 min-w-4 bg-foreground px-1 font-mono text-2xs text-background tabular-nums">{unread}</span>}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-[calc(100vw-2rem)] max-w-md p-3">
+                  <div data-slot="notifications-heading" className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h2 data-slot="notifications-title" className="text-section font-semibold">Notificaciones</h2>
+                    <Button variant="ghost" size="sm" disabled={!unread} onClick={() => setReadIds(new Set(notifications.map((notification) => notification.id)))}>Marcar leídas</Button>
+                  </div>
+                  <Tabs defaultValue="Todas">
+                    <TabsList className="w-full" aria-label="Filtrar notificaciones">
+                      {notificationTabs.map((tab) => <TabsTrigger key={tab.label} value={tab.label}>{tab.label}<span data-slot="notification-count" className="font-mono tabular-nums">{tab.entries.length}</span></TabsTrigger>)}
+                    </TabsList>
+                    {notificationTabs.map((tab) => (
+                      <TabsContent key={tab.label} value={tab.label} className="max-h-80 overflow-y-auto">
+                        {tab.entries.length === 0 ? <div data-slot="notifications-empty" className="space-y-2 py-6 text-center">
+                          <p data-slot="notifications-empty-title" className="font-medium">Sin notificaciones</p>
+                          <p data-slot="notifications-empty-description" className="text-xs text-muted-foreground">No hay avisos por ahora. Aquí aparecerán los plazos que se acercan, los envíos y las observaciones.</p>
+                        </div> : tab.entries.map((notification) => (
+                          <div key={notification.id} data-slot="notification" className={cn('flex gap-3 p-3', notification.unread && 'bg-muted')}>
+                            <TriangleAlert aria-hidden="true" className="size-5 shrink-0 text-warning-foreground" />
+                            <div data-slot="notification-body" className="min-w-0 space-y-1">
+                              <p data-slot="notification-title" className="font-semibold">{notification.title}</p>
+                              <p data-slot="notification-message" className="break-words text-sm">{notification.message}</p>
+                              <p data-slot="notification-date" className="font-mono text-xs text-muted-foreground tabular-nums">{formatNotificationMeta(notification.createdAt)}</p>
+                              {notification.unread && <span data-slot="notification-unread" className="sr-only">No leída</span>}
+                            </div>
+                          </div>
+                        ))}
+                      </TabsContent>
+                    ))}
+                  </Tabs>
+                </PopoverContent>
+              </Popover>
+            )}
+            <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro'}>{theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}</Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="min-w-0 max-w-48 gap-2" aria-label={`Cuenta de ${accountName}: ${accountRoles}`}>
+                  <UserRound aria-hidden="true" className="shrink-0" />
+                  <span data-slot="account-summary" className="hidden min-w-0 flex-col text-left sm:flex">
+                    <span data-slot="account-name" className="truncate text-xs font-medium">{accountName}</span>
+                    <span data-slot="account-roles" className="truncate text-2xs text-muted-foreground">{accountRoles}</span>
+                  </span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-w-[calc(100vw-2rem)]">
+                <DropdownMenuLabel><p data-slot="account-menu-name" className="break-words">{accountName}</p><p data-slot="account-menu-roles" className="text-xs font-normal text-muted-foreground">{accountRoles}</p></DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild><Link to={NAV_SETTINGS.to}><Settings aria-hidden="true" />Ajustes</Link></DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => { void logout() }}><LogOut aria-hidden="true" />Cerrar sesión</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </header>
+          <main data-slot="page-main" id="contenido-principal" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+            <div data-slot="page-heading-area" className="mx-auto w-full max-w-6xl bg-background p-4"><PageHeader title={title ?? ''} breadcrumbs={[]} /></div>
+            <div ref={contentRef} data-slot="page-content" className={cn('bg-background font-sans text-sm text-foreground mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-4 p-4', mode === 'researcher' && pathname !== '/mis-protocolos' && pathname !== '/mis-constancias' && 'mx-auto w-full max-w-6xl')}>
+              <Outlet />
+            </div>
+          </main>
+          {mode === 'admin' && <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />}
+        </div>
+      </SidebarProvider>
     </div>
   )
 }

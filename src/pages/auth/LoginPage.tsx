@@ -1,4 +1,8 @@
-import { LoginScreen, Stack } from '@hrl/core-ui'
+import { useState } from 'react'
+import { AuthScreen } from '@/components/shared/AuthScreen'
+import { FormAlert } from '@/components/shared/FormAlert'
+import { FormInput } from '@/components/shared/form/FormInput'
+import { Button } from '@/components/ui/button'
 import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -9,7 +13,7 @@ import { ApiError } from '@/types/common'
 import { getAuthErrorMessage } from '@/pages/auth/auth-error-messages'
 
 const loginSchema = z.object({
-  email: z.string().min(1, 'Ingresa tu correo electrónico.').email('Ingresa un correo válido.'),
+  email: z.string().trim().min(1, 'Ingresa tu correo electrónico.').email('Ingresa un correo válido.'),
   password: z.string().min(1, 'Ingresa tu contraseña.'),
 })
 
@@ -19,7 +23,8 @@ export function LoginPage() {
   const { login, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const { setValue, handleSubmit } = useForm<LoginFormValues>({
+  const [formError, setFormError] = useState<string | null>(null)
+  const { control, handleSubmit, formState: { isSubmitting } } = useForm<LoginFormValues>({ mode: 'onTouched', reValidateMode: 'onChange',
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   })
@@ -35,6 +40,7 @@ export function LoginPage() {
   }
 
   const onSubmit = async (values: LoginFormValues) => {
+    setFormError(null)
     try {
       const sessionUser = await login(values.email, values.password)
       const from = (location.state as { from?: string } | null)?.from
@@ -48,50 +54,38 @@ export function LoginPage() {
       navigate(redirectTo, { replace: true })
     } catch (error) {
       if (error instanceof ApiError) {
-        throw new Error(getAuthErrorMessage(error))
+        setFormError(getAuthErrorMessage(error))
       } else if (error instanceof Error && error.message) {
-        throw error
+        setFormError(error.message)
       } else {
-        throw new Error('No se pudo conectar con el servidor. Intenta nuevamente.')
+        setFormError('No se pudo conectar con el servidor. Intenta nuevamente.')
       }
     }
   }
 
   return (
-    <LoginScreen
-      systemName="Iniciar sesión"
-      labels={{
-        username: 'Correo electrónico',
-        password: 'Contraseña',
-        submit: 'Ingresar',
-        submitting: 'Ingresando...',
-      }}
-      // GAP-KIT: LoginScreen fija texto/autocomplete="username" y recorta username;
-      // no permite type="email" ni autocomplete="email". Se adapta username a email.
-      onSubmit={async ({ username, password }) => {
-        setValue('email', username)
-        setValue('password', password)
-        // GAP-KIT: no expone campos ni errores individuales; conserva RHF + zod
-        // al enviar y muestra sus mensajes en el aviso del kit. LoginScreen espera
-        // esta promesa para mantener la carga y bloquear el botón durante el envío.
-        await handleSubmit(onSubmit, (errors) => {
-          throw new Error(
-            [errors.email?.message, errors.password?.message].filter(Boolean).join(' '),
-          )
-        })()
-      }}
-      // GAP-KIT: sin slots de título/descripción; systemName conserva el título
-      // y footer aloja la descripción y el enlace de recuperación.
+    <AuthScreen
+      title="Iniciar sesión"
+      description="Ingresa tus credenciales para continuar."
       footer={
-        <Stack gap={3} align="center">
-          <Stack as="p" className="ex-login-description">
-            Ingresa tus credenciales para continuar.
-          </Stack>
-          <Link to="/recuperar-contrasena" className="ex-login-recovery">
-            ¿Olvidaste tu contraseña?
-          </Link>
-        </Stack>
+        <Link data-slot="login-recovery" to="/recuperar-contrasena" className="text-xs font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+          ¿Olvidaste tu contraseña?
+        </Link>
       }
-    />
+    >
+      <form data-slot="login-form" className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit, () => setFormError(null))}>
+        {formError && (
+          <FormAlert>
+            <span data-slot="login-error-title" className="font-medium">No se pudo ingresar</span>
+            <span data-slot="login-error-message">{formError}</span>
+          </FormAlert>
+        )}
+        <FormInput control={control} name="email" label="Correo electrónico" type="email" autoComplete="email" autoFocus required />
+        <FormInput control={control} name="password" label="Contraseña" type="password" autoComplete="current-password" required />
+        <Button type="submit" loading={isSubmitting} className="w-full">
+          {isSubmitting ? 'Ingresando...' : 'Ingresar'}
+        </Button>
+      </form>
+    </AuthScreen>
   )
 }

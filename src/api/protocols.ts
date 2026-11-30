@@ -7,6 +7,8 @@ import type {
   ProtocolListFilters,
   RiskLevel,
   ProtocolStatus,
+  ProtocolStage,
+  Committee,
   ResearcherProtocolDetail,
   UpdateProtocolInput,
 } from '@/types/entities'
@@ -20,7 +22,8 @@ export function listProtocols(params: { page?: number; limit?: number } & Protoc
   if (params.principalInvestigatorId) query.set('principalInvestigatorId', params.principalInvestigatorId)
   if (params.receptionDateFrom) query.set('receptionDateFrom', params.receptionDateFrom)
   if (params.receptionDateTo) query.set('receptionDateTo', params.receptionDateTo)
-  if (params.status) query.set('status', params.status)
+  if (params.committee) query.set('committee', params.committee)
+  if (params.stage) query.set('stage', params.stage)
   const qs = query.toString()
   return apiFetch<Paginated<Protocol>>(`/protocols${qs ? `?${qs}` : ''}`)
 }
@@ -38,16 +41,18 @@ export function saveEthicsAssessment(id: string, payload: { riskLevel: RiskLevel
 }
 
 export function updateProtocol(id: string, payload: UpdateProtocolInput) {
-  return apiFetch<Protocol>(`/protocols/${id}`, { method: 'PATCH', body: payload })
+  return apiFetch<Protocol>(`/protocols/${id}`, { method: 'PATCH', body: payload, skipConfirm: true })
 }
 
 
-export function listMyProtocols(params: { page?: number; limit?: number } = {}) {
+export function listMyProtocols(params: { page?: number; limit?: number; committee?: Committee; stage?: ProtocolStage } = {}) {
   const query = new URLSearchParams()
   if (params.page) query.set('page', String(params.page))
   if (params.limit) query.set('limit', String(params.limit))
-  const qs = query.toString()
-  return apiFetch<Paginated<MyProtocolSummary>>(`/protocols/mine${qs ? `?${qs}` : ''}`)
+  if (params.committee) query.set('committee', params.committee)
+  if (params.stage) query.set('stage', params.stage)
+  const filteredQs = query.toString()
+  return apiFetch<Paginated<MyProtocolSummary>>(`/protocols/mine${filteredQs ? `?${filteredQs}` : ''}`)
 }
 
 export function getMyProtocolById(id: string) {
@@ -56,6 +61,8 @@ export function getMyProtocolById(id: string) {
 
 // Fila de detalle del reporte: un protocolo con los datos de la hoja "2026" del registro de Investigación.
 export type DashboardReportProtocol = {
+  currentCommittee: Committee | null
+  stage: ProtocolStage
   status: ProtocolStatus
   expedientNumber: string
   principalInvestigator: string

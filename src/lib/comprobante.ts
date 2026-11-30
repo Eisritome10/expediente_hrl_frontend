@@ -26,3 +26,10 @@ export function comprobanteError(tipo: string, numero: string): string | null {
 
 /** Expediente completo que envía el cliente: "<1-5 dígitos>/<año de 4 dígitos que empieza en 20>", p. ej. 542/2026. */
 export const NUMERO_EXPEDIENTE_PATTERN = /^\d{1,5}\/20\d\d$/
+
+/** Rótulos para mostrar comprobantes sin exponer las claves de la API. */
+export const RECEIPT_TYPE_LABELS: Record<string, string> = {
+  BOLETA: 'Boleta',
+  FACTURA: 'Factura',
+  TRANSFERENCIA: 'Transferencia',
+}
