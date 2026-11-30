@@ -1,11 +1,12 @@
 import { z } from 'zod'
-import { HC_REVIEW_FEE, type ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
+import { migrateProtocolDraftProgress } from './protocol-draft-migration'
+import { HC_REVIEW_FEE, withProtocolFormNormalization, type ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
 
 // Versionar tanto los valores como la ruta de pasos del borrador.
-export const PROTOCOL_DRAFT_VERSION = 2
+export const PROTOCOL_DRAFT_VERSION = 3
 
 // El borrador admite campos incompletos: las reglas de negocio se aplican al registrar.
-const protocolDraftValuesSchema = z.object({
+const protocolDraftValuesSchema = withProtocolFormNormalization(z.object({
   expedientNumber: z.string(),
   receptionDate: z.string(),
   title: z.string(),
@@ -42,10 +43,10 @@ const protocolDraftValuesSchema = z.object({
   clinicalHistoryReviewAmount: values.isAgreement || values.isAmendment ? 0 : HC_REVIEW_FEE,
   clinicalHistoryReceiptType: values.isAgreement || values.isAmendment ? '' : values.clinicalHistoryReceiptType,
   clinicalHistoryReceiptNumber: values.isAgreement || values.isAmendment ? '' : values.clinicalHistoryReceiptNumber,
-})) satisfies z.ZodType<ProtocolFormValues>
+}))) satisfies z.ZodType<ProtocolFormValues>
 
 export const protocolDraftSchema = z.object({
-  version: z.union([z.literal(1), z.literal(PROTOCOL_DRAFT_VERSION)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(PROTOCOL_DRAFT_VERSION)]),
   userId: z.string().min(1),
   savedAt: z.iso.datetime(),
   stepIndex: z.number().int(),
@@ -54,9 +55,12 @@ export const protocolDraftSchema = z.object({
 }).transform((draft) => ({
   ...draft,
   version: PROTOCOL_DRAFT_VERSION,
-  // El antiguo paso 3 conserva Institución; desde Historia clínica se suma Pago.
-  stepIndex: draft.version === 1 && draft.stepIndex >= 4 ? draft.stepIndex + 1 : draft.stepIndex,
-  maxStepReached: draft.version === 1 && draft.maxStepReached >= 4 ? draft.maxStepReached + 1 : draft.maxStepReached,
+  ...migrateProtocolDraftProgress({
+    version: draft.version,
+    stepIndex: draft.stepIndex,
+    maxStepReached: draft.maxStepReached,
+    missingResearchLine: !draft.values.hrlResearchLineId || !draft.values.meta2030ResearchLineId,
+  }),
 }))
 
 export type ProtocolDraft = Omit<z.infer<typeof protocolDraftSchema>, 'values'> & { values: ProtocolFormValues }

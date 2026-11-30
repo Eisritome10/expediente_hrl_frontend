@@ -266,6 +266,25 @@
 }
 
 @layer components {
+  @keyframes form-stepper-glow {
+    0%, 100% {
+      box-shadow: 0 0 4px 1px color-mix(in srgb, var(--warning) 25%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 8px 3px color-mix(in srgb, var(--warning) 45%, transparent);
+    }
+  }
+
+  .form-stepper-glow {
+    animation: form-stepper-glow 2.8s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .form-stepper-glow {
+      animation: none;
+    }
+  }
+
   [data-slot='dashboard-title'] {
     position: relative;
     padding-inline-start: 11px;

@@ -14,6 +14,7 @@ import type { Protocol } from '@/types/entities'
 
 export interface UseProtocolCorrectionFormResult {
   methods: UseFormReturn<ProtocolCorrectionFormValues>
+  schema: ReturnType<typeof createProtocolCorrectionSchema>
   initial: ProtocolCorrectionFormValues
   initialModalityFee: number
   modalityFeeOf: (modalityId: string) => number | undefined
@@ -58,5 +59,5 @@ export function useProtocolCorrectionForm(
     }
   }, [values, initial, getValues, setValue])
 
-  return { methods, initial, initialModalityFee, modalityFeeOf }
+  return { methods, schema, initial, initialModalityFee, modalityFeeOf }
 }
