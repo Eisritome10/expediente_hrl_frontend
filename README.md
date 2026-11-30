@@ -13,17 +13,18 @@ Panel de administración para el seguimiento de protocolos de investigación del
 ## Stack técnico
 
 - **Framework:** React 19 + TypeScript, compilado con [Vite](https://vitejs.dev/) 8
-- **Diseño:** [`@hrl/core-ui`](https://github.com/DevHRL/hrl-core-ui) — design kit propio del hospital, instalado como dependencia de GitHub pinneada a un tag (`package.json`). No hay Tailwind ni otra librería de utilidades CSS: los estilos propios de la app van en `src/styles/app.css` con clases `ex-` sobre los tokens del kit (`@hrl/core-ui/tokens.css`). Ver la sección "Sistema de diseño" de [CLAUDE.md](CLAUDE.md) para el contrato completo.
+- **Diseño:** primitivas locales shadcn/ui + Radix en `src/components/ui/`, Tailwind CSS 4 con `@tailwindcss/vite`, utilidades `cn()` y composiciones en `src/components/shared/`. `components.json` configura new-york, variables CSS, slate y Lucide; los tokens y preflight están en `src/index.css`. Dirección Swiss UI: esquinas rectas, superficies sin bordes/sombras decorativos, tipografía compacta Geist/Geist Mono, foco visible y tema claro/oscuro (`data-theme`, clave `hrl.theme`). Ver [CLAUDE.md](CLAUDE.md).
 - **Enrutamiento:** `react-router-dom` v7
 - **Datos remotos:** `@tanstack/react-query` v5 sobre un cliente `fetch` propio (`src/api/client.ts`) con refresco automático de access token y una confirmación global acotada a acciones destructivas (`src/lib/operation-confirmation.ts`)
-- **Formularios:** `react-hook-form` + `zod` v4 (vía `@hookform/resolvers`)
+- **Formularios:** `react-hook-form` + `zod` v4 (vía `@hookform/resolvers`), adaptadores `Form*` sobre Field y controles locales; fechas con DatePicker / react-day-picker
+- **Tablas:** `@tanstack/react-table` con DataTable, DataTableToolbar, DataTableRowActions y DataTablePagination compartidos
 - **Animación:** [GSAP](https://gsap.com/) (`gsap`, `@gsap/react`) para transiciones de página, modales y pasos del wizard
-- **Notificaciones:** propias (`src/lib/notify.ts`), renderizadas con el `Toast` del kit — no se usa `sonner` ni ninguna librería externa de toasts
-- **Iconos:** del propio kit (`<Icon name="sh-..." />`), sin `@phosphor-icons/react` ni otro set de iconos
+- **Notificaciones:** `notify.success` / `notify.error` (`src/lib/notify.ts`) sobre Sonner, con `Toaster` global en `AppProviders`, cierre accesible y actualización por `id`
+- **Iconos:** componentes de `lucide-react`; los botones sin texto llevan `aria-label`
 - **Exportación:** `exceljs` para el reporte Excel de protocolos
 - **Lint:** `oxlint`
 
-No hay script ni runner de tests configurado en este repo.
+No hay script npm de tests ni framework de pruebas adicional configurado; `test/pending-reviews.test.mjs` se ejecuta con el runner integrado de Node.
 
 ## Estado actual del proyecto
 
@@ -55,7 +56,7 @@ Investigadores y facultades siguen siendo conceptos de dominio sin página de ca
 
 ## Reglas de negocio del módulo de Protocolos
 
-El wizard de registro (`src/pages/protocols/ProtocolWizardPage.tsx` + `src/pages/protocols/steps/`) refleja las reglas de dominio definidas en el backend (`protocol.rules.ts`); el detalle completo, incluidas las excepciones y casos límite, está en la sección "The `Protocol` module" de [CLAUDE.md](CLAUDE.md). En resumen:
+El wizard de registro (`src/features/protocolos/components/ProtocolWizardPage.tsx` + `src/features/protocolos/components/steps/`) refleja las reglas de dominio definidas en el backend (`protocol.rules.ts`); el detalle completo, incluidas las excepciones y casos límite, está en la sección "The `Protocol` module" de [CLAUDE.md](CLAUDE.md). En resumen:
 
 - **Institucional vs. externo**: si el protocolo es institucional, se ejecuta en el Hospital Regional de Loreto y los destinos (memos) aplican; si no, el lugar de ejecución es texto libre (validado para que no contenga ninguna variante de "Hospital Regional") y los destinos se ocultan.
 - **Facultad condicionada al tipo de institución**: la facultad solo se muestra si la institución elegida es de tipo Universidad.
@@ -68,7 +69,16 @@ Los mensajes de error de dominio que devuelve la API se traducen a español por 
 
 ## Componentes de selección (Combobox / MultiCombobox)
 
-Todos los campos de selección desde una lista (investigador principal, institución, facultad, modalidad, líneas de investigación, coinvestigadores, asesores, destinos, convenio, tipo de revisión, etc.) usan los selectores compartidos `src/components/shared/Combobox.tsx` (selección única) o `MultiCombobox.tsx` (selección múltiple), construidos sobre `Dialog` e `Input` del kit `@hrl/core-ui`. Ambos abren un modal con buscador y, en el caso múltiple, una sección de seleccionados removible con chips.
+Los campos de selección con búsqueda usan `src/components/shared/Combobox.tsx` (selección única) o `MultiCombobox.tsx` (múltiple), construidos sobre Popover modal de Radix y Command/cmdk. Ambos muestran un buscador; el múltiple incluye chips removibles. Conservan navegación por teclado, foco y alta anidada mediante `onCreateNew`; deben recibir un `label` descriptivo. Los adaptadores `FormCombobox` / `FormMultiCombobox` los conectan a react-hook-form; `FormSelect` usa Select para opciones fijas sin búsqueda. `FormInput type="date"` usa DatePicker con calendario en español y valor ISO.
+
+## Estructura de UI y rutas de código
+
+- Protocolos vive en `src/features/protocolos/{components,schemas,hooks}`. Sus helpers de estado, errores, búsqueda, borradores y correcciones están en `components/`, y los pasos en `components/steps/`. Los clientes siguen en `src/api/protocols.ts` y `protocol-reviews.ts`, los tipos compartidos en `src/types/` y el comprobante en `src/lib/comprobante.ts`.
+- Los demás módulos conservan `src/pages/<recurso>/`, `src/hooks/` y `src/schemas/`. Investigadores solo tiene un helper de errores en `pages/researchers/`; auditoría sigue sin ruta.
+- `src/layouts/AppShellLayout.tsx` compone Sidebar, cabecera, breadcrumbs y contenido centrado `max-w-6xl`. `PageActions` publica acciones en la cabecera. El logo `/icono-hrl.png` y el nombre "Hospital Regional de Loreto · OADI" identifican sidebar y login.
+- Registro (`/protocolos/nuevo`) y edición (`/protocolos/:id/editar`, `/comite/:id/editar`) usan `src/components/layout/FocusLayout.tsx`, fuera de los shells y con las mismas guardas: sin Sidebar ni búsqueda global, con main desplazable y pie de acciones visible.
+- El registro usa FormStepper con 8 pasos en 4 bloques y autoguardado local del borrador (400 ms). AutosaveBadge informa guardado, pausa o fallo. Salir permite seguir editando, guardar borrador y salir o descartar con confirmación. La edición usa 6 pasos y confirma la salida con cambios sin guardar; no tiene autoguardado.
+- Formularios modales compartidos: `FormDialog` compone Dialog/Sheet con tamaños, foco y scroll; `ConfirmDialog` usa AlertDialog. `FormAlert` presenta errores de formulario, Alert avisos de pantalla y Skeleton estados de carga. Los avisos globales usan `notify` sobre Sonner.
 
 ## Configuración del entorno
 
@@ -109,14 +119,16 @@ npm run build   # tsc -b && vite build
 npm run preview # sirve el build de dist/ localmente
 ```
 
-El build es estático (`dist/`); se despliega en cualquier hosting de archivos estáticos configurando `VITE_API_URL` en tiempo de build hacia la URL pública de la API.
+El build es estático (`dist/`); se despliega en cualquier hosting de archivos estáticos configurando `VITE_API_URL` en tiempo de build hacia la URL pública de la API. El `Dockerfile` usa Node 22 Alpine para `npm ci` y el build, recibe `VITE_API_URL` como argumento y sirve la SPA con nginx en el puerto 80.
 
-## Lint y comprobación del design kit
+## Verificación
 
 ```bash
-npm run lint         # oxlint
-npm run kit:doctor   # npx hrl-core-ui doctor — valida la integración con @hrl/core-ui
+npm run lint && npm run build  # oxlint; TypeScript + Vite
+node --test test/pending-reviews.test.mjs
 ```
+
+La prueba de Node verifica las observaciones pendientes de la etapa activa y oculta las ya subsanadas. No se necesita levantar servidores para estas comprobaciones.
 
 ## Licencia
 

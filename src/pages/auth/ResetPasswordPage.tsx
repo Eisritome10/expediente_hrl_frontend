@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AuthScreen } from '@/components/shared/AuthScreen'
-import { Button } from '@hrl/core-ui'
+import { Button } from '@/components/ui/button'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useConfirmPasswordReset } from '@/hooks/usePasswordReset'
@@ -38,9 +38,11 @@ function MissingTokenCard() {
       title="Enlace no válido"
       description="Este enlace no incluye un token de recuperación. Solicita uno nuevo para restablecer tu contraseña."
     >
-      <Link to="/recuperar-contrasena" className="ex-auth-link">
-        Solicitar un nuevo enlace
-      </Link>
+      <Button asChild variant="outline" className="w-full">
+        <Link to="/recuperar-contrasena">
+          Solicitar un nuevo enlace
+        </Link>
+      </Button>
     </AuthScreen>
   )
 }
@@ -54,7 +56,7 @@ function ResetPasswordForm({ token }: { token: string }) {
     control,
     handleSubmit,
     formState: { isSubmitting },
-  } = useForm<ResetPasswordFormValues>({ resolver: zodResolver(resetPasswordSchema) })
+  } = useForm<ResetPasswordFormValues>({ mode: 'onTouched', reValidateMode: 'onChange', resolver: zodResolver(resetPasswordSchema) })
 
   const onSubmit = async (values: ResetPasswordFormValues) => {
     setFormError(null)
@@ -74,9 +76,9 @@ function ResetPasswordForm({ token }: { token: string }) {
     <AuthScreen
       title="Restablecer contraseña"
       description="Elige una contraseña nueva para tu cuenta."
-      footer={<Link to="/login" className="ex-login-recovery">Volver a iniciar sesión</Link>}
+      footer={<Link to="/login" data-slot="auth-recovery" className="text-xs font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">Volver a iniciar sesión</Link>}
     >
-      <form className="hrl-login__form" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form data-slot="auth-form" className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormInput
           control={control}
           name="password"
@@ -101,16 +103,16 @@ function ResetPasswordForm({ token }: { token: string }) {
 
         {formError && (
           <FormAlert>
-            <span className="ex-auth-error-message">{formError.message}</span>
+            <span data-slot="auth-error-message" className="block">{formError.message}</span>
             {formError.showRequestNewLink && (
-              <Link to="/recuperar-contrasena" className="ex-auth-error-link">
+              <Link to="/recuperar-contrasena" data-slot="auth-error-link" className="mt-1 inline-block font-medium underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
                 Solicitar un nuevo enlace
               </Link>
             )}
           </FormAlert>
         )}
 
-        <Button type="submit" loading={isSubmitting} loadingText="Guardando..." className="ex-auth-button">
+        <Button type="submit" loading={isSubmitting} className="w-full">
           {isSubmitting ? 'Guardando...' : 'Guardar contraseña'}
         </Button>
       </form>

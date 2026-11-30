@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactElement } from 'react'
-import { Dialog, Spinner, Stack } from '@hrl/core-ui'
-import { SharedDialogBody } from './ConfirmDialog'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { Loader2 } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 export interface DownloadOverlayProps {
   open: boolean
@@ -20,27 +20,45 @@ function ElapsedTimer(): ReactElement {
   }, [])
 
   return (
-    // hrl-nativo: texto del cronómetro de descarga; no hay temporizador en el kit.
-    <p className="ex-download-elapsed">Tiempo transcurrido: {formatElapsed(seconds)}</p>
+    <p data-slot="download-elapsed" className="font-mono text-xs text-muted-foreground tabular-nums">Tiempo transcurrido: {formatElapsed(seconds)}</p>
   )
 }
 
-const ignoreClose = () => {}
+export function DownloadOverlay({ open, label }: DownloadOverlayProps): ReactElement | null {
+  return open ? <OpenDownloadOverlay label={label} /> : null
+}
 
-export function DownloadOverlay({ open, label }: DownloadOverlayProps): ReactElement {
+function OpenDownloadOverlay({ label }: Pick<DownloadOverlayProps, 'label'>): ReactElement {
+  const [previous] = useState(() => document.activeElement instanceof HTMLElement ? document.activeElement : null)
+  const content = useRef<HTMLDivElement>(null)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      queueMicrotask(() => {
+        if (!mounted.current && previous?.isConnected) previous.focus()
+      })
+    }
+  }, [previous])
+
   return (
-    <>
-      {open && (
-        <Dialog title={label} onClose={ignoreClose} closeButton={false}
-          maxWidth="calc(var(--space-6) * 12)">
-          <SharedDialogBody blocking>
-            <Stack align="center" gap={4} className="ex-download-content">
-              <Spinner text="Esto puede tardar unos segundos. No cierres esta ventana." height="var(--space-6)" />
-              <ElapsedTimer />
-            </Stack>
-          </SharedDialogBody>
-        </Dialog>
-      )}
-    </>
+    <Dialog open>
+      <DialogContent ref={content} showCloseButton={false} onEscapeKeyDown={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          if (!content.current?.isConnected && previous?.isConnected) previous.focus()
+        }}
+        onInteractOutside={(event) => event.preventDefault()}>
+        <DialogHeader>
+          <DialogTitle>{label}</DialogTitle>
+          <DialogDescription>Esto puede tardar unos segundos. No cierres esta ventana.</DialogDescription>
+        </DialogHeader>
+        <div data-slot="download-progress" className="flex flex-col items-center gap-4" role="status" aria-label="Descargando">
+          <Loader2 className="size-6 animate-spin" aria-hidden="true" />
+          <ElapsedTimer />
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

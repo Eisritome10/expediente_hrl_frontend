@@ -1,26 +1,33 @@
-import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { useQuerySearch } from '@/hooks/useQuerySearch'
-import { Alert, Badge, Button, EmptyState, FilterBar, Icon, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { StatusBadge } from '@/components/shared/status-badge'
+import { DataTable, DataTableRowActions, DataTableToolbar } from '@/components/shared/data-table'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteInstitution, useInstitutionsList } from '@/hooks/useInstitutions'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { INSTITUTION_TYPE_LABELS, INSTITUTION_TYPES } from '@/pages/institutions/institution-types'
+import { InstitutionFormDialog } from '@/pages/institutions/InstitutionFormDialog'
 import { matchesInstitutionSearch } from '@/pages/institutions/institution-search'
 import type { Institution, InstitutionType } from '@/types/entities'
 
-const PAGE_SIZE = 6
+const PAGE_SIZE = 8
 const SEARCH_FETCH_LIMIT = 100
 
-export function InstitutionsListPage() {
-  const navigate = useNavigate()
+export function InstitutionsListPage({ routedFormOpen = false }: { routedFormOpen?: boolean }) {
+  const rowTriggerRef = useRef<HTMLElement | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
   const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useQuerySearch()
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingInstitution, setEditingInstitution] = useState<Institution | null>(null)
   const [selectedType, setSelectedType] = useState<InstitutionType | ''>('')
   const [deletingInstitution, setDeletingInstitution] = useState<Institution | null>(null)
 
@@ -59,8 +66,30 @@ export function InstitutionsListPage() {
     ? { page: searchPage, limit: PAGE_SIZE, total: filteredInstitutions?.length ?? 0 }
     : data?.meta
 
-  const openCreateDialog = () => navigate('/instituciones/nueva')
-  const openEditDialog = (institution: Institution) => navigate(`/instituciones/${institution.id}/editar`)
+  const openCreateDialog = () => {
+    if (routedFormOpen) return
+    setEditingInstitution(null)
+    setFormOpen(true)
+  }
+
+  const openEditDialog = (institution: Institution) => {
+    if (routedFormOpen) return
+    setEditingInstitution(institution)
+    setFormOpen(true)
+  }
+
+  const rememberRowTrigger = (event: SyntheticEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element)) return
+    const row = event.target.closest<HTMLElement>('[data-slot="table-row"], [data-slot="data-table-card"]')
+    if (row && event.currentTarget.contains(row)) rowTriggerRef.current = row
+  }
+
+  const openRowDialog = (institution: Institution) => {
+    if (routedFormOpen) return
+    // El clic no enfoca la fila; FormDialog necesita capturar el origen para restaurarlo.
+    rowTriggerRef.current?.focus()
+    openEditDialog(institution)
+  }
 
   const confirmDelete = async () => {
     if (!deletingInstitution) return
@@ -68,72 +97,71 @@ export function InstitutionsListPage() {
     setDeletingInstitution(null)
   }
 
-  const columns: Column<Institution>[] = [
-    { key: 'name', label: 'Nombre' },
-    { key: 'abbreviation', label: 'Abreviatura', render: (institution) => institution.abbreviation ?? '-' },
+  const columns: ColumnDef<Institution>[] = [
+    { accessorKey: 'name', meta: { label: 'Nombre' } },
     {
-      key: 'type', label: 'Tipo',
-      render: (institution) => (
-        <Badge label={INSTITUTION_TYPE_LABELS[institution.type]}
-          tone={institution.type === 'UNIVERSITY' ? 'ok' : institution.type === 'HOSPITAL' ? 'info' : 'none'} />
+      accessorKey: 'abbreviation', meta: { label: 'Abreviatura' },
+      cell: ({ row: { original: institution } }) => institution.abbreviation ?? '-',
+    },
+    {
+      accessorKey: 'type', meta: { label: 'Tipo' },
+      cell: ({ row: { original: institution } }) => (
+        <StatusBadge tone={institution.type === 'UNIVERSITY' ? 'success' : institution.type === 'HOSPITAL' ? 'info' : 'neutral'}>
+          {INSTITUTION_TYPE_LABELS[institution.type]}
+        </StatusBadge>
       ),
     },
     {
-      key: 'actions', label: 'Acciones', align: 'right',
-      render: (institution) => (
-        <Stack direction="row" justify="end" gap={2}>
-          <Tooltip title="Editar" focusable={false}>
-            <IconButton icon="sh-pencil" className="ex-catalog-edit" onClick={() => openEditDialog(institution)} aria-label={`Editar ${institution.name}`} />
-          </Tooltip>
-          <Tooltip title="Eliminar" focusable={false}>
-            <IconButton icon="sh-trash" className="ex-catalog-delete"
-              onClick={() => setDeletingInstitution(institution)} aria-label={`Eliminar ${institution.name}`} />
-          </Tooltip>
-        </Stack>
+      id: 'actions', meta: { label: 'Acciones', align: 'right' },
+      cell: ({ row: { original: institution } }) => (
+        <DataTableRowActions label={`Acciones de ${institution.name}`} actions={[
+          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(institution) },
+          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingInstitution(institution) },
+        ]} />
       ),
     },
   ]
 
   return (
-    <Stack gap={5}>
-      <FilterBar columns={3} actions={
-        <Button onClick={openCreateDialog} icon="sh-plus">Nueva institución</Button>
+    <div data-slot="institution-list" onClickCapture={rememberRowTrigger} onKeyDownCapture={rememberRowTrigger} className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4">
+      <DataTableToolbar search={{
+        inputRef: searchRef, value: searchInput, onChange: handleSearchChange,
+        label: 'Buscar institución', placeholder: 'Buscar por nombre o abreviatura...',
+      }} actions={
+        <Button onClick={openCreateDialog}><Plus aria-hidden="true" />Nueva institución</Button>
       }>
-        {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
-        <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
-          <Input label="Buscar institución" labelHidden searchIcon value={searchInput}
-            onChange={(event) => handleSearchChange(event.target.value)} placeholder="Buscar por nombre o abreviatura..." />
-        </div>
-        <Stack direction="row" align="center" gap={2}>
-          {/* // GAP-ICON: FunnelIcon -> sh-search */}
-          <Icon name="sh-search" size={16} className="ex-institution-filter-icon" />
-          <Stack className="ex-institution-type-filter">
-            <Input kind="select" label="Filtrar por tipo" labelHidden value={selectedType}
-              onChange={(event) => handleTypeChange(event.target.value as InstitutionType | '')}
-              options={[{ value: '', label: 'Todos los tipos' }, ...INSTITUTION_TYPES.map((type) => ({
-                value: type, label: INSTITUTION_TYPE_LABELS[type],
-              }))]} />
-          </Stack>
-        </Stack>
-      </FilterBar>
+        <Select value={selectedType || 'all'} onValueChange={(value) => handleTypeChange(value === 'all' ? '' : value as InstitutionType)}>
+          <SelectTrigger aria-label="Filtrar por tipo" className="w-full sm:w-48"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos los tipos</SelectItem>
+            {INSTITUTION_TYPES.map((type) => (
+              <SelectItem key={type} value={type}>{INSTITUTION_TYPE_LABELS[type]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </DataTableToolbar>
 
       {isError ? (
-        <Alert tone="error">No se pudo cargar la lista de instituciones. Verifica tu conexión e intenta nuevamente.</Alert>
+        <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de instituciones. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
       ) : (
-        <ListTableCard editOnRowClick title="Listado" columns={columns} rows={visibleInstitutions} rowKey={(institution) => institution.id}
+        <DataTable onRowClick={openRowDialog} title="Listado" columns={columns} data={visibleInstitutions} getRowId={(institution) => institution.id}
           loading={isPending} loadingRows={PAGE_SIZE}
           empty={
-            <EmptyState title={isSearching || selectedType
-              ? 'No se encontraron instituciones con los filtros aplicados.'
-              : 'Aún no hay instituciones registradas.'}>
+            <div data-slot="institution-list-empty" className="flex flex-col items-start gap-3 text-left">
+              <strong data-slot="institution-list-empty-title" className="text-sm font-semibold">{isSearching || selectedType
+                ? 'No se encontraron instituciones con los filtros aplicados.'
+                : 'Aún no hay instituciones registradas.'}</strong>
               {!isSearching && !selectedType && (
-                <Button tone="ghost" onClick={openCreateDialog} icon="sh-plus">Registrar la primera</Button>
+                <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar la primera</Button>
               )}
-            </EmptyState>
+            </div>
           }
           pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }} />
       )}
 
+      {!routedFormOpen && formOpen && (
+        <InstitutionFormDialog open institution={editingInstitution} onClose={() => setFormOpen(false)} />
+      )}
 
       <ConfirmDialog open={Boolean(deletingInstitution)} onClose={() => setDeletingInstitution(null)}
         onConfirm={confirmDelete} loading={deleteInstitution.isPending} title="Eliminar institución"
@@ -142,6 +170,6 @@ export function InstitutionsListPage() {
             ¿Seguro que deseas eliminar <strong>{deletingInstitution.name}</strong>? Esta acción no se puede deshacer.
           </>
         )} />
-    </Stack>
+    </div>
   )
 }

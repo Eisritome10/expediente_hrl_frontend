@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import { IconSprite } from '@hrl/core-ui'
 import { OperationConfirmationHost } from '@/components/shared/OperationConfirmationHost'
-import { NotifyHost } from '@/components/shared/NotifyHost'
+import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { DownloadProvider } from '@/app/download-provider'
 import { AuthProvider } from '@/hooks/useAuth'
 
@@ -18,12 +18,13 @@ const queryClient = new QueryClient({
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <DownloadProvider>{children}</DownloadProvider>
-      </AuthProvider>
-      <IconSprite />
-      <NotifyHost />
-      <OperationConfirmationHost />
+      <TooltipProvider>
+        <AuthProvider>
+          <DownloadProvider>{children}</DownloadProvider>
+        </AuthProvider>
+        <Toaster closeButton containerAriaLabel="Notificaciones" toastOptions={{ closeButtonAriaLabel: 'Cerrar notificación' }} />
+        <OperationConfirmationHost />
+      </TooltipProvider>
     </QueryClientProvider>
   )
 }

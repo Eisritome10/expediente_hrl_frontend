@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Alert, Button, Dialog, Grid, Icon, Stack } from '@hrl/core-ui'
-import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { CheckCircle2, Info } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useAuth } from '@/hooks/useAuth'
@@ -28,11 +30,9 @@ export function LinkResearcherDialog({
   if (!open || !user) return null
 
   return (
-    <Dialog onClose={onClose} title="Vincular con perfil" maxWidth="calc(var(--space-6) * 16)">
-      <SharedDialogBody onClose={onClose}>
-        <LinkResearcherFormFields key={user.id} user={user} onClose={onClose} />
-      </SharedDialogBody>
-    </Dialog>
+    <FormDialog variant="dialog" size="lg" onClose={onClose} title="Vincular con perfil">
+      <LinkResearcherFormFields key={user.id} user={user} onClose={onClose} />
+    </FormDialog>
   )
 }
 
@@ -43,10 +43,8 @@ function LinkResearcherFormFields({ user, onClose }: { user: User; onClose: () =
   const linkResearcher = useLinkUserAsResearcher()
   const { firstName, lastName } = splitFullName(user.fullName)
 
-  const methods = useForm<LinkResearcherFormValues>({
+  const methods = useForm<LinkResearcherFormValues>({ mode: 'onTouched', reValidateMode: 'onChange',
     resolver: zodResolver(linkResearcherFormSchema),
-    mode: 'onBlur',
-    reValidateMode: 'onChange',
     defaultValues: {
       dni: '',
       firstName,
@@ -107,12 +105,13 @@ function LinkResearcherFormFields({ user, onClose }: { user: User; onClose: () =
 
   return (
     <FormProvider {...methods}>
-      {/* hrl-nativo: formulario semántico para el envío y la validación de react-hook-form. */}
-      <form className="ex-link-researcher-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <Stack gap={4}>
-          <Alert tone="info">
-            Se creará un investigador asociado a la cuenta <strong>{user.username}</strong> ({user.fullName});
-            se mantienen su rol, correo y nombre actuales; no se genera ni envía ninguna contraseña nueva.
+      <form data-slot="link-researcher-form" className="[&_input[readonly]]:bg-muted [&_input[readonly]]:text-muted-foreground [&_input[id=dni]]:font-mono [&_input[id=dni]]:tabular-nums" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <div data-slot="link-researcher-fields" className="flex flex-col gap-4">
+          <Alert role="status">
+            <AlertDescription className="block">
+              Se creará un investigador asociado a la cuenta <strong>{user.username}</strong> ({user.fullName});
+              se mantienen su rol, correo y nombre actuales; no se genera ni envía ninguna contraseña nueva.
+            </AlertDescription>
           </Alert>
 
           <FormInput name="dni" label="DNI" id="dni" maxLength={8} inputMode="numeric" autoFocus
@@ -120,34 +119,34 @@ function LinkResearcherFormFields({ user, onClose }: { user: User; onClose: () =
             error={errors.dni?.message ?? (isDuplicate ? dniMessage : undefined)} />
 
           {lookupData && (
-            <Stack direction="row" align="center" gap={2} className="ex-link-researcher-success">
-              <Icon name="sh-ok" size={16} />
+            <div data-slot="link-researcher-success" className="flex items-center gap-2 text-[11px] font-medium text-success-foreground">
+              <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
               <span>Datos obtenidos de RENIEC. Completa el teléfono si lo tienes.</span>
-            </Stack>
+            </div>
           )}
           {isManualFallback && dniMessage && !isLookingUp && (
-            <Stack as="p" role="status" direction="row" align="start" gap={2} className="ex-link-researcher-warning">
-              <Icon name="sh-info" size={16} />
+            <p data-slot="reniec-warning" role="status" className="m-0 flex items-start gap-2 text-[11px] text-warning-foreground">
+              <Info aria-hidden="true" className="size-4 shrink-0" />
               <span>{dniMessage}</span>
-            </Stack>
+            </p>
           )}
 
-          <Grid columns={2} gap={4}>
+          <div data-slot="user-name-fields" className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
             <FormInput name="firstName" label="Nombres" id="firstName" readOnly={namesLocked}
               placeholder={namesLocked ? 'Se completa con el DNI' : undefined} required />
             <FormInput name="lastName" label="Apellidos" id="lastName" readOnly={namesLocked}
               placeholder={namesLocked ? 'Se completa con el DNI' : undefined} required />
-          </Grid>
+          </div>
 
           <FormInput name="phone" label="Teléfono" id="phone" maxLength={9} placeholder="9 dígitos (opcional)" />
 
           {formError && <FormAlert>{formError}</FormAlert>}
 
-          <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
-            <Button type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
-            <Button type="submit" loading={isSubmitting} loadingText="Guardar" disabled={!canSubmit}>Guardar</Button>
-          </Stack>
-        </Stack>
+          <div data-slot="catalog-form-actions" className="mt-1 flex flex-wrap justify-end gap-2 pt-4">
+            <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
+            <Button type="submit" loading={isSubmitting} disabled={!canSubmit}>Guardar</Button>
+          </div>
+        </div>
       </form>
     </FormProvider>
   )

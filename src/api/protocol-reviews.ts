@@ -14,5 +14,6 @@ export function createProtocolReview(protocolId: string, payload: CreateProtocol
   return apiFetch<ProtocolReview>(`/protocols/${protocolId}/reviews`, {
     method: 'POST',
     body: payload,
+    skipConfirm: true,
   })
 }

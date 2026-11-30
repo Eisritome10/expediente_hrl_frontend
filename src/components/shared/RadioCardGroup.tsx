@@ -1,5 +1,8 @@
 import { useId, type ReactNode } from 'react'
-import { Stack } from '@hrl/core-ui'
+import { FieldLegend, FieldSet } from '@/components/ui/field'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { cn } from '@/lib/utils'
 
 export interface RadioCardOption<T extends string> {
   value: T
@@ -22,33 +25,33 @@ export function RadioCardGroup<T extends string>({ legend, value, onChange, opti
   const legendId = `${name}-legend`
 
   return (
-    // hrl-nativo: el kit no tiene RadioGroup; fieldset/legend dan nombre al grupo.
-    <fieldset className="ex-radio-group">
-      <legend id={legendId} className="ex-radio-legend">{legend}</legend>
-      <Stack gap={2} role="radiogroup" aria-labelledby={legendId}>
+    <FieldSet className="min-w-0 gap-2">
+      <FieldLegend id={legendId} variant="label" className="mb-0 font-medium data-[variant=label]:text-xs">{legend}</FieldLegend>
+      <RadioGroup name={name} value={value ?? ''} onValueChange={(next) => {
+        const option = options.find((option) => option.value === next)
+        if (option && !option.disabled) onChange(option.value)
+      }} aria-labelledby={legendId} className="gap-2">
         {options.map((option, index) => {
           const itemId = `${name}-${index}`
           const descriptionId = `${itemId}-description`
           return (
-            // hrl-nativo: tarjeta etiquetada para el radio nativo y su descripción.
-            <label key={option.value} htmlFor={itemId} className="ex-radio-card">
-              {/* hrl-nativo: el kit no tiene RadioGroup. El name común conserva flechas y omite opciones disabled. */}
-              <input type="radio" id={itemId} name={name} value={option.value}
-                checked={option.value === value} disabled={option.disabled}
-                aria-describedby={descriptionId} className="ex-radio-input"
-                onChange={() => onChange(option.value)} />
-              {/* hrl-nativo: indicador visual y textos de la tarjeta sin primitivo equivalente. */}
-              <span aria-hidden="true" className="ex-radio-indicator" />
-              <Stack gap={1}>
-                <span className="ex-radio-label">{option.label}</span>
-                <span id={descriptionId} className="ex-radio-description">
+            <Label key={option.value} htmlFor={itemId}
+              className={cn('flex items-start gap-3 bg-muted p-3 font-normal has-focus-visible:outline-2 has-focus-visible:outline-ring',
+                value === option.value && 'bg-foreground text-background [&_[data-slot=radio-card-description]]:text-background',
+                option.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+                !option.disabled && value !== option.value && 'hover:bg-accent/50')}>
+              <RadioGroupItem id={itemId} value={option.value} disabled={option.disabled}
+                aria-describedby={descriptionId} className="mt-0.5" />
+              <span data-slot="radio-card-content" className="flex min-w-0 flex-col gap-1">
+                <span data-slot="radio-card-label" className="text-sm font-medium">{option.label}</span>
+                <span data-slot="radio-card-description" id={descriptionId} className="text-xs text-muted-foreground">
                   {option.disabled && option.disabledReason ? option.disabledReason : option.description}
                 </span>
-              </Stack>
-            </label>
+              </span>
+            </Label>
           )
         })}
-      </Stack>
-    </fieldset>
+      </RadioGroup>
+    </FieldSet>
   )
 }

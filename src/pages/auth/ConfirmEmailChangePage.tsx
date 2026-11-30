@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { Spinner } from '@hrl/core-ui'
+import { Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { notify } from '@/lib/notify'
 import { AuthScreen } from '@/components/shared/AuthScreen'
@@ -24,9 +25,11 @@ function MissingTokenCard() {
       title="Enlace no válido"
       description="Este enlace no incluye un token de confirmación. Solicita el cambio de correo nuevamente desde Ajustes."
     >
-      <Link to="/login" className="ex-auth-link">
-        Ir a iniciar sesión
-      </Link>
+      <Button asChild variant="outline" className="w-full">
+        <Link to="/login">
+          Ir a iniciar sesión
+        </Link>
+      </Button>
     </AuthScreen>
   )
 }
@@ -66,9 +69,11 @@ function ConfirmEmailChange({ token }: { token: string }) {
       >
         <FormAlert>{getConfirmEmailChangeErrorMessage(error)}</FormAlert>
 
-        <Link to={isAuthenticated ? '/ajustes' : '/login'} className="ex-auth-link">
-          {isAuthenticated ? 'Volver a Ajustes' : 'Volver a iniciar sesión'}
-        </Link>
+        <Button asChild variant="outline" className="w-full">
+          <Link to={isAuthenticated ? '/ajustes' : '/login'}>
+            {isAuthenticated ? 'Volver a Ajustes' : 'Volver a iniciar sesión'}
+          </Link>
+        </Button>
       </AuthScreen>
     )
   }
@@ -79,9 +84,11 @@ function ConfirmEmailChange({ token }: { token: string }) {
         title="Correo actualizado"
         description="Confirmamos tu nuevo correo electrónico. Te estamos redirigiendo a Ajustes."
       >
-        <Link to={isAuthenticated ? '/ajustes' : '/login'} className="ex-auth-link">
-          {isAuthenticated ? 'Volver a Ajustes' : 'Ir a iniciar sesión'}
-        </Link>
+        <Button asChild variant="outline" className="w-full">
+          <Link to={isAuthenticated ? '/ajustes' : '/login'}>
+            {isAuthenticated ? 'Volver a Ajustes' : 'Ir a iniciar sesión'}
+          </Link>
+        </Button>
       </AuthScreen>
     )
   }
@@ -91,7 +98,10 @@ function ConfirmEmailChange({ token }: { token: string }) {
       title="Confirmando tu nuevo correo…"
       description="Estamos aplicando el cambio. Esto toma unos segundos."
     >
-      <Spinner text="Confirmando…" height="var(--space-6)" />
+      <div data-slot="auth-confirming" role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+        Confirmando…
+      </div>
     </AuthScreen>
   )
 }

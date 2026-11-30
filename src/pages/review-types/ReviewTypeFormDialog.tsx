@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Dialog, Stack } from '@hrl/core-ui'
-import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { Button } from '@/components/ui/button'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { FormTextarea } from '@/components/shared/form'
 import { useCreateReviewType, useUpdateReviewType } from '@/hooks/useReviewTypes'
@@ -23,11 +23,9 @@ export function ReviewTypeFormDialog({
   if (!open) return null
 
   return (
-    <Dialog maxWidth="calc(var(--space-6) * 16)" onClose={onClose} title={reviewType ? 'Editar tipo de revisión' : 'Nuevo tipo de revisión'}>
-      <SharedDialogBody onClose={onClose}>
-        <ReviewTypeFormFields key={reviewType?.id ?? 'new'} reviewType={reviewType} onClose={onClose} />
-      </SharedDialogBody>
-    </Dialog>
+    <FormDialog variant="sheet" onClose={onClose} title={reviewType ? 'Editar tipo de revisión' : 'Nuevo tipo de revisión'}>
+      <ReviewTypeFormFields key={reviewType?.id ?? 'new'} reviewType={reviewType} onClose={onClose} />
+    </FormDialog>
   )
 }
 
@@ -37,10 +35,8 @@ function ReviewTypeFormFields({ reviewType, onClose }: { reviewType: ReviewType 
   const createReviewType = useCreateReviewType()
   const updateReviewType = useUpdateReviewType()
 
-  const methods = useForm<ReviewTypeFormValues>({
+  const methods = useForm<ReviewTypeFormValues>({ mode: 'onTouched', reValidateMode: 'onChange',
     resolver: zodResolver(reviewTypeFormSchema),
-    mode: 'onBlur',
-    reValidateMode: 'onChange',
     defaultValues: {
       name: reviewType?.name ?? '',
       description: reviewType?.description ?? '',
@@ -65,20 +61,17 @@ function ReviewTypeFormFields({ reviewType, onClose }: { reviewType: ReviewType 
 
   return (
     <FormProvider {...methods}>
-      {/* hrl-nativo: formulario semántico para el envío y la validación de react-hook-form. */}
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <Stack gap={4}>
-          <FormInput name="name" label="Nombre del tipo de revisión" required autoFocus
-            placeholder="Tipo de revisión Marco Instituto Nacional de Salud - HRL" />
-          <FormTextarea name="description" label="Descripción" id="description" rows={3} control={methods.control} />
+      <form data-slot="catalog-form" className="grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <FormInput name="name" label="Nombre del tipo de revisión" required autoFocus
+          placeholder="Tipo de revisión Marco Instituto Nacional de Salud - HRL" />
+        <FormTextarea name="description" label="Descripción" id="description" rows={3} control={methods.control} />
 
-          {formError && <FormAlert>{formError}</FormAlert>}
+        {formError && <FormAlert>{formError}</FormAlert>}
 
-          <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
-            <Button type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
-            <Button type="submit" loading={isSubmitting} loadingText="Guardar">Guardar</Button>
-          </Stack>
-        </Stack>
+        <div data-slot="catalog-form-actions" className="mt-1 flex flex-wrap justify-end gap-2 pt-4">
+          <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" loading={isSubmitting}>Guardar</Button>
+        </div>
       </form>
     </FormProvider>
   )

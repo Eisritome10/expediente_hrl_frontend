@@ -42,6 +42,10 @@ export function createInstitutionFaculty(institutionId: string, payload: CreateI
   return apiFetch<Faculty>(`/institutions/${institutionId}/faculties`, { method: 'POST', body: payload })
 }
 
+export function updateInstitutionFaculty(institutionId: string, facultyId: string, payload: CreateInstitutionFacultyInput) {
+  return apiFetch<Faculty>(`/institutions/${institutionId}/faculties/${facultyId}`, { method: 'PATCH', body: payload })
+}
+
 export function deleteInstitutionFaculty(institutionId: string, facultyId: string) {
   return apiFetch<void>(`/institutions/${institutionId}/faculties/${facultyId}`, { method: 'DELETE', skipConfirm: true })
 }

@@ -170,6 +170,8 @@ export type ProtocolStatus =
   | 'CIEI_CORRECTED'
   | 'FINALIZED'
 
+export type ProtocolStage = 'CREATED' | 'CLEAR' | 'OBSERVED' | 'FINALIZED'
+
 export type Committee = 'CIC' | 'CIEI'
 
 export type ReviewOutcome = 'OBSERVED' | 'APPROVED' | 'FINALIZED'
@@ -261,7 +263,8 @@ export interface EthicsCertificate {
 export interface Protocol {
   id: string
   status: ProtocolStatus
-  currentCommittee?: Committee | null
+  currentCommittee: Committee | null
+  stage: ProtocolStage
   expedientNumber: string
   receptionDate: string
   title: string
@@ -336,8 +339,8 @@ export interface CreateProtocolInput {
   usesClinicalHistory?: boolean
   requiresClinicalHistoryReview?: boolean
   clinicalHistoryReviewAmount?: number
-  clinicalHistoryReceiptType?: string
-  clinicalHistoryReceiptNumber?: string
+  clinicalHistoryReceiptType?: string | null
+  clinicalHistoryReceiptNumber?: string | null
   hasEthicsCertificate?: boolean
   ethicsCertificateId?: string
   ethicsCertificateDate?: string
@@ -385,7 +388,8 @@ export interface ProtocolListFilters {
   principalInvestigatorId?: string
   receptionDateFrom?: string
   receptionDateTo?: string
-  status?: ProtocolStatus
+  committee?: Committee
+  stage?: ProtocolStage
 }
 
 /** Vigencia de la constancia de ética generada al finalizar el protocolo (CIEI). */
@@ -402,6 +406,8 @@ export interface ProtocolSummary {
   title: string
   receptionDate: string
   status: ProtocolStatus
+  currentCommittee: Committee | null
+  stage: ProtocolStage
   principalInvestigator: ProtocolRelatedResearcher
   createdAt: string
   updatedAt: string
@@ -428,6 +434,8 @@ export interface ResearcherProtocolDetail {
   title: string
   receptionDate: string
   status: ProtocolStatus
+  currentCommittee: Committee | null
+  stage: ProtocolStage
   principalInvestigator: ProtocolRelatedResearcher
   isAmendment: boolean
   originalProtocol: { id: string; expedientNumber: string } | null

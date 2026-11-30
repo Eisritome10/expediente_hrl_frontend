@@ -1,73 +1,62 @@
 import type { ReactElement } from 'react'
-import { GaugeArc, Ranking, Stack, token } from '@hrl/core-ui'
 import type { ProtocolStatus } from '@/types/entities'
-import { groupKeyForStatus, PROTOCOL_STATUS_GROUPS, type ProtocolStatusGroupKey } from './protocol-status-groups'
+import { PROTOCOL_STATUS_GROUPS } from '@/components/dashboard/protocol-status-groups'
+import { Separator } from '@/components/ui/separator'
+import { cn } from '@/lib/utils'
 
-const groupColors: Record<ProtocolStatusGroupKey, string> = {
-  cic: token('serie-2'),
-  ciei: token('serie-3'),
-  finalized: token('serie-1'),
-}
-
-/**
- * Vista circular (% por área: CIC, CIEI, Finalizados) más el detalle exacto por
- * estado, como barras. El kit no trae un gráfico de torta con varias porciones
- * (no hay primitivo para eso: ver UI_CATALOG "4. Gráficos"), y con 6 estados
- * —varios en cero— una torta sería menos legible que comparar barras; los 3
- * arcos sí dan la lectura circular rápida a nivel de área, sin ese problema.
- */
+/** Distribución por comité actual; los porcentajes incluyen todos los protocolos del periodo. */
 export function ProtocolStatusOverview({
   byStatus,
-  statuses,
-  labels,
+  total,
 }: {
   byStatus: Record<ProtocolStatus, number>
-  statuses: readonly ProtocolStatus[]
-  labels: Record<ProtocolStatus, string>
+  total: number
 }): ReactElement {
-  const total = statuses.reduce((sum, status) => sum + (byStatus[status] ?? 0), 0)
-
   const areas = PROTOCOL_STATUS_GROUPS.map((group) => {
     const count = group.statuses.reduce((sum, status) => sum + (byStatus[status] ?? 0), 0)
     return {
-      key: group.key,
-      label: group.label,
+      ...group,
       count,
-      // Sin protocolos en el periodo no es "0%": es que no hay nada que medir.
-      percent: total > 0 ? Math.round((count / total) * 100) : null,
+      percent: total > 0 ? Math.round((count / total) * 100) : 0,
     }
   })
-
-  const rows = statuses.map((status) => ({
-    name: labels[status],
-    value: byStatus[status] ?? 0,
-    color: groupColors[groupKeyForStatus(status)],
-  }))
+  const maximum = Math.max(...areas.map((area) => area.count))
+  const tied = areas.every((area) => area.count === maximum)
 
   return (
-    <Stack gap={6}>
-      <Stack gap={4} className="ex-dashboard-area-panel">
-        {/* hrl-nativo: encabezado de la subsección; el kit no tiene primitivo de texto. */}
-        <strong className="ex-dashboard-section-title">Por área</strong>
-        <Stack direction="row" justify="center" gap={6} wrap role="group" aria-label="Porcentaje de protocolos por área">
-          {areas.map((area) => (
-            <Stack key={area.key} align="center" gap={2}>
-              <GaugeArc value={area.percent} color={groupColors[area.key]} label={area.label} />
-              <span className="ex-dashboard-gauge-caption">
-                {area.count === 1 ? '1 protocolo' : `${area.count.toLocaleString('es-PE')} protocolos`}
-              </span>
-            </Stack>
-          ))}
-        </Stack>
-      </Stack>
-
-      <Stack gap={3}>
-        <strong className="ex-dashboard-section-title">Por estado</strong>
-        <Ranking
-          rows={rows}
-          format={(value) => value === 1 ? '1 protocolo' : `${value.toLocaleString('es-PE')} protocolos`}
-        />
-      </Stack>
-    </Stack>
+    <div data-slot="protocol-status-overview" className="grid min-w-0 gap-4">
+      <Separator />
+      <p data-slot="dashboard-total" className="flex flex-wrap items-baseline gap-x-2">
+        <span data-slot="dashboard-total-label" className="text-xs text-muted-foreground">Total del periodo</span>
+        <strong data-slot="dashboard-total-value" className="font-mono text-section tabular-nums">{total.toLocaleString('es-PE')} protocolos</strong>
+      </p>
+      {maximum === 0 ? (
+        <p data-slot="dashboard-committee-empty" className="py-4 text-sm font-semibold text-muted-foreground">No hay protocolos en CIC ni CIEI en este periodo.</p>
+      ) : (
+        <div data-slot="dashboard-areas" className="grid gap-4" role="group" aria-label="Distribución de protocolos por comité; porcentajes sobre el total del periodo">
+          {areas.map((area) => {
+            const leading = area.count === maximum
+            const major = leading && !tied
+            const countLabel = area.count === 1 ? '1 protocolo' : `${area.count.toLocaleString('es-PE')} protocolos`
+            return (
+              <div key={area.key} data-slot="dashboard-area" className="grid min-w-0 gap-2" role="img"
+                aria-label={`${area.label}: ${countLabel}, ${area.percent}% del total del periodo${major ? ', Mayor' : ''}`}>
+                <div data-slot="dashboard-area-caption" className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1" aria-hidden="true">
+                  <div data-slot="dashboard-area-heading" className="flex items-baseline gap-2">
+                    <span data-slot="dashboard-area-label" className="font-mono text-xs font-medium tracking-wide">{area.label}</span>
+                    {major && <span data-slot="dashboard-area-major" className="text-xs font-semibold text-success-foreground">Mayor</span>}
+                  </div>
+                  <span data-slot="dashboard-area-value" className="font-mono text-xs tabular-nums">{countLabel} · {area.percent}%</span>
+                </div>
+                <div data-slot="dashboard-area-track" className="h-4 bg-muted" aria-hidden="true">
+                  <div data-slot="dashboard-area-bar" className={cn('h-full', leading ? 'bg-primary' : 'bg-warning')}
+                    style={{ width: `${(area.count / maximum) * 100}%` }} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
   )
 }

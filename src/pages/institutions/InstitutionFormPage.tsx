@@ -1,7 +1,10 @@
 import { useNavigate, useParams } from 'react-router-dom'
-import { Alert, Button, Card, Skeleton, Stack } from '@hrl/core-ui'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Skeleton } from '@/components/ui/skeleton'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { useInstitution } from '@/hooks/useInstitutions'
-import { InstitutionFormFields } from '@/pages/institutions/InstitutionFormDialog'
+import { InstitutionFormDialog } from '@/pages/institutions/InstitutionFormDialog'
+import { InstitutionsListPage } from '@/pages/institutions/InstitutionsListPage'
 
 export function InstitutionFormPage() {
   const { id } = useParams<{ id: string }>()
@@ -9,12 +12,20 @@ export function InstitutionFormPage() {
   const institution = useInstitution(id ?? null)
   const back = () => navigate('/instituciones')
 
-  return <Stack gap={4} className="ex-institution-form-page">
-    <Stack align="start"><Button tone="ghost" onClick={back}>Volver a instituciones</Button></Stack>
-    {id && institution.isPending ? <Skeleton height="var(--space-6)" /> :
-      id && (institution.isError || !institution.data) ? <Alert tone="error">No se pudo cargar la institución.</Alert> :
-      <Card title={id ? 'Datos de la institución' : 'Datos de la nueva institución'}>
-        <InstitutionFormFields key={id ?? 'new'} institution={institution.data ?? null} onClose={back} />
-      </Card>}
-  </Stack>
+  return (
+    <>
+      <InstitutionsListPage routedFormOpen />
+      {id && institution.isPending ? (
+        <FormDialog variant="sheet" onClose={back} title="Editar institución">
+          <Skeleton className="h-8" />
+        </FormDialog>
+      ) : id && (institution.isError || !institution.data) ? (
+        <FormDialog variant="sheet" onClose={back} title="Editar institución">
+          <Alert variant="destructive"><AlertDescription>No se pudo cargar la institución.</AlertDescription></Alert>
+        </FormDialog>
+      ) : (
+        <InstitutionFormDialog key={id ?? 'new'} open institution={institution.data ?? null} onClose={back} />
+      )}
+    </>
+  )
 }

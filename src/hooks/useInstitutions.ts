@@ -10,6 +10,7 @@ import {
   listInstitutionFaculties,
   listInstitutions,
   updateInstitution,
+  updateInstitutionFaculty,
 } from '@/api/institutions'
 import { getInstitutionErrorMessage } from '@/pages/institutions/institution-error-messages'
 import type {
@@ -97,6 +98,19 @@ export function useCreateInstitutionFaculty() {
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['institutions', 'faculties'] })
       notify.success('Facultad agregada', { description: created.name })
+    },
+  })
+}
+
+export function useUpdateInstitutionFaculty() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ institutionId, facultyId, payload }: {
+      institutionId: string; facultyId: string; payload: CreateInstitutionFacultyInput
+    }) => updateInstitutionFaculty(institutionId, facultyId, payload),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ['institutions', 'faculties'] })
+      notify.success('Facultad actualizada', { description: updated.name })
     },
   })
 }

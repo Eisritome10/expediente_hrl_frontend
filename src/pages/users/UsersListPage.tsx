@@ -1,7 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
-import { Alert, Badge, Button, EmptyState, FilterBar, Icon, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Pencil, Plus, Trash2, UserPlus } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { COMMITTEE_COLOR_CLASSES } from '@/features/protocolos/components/committee-colors'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { StatusBadge } from '@/components/shared/status-badge'
+import { DataTable, DataTableRowActions, DataTableToolbar } from '@/components/shared/data-table'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { ListTableCard } from '@/components/shared/ListTableCard'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteUser, useUsersList } from '@/hooks/useUsers'
 import { useAuth } from '@/hooks/useAuth'
@@ -13,7 +20,7 @@ import { matchesUserSearch } from '@/pages/users/user-search'
 import type { UserRole } from '@/types/auth'
 import type { User } from '@/types/entities'
 
-const PAGE_SIZE = 6
+const PAGE_SIZE = 8
 const SEARCH_FETCH_LIMIT = 100
 
 export function UsersListPage() {
@@ -80,74 +87,63 @@ export function UsersListPage() {
     setDeletingUser(null)
   }
 
-  const columns: Column<User>[] = [
-    { key: 'username', label: 'Usuario', render: (user) => <span className="ex-user-username">{user.username}</span> },
-    { key: 'fullName', label: 'Nombre completo' },
-    { key: 'role', label: 'Rol', render: (user) => (
-      <Stack align="start" gap={1}>
-        {(user.roles ?? []).map((role) => <Badge key={role} tone={role === 'SUPERADMIN' ? 'info' : 'none'} label={USER_ROLE_LABELS[role]} />)}
-        {!user.roles?.length && <Badge tone="none" label="Sin rol" />}
-      </Stack>
+  const columns: ColumnDef<User>[] = [
+    { accessorKey: 'username', meta: { label: 'Usuario', mono: true, className: 'text-xs' } },
+    { accessorKey: 'fullName', meta: { label: 'Nombre completo' } },
+    { id: 'role', meta: { label: 'Rol' }, cell: ({ row: { original: user } }) => (
+      <div data-slot="user-roles" className="flex flex-col items-start gap-1">
+        {(user.roles ?? []).map((role) => role === 'CIC' || role === 'CIEI'
+          ? <Badge key={role} className={COMMITTEE_COLOR_CLASSES[role]}>{USER_ROLE_LABELS[role]}</Badge>
+          : <StatusBadge key={role} tone={role === 'SUPERADMIN' ? 'info' : 'neutral'}>{USER_ROLE_LABELS[role]}</StatusBadge>)}
+        {!user.roles?.length && <StatusBadge tone="neutral">Sin rol</StatusBadge>}
+      </div>
     ) },
-    { key: 'status', label: 'Estado', render: (user) => (
-      <Badge tone={user.status === 'ACTIVE' ? 'ok' : 'crit'} label={user.status === 'ACTIVE' ? 'Activo' : 'Inactivo'} />
+    { accessorKey: 'status', meta: { label: 'Estado' }, cell: ({ row: { original: user } }) => (
+      <StatusBadge tone={user.status === 'ACTIVE' ? 'success' : 'danger'}>{user.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}</StatusBadge>
     ) },
-    ...(canManageUsers ? [{ key: 'actions', label: 'Acciones', align: 'right' as const, render: (user: User) => (
-      <Stack direction="row" justify="end" gap={2}>
-        {!user.profileId && (
-          <Tooltip title="Vincular con perfil" focusable={false}>
-            {/* // GAP-ICON: UserPlusIcon -> sh-people */}
-            <IconButton icon="sh-people" onClick={() => setLinkingUser(user)} aria-label={`Vincular ${user.username} con perfil`} />
-          </Tooltip>
-        )}
-        <Tooltip title="Editar usuario" focusable={false}>
-          <IconButton icon="sh-pencil" className="ex-catalog-edit" onClick={() => openEditDialog(user)} aria-label={`Editar ${user.username}`} />
-        </Tooltip>
-        {!(user.hasProtocols && user.roles?.includes('INVESTIGADOR')) && (
-          <Tooltip title="Eliminar usuario" focusable={false}>
-            <IconButton icon="sh-trash" className="ex-catalog-delete" onClick={() => setDeletingUser(user)} aria-label={`Eliminar ${user.username}`} />
-          </Tooltip>
-        )}
-      </Stack>
+    ...(canManageUsers ? [{ id: 'actions', meta: { label: 'Acciones', align: 'right' as const }, cell: ({ row: { original: user } }: { row: { original: User } }) => (
+      <DataTableRowActions label={`Acciones de ${user.username}`} actions={[
+        ...(!user.profileId ? [{ label: 'Vincular con perfil', icon: UserPlus, onSelect: () => setLinkingUser(user) }] : []),
+        { label: 'Editar usuario', icon: Pencil, onSelect: () => openEditDialog(user) },
+        ...(!(user.hasProtocols && user.roles?.includes('INVESTIGADOR'))
+          ? [{ label: 'Eliminar usuario', icon: Trash2, destructive: true, onSelect: () => setDeletingUser(user) }] : []),
+      ]} />
     ) }] : []),
   ]
 
   return (
-    <Stack gap={5}>
-      <FilterBar columns={2} actions={
-        <Button onClick={openCreateDialog} icon="sh-plus">Nuevo usuario</Button>
+    <div data-slot="user-list" className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4">
+      <DataTableToolbar search={{
+        inputRef: searchRef, value: searchInput, onChange: handleSearchChange,
+        label: 'Buscar usuario', placeholder: 'Buscar por usuario, nombre o correo...',
+      }} actions={
+        <Button onClick={openCreateDialog}><Plus aria-hidden="true" />Nuevo usuario</Button>
       }>
-        <Stack direction="row" wrap align="center" gap={3}>
-          {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
-          <div className="ex-user-search" ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
-            <Input label="Buscar usuario" labelHidden searchIcon value={searchInput}
-              onChange={(event) => handleSearchChange(event.target.value)} placeholder="Buscar por usuario, nombre o correo..." />
-          </div>
-          <Stack direction="row" align="center" gap={2}>
-            {/* // GAP-ICON: FunnelIcon -> sh-search */}
-            <Icon name="sh-search" size={16} className="ex-institution-filter-icon" />
-            <Input kind="select" label="Filtrar por rol" labelHidden value={selectedRole}
-              onChange={(event) => handleRoleChange(event.target.value as UserRole | '')}
-              options={[{ value: '', label: 'Todos los roles' }, ...FILTERABLE_USER_ROLES.map((role) => ({
-                value: role, label: USER_ROLE_LABELS[role],
-              }))]} />
-          </Stack>
-        </Stack>
-      </FilterBar>
+        <Select value={selectedRole || 'all'} onValueChange={(value) => handleRoleChange(value === 'all' ? '' : value as UserRole)}>
+          <SelectTrigger aria-label="Filtrar por rol" className="w-full sm:w-48"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos los roles</SelectItem>
+            {FILTERABLE_USER_ROLES.map((role) => (
+              <SelectItem key={role} value={role}>{USER_ROLE_LABELS[role]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </DataTableToolbar>
 
       {isError ? (
-        <Alert tone="error">No se pudo cargar la lista de usuarios. Verifica tu conexión e intenta nuevamente.</Alert>
+        <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de usuarios. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
       ) : (
-        <ListTableCard editOnRowClick={canManageUsers} title="Listado" columns={columns} rows={visibleUsers} rowKey={(user) => user.id}
+        <DataTable onRowClick={canManageUsers ? openEditDialog : undefined} title="Listado" columns={columns} data={visibleUsers} getRowId={(user) => user.id}
           loading={isPending} loadingRows={PAGE_SIZE}
           empty={
-            <EmptyState title={isSearching || selectedRole
-              ? 'No se encontraron usuarios con los filtros aplicados.'
-              : 'Aún no hay usuarios registrados.'}>
+            <div data-slot="user-list-empty" className="flex flex-col items-start gap-3 text-left">
+              <strong data-slot="user-list-empty-title" className="text-sm font-semibold">{isSearching || selectedRole
+                ? 'No se encontraron usuarios con los filtros aplicados.'
+                : 'Aún no hay usuarios registrados.'}</strong>
               {!isSearching && !selectedRole && (
-                <Button tone="ghost" onClick={openCreateDialog} icon="sh-plus">Registrar el primero</Button>
+                <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar el primero</Button>
               )}
-            </EmptyState>
+            </div>
           }
           pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }} />
       )}
@@ -163,6 +159,6 @@ export function UsersListPage() {
             deshacer.
           </>
         )} />
-    </Stack>
+    </div>
   )
 }

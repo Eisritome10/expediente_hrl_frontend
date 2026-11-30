@@ -3,7 +3,8 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AuthScreen } from '@/components/shared/AuthScreen'
-import { Button, Icon } from '@hrl/core-ui'
+import { Check } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useAuth } from '@/hooks/useAuth'
@@ -28,10 +29,8 @@ export function ForcedPasswordChangePage() {
     handleSubmit,
     watch,
     formState: { isSubmitting },
-  } = useForm<ForcedPasswordChangeFormValues>({
+  } = useForm<ForcedPasswordChangeFormValues>({ mode: 'onTouched', reValidateMode: 'onChange',
     resolver: zodResolver(forcedPasswordChangeSchema),
-    mode: 'onChange',
-    reValidateMode: 'onChange',
   })
 
   const newPassword = watch('newPassword') ?? ''
@@ -68,7 +67,7 @@ export function ForcedPasswordChangePage() {
       title="Crea tu nueva contraseña"
       description="Es tu primer ingreso o tu contraseña fue restablecida. Elige una contraseña nueva para continuar."
     >
-      <form className="hrl-login__form" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form data-slot="auth-form" className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
         <FormInput
           control={control}
           name="newPassword"
@@ -82,14 +81,14 @@ export function ForcedPasswordChangePage() {
         />
 
         {newPassword.length > 0 && (
-          <ul className="ex-auth-requirements" aria-label="Requisitos de la contraseña">
+          <ul data-slot="auth-requirements" className="flex list-none flex-wrap gap-x-3 gap-y-1 text-xs" aria-label="Requisitos de la contraseña">
             {passwordRequirements.map((requirement) => (
               <li
                 key={requirement.label}
-                className="ex-auth-requirement"
+                data-slot="auth-requirement" className="flex items-center gap-1 text-muted-foreground data-[met=true]:text-success-foreground"
                 data-met={requirement.met}
               >
-                {requirement.met ? <Icon name="sh-ok" size={13} /> : <span aria-hidden>•</span>}
+                {requirement.met ? <Check aria-hidden="true" className="size-[13px] shrink-0 text-success-foreground" /> : <span aria-hidden>•</span>}
                 {requirement.label}
               </li>
             ))}
@@ -108,15 +107,16 @@ export function ForcedPasswordChangePage() {
 
         {formError && <FormAlert>{formError}</FormAlert>}
 
-        <Button type="submit" loading={isSubmitting} loadingText="Guardando..." className="ex-auth-button">
+        <Button type="submit" loading={isSubmitting} className="w-full">
           {isSubmitting ? 'Guardando...' : 'Guardar contraseña'}
         </Button>
       </form>
 
       <Button
+        data-form-dismiss
         type="button"
-        tone="ghost"
-        className="ex-auth-button"
+        variant="ghost"
+        className="w-full"
         onClick={() => {
           logout()
           navigate('/login', { replace: true })

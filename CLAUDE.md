@@ -6,38 +6,49 @@
 
 ## Stack and architecture
 
-React 19, TypeScript and Vite; React Router for routing; `@tanstack/react-query` for server state; `react-hook-form`, Zod and `@hookform/resolvers` for forms. Other state is local React state. GSAP / `@gsap/react` and ExcelJS remain installed for animation and exports.
+React 19, TypeScript 6 and Vite 8; React Router 7 for routing; `@tanstack/react-query` for server state; `react-hook-form`, Zod 4 and `@hookform/resolvers` for forms. Other state is local React state. GSAP / `@gsap/react` and ExcelJS remain installed for animation and exports.
 
-UI is `@hrl/core-ui`, pinned to `v1.11.0-redesign.6`, plus application pieces in `src/components/shared/`. No additional UI library or utility CSS framework is installed. Read the installed kit's README, `UI_CATALOG.md`, `design.md` and sources before using its API. Application-owned kit declarations are in `src/types/hrl-core-ui.d.ts`.
+UI primitives live in `src/components/ui/` (shadcn/ui with Radix), with application compositions in `src/components/shared/`. Tailwind CSS 4 is integrated through `@tailwindcss/vite`; `src/lib/utils.ts` exports `cn()` using clsx and tailwind-merge. Icons come from `lucide-react`; Sonner renders notices; TanStack Table powers shared tables; cmdk powers searchable selector commands; react-day-picker powers calendars. Geist and Geist Mono are loaded locally from their font packages.
 
-```
+`components.json` configures the new-york style, TSX, CSS variables, slate base color, Lucide icons and `src/index.css`. Imports use `@/`, mapped to `src/` in TypeScript and Vite; shared UI imports use `@/components/ui/*` and `@/components/shared/*`.
+
+```text
 src/
-  api/                  # typed apiFetch wrappers, including researchers and institution faculties
-  app/                  # providers, RequireAuth, download context/provider
-  pages/<resource>/     # lists, forms, details, searches and error-message helpers
+  api/                  # typed API clients; protocols.ts and protocol-reviews.ts stay here
+  app/                  # providers, RequireAuth, AdminEntry, download context/provider
+  features/protocolos/
+    components/         # pages, dialogs, protocol helpers and steps/
+    hooks/              # protocol queries, reviews, payment, drafts and certificate download
+    schemas/            # protocol, protocol-draft and protocol-correction Zod schemas
+  pages/<resource>/     # all other modules; lists, forms, searches and error helpers
   components/
-    dashboard/          # protocol charts composed from kit primitives
-    layout/             # CommandPalette
-    shared/             # selectors, dialogs, notifications, auth and form adapters
+    ui/                 # local shadcn/Radix primitives
+    dashboard/          # StatCard, ProtocolStatusOverview and status grouping
+    layout/             # AppSidebar, CommandPalette and FocusLayout
+    shared/             # selectors, DatePicker, dialogs, auth, page-header, status-badge,
+                        # form-stepper, alerts and download feedback
+      data-table/       # DataTable, toolbar, row actions and pagination
       form/             # FormInput, FormSelect, FormTextarea, FormSwitch, FormCheckbox,
                         # FormCombobox and FormMultiCombobox
   layouts/              # AppShellLayout and RoleLayout
-  hooks/                # React Query hooks, authentication, view mode and shared hooks
-  schemas/              # Zod schemas and inferred input types
-  types/                # domain/API/auth types and hrl-core-ui.d.ts
-  lib/                  # notify, navigation, view mode and application helpers
-  utils/                # dashboard report generation and columns
-  styles/               # app.css, application classes prefixed ex-
+  hooks/                # other modules' queries, auth, view mode, mobile and shared hooks
+  schemas/              # other modules' Zod schemas and inferred input types
+  types/                # shared domain/API/auth types, including Protocol in entities.ts
+  lib/                  # notify, navigation, theme, utils, comprobante and app helpers
+  utils/                # dashboardReport.ts and dashboardReportColumns.ts (Excel export)
   mocks/                # dashboard sample data
+  index.css             # Tailwind layers, preflight, tokens, typography and base styles
   App.tsx               # routes and access guards
-  main.tsx              # tokens.css before styles/app.css
+  main.tsx              # imports index.css and initializes theme before rendering
 ```
 
-`AppShellLayout` renders kit `AppShell`, navigation, title/subtitle, breadcrumbs and account menu. Nav items use IDs with `navigate()`; breadcrumb interactions also navigate without reloading. `CommandPalette` uses kit `Dialog` and `Input` and opens with Ctrl/Cmd+K in the administrative view. `RoleLayout` wraps `/ajustes` in `AppShellLayout` and retains the current view mode. Theme is managed by `AppShell` with `themeKey="hrl.theme"`.
+`AppShellLayout` composes `SidebarProvider`, `AppSidebar` (shadcn Sidebar), a topbar with breadcrumbs, theme/account controls, `PageHeader` and a centered `max-w-6xl` content area. Sidebar expansion persists in `hrl_menu`. Links use React Router. `PageActions` from `components/shared/page-header.tsx` portals into the header target `page-actions`. `CommandPalette` uses local Dialog/Input primitives and opens with Ctrl/Cmd+K in the administrative view. `RoleLayout` wraps `/ajustes` in `AppShellLayout` and retains the current view mode. `lib/theme.ts` manages light/dark via `data-theme` and localStorage key `hrl.theme`.
+
+`components/layout/FocusLayout.tsx` is the separate registration/editing layout: no Sidebar or global search, a viewport-height frame, breadcrumb/Salir header, optional stepper/status, scrollable main and a footer outside that scrolling area. `App.tsx` places `/protocolos/nuevo`, `/protocolos/:id/editar` and `/comite/:id/editar` outside the shells with their existing `RequireAuth` guards.
 
 `UserRole` (`types/auth.ts`) is `'SUPERADMIN' | 'ADMIN' | 'CIC' | 'CIEI' | 'INVESTIGADOR'`; `SessionUser.role`/`roles` can also be `null`/absent for a legacy investigator account with no explicit role. This replaced the old `OADI_ADMIN | OADI_USER` pair (see `docs/informe-roles-y-contratos.md` and commits `2c65dcf`/`7af59bd`):
   - `SUPERADMIN` and `ADMIN` share the administrative panel (`AppShellLayout mode="admin"`, routes under `/`, `/protocolos`, catalogs, `/usuarios`); only `SUPERADMIN` reaches catalogs, `/usuarios` and the `/instituciones` family, while `ADMIN` additionally reaches `/protocolos/:id/editar` alongside `SUPERADMIN`.
-  - `CIC` and `CIEI` are committee reviewers with their own shell (`AppShellLayout mode="committee"`) under `/comite`: `CommitteeHomePage` (counts from `GET /protocols/committee-summary`), `CommitteePendingPage` (the committee's protocol queue, reusing `useProtocolsList`), `/comite/tipos-observacion` (same `ObservationTypesPage` component as the admin catalog, filtered per committee by the `committee` column — rows with no `committee` are shared and not editable from here), and `/comite/:id` / `/comite/:id/editar` for review/edit scoped to the reviewer's protocols. `EthicsAssessmentDialog` (`pages/protocols/EthicsAssessmentDialog.tsx`) lets `CIEI` set `riskLevel` and `reviewTypeId` before a dictamen; `CommitteePendingPage` flags a protocol missing that assessment with a "Falta evaluación ética" badge instead of the normal status badge.
+  - `CIC` and `CIEI` are committee reviewers with their own shell (`AppShellLayout mode="committee"`) under `/comite`: `CommitteeHomePage` (counts from `GET /protocols/committee-summary`), `CommitteePendingPage` (the committee's protocol queue, reusing `useProtocolsList`), `/comite/tipos-observacion` (same `ObservationTypesPage` component as the admin catalog, filtered per committee by the `committee` column — rows with no `committee` are shared and not editable from here), and `/comite/:id` / `/comite/:id/editar` for review/edit scoped to the reviewer's protocols. `EthicsAssessmentDialog` (`features/protocolos/components/EthicsAssessmentDialog.tsx`) lets `CIEI` set `riskLevel` and `reviewTypeId` before a dictamen; `CommitteePendingPage` flags a protocol missing that assessment with secondary "Falta evaluación ética" text below the stage badge.
   - `INVESTIGADOR` (or a session with no role at all) is the investigator view, gated by `RequireAuth requirePerson`: staff must have `roles`/`role`, while an unlinked account can still reach the investigator view and see an unlinked-account notice if applicable.
 `RequireAuth`'s `roles` check accepts either the legacy singular `user.role` or the newer `user.roles` array. `useViewMode` resolves the administrative/investigator view and persists it in session storage (`hrl.viewMode`) for `/ajustes`. `homePathForRole` sends `SUPERADMIN`/`ADMIN` to `/`, `CIC`/`CIEI` to `/comite`, and `INVESTIGADOR`/no-role sessions to `/mis-protocolos`.
 
@@ -50,48 +61,70 @@ For an entity like `institution`:
 | `api/institutions.ts` | Typed apiFetch calls for institutions and their nested faculties |
 | `hooks/useInstitutions.ts` | Queries and mutations; invalidate relevant query keys and use notify |
 | `schemas/institution.schema.ts` | Zod form schemas and inferred input types |
-| `pages/institutions/InstitutionsListPage.tsx` | Kit DataTable, search, shared ListPagination and dialog triggers |
-| `pages/institutions/InstitutionFormDialog.tsx` | Kit Dialog, react-hook-form and shared Form* controls |
-| `pages/institutions/UniversityFacultiesEditor.tsx` | Faculty draft on creation; immediate faculty mutations on edit |
+| `pages/institutions/InstitutionsListPage.tsx` | Shared DataTable, DataTableToolbar and DataTableRowActions; opens local create/edit sheets while preserving list state and restoring focus |
+| `pages/institutions/InstitutionFormDialog.tsx` | FormDialog and exported InstitutionFormFields; react-hook-form and shared Form* controls |
+| `pages/institutions/InstitutionFormPage.tsx` | Routed list with InstitutionFormDialog open for creation/editing |
+| `pages/institutions/UniversityFacultiesEditor.tsx` | Editable faculty drafts on creation; immediate create/rename/delete mutations on edit |
 | `pages/institutions/institution-search.ts` | Client-side list filtering |
 | `pages/institutions/institution-error-messages.ts` | Backend DomainErrorCode to Spanish user-facing messages |
+
+Catalog lists compose `DataTableToolbar` + `DataTable` + `DataTableRowActions` from `components/shared/data-table/`. Columns are TanStack `ColumnDef<T>[]`; `meta.label` supplies readable field labels, with optional `align`, `mono` and `className`. Supply `getRowId`, loading/empty states and pagination metadata; the shared table renders cards on mobile and keeps interactive row actions from triggering row navigation. Search and server/client pagination remain owned by each page. Catalog forms generally use `FormDialog variant="sheet"`; institutions open local sheets over the list, retain direct create/edit routes, and use the same sheet for nested creation, and user dialogs have their own layout.
 
 Add matching error-message cases when backend failure codes change. Follow each module's permissions and domain rules; users and audit logs have their own flows.
 
 ## The `Protocol` module
 
-Registration is a **guided multi-step wizard**:
+Registration is a **guided multi-step wizard** in `features/protocolos/`; API clients remain in `api/protocols.ts` and `api/protocol-reviews.ts`, shared types in `types/entities.ts` / `types/common.ts`, and receipt validation in `lib/comprobante.ts`.
 
-```
-pages/protocols/
-  ProtocolsListPage.tsx / ProtocolDetailPage.tsx
-  ProtocolWizardPage.tsx       # FormProvider, navigation, kit Steps and submit
-  ProtocolEditPage.tsx         # full protocol editing and correction drafts
-  MyProtocolsPage.tsx / MyProtocolDetailPage.tsx / MyCertificatesPage.tsx
-  ProtocolReviewDialog.tsx / ProtocolCorrectDialog.tsx
-  PendingObservationPanel.tsx / ObservationList.tsx / ProtocolReviewTimeline.tsx
-  ProtocolJourney.tsx / ProtocolStatusBadge.tsx
-  protocol-*.ts               # search, errors, statuses, labels and correction helpers
-  steps/
-    TipoRegistroStep.tsx      # Nuevo / Enmienda: FINALIZED original and prefill
-    ExpedienteStep.tsx        # expediente, dates, title, institutional flag, location, destinations
-    EquipoStep.tsx            # principal investigator, team and research lines
-    InstitucionPagoStep.tsx   # composes InstitucionStep and PagoStep
-    InstitucionStep.tsx       # institution, conditional faculty and modality
-    PagoStep.tsx              # agreement or receipt; read-only modality fee
-    HistoriaClinicaStep.tsx   # clinical histories, paid review and certificate
-    DocumentacionStep.tsx     # documentation fields used by the editing flow
-    ResumenStep.tsx           # summary; Editar calls goToStep
+```text
+features/protocolos/
+  components/
+    ProtocolsListPage.tsx / ProtocolDetailPage.tsx
+    ProtocolWizardPage.tsx       # FormProvider, FocusLayout, FormStepper and submit
+    ProtocolEditPage.tsx         # full editing and correction drafts in FocusLayout
+    MyProtocolsPage.tsx / MyProtocolDetailPage.tsx / MyCertificatesPage.tsx
+    ProtocolReviewDialog.tsx / ProtocolCorrectDialog.tsx / EthicsAssessmentDialog.tsx
+    PendingObservationPanel.tsx / ProtocolReviewTimeline.tsx
+    ProtocolJourney.tsx / ProtocolHistoryCard.tsx
+    ProtocolStatusBadge.tsx / ProtocolCommitteeBadge.tsx / ProtocolDraftsView.tsx
+    AutosaveBadge.tsx / ProtocolWizardExitDialog.tsx / ProtocolWizardExpedientNotice.tsx
+    protocol-correction-changes.ts # Spanish labels for prepared correction payload changes
+    pending-reviews.ts           # pending observations helper covered by Node tests
+    protocol-*.ts                # search, errors, status, labels, journey, drafts,
+                                 # correction payloads, references, steps and validation
+    steps/
+      TipoRegistroStep.tsx      # Nuevo / Enmienda: FINALIZED original and prefill
+      ExpedienteStep.tsx        # expediente, dates, title, institutional flag, location, destinations
+      EquipoStep.tsx            # principal investigator, team and research lines
+      InstitucionStep.tsx       # institution, conditional faculty and modality
+      PagoStep.tsx              # agreement or receipt; read-only modality fee
+      InstitucionPagoStep.tsx   # composes InstitucionStep and PagoStep for editing
+      HistoriaClinicaStep.tsx   # clinical histories, paid review and certificate
+      DocumentosAdjuntadosStep.tsx
+      DocumentacionStep.tsx     # documentation fields used by the editing flow
+      ResumenStep.tsx           # summary; Editar calls goToStep
+      editing-context.ts
+  hooks/                       # useProtocols, useProtocolReviews, useProtocolPayment,
+                               # useProtocolDraft, useProtocolDrafts, useDraftReferenceReview,
+                               # useProtocolCorrectionForm, useSubmitDelay and useDownloadMyCertificate
+  schemas/                     # protocol.schema.ts, protocol-draft.schema.ts,
+                               # protocol-correction.schema.ts
 ```
 
-`ProtocolWizardPage` shares one react-hook-form instance (`FormProvider`) across steps using `schemas/protocol.schema.ts`. It tracks `maxStepReached` separately from the current index. Kit `Steps` takes `steps`, `active` and `onChange`; `goToStep(index)` allows free navigation to previously reached steps and rejects unreached steps. ResumenStep's Editar buttons use the same function. The app disables unreached step controls for keyboard access because the kit has no per-step disabled prop. The kit has no amber editing indicator; step colors do not change business state.
+`ProtocolWizardPage` shares one react-hook-form instance (`FormProvider`) across steps using `features/protocolos/schemas/protocol.schema.ts`. `components/protocol-wizard-steps.ts` defines 8 steps in 4 blocks: Datos del expediente (Tipo de registro, Expediente), Investigadores e institución (Equipo y líneas, Institución), Requisitos y documentos (Pago, Técnicas e Instrumentos, Documentos adjuntados), and Revisión final (Resumen).
+
+The shared `FormStepper` takes `steps`, `activeId`, `onSelect` and an accessible `label`; each step has `id`, `label`, `state`, optional `disabled` and `group`. States are `current`, `complete`, `incomplete`, `pending`, `review` and `error`. Groups use small uppercase mono labels and steps use numbers 01–08. The wizard tracks `maxStepReached` separately from the current index: `goToStep(index)` allows previously reached steps, and steps beyond that maximum are disabled. ResumenStep's Editar buttons use the same function and support returning to the summary. Step presentation does not change business state.
+
+`features/protocolos/hooks/useProtocolDraft.ts` autosaves the existing local draft with a 400 ms debounce; persistence helpers live in `components/protocol-wizard-draft.ts`. The draft URL is `/protocolos/nuevo?borrador=<id>`. `AutosaveBadge` reports `savedAt`, `storageFailed` or paused saving after an external tab change. Global notices cover manual save success and storage failure, without a toast for every autosave. Both Salir and the Protocolos breadcrumb open `ProtocolWizardExitDialog`: Seguir editando, Descartar y salir (with `ConfirmDialog`), or Guardar borrador y salir. Reference review, storage conflicts and registration checks remain part of this flow.
+
+`FocusLayout` keeps navigation actions visible while the main scrolls. The registration footer offers Anterior and Continuar, Guardar y volver al resumen, or Registrar protocolo as appropriate. The step heading receives focus and main scroll resets on a step change. Editing uses the same layout and `FormStepper` with 6 enabled steps (Expediente, Equipo y líneas, Institución y pago, Técnicas e Instrumentos, Documentación, Documentos adjuntados); mounted steps are hidden when inactive and validation marks errors. Editing has no autosave badge or automatic draft saving; Salir confirms unsaved changes and the footer offers Anterior, Siguiente and Guardar y volver.
 
 ### Business rules implemented client-side (must match `protocol.rules.ts` in the backend)
 
 - **Institucional vs. externo** (`ExpedienteStep.tsx`): the `isInstitutional` switch controls `executionLocation` and `destinationIds`. Institutional → `executionLocation` is fixed to the Hospital Regional institution's name and destinos (memos) apply. Non-institutional → `executionLocation` is free text, validated (`normalizeAlnum` in `protocol.schema.ts`) to reject any casing/spacing/hyphen variant of "Hospital Regional", and `destinationIds` is cleared and hidden entirely (not just disabled).
 - **Facultad gated on institution type** (`InstitucionStep.tsx`): the Facultad field only renders when the selected Institución has `type: 'UNIVERSITY'` (see `Institution` in `types/entities.ts`); switching to a non-university institution clears `facultyId`.
 - **Pago exonerado** (`PagoStep.tsx`, sección del paso "Institución y pago"): the amount is read-only and is the fee of the chosen modality; the receipt (BOLETA `B###-n`, FACTURA `F###-n`, correlativo hasta 8 dígitos; `lib/comprobante.ts`, espejo de `comprobante.util.ts` del backend) is required when not exonerated. The N° de expediente follows `\d{1,4}/\d{1,6}`. The step asks first whether the protocol is a convenio (`isAgreement`, which makes `agreementId` required and hides the payment fields; turning it off clears `agreementId`). A protocol with a convenio or an enmienda pays 0 and carries no receipt; the amount is preloaded with the modality fee and comes back to it when the exoneration is lifted. The review purpose/date are no longer asked for at registration.
-- **Técnicas e Instrumentos** (`HistoriaClinicaStep.tsx`): a top-level `informedConsent` switch ("¿Cuenta con consentimiento informado?") is asked unconditionally first, then using clinical histories (`usesClinicalHistory`) and requiring a paid review (`requiresClinicalHistoryReview`) are separate switches. The review amount is fixed (`HC_REVIEW_FEE`, S/ 50, read-only) and its receipt applies only when review is required. The certificado de buenas prácticas is asked (and sent) when clinical histories are used. Constancia ética and departamento dirigido are no longer captured at registration (legacy data is still shown in the detail when present). The CIEI evaluates the certificate but its absence never blocks finalizing.
+- **Técnicas e Instrumentos** (`HistoriaClinicaStep.tsx`): a top-level `informedConsent` switch ("¿Cuenta con consentimiento informado?") is asked unconditionally first, then using clinical histories (`usesClinicalHistory`) and requiring a review (`requiresClinicalHistoryReview`) are separate switches. When review is required, a convenio or enmienda exempts it: the review is still performed, its amount is S/ 0 and its receipt type/number are sent as null without validation. Otherwise the amount is fixed (`HC_REVIEW_FEE`, S/ 50, read-only) and a validated receipt is required. Removing the exemption restores S/ 50 and requires the receipt, even without revisiting the clinical history step. Corrections that change neither exemption nor clinical history preserve historical charges and receipts. The certificado de buenas prácticas is asked (and sent) when clinical histories are used. Constancia ética and departamento dirigido are no longer captured at registration (legacy data is still shown in the detail when present). The CIEI evaluates the certificate but its absence never blocks finalizing.
 - **Modalidad según institucional** (`InstitucionStep.tsx`): when the protocol is institutional the extrainstitucional modality is not offered (and a previous choice is cleared); only pregrado/posgrado remain.
 - **No overlapping team roles** (`EquipoStep.tsx`): `principalInvestigatorId` is excluded from the `teamOptions` passed to the coinvestigadores/asesores `MultiCombobox`, and advisor options also exclude selected coinvestigadores, preventing overlapping team roles.
 
@@ -99,28 +132,37 @@ If the backend adds or changes a rule in `protocol.rules.ts`, mirror it here —
 
 ## Shared UI and styling conventions
 
-- Use kit primitives: `AppShell`, `LoginScreen`, `DataTable`, `Dialog`, `Button`, `Input`, `Steps`, `Stack`, `Grid`, `Card` and `PageActions`. Page titles and breadcrumbs belong to AppShell; actions use PageActions. `ProtocolStatusChart` uses `Ranking`; `ProtocolStatusDonut` uses `SplitBar`.
-- Own styles go in `src/styles/app.css`, prefixed `ex-`, with token values (`var(--...)`) for colors, spacing, radii, shadows and typography. Load `@hrl/core-ui/tokens.css` first. Do not use utility CSS classes, `cn()` or `clsx()`.
-- Icons use `<Icon name="sh-..." />`; `AppProviders` mounts `IconSprite`. Keep a `// GAP-ICON: <original> -> <substitute>` comment where a substitute is needed.
-- Do not handwrite native HTML where the kit has an equivalent. Necessary native markup must have an `hrl-nativo: motivo` comment. `FormTextarea` is the permanent multiline exception because the kit has no textarea.
-- Shared `Combobox` / `MultiCombobox` implement searchable single/multiple selection over kit Dialog and Input. Always pass a descriptive `label`. MultiCombobox includes selected chips. Both manage focus and capture Escape on the topmost dialog, stopping propagation so the parent stays open; preserve this when nesting dialogs.
-- Mount kit Dialog conditionally (`{open && <Dialog ... />}`). It takes `title`, `onClose` and optional `maxWidth`, not an `open` prop. Shared wrappers accepting open return null when closed. `SharedDialogBody` in ConfirmDialog.tsx adds focus containment/restoration and close handling, including blocking downloads. Kit Dialog listens for Escape on window and does not trap focus itself. Its initial-focus heuristic skips the dialog's own close button (`hrl-modal__cerrar`) when nothing else has `autoFocus`, so the focus ring doesn't land on the X the instant a buttons-only dialog opens.
-- `ConfirmDialog` handles confirmation; `RadioCardGroup` supplies described radio choices; `DownloadOverlay` supplies blocking download feedback; `ListPagination` combines kit pagination with server counts; `DateRangeFilter` uses two kit date inputs; `FormAlert` displays form-level errors.
-- `AuthScreen` composes the kit facade for password recovery/reset, email confirmation and forced password change. LoginPage uses LoginScreen directly.
-- `src/lib/notify.ts` supplies `notify.success` / `notify.error`: FIFO notices, updated in place when IDs match. `NotifyHost` in AppProviders renders the current success with kit Toast or the error with `NotifyErrorToast` (`role="alert"`). The success toast's close button uses a fixed white tint (`rgba(255,255,255,…)`), not `--foreground`/`--primary-foreground`: the kit's toast pill (`--toast-bg`) never lightens with the theme, so in light mode `--foreground` matched `--toast-bg` exactly and made the icon invisible on hover. `ForcedPasswordChangePage`/`ResetPasswordPage`/`SettingsPage`'s password-change flow skip `notify.success` on save because the screen navigates away immediately after.
-- Catalog list rows color their `IconButton` row actions: `.ex-catalog-delete` (red, `var(--danger-text)`) for eliminar, `.ex-catalog-edit` (amber, `var(--warning-text)`) for editar, in `styles/app.css`. Both selectors are scoped under `.hrl-nuevo`/`.hrl-portal` to match the kit's own `.hrl-iconbtn` specificity, since `tokens.css` isn't always guaranteed to load before `app.css` in dev.
-- Operation confirmation (`src/lib/operation-confirmation.ts` + `OperationConfirmationHost` in `components/shared/`) is scoped to **destructive/critical actions only**: any `DELETE` and a review dictamen (`POST .../reviews`). Everything else (create/update) relies on the screen's own "Guardar" affordance or its own `ConfirmDialog`, so `apiFetch` callers that already show their own confirmation pass `{ skipConfirm: true }` to avoid a double prompt — `confirmOperation` is otherwise invoked from inside `apiFetch` before every request. It no longer infers activar/desactivar from the request body (edit payloads always carry `status`, which used to fire on any edit).
+- Import local primitives from `@/components/ui/*` and shared compositions from `@/components/shared/*`. Use Tailwind utilities and `cn()` for conditional classes. Reuse `PageHeader`, `PageBreadcrumbs`, `PageActions`, `StatusBadge`, `FormStepper` and the data-table components rather than duplicating page infrastructure.
+- Use `lucide-react` icons directly, with `aria-hidden="true"` for icons whose control already has a name. Icon-only buttons need a descriptive `aria-label`. Keep icons functional and sparse.
+- Shared `Combobox` / `MultiCombobox` open a centered Radix `Dialog` with the label as its title, `Command` / cmdk and an initially focused search input. Always pass a descriptive `label`. MultiCombobox shows removable selected chips, keeps checked options in the list for toggling, and closes with Listo. Preserve keyboard handling, focus restoration, and the deferred opening of nested create dialogs after the selector dialog closes.
+- Mount `FormDialog` conditionally; it accepts `title`, `onClose`, `children`, optional `description`, `footer`, `size="sm|md|lg|xl"`, `variant="dialog|sheet"` and `dismissible`. It owns an open Radix Dialog/Sheet, scrollable body, focus restoration and nested submit propagation handling. Primitive Dialog uses `open` / `onOpenChange` plus DialogContent/Title/Description. Preserve Escape handling for the topmost layer and meaningful accessible titles.
+- `ConfirmDialog` uses AlertDialog for confirmation; `RadioCardGroup` supplies described radio choices; `DownloadOverlay` blocks interaction during downloads; `DataTablePagination` combines pagination with server counts; `DateRangeFilter` uses ToggleGroup and DatePicker; `FormAlert` displays form-level errors. Use Alert for notices and Skeleton for loading.
+- `AuthScreen` composes Card, the hospital logo/name and a theme toggle for login, password recovery/reset, email confirmation and forced password change. `LoginPage` uses react-hook-form, `FormInput` and `FormAlert` within it.
+- `src/lib/notify.ts` supplies `notify.success` / `notify.error` through Sonner. `AppProviders` mounts the shared `Toaster` with close buttons and Spanish accessible labels. Notices stack; options are `description`, `duration` (default 4500 ms) and `id` (updates the matching toast). `ForcedPasswordChangePage`/`ResetPasswordPage`/`SettingsPage`'s password-change flow skip `notify.success` on save because the screen navigates away immediately after.
+- Row actions use `DataTableRowActions` with `label` and an `actions` array (`label`, `onSelect`, optional Lucide `icon`, `destructive`, `disabled`). Deletion uses the destructive variant. Keep action menu clicks and keyboard activation independent from `onRowClick`.
+- Operation confirmation (`src/lib/operation-confirmation.ts` + `OperationConfirmationHost` in `components/shared/`) is scoped to **DELETE only**. No dictamen triggers global confirmation: `createProtocolReview` always uses `skipConfirm: true` for observation, approval and finalization. Their modals explain the consequences and disable submission for 2 seconds with a countdown through the shared `useSubmitDelay` hook, including submission via Enter. Correction (`updateProtocol`) also uses `skipConfirm`, explains consequences and delays submission with the same hook; it does not show a success toast. Everything else (create/update) relies on the screen's own "Guardar" affordance or its own `ConfirmDialog`, so `apiFetch` callers that already show their own confirmation pass `{ skipConfirm: true }` to avoid a double prompt — `confirmOperation` is otherwise invoked from inside `apiFetch` before every request. It no longer infers activar/desactivar from the request body (edit payloads always carry `status`, which used to fire on any edit).
+
+## Direccion visual Swiss UI
+
+- Esquinas rectas: `--radius` y sus variantes son 0. No añadir redondeados decorativos. Sin bordes, sombras ni anillos decorativos en tarjetas, tablas, controles, sidebar, cabeceras, diálogos, popovers, badges ni filas. Preflight deja `border-width: 0`; definir `border-color` en la base no crea un borde. Entre secciones se prefieren superficies y espacio; las líneas necesarias de 1px usan `muted` y `sidebar-border` sobre el sidebar, y marcas de acento de 3px junto a los títulos (verde; dorado en secciones activas o destacadas). El ítem activo del sidebar lleva marca dorada también en modo colapsado y móvil. La jerarquía se expresa con superficies, espacio y tipografía.
+- Controles identificables por relleno `bg-muted`; el botón `outline` también es un bloque neutro. Mantener siempre foco visible (`focus-visible:outline-2` con `focus-visible:outline-ring`) y estado de error con `bg-danger-soft`, texto de error y atributos ARIA. Los overlays se distinguen por velo oscuro y cambio de superficie.
+- Escala: base e inputs 13px (`text-sm`), labels medium y ayuda 11px (`text-xs`), título de vista 14px semibold (`text-title`), sección 13px semibold (`text-section`), KPI máximo 22px. Geist para texto; Geist Mono con `tabular-nums` para códigos, expedientes, fechas y contadores. Cabeceras de tabla y etiquetas de grupo en mayúsculas, monoespaciadas, 10–11px y con tracking amplio.
+- Densidad: controles `h-8`, cabeceras de tabla de 32px y celdas de 36px (`h-9`, sin padding vertical); filas objetivo 32–36px. Retícula de 4px y alineación estricta a la izquierda.
+- Paleta neutra: claro con fondo `#FAFAFA`, card/popover `#FFFFFF`, muted/secondary/accent/sidebar `#F1F1F1`, sidebar-accent y border/input/sidebar-border `#E5E5E5`, texto atenuado `#525252`; oscuro con fondo `#0A0A0A`, card/popover/sidebar `#111111`, muted/secondary/accent `#1A1A1A`, sidebar-accent `#262626` y border/input/sidebar-border `#2B2B2B`, texto atenuado `#A3A3A3` y foregrounds `#FAFAFA`. El separador del sidebar usa `sidebar-border`, casi imperceptible en ambos temas. Verde HRL `#007A3D` para acción primaria, foco, éxito y marcas de sección. Dorado `#F5CF38` para acentos secundarios (texto encima siempre `#151515`; nunca texto dorado en claro). Rojo `#CA4047` para destructivo/error y ladrillo `#9E3E32` para hover destructivo, texto de peligro en claro y estados observados; en oscuro el texto usa un tono claro contrastado. Foreground claro `#151515`; sin gris intermedio para separadores o deshabilitados: estos conservan los colores de su variante con `disabled:opacity-50`. El switch apagado usa pista `muted` y pulgar `#151515` en claro / `#FFFFFF` en oscuro; encendido usa pista `primary` y pulgar `primary-foreground`. Botón secundario sólido negro en claro/blanco en oscuro, con texto contrastado; `--secondary` conserva superficies y badges neutros. En oscuro, `brand-foreground` y `ring` son `#4ADE80` para mantener legibilidad. El texto de aviso usa ladrillo `#9E3E32` en claro y dorado `#F5CF38` sobre `#33270D` en oscuro. Los tokens semánticos de error/aviso/información y las series `--chart-1..3` mantienen sus colores funcionales.
+- Identidad: `/icono-hrl.png` y nombre "Hospital Regional de Loreto · OADI" en sidebar/login. Contenido administrativo centrado `max-w-6xl mx-auto`, sin textos introductorios, iconos decorativos ni cajas anidadas. Conservar textos funcionales, ARIA, navegación por teclado y contraste de texto AA; comprobarlos también al modificar controles y overlays.
+- Base CSS real en `src/index.css`: orden de capas `theme, base, components, utilities`; imports de theme, preflight y utilities de Tailwind, `tw-animate-css` y ambas fuentes. Los tokens se exponen mediante `@theme inline`; la variante `dark` depende de `data-theme`. `main.tsx` carga esta hoja e inicializa el tema con `lib/theme.ts`; `hrl.theme` guarda `light`/`dark` y, sin preferencia guardada, se consulta el sistema. Solo se ofrece tema claro/oscuro.
+- La capa base define cursor pointer para botones habilitados, not-allowed para controles deshabilitados, foco de respaldo con outline de 2px y offset de 2px, scrollbar estable y coloreada, selección con accent, caret/accent primarios y suavizado de fuentes. `prefers-reduced-motion` elimina traslaciones, escala, giro y blur de las variables de animación y limita las transiciones a 120 ms; las animaciones GSAP deben respetar también esa preferencia.
 
 ## Verification and commands
 
-Available scripts: `npm run dev`, `npm run dev:tunnel`, `npm run preview`, `npm run lint`, `npm run build` and `npm run kit:doctor`. There is no test script or test runner. Standard verification:
+Available scripts: `npm run dev`, `npm run dev:tunnel`, `npm run preview`, `npm run lint` and `npm run build`. There is no npm test script or separately configured test framework; `test/pending-reviews.test.mjs` uses Node's built-in test runner against `features/protocolos/components/pending-reviews.ts`. Standard verification:
 
 ```bash
 npm run lint && npm run build
-npx hrl-core-ui doctor --strict
+node --test test/pending-reviews.test.mjs
 ```
 
-Lint runs oxlint; build runs `tsc -b && vite build`. Strict doctor must report zero errors and warnings. Do not start a server or add ad hoc test scripts for a documentation-only batch.
+Lint runs oxlint; build runs `tsc -b && vite build`. Do not start a server or add ad hoc test scripts for a documentation-only batch. `Dockerfile` builds with Node 22 Alpine (`npm ci`, `npm run build`) and serves `dist/` with nginx; `VITE_API_URL` is a build argument embedded by Vite. Docker verification is separate from these local checks.
 
 ## API layer
 
@@ -139,9 +181,9 @@ Every `api/<entity>.ts` file only calls `apiFetch` — no `fetch` calls anywhere
 1. **New field on an existing catalog entity** — update `types/entities.ts` (domain type + `Create`/`Update` input types), the `zod` schema in `schemas/<entity>.schema.ts`, the form fields in `<Entity>FormDialog.tsx`, and confirm `api/<entity>.ts` passes the field through unchanged (it should, since payloads are typed against the input types).
 2. **New catalog entity** — copy the full per-entity template above (`api/`, `hooks/`, `schemas/`, `pages/<entity>/`) from `institution` (has the richest example: conditional faculties, institution-type radio cards, badge column). Add the route in `App.tsx` and its navigation entry in `lib/navigation.ts`, consumed by `AppShellLayout`.
 3. **New backend `DomainErrorCode` for an entity** — add the matching `case` in that entity's `*-error-messages.ts`. Never let a raw backend error code or `error.message` reach the UI unhandled for an expected failure mode.
-4. **New searchable list field anywhere in the app** — use `Combobox` (single) or `MultiCombobox` (multi), never a native `<select>` or a bespoke dropdown. Pass a descriptive `label`.
-5. **New step or field in the Protocolos wizard** — add it under `pages/protocols/steps/`, wire it into `ProtocolWizardPage`'s step list, and if it encodes a business rule, verify it against `protocol.rules.ts` in `expediente_hrl_api` first — the two must never diverge silently (the backend is authoritative; the frontend check is a UX convenience, not a substitute for the backend's validation).
-6. **Any new modal** — use `Dialog` from `@hrl/core-ui`, mount it conditionally and set `maxWidth` with tokens when needed. Reuse `SharedDialogBody` for focus and close handling and the shared selectors for nested searchable fields.
+4. **New searchable list field anywhere in the app** — use shared `Combobox` (single) or `MultiCombobox` (multi), composed from Dialog/Command, with a descriptive `label`. In react-hook-form use `FormCombobox` / `FormMultiCombobox`; use `FormSelect` for fixed non-searchable choices. Date fields use `FormInput type="date"` (DatePicker).
+5. **New step or field in the Protocolos wizard** — add it under `features/protocolos/components/steps/`, wire it into `components/protocol-wizard-steps.ts`, the renderers in `ProtocolWizardPage` and the field/validation maps in `features/protocolos/schemas/protocol.schema.ts`, and preserve FormStepper reachability, local draft progress and summary navigation. If it encodes a business rule, verify it against `protocol.rules.ts` in `expediente_hrl_api` first — the two must never diverge silently (the backend is authoritative; the frontend check is a UX convenience, not a substitute for the backend's validation).
+6. **Any new modal** — reuse `FormDialog` with an appropriate `size` and `variant` (dialog or sheet); use `ConfirmDialog` for confirmations. When composing local Radix Dialog primitives directly, provide `open`/`onOpenChange`, an accessible title and focus handling. Preserve nested keyboard/submit behavior, return focus on close and block dismissal when required by the operation.
 
 ## Related repos
 
@@ -211,8 +253,8 @@ Rules:
 
 ## Instituciones y facultades
 
-- Una institución tiene un tipo (`InstitutionType`: Hospital, Universidad, Otra; `pages/institutions/institution-types.ts`). Hospital y Otra llevan nombre y abreviatura. Universidad abre `UniversityFacultiesEditor` en `InstitutionFormDialog`: al crear, las facultades son un borrador guardado tras crear la institución; al editar, cada alta/baja se guarda al instante.
-- Las facultades pertenecen a una universidad y se gestionan mediante `/institutions/:institutionId/faculties`, `useInstitutionFaculties`, `useCreateInstitutionFaculty` y `useDeleteInstitutionFaculty`. No hay formulario ni página independiente de facultades. Institución y pago carga solo las de la universidad elegida y limpia la facultad al cambiar de institución.
+- Una institución tiene un tipo (`InstitutionType`: Hospital, Universidad, Otra; `pages/institutions/institution-types.ts`). Hospital y Otra llevan nombre y abreviatura. Universidad ensancha el panel lateral y abre `UniversityFacultiesEditor` en `InstitutionFormDialog`, en una superficie contigua (apilada en móvil): al crear, las facultades son un borrador editable guardado tras crear la institución; al editar, cada alta/cambio de nombre/baja se guarda al instante. Desde el listado, alta y edición abren el panel con estado local, conservando búsqueda y paginación y devolviendo el foco al control o fila de origen al cerrar. Las rutas directas de alta/edición muestran el listado con un único panel abierto; cerrar vuelve a `/instituciones`.
+- Las facultades pertenecen a una universidad y se gestionan mediante `/institutions/:institutionId/faculties`, `useInstitutionFaculties`, `useCreateInstitutionFaculty`, `useUpdateInstitutionFaculty` (PATCH `/:facultyId` con `{ name }`) y `useDeleteInstitutionFaculty`. No hay formulario ni página independiente de facultades. Institución y pago carga solo las de la universidad elegida y limpia la facultad al cambiar de institución.
 
 ## Alta de usuarios con RENIEC
 
@@ -227,23 +269,23 @@ Rules:
 ## Flujo del investigador (modo `researcher`)
 
 - `RequireAuth` acepta `roles` (`UserRole[]`, hoy `SUPERADMIN | ADMIN | CIC | CIEI | INVESTIGADOR`) y `requirePerson`; un rol no permitido vuelve a su inicio (`homePathForRole`). Las cuentas `INVESTIGADOR` o sin rol van a `/mis-protocolos`; `SUPERADMIN`/`ADMIN` van a `/` y pueden alternar al modo investigador con `useViewMode` cuando también tienen un investigador vinculado.
-- `AppShellLayout mode="researcher"` (con navegación lateral) + `MyProtocolsPage` consumen `GET /protocols/mine` (`useMyProtocolsList`, tipo `ProtocolSummary`): solo lectura, con estado y una línea de qué hacer según `ProtocolStatus`. El endpoint solo pagina, así que buscar/filtrar trae hasta 100 y filtra en cliente.
-- `MyProtocolDetailPage` (`/mis-protocolos/:id`, `GET /protocols/mine/:id`, `useMyProtocol`): comité actual, enmienda, observación pendiente por tipo y el historial, todo de solo lectura y sin revisor ni montos. Un protocolo ajeno (404) y una cuenta sin vincular (403) se muestran como avisos.
+- `AppShellLayout mode="researcher"` (con navegación lateral) + `MyProtocolsPage` consumen `GET /protocols/mine` (`useMyProtocolsList`, tipo `ProtocolSummary`): solo lectura, con estado y ayuda según `stage`. Comité y etapa se filtran en servidor; solo la búsqueda trae hasta 100 y filtra en cliente. Sin búsqueda se conserva la paginación del servidor.
+- `MyProtocolDetailPage` (`/mis-protocolos/:id`, `GET /protocols/mine/:id`, `useMyProtocol`): comité actual, enmienda y panel único «Observaciones» con pendientes, resueltas e historial, todo de solo lectura y sin revisor ni montos. El panel aparece solo con carga exitosa; un protocolo ajeno (404) y una cuenta sin vincular (403) se muestran como avisos. `ProtocolJourney` sigue debajo del panel.
 - `MyCertificatesPage` (`/mis-constancias`) lista y descarga constancias propias.
 - `RESEARCHER_ACCOUNT_NOT_LINKED` (403) se muestra como aviso, no como error.
-- Los estados de protocolo viven en `pages/protocols/protocol-status.ts`; `ProtocolStatusBadge` solo renderiza.
+- Los estados de protocolo viven en `features/protocolos/components/protocol-status.ts`; `ProtocolStatusBadge` solo renderiza.
 
 ## Autenticación por correo, Ajustes y cambio forzado de contraseña
 
-- El login es **solo por correo**: `LoginPage` adapta el `username` de `LoginScreen` a `email`, valida con react-hook-form/Zod y envía `POST /auth/login { email, password }`. Ya no se acepta usuario ni DNI.
+- El login es **solo por correo**: `LoginPage` usa `AuthScreen` y `FormInput` para `email` y contraseña, valida con react-hook-form/Zod y envía `POST /auth/login { email, password }`. Ya no se acepta usuario ni DNI.
 - `User.username` ahora es siempre igual al correo. `UserFormDialog` ya no pide "Usuario" ni al crear ni al editar (`CreateUserInput` sin `username`); `AppShellLayout` usa `getUserDisplayName` y el correo en el menú de cuenta.
 - `SessionUser.mustChangePassword` (opcional) marca la contraseña temporal pendiente. `useAuth` expone `refreshSession()`, que relee `GET /auth/profile` y actualiza la sesión guardada; al montar sincroniza una sola vez si hay usuario y token guardados (cubre sesiones creadas antes de esta migración, que no traían el flag). `RequireAuth` redirige a `/cambiar-contrasena-obligatorio` (`FORCED_PASSWORD_CHANGE_PATH` en `lib/role-home.ts`) cuando el flag está activo y la ruta actual no es esa (único destino permitido, sin bucle); en esa ruta puntual no evalúa `roles`, y la ruta monta `ForcedPasswordChangePage` con `AuthScreen` dentro de `RequireAuth`. El flag **no se impone server-side**: es solo UX, el backend no bloquea los demás endpoints.
-- `/ajustes` (`pages/settings/SettingsPage.tsx`) es compartida por personal OADI e investigadores: `layouts/RoleLayout.tsx` monta `AppShellLayout` y `useViewMode` conserva la última vista. Se llega desde el menú de cuenta de `AppShell`; `NAV_SETTINGS` vive en `lib/navigation.ts` y **no** aparece en el sidebar. Pestañas del kit con tarjetas:
+- `/ajustes` (`pages/settings/SettingsPage.tsx`) es compartida por personal OADI e investigadores: `layouts/RoleLayout.tsx` monta `AppShellLayout` y `useViewMode` conserva la última vista. Se llega desde el menú de cuenta de `AppShellLayout`; `NAV_SETTINGS` vive en `lib/navigation.ts` y **no** aparece en el sidebar. Pestañas shadcn (`TabsContent forceMount` y `data-[state=inactive]:hidden`) con tarjetas:
   - **Cuenta**: nombre completo, correo y rol, de solo lectura (`useOwnProfile` → `GET /auth/profile`).
   - **Contraseña**: actual + nueva + confirmación con `react-hook-form` y `changePasswordSchema`, con validación en vivo y checklist de requisitos; la política fuerte vive en `lib/password-policy.ts` (`STRONG_PASSWORD_REGEX`/`STRONG_PASSWORD_MESSAGE`), espejo del backend. Al guardar llama `POST /auth/change-password` y después `refreshSession()` para limpiar el flag.
   - **Correo**: doble opt-in y **sin pedir la contraseña actual**; solo dispara `POST /auth/request-email-change { email }` y confirma "te enviamos un enlace…". Al confirmar solo cambia el correo: la contraseña y la sesión se mantienen, sin avisos por rol.
   - Ajustes ya no tiene lógica por el flag: siempre muestra las tres tarjetas (Cuenta, Contraseña, Correo) y la de Contraseña sigue pidiendo la actual.
-- `/cambiar-contrasena-obligatorio` (`pages/auth/ForcedPasswordChangePage.tsx`) es la pantalla del cambio obligatorio: solo nueva contraseña + confirmación (checklist en vivo duplicada de `PasswordCard`, aceptada) y un único botón "Cerrar sesión"; sin accesos al resto del panel. Usa `useForceChangeOwnPassword` → `POST /auth/force-change-password` (sin contraseña actual). Guardia anti-bucle: si `!mustChangePassword` redirige al inicio del rol (`homePathForRole`). Tras el éxito llama a `notify.success`, hace logout y navega a `/login`; `LoginPage` aterriza ahí cuando el login devuelve el flag.
+- `/cambiar-contrasena-obligatorio` (`pages/auth/ForcedPasswordChangePage.tsx`) es la pantalla del cambio obligatorio: solo nueva contraseña + confirmación (checklist en vivo duplicada de `PasswordCard`, aceptada) y un único botón "Cerrar sesión"; sin accesos al resto del panel. Usa `useForceChangeOwnPassword` → `POST /auth/force-change-password` (sin contraseña actual). Guardia anti-bucle: si `!mustChangePassword` redirige al inicio del rol (`homePathForRole`). Tras el éxito hace logout y navega a `/login`, sin toast de éxito; `LoginPage` aterriza ahí cuando el login devuelve el flag.
 - `/confirmar-correo?token=…` (`pages/auth/ConfirmEmailChangePage.tsx`, ruta pública) confirma al montar con `POST /auth/confirm-email-change { token }`, una sola vez (protegido contra el doble montaje de StrictMode). La respuesta solo trae `{ message }`: el cambio solo afecta al correo y ni la contraseña ni la sesión se tocan, así que con sesión se refresca (`refreshSession()`) y se navega a `/ajustes`, y sin sesión se va a `/login`. Token ausente, inválido, usado o vencido se explican con `getConfirmEmailChangeErrorMessage`.
 - El admin **no puede cambiar el correo de un investigador vinculado**: `UpdateResearcherInput` no incluye `email` y `UserFormDialog` lo muestra de solo lectura al editar una cuenta vinculada (hint "El usuario cambia su correo desde Ajustes"). El alta pide correo; la contraseña temporal generada por el backend debe cambiarse en el primer ingreso.
 - Códigos de error nuevos y dónde se traducen (todo en `pages/auth/auth-error-messages.ts`):
@@ -253,53 +295,37 @@ Rules:
 
 ## Formularios: piezas compartidas
 
-- Los adaptadores `components/shared/form/Form*` usan `useController` de react-hook-form: `FormInput`, `FormSelect`, `FormSwitch` y `FormCheckbox` envuelven controles del kit; `FormCombobox` y `FormMultiCombobox` envuelven los selectores compartidos. Conservan useForm, FormProvider, zodResolver y las mutations del módulo.
-- `FormKitControl` enlaza foco, blur y atributos del control real porque Input del kit no propaga todos los atributos ni refs. Los adaptadores conservan etiquetas, hints, errores, ARIA y conversión numérica. `FormTextarea` usa textarea nativo marcado como excepción y `FormControlMessages` para mensajes.
-- El error del servidor del formulario va en `FormAlert`; los avisos globales pasan por `notify`. El aspecto y los estados de controles usan tokens del kit y clases ex- en app.css.
+- Los adaptadores `components/shared/form/Form*` usan `useController` de react-hook-form y `Field`, `FieldLabel`, `FieldDescription` y `FieldError`. `FormInput`, `FormSelect`, `FormTextarea`, `FormSwitch` y `FormCheckbox` envuelven las primitivas locales; `FormCombobox` y `FormMultiCombobox` envuelven los selectores compartidos. Conservan `useForm`, `FormProvider`, `zodResolver` y las mutations del módulo.
+- Propagan la ref al control real, blur, estado disabled, etiquetas, hints y errores; enlazan `aria-invalid`, `aria-required` y `aria-describedby`. `FormInput` conserva conversión numérica con borrador de texto para valores parciales y `NaN` para vacío/inválido, y ofrece mostrar/ocultar contraseñas. `FormSelect` conserva el tipo string/número de las opciones y controla el blur al cerrar.
+- `FormInput type="date"` usa `DatePicker` (`components/shared/date-picker.tsx`): Button + Popover modal + Calendar de react-day-picker en español, con ref, límites min/max y estado readOnly. El valor sigue siendo una fecha ISO `YYYY-MM-DD`; `lib/iso-date.ts` convierte y presenta sin desfase UTC.
+- El error del servidor del formulario va en `FormAlert`; los avisos globales pasan por `notify`. Los controles usan relleno neutro, foco visible y superficies/texto de error según los tokens de `src/index.css`. Al anidar formularios, conservar la separación de eventos submit que implementa `FormDialog`.
 
 ## Flujo de observaciones (detalle de protocolo)
 
-- Un protocolo `*_OBSERVED` abre con `PendingObservationPanel`: observaciones agrupadas por tipo (`ObservationList`), comité, fecha, autor (solo en la vista admin) y el botón "Corregir observación" (única entrada a la corrección). El historial (`ProtocolReviewTimeline`) va justo debajo y marca esa entrada como pendiente en vez de repetir el texto. Las observaciones de dictámenes antiguos (sin tipo) se muestran como "General".
-- `ProtocolReviewDialog`: el resultado se elige con `RadioCardGroup` (cada opción explica su consecuencia; "Finalizar" solo aparece deshabilitado mientras haya una observación del CIEI pendiente de corregir). Al elegir "Observar" siempre hay una observación lista, con el tipo "Otro" por defecto (`useFieldArray`; las filas sin texto se descartan, una fila con texto pero sin tipo marca error con `setError`). El CIEI que finaliza establece el nivel de riesgo y el tipo de revisión; si el protocolo requiere HC y no tiene certificado se le avisa, pero no se bloquea la finalización. El error del servidor va en `FormAlert`.
-- `ProtocolCorrectDialog` muestra las observaciones y, por defecto, solo un comentario opcional de la corrección: muchas correcciones son cambios internos fuera del sistema. "Mostrar campos corregibles" abre título, lugar de ejecución, pago (si no está exonerado; el monto es de solo lectura) y certificado (si hay HC). El comentario se envía como `correctionComment`, queda en el historial (`protocol.corrections`) y se ve en la línea de tiempo del admin y del investigador. Un campo vacío de pago se envía como `null` para limpiarlo.
-- `ProtocolCorrectDialog` también permite editar el protocolo completo en `ProtocolEditPage`, conservando el borrador de corrección y el comentario al volver.
-- Etiquetas de comité, resultado y tipo de observación: `pages/protocols/protocol-review-labels.ts`.
+- Ambas páginas de detalle comienzan con `ProtocolSummaryHeader`: bloque de ancho completo con fondo del comité actual (verde sin comité), etiqueta de `stage` en mayúsculas y número de expediente. Recibe `stage: ProtocolStage` y `currentCommittee` de la respuesta, también en investigador. La sigla grande lleva `aria-hidden`; sin comité muestra el rótulo grande CONCLUIDO de 28px/56px sobre verde y el texto `sr-only` dice «Comité actual: Concluido». El badge de la columna Comité muestra «Concluido»; es un valor de comité, no un quinto estado. Mantiene expediente mono bold de 28px/40px y sigla de 48px/88px. Debajo aparece el panel único «Observaciones», haya o no pendientes; en investigador solo con carga exitosa y `ProtocolJourney` sigue debajo.
+- `PendingObservationPanel` compone `ProtocolHistoryCard`, abierto por defecto, con «Ocultar» / «Mostrar», `aria-expanded`/`aria-controls` y cifras «n pendientes · m resueltas», con singular correcto. En admin muestra un solo Skeleton durante la carga y un solo Alert si falla: sin dictámenes disponibles oculta cifras, pestañas y estados vacíos, conservando las correcciones; con dictámenes en caché conserva pestañas y aviso. Las pestañas «Pendientes», «Resueltas» y «Todo el historial» envuelven en móvil, tienen foco visible y conservan contenido montado con `forceMount`. Solo se guarda la elección manual; al cargar los datos abre Pendientes si las hay, o Todo el historial. `key={protocol.id}` reinicia el estado al cambiar de protocolo.
+- Pendientes muestra una sola vez todas las observaciones sin `resolvedAt` de dictámenes OBSERVED, incluidas las históricas fuera de la etapa activa; esta lista determina el contador y la pestaña inicial. Cada una muestra tipo (General si falta), texto completo, fecha y autor si viene reviewer, sobre fondo normal con marca lateral ladrillo de 3px. Solo muestran chip de comité si difieren entre sí o del comité de la cabecera, calculado sobre toda la lista. «Subsanar» requiere `onCorrect`, id de observación y dictamen entre los devueltos por `pendingReviews`; se alinea a la derecha y se apila en móvil, descrito por tipo y texto. `onCorrect` recibe ese id y conserva el manejador de selección y borrador. El investigador nunca tiene botón. Vacío: «No hay observaciones pendientes.».
+- Resueltas incluye solo observaciones con `resolvedAt` de dictámenes OBSERVED, ordenadas por subsanación descendente, con tipo, texto original, comité con color, fecha del dictamen, autor si viene y fecha de subsanación. El panel calcula una sola vez la asociación a la corrección cuyo `createdAt` sea más cercano a `resolvedAt`, con tolerancia de cinco segundos, y comparte los grupos con el historial. Las que comparten corrección muestran una sola vez su comentario completo y fecha debajo; un comentario vacío muestra «Sin comentario.». Sin coincidencia se agrupan por comité y fecha de subsanación. Vacío: «Aún no hay observaciones resueltas.».
+- `ProtocolReviewTimeline` muestra siempre visibles, del más reciente al más antiguo, una entrada «Corregido» por corrección y una por cada grupo de resueltas sin corrección del mismo comité y `resolvedAt`, además de una entrada por dictamen APPROVED («Aprobado») o FINALIZED («Finalizado»). No genera eventos OBSERVED ni muestra texto, tipo o contador de pendientes. Las correcciones muestran comentario completo o «Sin comentario.», fecha y tipos asociados sin repetir (General si falta tipo), nunca texto original ni autor. Su comité procede de las resueltas asociadas o del último dictamen OBSERVED anterior o simultáneo; sin él no hay chip ni tipos. Los grupos migrados muestran «Sin comentario.», fecha de subsanación, comité y tipos. Aprobaciones y finalizaciones conservan cada comentario completo con saltos de línea, etiqueta de tipo si existe (sin General), comité, fecha y autor cuando viene; sin comentario muestran «Sin comentario.». Una línea vertical continua de 2px une marcadores cuadrados con iconos: azul `bg-info` con blanco para correcciones, verde `bg-primary` para aprobaciones y `bg-foreground` para finalizaciones. Las entradas no tienen cajas, bordes, radios ni controles de expansión; las cabeceras envuelven en móvil. Sin dictámenes ni correcciones se conserva `emptyHistory` de cada vista; con dictámenes pero sin eventos: «Aún no hay correcciones ni aprobaciones.». Con error y sin dictámenes solo se muestran el aviso y las correcciones sin comité ni tipo.
+- `ProtocolReviewDialog` recibe desde la cabecera la acción `observe` o `approve`; el comité es CIC o CIEI según `cicClosed`, y aprobar por CIEI finaliza. Las leyendas «Qué pasa al observar» y «Qué pasa al aprobar» explican las consecuencias en el cuerpo desplazable. Observar comienza con una fila vacía (`useFieldArray`), permite agregar o quitar filas y exige tipo y texto en cada una, sin descartar filas incompletas; se puede crear un tipo desde el selector en un diálogo anidado. Si el protocolo ya está Observado por ese comité, la leyenda aclara que no cambia el estado ni se envía un nuevo correo; en otro caso pasa a Observado y se notifica al equipo con correo. Las observaciones quedan pendientes de subsanar y bloquean la aprobación mientras haya alguna pendiente; el dictamen queda en el historial y no se puede editar ni eliminar. Aprobar permite un comentario opcional. El pie fijo de `FormDialog` contiene el `FormAlert` de error a ancho completo y las acciones; «Cancelar» siempre está activo. Observar, aprobar y finalizar bloquean el envío dos segundos en cada apertura con `useSubmitDelay`, incluso mediante Enter, y muestran carga mientras guardan. El botón de observar dice «Registrar observación» con una fila y «Registrar observaciones» en otro caso.
+- `ProtocolCorrectDialog` («Subsanar observación») conserva «Expediente <número>» como description, sin comité. Orden del cuerpo: observación elegida (tipo, texto completo y fecha), botón para corregir documentos y datos, cambios preparados si hay borrador, comentario y una sola frase de consecuencias. Si quedan otras pendientes, el chip de comité aparece en la observación y la frase indica cuántas quedarán, que sigue Observado sin correo y que la corrección no se puede editar. En la última (o sin pendientes) no hay chip: la frase nombra el comité real, el paso a Corregido, la revisión y el aviso por correo al equipo, además de la inmutabilidad. Una única pendiente con id se usa si no se recibió id; un id obsoleto o selección ambigua mantiene el aviso y bloquea el envío sin cambiar de observación. En ese caso no se muestra la frase; el aviso no aparece mientras guarda. Se conservan subsanación individual, `correctionComment`, permisos, payloads y envío, cuerpo desplazable, error y acciones en el pie fijo, sin confirmación ni toast; `useSubmitDelay` bloquea dos segundos incluso mediante Enter.
+- Dentro de `ProtocolCorrectDialog`, «Corregir documentos y datos» / «Seguir corrigiendo documentos y datos» abre `ProtocolEditPage` con el borrador, comentario y observationId. Al volver reabre el modal para ese id y muestra los cambios preparados. Cerrar descarta un borrador ligado a una observación; abrir otra empieza sin él. Un borrador sin observationId procedente de la edición directa se conserva al cerrar y se asigna a la observación cuyo «Subsanar» se pulse después. Tras un envío exitoso siempre se descartan el borrador y la selección y se cierra el modal. El aviso de edición indica que los cambios se envían desde «Subsanar observación», junto con el comentario.
+- Colores de comité: `--committee-cic: #1F66AD` con `--committee-cic-foreground: #FFFFFF`; `--committee-ciei: #F5CF38` con `--committee-ciei-foreground: #151515`; `--committee-concluded: #007A3D` con `--committee-concluded-foreground: #FFFFFF`. Se definen solo en `:root`, iguales en claro y oscuro, y se exponen como `--color-committee-*` en `@theme inline`. `committee-colors.ts` centraliza las clases literales de fondos, textos y marcas laterales para la cabecera, badges de comité/rol, dictámenes y observaciones pendientes. El gráfico de Inicio conserva su propia codificación verde/dorado según magnitud.
+- Etiquetas de comité, resultado y tipo de observación: `features/protocolos/components/protocol-review-labels.ts`.
 
 ## Dashboard (`/`)
 
-- 5 KPIs en una sola grilla a ancho completo (`Grid columns={5}`, `pages/dashboard/DashboardPage.tsx`): total de protocolos, Comunidad Científica (investigadores), Instituciones Aliadas, aprobados por ambos comités y observados. Cada `StatCard` lleva un `info` con `Tooltip` (`kpiInfo`) que explica qué cuenta exactamente. Los KPIs de protocolos/investigadores muestran su crecimiento trimestral (`quarterGrowthNote`/`quarterGrowthTrend`, actual vs. trimestre anterior) en vez de un ícono estático; el de instituciones muestra el desglose por tipo (`institutionBreakdownNote`, `institution-types.ts`) en singular cuando hay solo una del tipo.
+- 5 KPIs en grilla responsive (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-5`, `pages/dashboard/DashboardPage.tsx`): total de protocolos, Comunidad Científica (investigadores), Instituciones Aliadas, aprobados por ambos comités y observados. `components/dashboard/StatCard.tsx` recibe `label`, `value`, `note`, `info`, `tone`, `percent` y `trend`; muestra Tooltip de ayuda, cifras mono de hasta 22px, barras de tendencia SVG y barra de porcentaje cuando corresponde. Los KPIs de protocolos/investigadores muestran su crecimiento trimestral (`quarterGrowthNote`/`quarterGrowthTrend`, actual vs. trimestre anterior); el de instituciones muestra el desglose por tipo (`institutionBreakdownNote`, `institution-types.ts`) en singular cuando hay solo una del tipo.
 - `useDashboardStats.ts`: `useResearcherStats` llama `GET /researchers/stats` (`api/researchers.ts`, `{ total, quarterGrowth: { current, previous } }`); `useInstitutionStats` pide el total más un conteo por cada `InstitutionType` en paralelo y los reduce a `{ total, byType }`. Ya no hay un `useResearcherCount`/`useInstitutionCount` simples de `meta.total`.
-- `DateRangeFilter` (`components/shared/`) usa un `SegmentedControl` del kit con tres presets — Trimestre actual (rango vacío), Año `<actual>` (1 ene–31 dic) y Personalizado (abre los dos `Input kind="date"` de antes) — en vez del botón "Usar trimestre actual". El preset activo es estado propio del control (`resolvePreset`), porque un rango vacío y "trimestre actual" son indistinguibles desde el valor publicado.
-- `ProtocolStatusOverview` (`components/dashboard/`, reemplaza a `ProtocolStatusTimeline` + `ProtocolStatusDonut`) es el único gráfico de distribución: tres `GaugeArc` (CIC / CIEI / Finalizados, vía `protocol-status-groups.ts`'s `groupKeyForStatus`) para la lectura por área, más un `Ranking` con una barra por los 6 `ProtocolStatus` exactos. `PROTOCOL_STATUS_GROUPS` agrupa por comité actual (`cic`: CREATED/CIC_OBSERVED/CIC_CORRECTED, `ciei`: CIEI_OBSERVED/CIEI_CORRECTED, `finalized`: FINALIZED) en vez de la agrupación anterior "en curso"/"observados", que mezclaba ambos comités.
-- El botón de descarga del reporte Excel vive dentro de la fila de `DateRangeFilter` (prop `action`) con una leyenda del rango exacto exportado (`Del … al …`, `formatDisplayDate`) debajo.
+- `DateRangeFilter` (`components/shared/`) usa ToggleGroup con Mes actual, Trimestre actual (rango vacío), Año actual y Personalizado (dos DatePicker); `allowAll` añade Todos y está habilitado en dashboard y listado de protocolos. El preset activo es estado propio (`resolvePreset`), porque un rango vacío y trimestre actual son indistinguibles desde el valor publicado. Los toggles activos usan fondo `primary` verde HRL y texto blanco, también en hover; Switch encendido usa pista `primary` y pulgar claro en ambos temas.
+- `ProtocolStatusOverview` (`components/dashboard/`) se carga con `lazy`/`Suspense` y Skeleton. Muestra el total del periodo y dos barras compactas accesibles (`role="img"`, cantidad y porcentaje sobre ese total) para CIC y CIEI, sin tabla por estado ni serie Finalizados. `PROTOCOL_STATUS_GROUPS` en `protocol-status-groups.ts` agrupa por comité actual (`cic`: CREATED/CIC_OBSERVED/CIC_CORRECTED, `ciei`: CIEI_OBSERVED/CIEI_CORRECTED). La mayor barra usa `primary` verde HRL y rótulo Mayor; la otra, `warning` dorado `#F5CF38`. En empate positivo ambas son verdes sin rótulo; con ambos comités en cero se muestra un estado vacío, conservando el total. A 1482×711, cabecera (48px), encabezado/filtro (64px; personalizado hasta 132px), relleno del contenido (32px), KPIs (108px), separación (12px) y tarjeta (aprox. 200px) caben sin scroll; en móvil el contenido se apila. Se mantienen los cálculos: aprobados = FINALIZED, observados = protocolos que tuvieron alguna observación CIC o CIEI.
+- La descarga Excel vive en `features/protocolos/components/ProtocolsListPage.tsx`, junto a `DateRangeFilter` mediante `action`, con leyenda del rango exportado; incluye los filtros de comité, etapa y búsqueda. El resumen contiene una sola tabla por las cuatro etapas y el detalle añade ESTADO al final. El dashboard muestra distribución y KPIs; `utils/dashboardReport.ts` y `dashboardReportColumns.ts` conservan la generación del reporte con ExcelJS.
 
-<!-- hrl-core-ui:inicio -->
-<!-- Generado por `npx hrl-core-ui init` y refrescado por `npx hrl-core-ui upgrade`. No lo edites: lo que sea de este proyecto va fuera de estas marcas. -->
+- Los formularios usan `mode: 'onTouched'` y `reValidateMode: 'onChange'`. Los contenedores de formularios aplican `ignoreNonUserBlur` en captura; las salidas llevan `data-form-dismiss`. Los selectores solo marcan el campo al salir del disparador, no al cerrar su portal. El foco de los campos usa outline sólido de 2px hacia dentro, también con ratón y mientras el selector está abierto.
 
-## Sistema de diseño (`@hrl/core-ui` v1.11.0-redesign.6)
+## Etapas y filtros de protocolos (F20)
 
-El sistema de diseño **no vive en este repositorio**: es el paquete `@hrl/core-ui`,
-fijado a un tag en `package.json`. Este proyecto es un consumidor.
-
-- Contrato completo para modificar el kit: `node_modules/@hrl/core-ui/design.md`.
-  Catálogo de componentes: `node_modules/@hrl/core-ui/UI_CATALOG.md`. Léelos antes de
-  crear un componente.
-- Si falta un componente, un token o un icono, **se pide en el repositorio del kit**,
-  se publica una versión y aquí se sube el tag. No se copia ni se edita aquí:
-  `node_modules` se pierde en cada instalación.
-- Importa solo de `@hrl/core-ui` y de `@hrl/core-ui/tokens.css`; nunca por una ruta
-  interna. `tokens.css` se carga **antes** que los estilos de la aplicación.
-- Sin HTML nativo con contraparte en el kit: `<button>` → `Button`/`IconButton`;
-  `<input>`/`<select>`/`<textarea>` → `Input`; `<table>` → `DataTable`/`PaginatedTable`;
-  modales → `Dialog`/`DetailDialog`; `title="…"` como tooltip → `Tooltip`; menús →
-  `DropdownMenu`; `alert()`/`confirm()` → `Dialog`/`Toast`.
-- Sin valores arbitrarios: colores, radios, sombras y tamaños de fuente salen de
-  tokens (`var(--…)`), nunca escritos como literal.
-- Los iconos salen solo de `<Icon name="sh-…" />`.
-- La API del kit está en inglés; el código de la aplicación, sus comentarios y sus
-  textos, en español.
-
-Comprobar que la integración sigue sana: `npx hrl-core-ui doctor`.
-Actualizar el kit: `npx hrl-core-ui upgrade vX.Y.Z` (cambia el tag, instala sin subir
-otras dependencias, muestra el CHANGELOG y revisa el proyecto).
-<!-- hrl-core-ui:fin -->
+- `stage` y `currentCommittee` son obligatorios en protocolos, resúmenes y detalles del investigador. Las únicas etiquetas visibles de estado son Creado (`CREATED`, neutral), Sin observación (`CLEAR`, azul), Observado (`OBSERVED`, rojo) y Finalizado (`FINALIZED`, verde), centralizadas en `protocol-status.ts`. El `status` interno conserva los permisos y la lógica del flujo; solo auditoría lo traduce a etapas.
+- Los listados administrativo e investigador comparten filtros de comité y etapa, enviados al servidor también al buscar. CIC ofrece Creado, Sin observación y Observado; CIEI ofrece Sin observación, Observado y Finalizado. Un cambio reinicia la página y elimina etapas incompatibles. La búsqueda del investigador mantiene el límite de 100 y el filtrado local; sin búsqueda pagina en servidor.
+- La cabecera de detalle usa `stage` y `currentCommittee` de la respuesta. Sin comité mantiene el verde, muestra el rótulo grande CONCLUIDO (28px/56px, `aria-hidden`) y el texto `sr-only` dice «Comité actual: Concluido»; el badge de la columna Comité muestra «Concluido». Es un valor de comité, no un quinto estado. Los avisos del investigador se derivan de `stage`.
+- Excel aplica fechas, búsqueda, comité y etapa (CIEI incluye finalizados), presenta un único resumen por las cuatro etapas contado desde el detalle filtrado y añade ESTADO al final de las columnas existentes. La distribución por comité del dashboard conserva su lógica.

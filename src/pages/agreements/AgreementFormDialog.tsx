@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button, Dialog, Stack } from '@hrl/core-ui'
-import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
+import { Button } from '@/components/ui/button'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { useCreateAgreement, useUpdateAgreement } from '@/hooks/useAgreements'
 import { agreementFormSchema, type AgreementFormValues } from '@/schemas/agreement.schema'
@@ -22,11 +22,9 @@ export function AgreementFormDialog({
   if (!open) return null
 
   return (
-    <Dialog maxWidth="calc(var(--space-6) * 16)" onClose={onClose} title={agreement ? 'Editar convenio' : 'Nuevo convenio'}>
-      <SharedDialogBody onClose={onClose}>
-        <AgreementFormFields key={agreement?.id ?? 'new'} agreement={agreement} onClose={onClose} />
-      </SharedDialogBody>
-    </Dialog>
+    <FormDialog variant="sheet" onClose={onClose} title={agreement ? 'Editar convenio' : 'Nuevo convenio'}>
+      <AgreementFormFields key={agreement?.id ?? 'new'} agreement={agreement} onClose={onClose} />
+    </FormDialog>
   )
 }
 
@@ -36,10 +34,8 @@ function AgreementFormFields({ agreement, onClose }: { agreement: Agreement | nu
   const createAgreement = useCreateAgreement()
   const updateAgreement = useUpdateAgreement()
 
-  const methods = useForm<AgreementFormValues>({
+  const methods = useForm<AgreementFormValues>({ mode: 'onTouched', reValidateMode: 'onChange',
     resolver: zodResolver(agreementFormSchema),
-    mode: 'onBlur',
-    reValidateMode: 'onChange',
     defaultValues: {
       name: agreement?.name ?? '',
     },
@@ -63,19 +59,16 @@ function AgreementFormFields({ agreement, onClose }: { agreement: Agreement | nu
 
   return (
     <FormProvider {...methods}>
-      {/* hrl-nativo: formulario semántico para el envío y la validación de react-hook-form. */}
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <Stack gap={4}>
-          <FormInput name="name" label="Nombre del convenio" required autoFocus
-            placeholder="Convenio Marco Instituto Nacional de Salud - HRL" />
+      <form data-slot="catalog-form" className="grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <FormInput name="name" label="Nombre del convenio" required autoFocus
+          placeholder="Convenio Marco Instituto Nacional de Salud - HRL" />
 
-          {formError && <FormAlert>{formError}</FormAlert>}
+        {formError && <FormAlert>{formError}</FormAlert>}
 
-          <Stack direction="row" wrap justify="end" gap={2} className="ex-catalog-form-actions">
-            <Button type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
-            <Button type="submit" loading={isSubmitting} loadingText="Guardar">Guardar</Button>
-          </Stack>
-        </Stack>
+        <div data-slot="catalog-form-actions" className="mt-1 flex flex-wrap justify-end gap-2 pt-4">
+          <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" loading={isSubmitting}>Guardar</Button>
+        </div>
       </form>
     </FormProvider>
   )

@@ -1,7 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
-import { Alert, Button, EmptyState, FilterBar, IconButton, Input, Stack, Tooltip, type Column } from '@hrl/core-ui'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { ListTableCard } from '@/components/shared/ListTableCard'
+import { DataTable, DataTableRowActions, DataTableToolbar } from '@/components/shared/data-table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useDeleteModality, useModalitiesList } from '@/hooks/useModalities'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
@@ -9,7 +12,7 @@ import { ModalityFormDialog } from '@/pages/modalities/ModalityFormDialog'
 import { matchesModalitySearch } from '@/pages/modalities/modality-search'
 import type { Modality } from '@/types/entities'
 
-const PAGE_SIZE = 6
+const PAGE_SIZE = 8
 const SEARCH_FETCH_LIMIT = 100
 
 export function ModalitiesListPage() {
@@ -64,56 +67,53 @@ export function ModalitiesListPage() {
     setDeletingModality(null)
   }
 
-  const columns: Column<Modality>[] = [
-    { key: 'name', label: 'Nombre' },
+  const columns: ColumnDef<Modality>[] = [
+    { accessorKey: 'name', meta: { label: 'Nombre' } },
     {
-      key: 'fee', label: 'Costo',
-      render: (modality) => (
-        // hrl-nativo: importe con formato monoespaciado; el kit no tiene primitivo de texto.
-        <span className="ex-catalog-fee">{modality.fee.toFixed(2)}</span>
-      ),
+      accessorKey: 'fee', meta: { label: 'Costo', mono: true, className: 'text-xs text-muted-foreground' },
+      cell: ({ row }) => row.original.fee.toFixed(2),
     },
     {
-      key: 'actions', label: 'Acciones', align: 'right',
-      render: (modality) => (
-        <Stack direction="row" justify="end" gap={2}>
-          <Tooltip title="Editar" focusable={false}>
-            <IconButton icon="sh-pencil" className="ex-catalog-edit" onClick={() => openEditDialog(modality)} aria-label={`Editar ${modality.name}`} />
-          </Tooltip>
-          <Tooltip title="Eliminar" focusable={false}>
-            <IconButton icon="sh-trash" className="ex-catalog-delete"
-              onClick={() => setDeletingModality(modality)} aria-label={`Eliminar ${modality.name}`} />
-          </Tooltip>
-        </Stack>
+      id: 'actions', meta: { label: 'Acciones', align: 'right' },
+      cell: ({ row: { original: modality } }) => (
+        <DataTableRowActions label={`Acciones de ${modality.name}`} actions={[
+          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(modality) },
+          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingModality(modality) },
+        ]} />
       ),
     },
   ]
 
   return (
-    <Stack gap={5}>
-      <FilterBar columns={2} actions={
-        <Button onClick={openCreateDialog} icon="sh-plus">Nueva modalidad</Button>
-      }>
-        {/* hrl-nativo: puente de ref para conservar el atajo /; Input del kit no expone ref. */}
-        <div ref={(element) => { searchRef.current = element?.querySelector('input') ?? null }}>
-          <Input label="Buscar modalidad" labelHidden searchIcon value={searchInput}
-            onChange={(event) => handleSearchChange(event.target.value)} placeholder="Buscar por nombre..." />
-        </div>
-      </FilterBar>
+    <div data-slot="modality-list" className="flex min-w-0 flex-col gap-5">
+      <DataTableToolbar search={{
+        inputRef: searchRef, value: searchInput, onChange: handleSearchChange,
+        label: 'Buscar modalidad', placeholder: 'Buscar por nombre...',
+      }} actions={
+        <Button onClick={openCreateDialog}><Plus aria-hidden="true" />Nueva modalidad</Button>
+      } />
 
       {isError ? (
-        <Alert tone="error">No se pudo cargar la lista de modalidades. Verifica tu conexión e intenta nuevamente.</Alert>
+        <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de modalidades. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
       ) : (
-        <ListTableCard editOnRowClick title="Listado" columns={columns} rows={visibleModalities} rowKey={(modality) => modality.id}
-          loading={isPending} loadingRows={PAGE_SIZE}
+        <DataTable
+          title="Listado"
+          columns={columns}
+          data={visibleModalities}
+          getRowId={(modality) => modality.id}
+          loading={isPending}
+          loadingRows={PAGE_SIZE}
+          onRowClick={openEditDialog}
           empty={
-            <EmptyState title={isSearching ? 'No se encontraron modalidades para esa búsqueda.' : 'Aún no hay modalidades registradas.'}>
-              {!(isSearching) && (
-                <Button tone="ghost" onClick={openCreateDialog} icon="sh-plus">Registrar la primera</Button>
+            <div data-slot="modality-list-empty" className="flex flex-col items-start gap-3 text-left">
+              <strong data-slot="modality-list-empty-title" className="text-sm font-semibold">{isSearching ? 'No se encontraron modalidades para esa búsqueda.' : 'Aún no hay modalidades registradas.'}</strong>
+              {!isSearching && (
+                <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar la primera</Button>
               )}
-            </EmptyState>
+            </div>
           }
-          pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }} />
+          pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }}
+        />
       )}
 
       {formOpen && (
@@ -129,12 +129,11 @@ export function ModalitiesListPage() {
         description={
           deletingModality && (
             <>
-              {/* hrl-nativo: enfasis semantico del registro que se eliminara. */}
               ¿Seguro que deseas eliminar <strong>{deletingModality.name}</strong>? Esta acción no se puede deshacer.
             </>
           )
         }
       />
-    </Stack>
+    </div>
   )
 }

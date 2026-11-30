@@ -1,3 +1,4 @@
+import { PROTOCOL_STAGE_CONFIG } from '@/features/protocolos/components/protocol-status'
 import type { DashboardReportProtocol } from '@/api/protocols'
 import type { RiskLevel } from '@/types/entities'
 
@@ -45,6 +46,7 @@ export const DETAIL_COLUMNS: { header: string; width: number; value: (row: Dashb
   { header: 'DNI (del investigador principal)', width: 14, value: (r) => r.dni },
   { header: 'CELULAR', width: 14, value: (r) => r.phone },
   { header: 'CORREO', width: 30, value: (r) => r.email },
+  { header: 'ESTADO', width: 20, value: (r) => PROTOCOL_STAGE_CONFIG[r.stage].label },
 ]
 
 // Columnas con importes, para darles formato numérico.

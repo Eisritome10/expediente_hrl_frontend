@@ -1,7 +1,13 @@
 import { useState } from 'react'
-import { Alert, Badge, Button, Dialog, EmptyState, FilterBar, Icon, Input, Stack, type BadgeTone, type Column } from '@hrl/core-ui'
-import { SharedDialogBody } from '@/components/shared/ConfirmDialog'
-import { ListTableCard } from '@/components/shared/ListTableCard'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { DataTable, DataTableToolbar } from '@/components/shared/data-table'
+import { DatePicker } from '@/components/shared/date-picker'
+import { FormDialog } from '@/components/shared/FormDialog'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { useAuditLogsList } from '@/hooks/useAuditLogs'
 import {
   AUDIT_ACTION_LABELS,
@@ -16,7 +22,6 @@ import type { AuditAction, AuditLog, AuditResourceType } from '@/types/entities'
 const PAGE_SIZE = 15
 const dateFormatter = new Intl.DateTimeFormat('es-PE', { dateStyle: 'short', timeStyle: 'medium' })
 const FILTERABLE_AUDIT_ACTIONS: AuditAction[] = ['CREATE', 'UPDATE', 'DELETE']
-const ACTION_TONES: Record<(typeof AUDIT_ACTION_TONES)[AuditAction], BadgeTone> = { success: 'ok', info: 'info', danger: 'crit' }
 
 export function AuditLogsListPage() {
   const [page, setPage] = useState(1)
@@ -40,114 +45,121 @@ export function AuditLogsListPage() {
   })
   const auditLogs = data?.data ?? []
 
-  const columns: Column<AuditLog>[] = [
-    { key: 'createdAt', label: 'Fecha', render: (log) => (
-      <span className="ex-audit-date">{dateFormatter.format(new Date(log.createdAt))}</span>
+  const columns: ColumnDef<AuditLog>[] = [
+    { accessorKey: 'createdAt', meta: { label: 'Fecha' }, cell: ({ row: { original: log } }) => (
+      <span data-slot="audit-date" className="font-mono text-xs tabular-nums">{dateFormatter.format(new Date(log.createdAt))}</span>
     ) },
-    { key: 'actorName', label: 'Usuario', render: (log) => (
-      <Stack gap={1} align="start">
-        <span className="ex-audit-text">{log.actorName}</span>
-        <span className="ex-audit-muted">{log.actorEmail}</span>
-        {log.actorId === null && <Badge tone="none" label="Cuenta eliminada" />}
-      </Stack>
+    { accessorKey: 'actorName', meta: { label: 'Usuario' }, cell: ({ row: { original: log } }) => (
+      <div data-slot="audit-actor" className="flex flex-col items-start gap-1">
+        <span data-slot="audit-actor-name" className="[overflow-wrap:anywhere]">{log.actorName}</span>
+        <span data-slot="audit-actor-email" className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{log.actorEmail}</span>
+        {log.actorId === null && <StatusBadge tone="neutral">Cuenta eliminada</StatusBadge>}
+      </div>
     ) },
-    { key: 'resourceType', label: 'Recurso', render: (log) => (
-      <Stack gap={1}>
+    { accessorKey: 'resourceType', meta: { label: 'Recurso' }, cell: ({ row: { original: log } }) => (
+      <div data-slot="audit-resource" className="flex flex-col gap-1">
         <span>{AUDIT_RESOURCE_LABELS[log.resourceType]}</span>
-        <span className="ex-audit-resource-id" title={log.resourceId}>{log.resourceId.slice(0, 8)}</span>
-      </Stack>
+        <span data-slot="audit-resource-id" className="font-mono text-xs tabular-nums text-muted-foreground" title={log.resourceId}>{log.resourceId.slice(0, 8)}</span>
+      </div>
     ) },
-    { key: 'action', label: 'Acción', render: (log) => (
-      <Badge tone={ACTION_TONES[AUDIT_ACTION_TONES[log.action]]} label={AUDIT_ACTION_LABELS[log.action]} />
+    { accessorKey: 'action', meta: { label: 'Acción' }, cell: ({ row: { original: log } }) => (
+      <StatusBadge tone={AUDIT_ACTION_TONES[log.action]}>{AUDIT_ACTION_LABELS[log.action]}</StatusBadge>
     ) },
-    { key: 'changedFields', label: 'Cambios', render: (log) => (
-      <Stack gap={2} align="start">
-        <Stack direction="row" wrap gap={1}>
+    { accessorKey: 'changedFields', meta: { label: 'Cambios' }, cell: ({ row: { original: log } }) => (
+      <div data-slot="audit-changes" className="flex flex-col items-start gap-2">
+        <div data-slot="audit-changed-fields" className="flex flex-wrap gap-1">
           {log.changedFields.slice(0, 3).map((field) => (
-            <Badge key={field} tone="none" label={
-              <span className="ex-audit-field-label" title={getAuditFieldLabel(field)}>{getAuditFieldLabel(field)}</span>
-            } />
+            <StatusBadge key={field} tone="neutral">
+              <span data-slot="audit-field-label" className="max-w-[160px] truncate" title={getAuditFieldLabel(field)}>{getAuditFieldLabel(field)}</span>
+            </StatusBadge>
           ))}
-          {log.changedFields.length > 3 && <Badge tone="none" label={`+${log.changedFields.length - 3}`} />}
-        </Stack>
-        <Button type="button" tone="ghost" size="sm" onClick={() => setSelectedLog(log)}>Ver detalle</Button>
-      </Stack>
+          {log.changedFields.length > 3 && <StatusBadge tone="neutral" className="font-mono tabular-nums">{`+${log.changedFields.length - 3}`}</StatusBadge>}
+        </div>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedLog(log)}>Ver detalle</Button>
+      </div>
     ) },
   ]
 
-  const detailColumns: Column<string>[] = [
-    { key: 'field', label: 'Campo', width: '25%', render: (field) => (
-      <span className="ex-audit-text">{getAuditFieldLabel(field)}</span>
+  const detailColumns: ColumnDef<string>[] = [
+    { id: 'field', meta: { label: 'Campo', className: 'w-1/4' }, cell: ({ row: { original: field } }) => (
+      <span data-slot="audit-detail-field" className="[overflow-wrap:anywhere]">{getAuditFieldLabel(field)}</span>
     ) },
-    { key: 'previous', label: 'Antes', render: (field) => (
-      <div className="ex-audit-value ex-audit-muted">{formatAuditValue(selectedLog?.previousValues?.[field])}</div>
+    { id: 'previous', meta: { label: 'Antes' }, cell: ({ row: { original: field } }) => (
+      <div data-slot="audit-previous-value" className="max-h-64 overflow-auto whitespace-pre-wrap text-xs text-muted-foreground [overflow-wrap:anywhere]">{formatAuditValue(selectedLog?.previousValues?.[field], field)}</div>
     ) },
-    { key: 'next', label: 'Después', render: (field) => (
-      <div className="ex-audit-value">{formatAuditValue(selectedLog?.newValues?.[field])}</div>
+    { id: 'next', meta: { label: 'Después' }, cell: ({ row: { original: field } }) => (
+      <div data-slot="audit-next-value" className="max-h-64 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere]">{formatAuditValue(selectedLog?.newValues?.[field], field)}</div>
     ) },
   ]
 
   return (
-    <Stack gap={5}>
-      <FilterBar>
-        <Stack direction="row" align="center" gap={2}>
-          {/* // GAP-ICON: FunnelIcon -> sh-search */}
-          <Icon name="sh-search" size={16} className="ex-institution-filter-icon" />
-          <Input kind="select" label="Filtrar por tipo de recurso" labelHidden value={resourceType}
-            onChange={(event) => {
-              setResourceType(event.target.value as AuditResourceType | '')
+    <div data-slot="audit-list" className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4">
+      <DataTableToolbar>
+        <Select value={resourceType || 'all'} onValueChange={(value) => {
+          setResourceType(value === 'all' ? '' : value as AuditResourceType)
+          setPage(1)
+        }}>
+          <SelectTrigger aria-label="Filtrar por tipo de recurso" className="w-full sm:w-48"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos los recursos</SelectItem>
+            {FILTERABLE_AUDIT_RESOURCES.map((resource) => (
+              <SelectItem key={resource} value={resource}>{AUDIT_RESOURCE_LABELS[resource]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={action || 'all'} onValueChange={(value) => {
+          setAction(value === 'all' ? '' : value as AuditAction)
+          setPage(1)
+        }}>
+          <SelectTrigger aria-label="Filtrar por acción" className="w-full sm:w-48"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas las acciones</SelectItem>
+            {FILTERABLE_AUDIT_ACTIONS.map((auditAction) => (
+              <SelectItem key={auditAction} value={auditAction}>{AUDIT_ACTION_LABELS[auditAction]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <div data-slot="audit-date-filters" className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+          <div data-slot="audit-date-from" className="grid min-w-0 flex-1 gap-1.5 sm:w-44">
+            <Label htmlFor="audit-date-from">Desde</Label>
+            <DatePicker id="audit-date-from" value={from} onChange={(value) => {
+              setDateRange(to && value > to ? { from: to, to: value } : { from: value, to })
               setPage(1)
-            }}
-            options={[{ value: '', label: 'Todos los recursos' }, ...FILTERABLE_AUDIT_RESOURCES.map((resource) => ({
-              value: resource, label: AUDIT_RESOURCE_LABELS[resource],
-            }))]} />
-        </Stack>
-        <Input kind="select" label="Filtrar por acción" labelHidden value={action}
-          onChange={(event) => {
-            setAction(event.target.value as AuditAction | '')
-            setPage(1)
-          }}
-          options={[{ value: '', label: 'Todas las acciones' }, ...FILTERABLE_AUDIT_ACTIONS.map((auditAction) => ({
-            value: auditAction, label: AUDIT_ACTION_LABELS[auditAction],
-          }))]} />
-        <Stack direction="row" align="end" gap={2} wrap>
-          {/* // GAP-ICON: CalendarIcon -> sh-calendar */}
-          <Icon name="sh-calendar" size={16} className="ex-dashboard-range-icon" />
-          <Input kind="date" label="Desde" value={from} onChange={(event) => {
-            const value = event.target.value
-            setDateRange(to && value > to ? { from: to, to: value } : { from: value, to })
-            setPage(1)
-          }} />
-          <Input kind="date" label="Hasta" value={to} onChange={(event) => {
-            const value = event.target.value
-            setDateRange(from && value && value < from ? { from: value, to: from } : { from, to: value })
-            setPage(1)
-          }} />
-        </Stack>
-      </FilterBar>
+            }} />
+          </div>
+          <div data-slot="audit-date-to" className="grid min-w-0 flex-1 gap-1.5 sm:w-44">
+            <Label htmlFor="audit-date-to">Hasta</Label>
+            <DatePicker id="audit-date-to" value={to} onChange={(value) => {
+              setDateRange(from && value && value < from ? { from: value, to: from } : { from, to: value })
+              setPage(1)
+            }} />
+          </div>
+        </div>
+      </DataTableToolbar>
 
       {isError ? (
-        <Alert tone="error">No se pudo cargar el historial de auditoría. Verifica tu conexión e intenta nuevamente.</Alert>
+        <Alert variant="destructive"><AlertDescription>No se pudo cargar el historial de auditoría. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
       ) : (
-        <ListTableCard title="Historial" columns={columns} rows={auditLogs} rowKey={(log) => log.id}
+        <DataTable title="Historial" columns={columns} data={auditLogs} getRowId={(log) => log.id}
           loading={isPending} loadingRows={PAGE_SIZE}
-          empty={<EmptyState title={hasFilters
-            ? 'No se encontraron registros de auditoría con los filtros aplicados.'
-            : 'Aún no hay cambios registrados en el historial de auditoría.'} />}
+          empty={
+            <div data-slot="audit-list-empty" className="text-left">
+              <strong data-slot="audit-list-empty-title" className="text-sm font-semibold">{hasFilters
+                ? 'No se encontraron registros de auditoría con los filtros aplicados.'
+                : 'Aún no hay cambios registrados en el historial de auditoría.'}</strong>
+            </div>
+          }
           pagination={data?.meta && { meta: data.meta, onPageChange: setPage }} />
       )}
 
       {selectedLog && (
-        <Dialog onClose={() => setSelectedLog(null)}
-          title={`${AUDIT_RESOURCE_LABELS[selectedLog.resourceType]} · ${AUDIT_ACTION_LABELS[selectedLog.action]}`}
-          maxWidth="calc(var(--space-6) * 36)">
-          <SharedDialogBody onClose={() => setSelectedLog(null)}>
-            <div className="ex-audit-detail">
-              <ListTableCard title="Cambios" columns={detailColumns} rows={selectedLog.changedFields} rowKey={(field) => field} />
-            </div>
-          </SharedDialogBody>
-        </Dialog>
+        <FormDialog onClose={() => setSelectedLog(null)} variant="sheet" size="xl"
+          title={`${AUDIT_RESOURCE_LABELS[selectedLog.resourceType]} · ${AUDIT_ACTION_LABELS[selectedLog.action]}`}>
+          <div data-slot="audit-detail" className="max-h-96 overflow-auto [&_table]:table-fixed [&_td]:align-top">
+            <DataTable title="Cambios" columns={detailColumns} data={selectedLog.changedFields} getRowId={(field) => field} />
+          </div>
+        </FormDialog>
       )}
-    </Stack>
+    </div>
   )
 }
