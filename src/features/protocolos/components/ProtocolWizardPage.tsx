@@ -28,24 +28,20 @@ import { ProtocolWizardExpedientNotice } from '@/features/protocolos/components/
 import { ApiError } from '@/types/common'
 import { TipoRegistroStep } from '@/features/protocolos/components/steps/TipoRegistroStep'
 import { ExpedienteStep } from '@/features/protocolos/components/steps/ExpedienteStep'
-import { EquipoStep } from '@/features/protocolos/components/steps/EquipoStep'
-import { InstitucionStep } from '@/features/protocolos/components/steps/InstitucionStep'
-import { PagoStep } from '@/features/protocolos/components/steps/PagoStep'
-import { HistoriaClinicaStep } from '@/features/protocolos/components/steps/HistoriaClinicaStep'
 import { DocumentosAdjuntadosStep } from '@/features/protocolos/components/steps/DocumentosAdjuntadosStep'
+import { EquipoInstitucionStep } from '@/features/protocolos/components/steps/EquipoInstitucionStep'
+import { PagoTecnicasStep } from '@/features/protocolos/components/steps/PagoTecnicasStep'
 import { ResumenStep } from '@/features/protocolos/components/steps/ResumenStep'
-import { HC_REVIEW_FEE, createProtocolFormDefaultValues, protocolFormSchema, protocolStepFields, type ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
+import { HC_REVIEW_FEE, createProtocolFormDefaultValues, protocolFormSchema, protocolStepFields, type ProtocolFormValues, type ProtocolStepKey } from '@/features/protocolos/schemas/protocol.schema'
 import type { CreateProtocolInput } from '@/types/entities'
 import { PROTOCOL_WIZARD_STEPS } from '@/features/protocolos/components/protocol-wizard-steps'
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
 
-const STEP_RENDERERS: Record<keyof typeof protocolStepFields, (goToStep: (index: number) => void) => ReactElement> = {
+const STEP_RENDERERS: Record<ProtocolStepKey, (goToStep: (key: ProtocolStepKey) => void) => ReactElement> = {
   tipo: () => <TipoRegistroStep />,
   expediente: () => <ExpedienteStep />,
-  equipo: () => <EquipoStep />,
-  institucion: () => <InstitucionStep />,
-  pago: () => <PagoStep synchronizePayment={false} />,
-  historiaClinica: () => <HistoriaClinicaStep />,
+  equipoInstitucion: () => <EquipoInstitucionStep />,
+  pagoTecnicas: () => <PagoTecnicasStep synchronizePayment={false} />,
   documentos: () => <DocumentosAdjuntadosStep />,
   resumen: (goToStep) => <ResumenStep onEditStep={goToStep} />,
 }
@@ -410,7 +406,6 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         steps={STEPS.map((step, index) => ({
           id: step.id,
           label: step.label,
-          group: step.group,
           disabled: index > maxStepReached,
           state: index === stepIndex ? 'current' : index > maxStepReached ? 'pending'
             : step.key === 'resumen' ? 'review' : stepValidity[step.key] ? 'complete' : 'incomplete',
@@ -422,8 +417,8 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         }}
       />}
       footer={
-        <div data-slot="protocol-wizard-actions" className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
-          <Button type="button" variant="outline" onClick={goBack} disabled={stepIndex === 0}>
+        <div data-slot="protocol-wizard-actions" className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <Button type="button" variant="outline" onClick={goBack} disabled={stepIndex === 0} className="bg-warning text-committee-ciei-foreground hover:bg-warning hover:text-committee-ciei-foreground hover:opacity-90">
             <ChevronLeft aria-hidden="true" />
             Anterior
           </Button>
@@ -434,8 +429,15 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
               Registrar protocolo
             </Button>
           ) : (
-            <Button type="button" onClick={goNext} className="h-auto min-h-8 whitespace-normal text-right">
-              {returnToSummary ? 'Guardar y volver al resumen' : `Continuar: ${STEPS[stepIndex + 1].label}`}
+            <Button type="button" onClick={goNext} className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal text-center">
+              {returnToSummary ? (
+                <>
+                  <span className="sm:hidden">Guardar</span>
+                  <span className="hidden sm:inline">Guardar y volver al resumen</span>
+                </>
+              ) : (
+                <span>Continuar<span className="hidden sm:inline">: {STEPS[stepIndex + 1].label}</span></span>
+              )}
               <ChevronRight aria-hidden="true" />
             </Button>
           )}
@@ -524,7 +526,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
             <section data-slot="protocol-wizard-panel" className="space-y-3" aria-labelledby="protocol-step-title">
               <h2 data-slot="protocol-step-title" ref={headingRef} tabIndex={-1} id="protocol-step-title"
                 className="text-section font-semibold focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">{currentStep.label}</h2>
-              <div data-slot="protocol-wizard-step-body" ref={panelRef}>{currentStep.render((index) => goToStep(index, true))}</div>
+              <div data-slot="protocol-wizard-step-body" ref={panelRef}>{currentStep.render((key) => goToStep(STEPS.findIndex((step) => step.key === key), true))}</div>
             </section>
             {formError && <FormAlert>{formError}</FormAlert>}
           </form>

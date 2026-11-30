@@ -5,6 +5,7 @@ import {
   addLocationAndTeamIssues,
   protocolFormObjectSchema,
   protocolToAmendmentFormValues,
+  withProtocolFormNormalization,
 } from '@/features/protocolos/schemas/protocol.schema'
 import type { Protocol } from '@/types/entities'
 
@@ -61,7 +62,7 @@ export function paymentChanged(
 }
 
 export function createProtocolCorrectionSchema({ initial, initialModalityFee, getModalityFee }: ProtocolCorrectionSchemaContext) {
-  return protocolCorrectionObjectSchema.superRefine((values, ctx) => {
+  return withProtocolFormNormalization(protocolCorrectionObjectSchema.superRefine((values, ctx) => {
     addAttachedDocumentsIssues(values, ctx)
     addLocationAndTeamIssues(values, ctx)
 
@@ -126,6 +127,12 @@ export function createProtocolCorrectionSchema({ initial, initialModalityFee, ge
         ctx.addIssue({ code: 'custom', path: ['ethicsCertificateDate'], message })
       }
     }
+  }), {
+    departmentDirectedPermission: '',
+    hasEthicsCertificate: false,
+    ethicsCertificateId: '',
+    ethicsCertificateDate: '',
+    correctionComment: '',
   })
 }
 
