@@ -151,6 +151,7 @@ function SidebarProvider({
 
 function Sidebar({
   side = "left",
+  mobileSide = side,
   variant = "sidebar",
   collapsible = "offcanvas",
   className,
@@ -158,6 +159,7 @@ function Sidebar({
   ...props
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right"
+  mobileSide?: "left" | "right" | "top"
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
@@ -185,19 +187,24 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
+          className={cn(
+            "bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden",
+            mobileSide === "top"
+              ? "top-12 w-full max-w-none h-auto max-h-[calc(100dvh-3rem)] gap-0 border-b border-border"
+              : "w-(--sidebar-width)"
+          )}
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
             } as React.CSSProperties
           }
-          side={side}
+          side={mobileSide}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Menú lateral</SheetTitle>
             <SheetDescription>Muestra el menú lateral en dispositivos móviles.</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className={mobileSide === "top" ? "flex min-h-0 w-full flex-1 flex-col overflow-y-auto" : "flex h-full w-full flex-col"}>{children}</div>
         </SheetContent>
       </Sheet>
     )
