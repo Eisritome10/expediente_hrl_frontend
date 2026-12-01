@@ -4,7 +4,7 @@ import type { CorrectionSubmission, ProtocolFile, ProtocolReview, ProtocolStatus
 export const PROTOCOL_FILE_MAX_BYTES = 20 * 1024 * 1024
 export const PROTOCOL_FILE_TOO_LARGE_MESSAGE = 'El archivo supera el máximo permitido de 20 MB.'
 export const PROTOCOL_FILE_EMPTY_MESSAGE = 'El archivo está vacío. Selecciona un archivo con contenido.'
-export const PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE = 'Selecciona un archivo JPG, PNG, WebP, PDF, DOCX o TXT.'
+export const PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE = 'Selecciona un archivo JPG, PNG, WebP, PDF, DOCX o TXT UTF-8.'
 
 export function validateProtocolFile(file: { name: string; size: number }): string | null {
   if (file.size <= 0) return PROTOCOL_FILE_EMPTY_MESSAGE

@@ -10,6 +10,8 @@ import { useProtocolCorrectionForm } from '@/features/protocolos/hooks/useProtoc
 import { useUpdateProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useSubmitDelay } from '@/features/protocolos/hooks/useSubmitDelay'
 import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
+import { useAuth } from '@/hooks/useAuth'
+import { canSubmitCorrection } from '@/features/protocolos/utils/can-submit-correction'
 import { CorrectionSubmissionsList } from '@/features/protocolos/components/CorrectionSubmissionsList'
 import { effectiveCorrectionObservationId, filterCorrectionSubmissions } from '@/features/protocolos/components/protocol-correction-submissions'
 import { protocolEditPath, type ProtocolCorrectionDraft } from './protocol-correction-draft'
@@ -38,6 +40,7 @@ export function ProtocolCorrectDialog({ open, ...props }: CorrectProps & { open:
 }
 
 function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, observationId }: CorrectProps) {
+  const { user } = useAuth()
   const navigate = useNavigate()
   const committeeRoute = useLocation().pathname.startsWith('/comite/')
   const committee = protocol.status === 'CIC_OBSERVED' ? 'CIC' : 'CIEI'
@@ -61,6 +64,15 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
   const unavailable = items.length > 0 && !effectiveId
   const remaining = items.length - 1
   const correctionCommittee = selectedItem?.committee ?? committee
+  const roles = [...(user?.roles ?? []), user?.role]
+  const role = roles.includes('SUPERADMIN') ? 'SUPERADMIN' : roles.includes('ADMIN') ? 'ADMIN' : user?.role
+  const hasCommittee = roles.includes(committee)
+  const correctionPermission = canSubmitCorrection({
+    role, committee: hasCommittee,
+    submissions: submissions.data?.flatMap((submission) => submission.observations.filter((observation) =>
+      !observation.resolvedAt && (effectiveId ? observation.id === effectiveId : items.some((item) => item.observationId === observation.id)))),
+  })
+  const checkingPermission = role === 'ADMIN' && !hasCommittee && !submissions.isSuccess
   const editLabel = draft ? 'Seguir corrigiendo documentos y datos' : 'Corregir documentos y datos'
   const changes = draft ? protocolCorrectionChanges(toUpdateProtocolInput({
     values: methods.getValues(), initial, initialModalityFee,
@@ -86,6 +98,7 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
   const onInvalid = () => setFormError(`Los cambios del expediente tienen campos inválidos. Abre «${editLabel}» para revisarlos.`)
   const sendCorrection = async () => {
     if (saving || sending.current || delay > 0) return
+    if (checkingPermission || !correctionPermission.canSubmit) return
     setFormError(null)
     if (items.length > 0 && !effectiveId) {
       return
@@ -104,9 +117,10 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
   return <FormDialog size="lg" onClose={onClose} title="Subsanar observación" description={`Expediente ${protocol.expedientNumber}`} footer={
     <div className="grid w-full gap-3">
       {formError && <FormAlert>{formError}</FormAlert>}
+      {correctionPermission.reason && <FormAlert>{correctionPermission.reason}</FormAlert>}
       <div className="flex flex-wrap justify-end gap-2">
         <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-        <Button type="submit" form={formId} disabled={delay > 0 || saving || unavailable} loading={saving}>
+        <Button type="submit" form={formId} disabled={delay > 0 || saving || unavailable || checkingPermission || !correctionPermission.canSubmit} title={correctionPermission.reason} loading={saving}>
           Subsanar observación{delay > 0 ? ` (${delay})` : ''}
         </Button>
       </div>

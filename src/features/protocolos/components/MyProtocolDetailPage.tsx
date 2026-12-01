@@ -19,6 +19,7 @@ import { ResearcherProtocolFiles } from './ResearcherProtocolFiles'
 import { CorrectionSubmissionsList } from './CorrectionSubmissionsList'
 import { CorrectionSubmissionDialog } from './CorrectionSubmissionDialog'
 import { pendingReviews } from './pending-reviews'
+import { pendingObservations } from '@/features/protocolos/utils/pending-observations'
 
 export function MyProtocolDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -46,10 +47,9 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
   const canSubmit = isPrincipal && pending.some((review) => review.observations.some((observation) => observation.id))
   const correctableIds = new Set(submissions.isSuccess ? pending.flatMap((review) => review.observations.flatMap((observation) => observation.id && observationStatus(observation.id, observation.resolvedAt, submissions.data) !== 'IN_REVIEW' ? [observation.id] : [])) : [])
   const [tab, setTab] = useState('files')
-  const hasObservations = protocol.reviews.some((review) => review.observations.length > 0)
+  const { count, hasObservations } = pendingObservations(protocol.reviews)
   const hasHistory = hasObservations && (Boolean(submissions.data?.length) || submissions.isError)
   const activeTab = tab === 'observations' && !hasObservations || tab === 'corrections' && !hasHistory ? 'files' : tab
-  const count = protocol.reviews.flatMap((review) => review.observations).filter((observation) => !observation.resolvedAt).length
   return <>
     <header className="min-w-0 border-b border-border pb-5">
       <h2 className="text-xl font-semibold leading-snug [overflow-wrap:anywhere]">Protocolo <span className="font-mono tabular-nums">N° {protocol.expedientNumber}</span></h2>

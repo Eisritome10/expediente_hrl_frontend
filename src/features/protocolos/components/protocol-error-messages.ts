@@ -5,6 +5,18 @@ export function getProtocolErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 413 && !error.body?.code) return PROTOCOL_FILE_TOO_LARGE_MESSAGE
     switch (error.body?.code) {
+      case 'PROTOCOL_FILE_UPLOAD_FORBIDDEN':
+        return 'Solo un administrador puede cargar documentos del protocolo.'
+      case 'CORRECTION_ASSESSMENT_FORBIDDEN':
+        return 'Solo un miembro del comité correspondiente o un superadministrador puede revisar subsanaciones.'
+      case 'CORRECTION_SUBMISSION_IN_REVIEW':
+        return 'La observación tiene una subsanación en revisión.'
+      case 'CORRECTION_ASSESSMENT_NOT_ALLOWED':
+        return 'La etapa del comité no está observada.'
+      case 'CORRECTION_SUBMISSION_ALREADY_REVIEWED':
+        return 'Este intento ya fue revisado.'
+      case 'CORRECTION_SUBMISSION_SUPERSEDED':
+        return 'Debes revisar el último intento.'
       case 'STORAGE_UNAVAILABLE':
         return 'El almacenamiento de archivos no está disponible. Intenta nuevamente más tarde.'
       case 'PROTOCOL_FILE_NOT_FOUND':
@@ -14,7 +26,7 @@ export function getProtocolErrorMessage(error: unknown): string {
       case 'PROTOCOL_FILE_DOCUMENT_NAME_UNKNOWN':
         return 'El nombre del adjunto ya no está incluido en los documentos del protocolo. Actualiza la página.'
       case 'PROTOCOL_FILE_INVALID_TYPE':
-        return 'El archivo debe ser JPG, PNG, WebP, PDF, DOCX o TXT y su contenido debe corresponder a su extensión.'
+        return 'El archivo debe ser JPG, PNG, WebP, PDF, DOCX o TXT UTF-8 y su contenido debe corresponder a su extensión.'
       case 'PROTOCOL_FILE_LOCKED':
         return 'No se pueden reemplazar archivos de un protocolo finalizado.'
       case 'REVIEW_REPORT_NOT_ALLOWED':
