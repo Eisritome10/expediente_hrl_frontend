@@ -9,6 +9,8 @@ export function getProtocolErrorMessage(error: unknown): string {
         return 'Solo un administrador puede cargar documentos del protocolo.'
       case 'CORRECTION_ASSESSMENT_FORBIDDEN':
         return 'Solo un miembro del comité correspondiente o un superadministrador puede revisar subsanaciones.'
+      case 'CORRECTION_REGISTRATION_FORBIDDEN':
+        return 'Solo un administrador o un miembro del comité correspondiente puede registrar subsanaciones.'
       case 'CORRECTION_SUBMISSION_IN_REVIEW':
         return 'La observación tiene una subsanación en revisión.'
       case 'CORRECTION_ASSESSMENT_NOT_ALLOWED':
@@ -34,7 +36,7 @@ export function getProtocolErrorMessage(error: unknown): string {
       case 'REVIEW_REPORT_FORBIDDEN':
         return 'Solo el autor del dictamen o un superadministrador puede adjuntar este informe.'
       case 'CORRECTION_SUBMISSION_NOT_ALLOWED':
-        return 'Solo el investigador principal puede enviar subsanaciones cuando el protocolo está observado.'
+        return 'Solo se pueden enviar o registrar subsanaciones cuando el protocolo está observado y se cuenta con los permisos correspondientes.'
       case 'CORRECTION_SUBMISSION_OBSERVATION_INVALID':
         return 'Selecciona observaciones pendientes de este protocolo y del comité actual, sin duplicados.'
       case 'PROTOCOL_EXPEDIENT_NUMBER_ALREADY_EXISTS':

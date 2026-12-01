@@ -9,6 +9,22 @@ export interface SubmitCorrectionInput {
   observationIds: string[]
 }
 
+export interface RegisterCorrectionInput {
+  detail: string
+  observationIds: string[]
+  resolution: 'IN_REVIEW' | 'ACCEPTED'
+  file?: File
+}
+
+export function registerCorrection(protocolId: string, { detail, observationIds, resolution, file }: RegisterCorrectionInput) {
+  const body = new FormData()
+  body.append('detail', detail)
+  observationIds.forEach((observationId) => body.append('observationIds', observationId))
+  body.append('resolution', resolution)
+  if (file) body.append('file', file)
+  return apiFetch<CorrectionSubmission>(`${filesPath(protocolId, 'staff')}/submissions`, { method: 'POST', body, skipConfirm: true })
+}
+
 function filesPath(id: string, scope: ProtocolFilesScope) {
   return `/protocols/${scope === 'mine' ? 'mine/' : ''}${id}/files`
 }
@@ -59,6 +75,19 @@ export interface AssessCorrectionInput {
   decision: 'ACCEPTED' | 'REJECTED'
   detail: string
   file?: File
+}
+
+export interface AssessCorrectionGroupInput extends Omit<AssessCorrectionInput, 'observationId'> {
+  observationIds: string[]
+}
+
+export function assessCorrectionGroup(protocolId: string, { submissionId, observationIds, decision, detail, file }: AssessCorrectionGroupInput) {
+  const body = new FormData()
+  observationIds.forEach((observationId) => body.append('observationIds', observationId))
+  body.append('decision', decision)
+  body.append('detail', detail)
+  if (file) body.append('file', file)
+  return apiFetch<CorrectionSubmission>(`${filesPath(protocolId, 'staff')}/submissions/${submissionId}/assessment`, { method: 'PUT', body, skipConfirm: true })
 }
 export function assessCorrection(id: string, { submissionId, observationId, decision, detail, file }: AssessCorrectionInput) {
   const body = new FormData()

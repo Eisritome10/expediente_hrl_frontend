@@ -23,6 +23,8 @@ import { ProtocolCorrectDialog } from '@/features/protocolos/components/Protocol
 import { ProtocolFilesCard } from '@/features/protocolos/components/ProtocolFilesCard'
 import { ProtocolHistoryCard } from '@/features/protocolos/components/ProtocolHistoryCard'
 import { CorrectionSubmissionsList } from '@/features/protocolos/components/CorrectionSubmissionsList'
+import { CorrectionRegistrationDialog } from './CorrectionRegistrationDialog'
+import { canRegisterCorrection, registrationObservations } from './protocol-correction-submissions'
 import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
 import { PendingObservationPanel } from '@/features/protocolos/components/PendingObservationPanel'
 import { pendingReviews } from '@/features/protocolos/components/pending-reviews'
@@ -93,6 +95,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
 
   const [reviewAction, setReviewAction] = useState<'observe' | 'approve' | null>(null)
   const [ethicsDialogOpen, setEthicsDialogOpen] = useState(false)
+  const [registrationProtocolId, setRegistrationProtocolId] = useState<string | null>(null)
   const autoOpenedFor = useRef<string | null>(null)
   const [correctionDraft, setCorrectionDraft] = useState<ProtocolCorrectionDraft | undefined>(() => readCorrectionDraft(location.state))
   const [selectedObservationId, setSelectedObservationId] = useState<string | undefined>(() => readCorrectionDraft(location.state)?.observationId)
@@ -155,6 +158,9 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
     ...review, observations: [observation], observationId: observation.id ?? undefined,
   })))
   const hasCorrectableObservation = canCorrect && pendingItems.some((item) => item.observationId)
+  const registrationReady = !isError && !isPending && !loadingReviews && !reviewsError && submissions.isSuccess
+  const canRegister = registrationReady && canRegisterCorrection(protocol?.status, roles)
+    && registrationObservations(protocol?.status, reviewsData?.data ?? [], submissions.data ?? []).registrable.length > 0
 
   // El pago de revisión se registra al crear el protocolo; enmienda y convenio quedan exonerados.
   const paymentValue: ReactNode = (() => {
@@ -198,6 +204,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
       {protocol && <PendingObservationPanel key={protocol.id} reviews={reviewsData?.data ?? []} corrections={protocol.corrections}
         status={protocol.status} currentCommittee={protocol.currentCommittee ?? null} loading={loadingReviews} error={reviewsError}
         emptyHistory="Aún no hay dictámenes. El primero lo registra el CIC."
+        onRegisterCorrection={canRegister ? () => setRegistrationProtocolId(protocol.id) : undefined}
         onCorrect={hasCorrectableObservation ? (observationId) => {
           setSelectedObservationId(observationId)
           setCorrectionDraft((draft) => draft?.observationId === undefined && draft ? { ...draft, observationId } : undefined)
@@ -358,6 +365,10 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
           </ProtocolHistoryCard>
 
           {ethicsDialogOpen && canAssessEthics && <EthicsAssessmentDialog protocol={protocol} onClose={() => setEthicsDialogOpen(false)} />}
+
+          {registrationProtocolId === protocol.id && <CorrectionRegistrationDialog key={protocol.id} protocolId={protocol.id}
+            status={protocol.status} roles={roles} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []}
+            ready={registrationReady} onClose={() => setRegistrationProtocolId(null)} />}
 
           <ProtocolReviewDialog
             key={`review-${protocol.id}`}

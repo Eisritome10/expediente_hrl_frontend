@@ -13,7 +13,7 @@ import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolF
 import { useAuth } from '@/hooks/useAuth'
 import { canSubmitCorrection } from '@/features/protocolos/utils/can-submit-correction'
 import { CorrectionSubmissionsList } from '@/features/protocolos/components/CorrectionSubmissionsList'
-import { effectiveCorrectionObservationId, filterCorrectionSubmissions } from '@/features/protocolos/components/protocol-correction-submissions'
+import { effectiveCorrectionObservationId } from '@/features/protocolos/components/protocol-correction-submissions'
 import { protocolEditPath, type ProtocolCorrectionDraft } from './protocol-correction-draft'
 import { toUpdateProtocolInput } from './protocol-correction-payload'
 import { protocolCorrectionChanges } from './protocol-correction-changes'
@@ -137,8 +137,8 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
         </div>
       </section>}
       {effectiveId && <section className="grid min-w-0 gap-3" aria-label="Subsanaciones para esta observación">
-        <h3 className="text-section font-semibold">Subsanaciones del investigador</h3>
-        <CorrectionSubmissionsList protocolId={protocol.id} scope="staff" observationId={effectiveId} submissions={filterCorrectionSubmissions(submissions.data ?? [], effectiveId)} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} emptyMessage="El investigador no ha enviado subsanaciones para esta observación." />
+        <h3 className="text-section font-semibold">Subsanaciones de esta observación</h3>
+        <CorrectionSubmissionsList protocolId={protocol.id} scope="staff" observationId={effectiveId} submissions={submissions.data ?? []} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} emptyMessage="Aún no hay subsanaciones para esta observación." />
       </section>}
       <div className="flex justify-start">
         <Button data-form-dismiss type="button" variant="secondary" className="h-auto min-h-10 whitespace-normal px-4 py-2" onClick={() => navigate(protocolEditPath(protocol.id, committeeRoute), {

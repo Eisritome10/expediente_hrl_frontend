@@ -210,10 +210,11 @@ export interface SubmissionObservation {
 
 export interface CorrectionSubmission {
   id: string
+  origin: 'RESEARCHER' | 'STAFF'
   detail: string
   createdAt: string
   submittedBy: FileAuthor | null
-  file: ProtocolFile
+  file: ProtocolFile | null
   observations: SubmissionObservation[]
 }
 

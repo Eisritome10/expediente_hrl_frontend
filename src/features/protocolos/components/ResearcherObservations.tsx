@@ -20,7 +20,7 @@ export function ResearcherObservations({ protocolId, submissions, historyLoading
       {observation.resolvedAt && <p className="text-xs text-success-foreground">Resuelta el {formatReviewDate(observation.resolvedAt)}</p>}
       <details className="mt-1 min-w-0 border-t border-border pt-2"><summary className="cursor-pointer py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">Historial de correcciones e informes</summary>
         <div className="grid gap-4 pt-3"><ObservationReports protocolId={protocolId} reviewIds={[observation.reviewId]} />
-          <CorrectionSubmissionsList protocolId={protocolId} scope="mine" submissions={submissions.filter(s => s.observations.some(o => o.id === observation.id))} loading={historyLoading} isError={historyError} error={null} onRetry={onRetry} observationId={observation.id ?? undefined} emptyMessage="Todavía no has enviado correcciones para esta observación." />
+          <CorrectionSubmissionsList protocolId={protocolId} scope="mine" submissions={observation.id ? submissions : []} loading={historyLoading} isError={historyError} error={null} onRetry={onRetry} observationId={observation.id ?? undefined} emptyMessage="Aún no hay subsanaciones para esta observación." />
         </div></details>
       </div>
       {onCorrect && observation.id && correctableIds?.has(observation.id) && <Button type="button" variant="outline" className="min-h-11 justify-self-end self-center" onClick={() => onCorrect(observation.id!)}><Pencil aria-hidden="true" />Corregir</Button>}

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { assessCorrection, type AssessCorrectionInput, listProtocolFiles, listSubmissions, uploadProtocolFile, uploadAttachmentFile, uploadReviewReport, submitCorrection, type ProtocolFilesScope, type SubmitCorrectionInput } from '@/api/protocol-files'
+import { registerCorrection, assessCorrectionGroup, type RegisterCorrectionInput, type AssessCorrectionGroupInput } from '@/api/protocol-files'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { notify } from '@/lib/notify'
 
@@ -19,20 +20,24 @@ export function useProtocolSubmissions(protocolId: string | null, scope: Protoco
   })
 }
 
-function useFileMutation<T>(protocolId: string, mutationFn: (input: T) => Promise<unknown>, message: string, errorMessage = getProtocolErrorMessage) {
+function useFileMutation<T>(protocolId: string, mutationFn: (input: T) => Promise<unknown>, message: string, errorMessage = getProtocolErrorMessage, invalidateOnError = false) {
   const queryClient = useQueryClient()
+  const invalidate = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['protocol-files', protocolId] }),
+    queryClient.invalidateQueries({ queryKey: ['protocols'] }),
+    queryClient.invalidateQueries({ queryKey: ['protocol-reviews', protocolId] }),
+  ])
   return useMutation({
     mutationFn,
     onSuccess: async () => {
       notify.success(message)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['protocol-files', protocolId] }),
-        queryClient.invalidateQueries({ queryKey: ['protocols'] }),
-        queryClient.invalidateQueries({ queryKey: ['protocol-reviews', protocolId] }),
-      ])
+      await invalidate()
     },
     // Único aviso de error de las mutaciones: los consumidores no deben repetir el toast.
-    onError: (error) => notify.error(errorMessage(error)),
+    onError: async (error) => {
+      notify.error(errorMessage(error))
+      if (invalidateOnError) await invalidate()
+    },
   })
 }
 
@@ -54,4 +59,12 @@ export function useSubmitCorrection(protocolId: string) {
 
 export function useAssessCorrection(protocolId: string) {
   return useFileMutation(protocolId, (input: AssessCorrectionInput) => assessCorrection(protocolId, input), 'Revisión de subsanación registrada')
+}
+
+export function useRegisterCorrection(protocolId: string) {
+  return useFileMutation(protocolId, (input: RegisterCorrectionInput) => registerCorrection(protocolId, input), 'Subsanación registrada', getProtocolErrorMessage, true)
+}
+
+export function useAssessCorrectionGroup(protocolId: string) {
+  return useFileMutation(protocolId, (input: AssessCorrectionGroupInput) => assessCorrectionGroup(protocolId, input), 'Revisión de subsanación registrada', getProtocolErrorMessage, true)
 }

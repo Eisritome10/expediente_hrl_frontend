@@ -1,6 +1,29 @@
-import type { CorrectionSubmission, ProtocolFile, ProtocolStatus, SubmissionObservation } from '@/types/entities'
+import type { CorrectionSubmission, ProtocolFile, ProtocolStatus, ProtocolReviewObservation, SubmissionObservation } from '@/types/entities'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
 import type { UserRole } from '@/types/auth'
+import { observationStatus } from './observation-status.ts'
+
+export function registrationObservations<T extends { committee: string; outcome: string; observations: ProtocolReviewObservation[] }>(
+  protocolStatus: ProtocolStatus | undefined,
+  reviews: readonly T[],
+  submissions: readonly CorrectionSubmission[],
+) {
+  const committee = protocolStatus === 'CIC_OBSERVED' ? 'CIC' : protocolStatus === 'CIEI_OBSERVED' ? 'CIEI' : null
+  const pending = reviews.filter(review => committee !== null && review.committee === committee && review.outcome === 'OBSERVED')
+    .flatMap(review => review.observations.filter(observation => !observation.resolvedAt))
+  const registrable = pending.flatMap(observation => observation.id && observationStatus(observation.id, observation.resolvedAt, submissions) !== 'IN_REVIEW'
+    ? [{ ...observation, id: observation.id }] : [])
+  return { pending, registrable }
+}
+
+export function registrationSelection(selected: readonly string[], available: readonly { id: string }[], pending: readonly { id?: string | null }[]) {
+  const availableIds = new Set(available.map(observation => observation.id))
+  const stale = selected.some(id => !availableIds.has(id))
+  return {
+    stale,
+    coversAll: !stale && pending.length > 0 && pending.every(observation => Boolean(observation.id && selected.includes(observation.id))),
+  }
+}
 
 export function isReviewDialogLocked(uploadingReport: boolean, busy: boolean, report: File | null) {
   return uploadingReport || (busy && report !== null)
@@ -24,6 +47,36 @@ export function canReviewCorrectionSubmission(
   roles: readonly (UserRole | null | undefined)[],
 ) {
   return scope === 'staff' && observation.status === 'IN_REVIEW' && !observation.resolvedAt && protocolStatus === `${observation.committee}_OBSERVED` && (roles.includes('SUPERADMIN') || roles.includes(observation.committee))
+}
+
+export function canMarkCorrected(
+  protocolStatus: ProtocolStatus | undefined,
+  roles: readonly (UserRole | null | undefined)[],
+) {
+  const committee = protocolStatus === 'CIC_OBSERVED' ? 'CIC' : protocolStatus === 'CIEI_OBSERVED' ? 'CIEI' : null
+  return committee !== null && (roles.includes('SUPERADMIN') || roles.includes(committee))
+}
+
+export function canRegisterCorrection(
+  protocolStatus: ProtocolStatus | undefined,
+  roles: readonly (UserRole | null | undefined)[],
+) {
+  return canMarkCorrected(protocolStatus, roles)
+    || ((protocolStatus === 'CIC_OBSERVED' || protocolStatus === 'CIEI_OBSERVED') && roles.includes('ADMIN'))
+}
+
+export function reviewableObservations(
+  scope: ProtocolFilesScope,
+  submission: Pick<CorrectionSubmission, 'observations'>,
+  protocolStatus: ProtocolStatus | undefined,
+  roles: readonly (UserRole | null | undefined)[],
+) {
+  return submission.observations.filter((observation) => canReviewCorrectionSubmission(scope, observation, protocolStatus, roles))
+}
+
+export const correctionSubmissionOriginLabels: Record<CorrectionSubmission['origin'], string> = {
+  RESEARCHER: 'Enviada por el investigador',
+  STAFF: 'Registrada por personal',
 }
 
 export function sortCorrectionSubmissions(submissions: readonly CorrectionSubmission[]) {

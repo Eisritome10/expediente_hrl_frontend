@@ -10,15 +10,17 @@ import { FormDialog } from '@/components/shared/FormDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useAuth } from '@/hooks/useAuth'
 import { getProtocolErrorMessage } from './protocol-error-messages'
-import { canReviewCorrectionSubmission, sortCorrectionSubmissions } from './protocol-correction-submissions'
+import { canReviewCorrectionSubmission, correctionSubmissionOriginLabels, reviewableObservations, sortCorrectionSubmissions } from './protocol-correction-submissions'
 import { attemptLabels } from './observation-status'
 import { ProtocolFileInput } from './ProtocolFileInput'
 import { validateProtocolFile } from './protocol-file-rules'
 import { useProtocolFileDownload } from '../hooks/useProtocolFileDownload'
-import { useAssessCorrection } from '../hooks/useProtocolFiles'
+import { useAssessCorrection, useAssessCorrectionGroup } from '../hooks/useProtocolFiles'
 import type { CorrectionSubmission, ProtocolFile, ProtocolStatus, SubmissionObservation } from '@/types/entities'
 
-export function CorrectionSubmissionsList({ protocolId, scope, submissions = [], loading, isError, error, onRetry, observationId, protocolStatus, emptyMessage = 'El investigador aún no ha enviado subsanaciones.' }: {
+type Assessment = { submissionId: string; observations: SubmissionObservation[]; group: boolean }
+
+export function CorrectionSubmissionsList({ protocolId, scope, submissions = [], loading, isError, error, onRetry, observationId, protocolStatus, emptyMessage = 'Aún no hay subsanaciones registradas.' }: {
   protocolId: string
   scope: ProtocolFilesScope
   submissions?: readonly CorrectionSubmission[]
@@ -32,66 +34,99 @@ export function CorrectionSubmissionsList({ protocolId, scope, submissions = [],
 }) {
   const { user } = useAuth()
   const { download, downloading } = useProtocolFileDownload(protocolId, scope)
-  const [assessment, setAssessment] = useState<{ submissionId: string; observation: SubmissionObservation } | null>(null)
+  const [assessment, setAssessment] = useState<Assessment | null>(null)
   const roles = user ? [user.role, ...(user.roles ?? [])] : []
+  const numbered = sortCorrectionSubmissions(submissions).map((submission, index) => ({ submission, number: submissions.length - index }))
+  const visible = numbered.filter(({ submission }) => !observationId || submission.observations.some(o => o.id === observationId))
+  const currentSubmission = assessment && submissions.find(s => s.id === assessment.submissionId)
+  const currentReviewable = currentSubmission ? reviewableObservations(scope, currentSubmission, protocolStatus, roles) : []
+  const assessmentChanged = assessment !== null && (assessment.group
+    ? currentReviewable.length !== assessment.observations.length || assessment.observations.some(o => !currentReviewable.some(current => current.id === o.id))
+    : !currentReviewable.some(o => o.id === assessment.observations[0].id))
   function fileButton(file: ProtocolFile) {
     return <div className="flex min-w-0 flex-wrap items-center gap-2"><Button type="button" variant="ghost" className="h-auto min-h-11 max-w-full justify-start whitespace-normal text-left [overflow-wrap:anywhere]" disabled={downloading !== null} onClick={() => void download(file)}>
       <FileVisual name={file.originalName} />{downloading === file.id ? 'Descargando…' : 'Descargar'}: {file.originalName}
     </Button><FilePreviewButton protocolId={protocolId} scope={scope} file={file} /></div>
   }
-  if (loading) return <div role="status" aria-label="Cargando subsanaciones" className="grid gap-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" /></div>
-  if (isError) return <Alert variant="destructive"><AlertDescription>{error ? getProtocolErrorMessage(error) : 'No se pudo cargar el historial.'}<Button type="button" variant="ghost" onClick={onRetry}>Reintentar</Button></AlertDescription></Alert>
-  if (!submissions.length) return <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+  function renderObservation(observation: SubmissionObservation, submissionId: string) {
+    return <div key={observation.id} className="grid min-w-0 gap-2 border-t border-border pt-3">
+      <p className="text-xs font-semibold">{observation.committee} · {attemptLabels[observation.status] ?? 'Estado no disponible'}</p>
+      <p className="whitespace-pre-wrap">{observation.text}</p>
+      {observation.reviewedAt && <p className="text-xs text-muted-foreground">Revisado el {new Date(observation.reviewedAt).toLocaleString('es-PE')}</p>}
+      {(observation.reviewedAt || observation.reviewerName) && <p className="text-xs text-muted-foreground">Revisor: {observation.reviewerName || 'Usuario no disponible'}</p>}
+      {observation.reviewComment && <p className="whitespace-pre-wrap"><strong>Comentario de revisión: </strong>{observation.reviewComment}</p>}
+      {observation.report && fileButton(observation.report)}
+      {canReviewCorrectionSubmission(scope, observation, protocolStatus, roles) && <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full justify-self-start whitespace-normal" onClick={() => setAssessment({ submissionId, observations: [observation], group: false })}>Revisar subsanación</Button>}
+    </div>
+  }
   return <div className="grid min-w-0 gap-4">
-    {sortCorrectionSubmissions(submissions).map((submission, index) => <article key={submission.id} className="grid min-w-0 gap-3 border-l-2 border-border bg-muted p-4 text-sm [overflow-wrap:anywhere]">
+    {loading ? <div role="status" aria-label="Cargando subsanaciones" className="grid gap-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" /></div>
+      : isError ? <Alert variant="destructive"><AlertDescription>{error ? getProtocolErrorMessage(error) : 'No se pudo cargar el historial.'}<Button type="button" variant="ghost" className="min-h-11" onClick={onRetry}>Reintentar</Button></AlertDescription></Alert>
+      : !visible.length ? <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+      : visible.map(({ submission, number }) => {
+        const reviewable = reviewableObservations(scope, submission, protocolStatus, roles)
+        const others = observationId ? submission.observations.filter(o => o.id !== observationId) : []
+        return <article key={submission.id} className="grid min-w-0 gap-3 border-l-2 border-border bg-muted p-4 text-sm [overflow-wrap:anywhere]">
       <div className="grid gap-1">
-        <h4 className="font-semibold">Envío {submissions.length - index} · {submission.submittedBy?.fullName ?? 'Remitente no disponible'}</h4>
+        <h4 className="font-semibold">Envío {number}</h4>
+        <p>{correctionSubmissionOriginLabels[submission.origin]}</p>
+        <p>Registrado por: {submission.submittedBy?.fullName?.trim() || 'Remitente no disponible'}</p>
         <time dateTime={submission.createdAt} className="font-mono text-xs">{new Date(submission.createdAt).toLocaleString('es-PE')}</time>
+        <p>Incluye {submission.observations.length} {submission.observations.length === 1 ? 'observación' : 'observaciones'}</p>
       </div>
       <p className="whitespace-pre-wrap">{submission.detail}</p>
-      {fileButton(submission.file)}
+      {submission.file ? fileButton(submission.file) : <p className="text-muted-foreground">Sin archivo adjunto</p>}
+      {reviewable.length >= 2 && <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full justify-self-start whitespace-normal" onClick={() => setAssessment({ submissionId: submission.id, observations: reviewable, group: true })}>Evaluar grupo ({reviewable.length})</Button>}
       <div className="grid min-w-0 gap-3">
-        {submission.observations.filter(o => !observationId || o.id === observationId).map((observation) => <div key={observation.id} className="grid gap-2 border-t border-border pt-3">
-          <p className="text-xs font-semibold">{observation.committee} · {attemptLabels[observation.status] ?? 'Estado no disponible'}</p>
-          {!observationId && <p className="whitespace-pre-wrap">{observation.text}</p>}
-          {observation.reviewedAt && <p className="text-xs text-muted-foreground">Revisado el {new Date(observation.reviewedAt).toLocaleString('es-PE')}{observation.reviewerName ? ` · ${observation.reviewerName}` : ''}</p>}
-          {observation.reviewComment && <p className="whitespace-pre-wrap"><strong>Informe de revisión: </strong>{observation.reviewComment}</p>}
-          {observation.report && fileButton(observation.report)}
-          {canReviewCorrectionSubmission(scope, observation, protocolStatus, roles) && <Button type="button" variant="outline" className="min-h-11 justify-self-start" onClick={() => setAssessment({ submissionId: submission.id, observation })}>Revisar subsanación</Button>}
-        </div>)}
+        {submission.observations.filter(o => !observationId || o.id === observationId).map(observation => renderObservation(observation, submission.id))}
+        {others.length > 0 && <section className="grid min-w-0 gap-3" aria-label="También incluye">
+          <h5 className="font-semibold">También incluye</h5>
+          {others.map(observation => renderObservation(observation, submission.id))}
+        </section>}
       </div>
-    </article>)}
-    {assessment && <AssessmentDialog protocolId={protocolId} {...assessment} onClose={() => setAssessment(null)} />}
+    </article>})}
+    {assessment && <AssessmentDialog protocolId={protocolId} {...assessment} unavailable={loading || isError || assessmentChanged} onClose={() => setAssessment(null)} />}
   </div>
 }
 
-function AssessmentDialog({ protocolId, submissionId, observation, onClose }: { protocolId: string; submissionId: string; observation: SubmissionObservation; onClose: () => void }) {
+function AssessmentDialog({ protocolId, submissionId, observations, group, unavailable, onClose }: Assessment & { protocolId: string; unavailable: boolean; onClose: () => void }) {
   const id = useId()
-  const mutation = useAssessCorrection(protocolId)
+  const individualMutation = useAssessCorrection(protocolId)
+  const groupMutation = useAssessCorrectionGroup(protocolId)
+  const mutation = group ? groupMutation : individualMutation
   const [decision, setDecision] = useState<'ACCEPTED' | 'REJECTED' | ''>('')
   const [detail, setDetail] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState('')
   const sending = useRef(false)
   async function submit() {
-    if (sending.current) return
+    if (sending.current || mutation.isPending || unavailable) return
     const message = !decision ? 'Selecciona el resultado de la revisión.' : !detail.trim() ? 'Describe el resultado de la revisión.' : file ? validateProtocolFile(file, 'attachment') : null
     if (message || !decision) { setError(message ?? 'Selecciona el resultado.'); return }
     sending.current = true
     setError('')
-    try { await mutation.mutateAsync({ submissionId, observationId: observation.id, decision, detail: detail.trim(), file: file ?? undefined }); onClose() }
-    catch { /* La mutación conserva el formulario y muestra el error. */ }
+    try {
+      const shared = { submissionId, decision, detail: detail.trim(), file: file ?? undefined }
+      if (group) await groupMutation.mutateAsync({ ...shared, observationIds: observations.map(o => o.id) })
+      else await individualMutation.mutateAsync({ ...shared, observationId: observations[0].id })
+      onClose()
+    }
+    catch (error) { setError(getProtocolErrorMessage(error)) }
     finally { sending.current = false }
   }
-  return <FormDialog title="Revisar subsanación" description="Acepta la corrección o indica qué debe corregir el investigador. La decisión quedará en el historial." onClose={onClose} dismissible={!mutation.isPending} size="lg" footer={<div className="flex justify-end gap-2"><Button variant="ghost" disabled={mutation.isPending} onClick={onClose}>Cancelar</Button><Button type="submit" form={id} loading={mutation.isPending} disabled={mutation.isPending}>Guardar revisión</Button></div>}>
+  return <FormDialog title={group ? `Evaluar grupo (${observations.length})` : 'Revisar subsanación'} description={group ? 'Se aplicará una sola decisión, comentario e informe a todas las observaciones listadas.' : 'Acepta la corrección o indica qué debe corregirse. La decisión quedará en el historial.'} onClose={onClose} dismissible={!mutation.isPending} size="lg" footer={<div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" className="min-h-11" disabled={mutation.isPending} onClick={onClose}>Cancelar</Button><Button type="submit" form={id} className="h-auto min-h-11 whitespace-normal" loading={mutation.isPending} disabled={mutation.isPending || unavailable}>Guardar revisión</Button></div>}>
     <form id={id} className="grid gap-5" onSubmit={e => { e.preventDefault(); void submit() }}>
       {error && <FormAlert>{error}</FormAlert>}
-      <p className="whitespace-pre-wrap bg-muted p-4">{observation.committee} · {observation.text}</p>
+      {unavailable && !mutation.isPending && <FormAlert>No se puede confirmar que estas observaciones sigan disponibles para evaluar. Revisa el historial actualizado y, si cambió su estado, cierra la ventana y vuelve a seleccionar las observaciones.</FormAlert>}
+      <section className="grid min-w-0 gap-3" aria-label="Observaciones que se evaluarán">
+        <h4 className="font-semibold">{group ? 'Observaciones que se evaluarán' : 'Observación que se evaluará'}</h4>
+        {observations.map(observation => <p key={observation.id} className="whitespace-pre-wrap bg-muted p-4 [overflow-wrap:anywhere]">{observation.committee} · {observation.text}</p>)}
+      </section>
       <fieldset className="grid gap-3" disabled={mutation.isPending}><legend className="mb-2 font-semibold">Resultado</legend>
         <label className="flex min-h-11 items-center gap-3"><input type="radio" name={`${id}-decision`} checked={decision === 'ACCEPTED'} onChange={() => setDecision('ACCEPTED')} />Aceptar: marcar como Corregido</label>
         <label className="flex min-h-11 items-center gap-3"><input type="radio" name={`${id}-decision`} checked={decision === 'REJECTED'} onChange={() => setDecision('REJECTED')} />Solicitar otra corrección</label>
       </fieldset>
-      <div className="grid gap-2"><label htmlFor={`${id}-detail`} className="font-semibold">Informe de revisión</label><Textarea id={`${id}-detail`} value={detail} onChange={e => setDetail(e.target.value)} maxLength={2000} rows={4} required disabled={mutation.isPending} /></div>
+      <div className="grid gap-2"><label htmlFor={`${id}-detail`} className="font-semibold">Comentario de revisión</label><Textarea id={`${id}-detail`} value={detail} onChange={e => setDetail(e.target.value)} maxLength={2000} rows={4} required disabled={mutation.isPending} /></div>
       <ProtocolFileInput label="Adjuntar informe (opcional)" value={file} onChange={setFile} uploading={mutation.isPending} />
     </form>
   </FormDialog>

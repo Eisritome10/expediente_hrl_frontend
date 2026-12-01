@@ -20,7 +20,7 @@ export interface PendingObservation {
   reviewer?: { fullName?: string; username?: string } | null
 }
 
-export function PendingObservationPanel({ reviews, corrections, status, currentCommittee, loading = false, error = false, emptyHistory, onCorrect }: {
+export function PendingObservationPanel({ reviews, corrections, status, currentCommittee, loading = false, error = false, emptyHistory, onCorrect, onRegisterCorrection }: {
   reviews: TimelineReview[]
   corrections: TimelineCorrection[]
   status: ProtocolStatus
@@ -29,6 +29,7 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
   error?: boolean
   emptyHistory: string
   onCorrect?: (observationId: string) => void
+  onRegisterCorrection?: () => void
 }) {
   const titleId = useId()
   const [chosenTab, setChosenTab] = useState<string | null>(null)
@@ -70,6 +71,7 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
             <TabsTrigger value="history" className="h-auto flex-none whitespace-normal">Todo el historial</TabsTrigger>
           </TabsList>
           <TabsContent value="pending" forceMount className="min-w-0 data-[state=inactive]:hidden">
+            {onRegisterCorrection && !loading && !error && <div className="mb-4 flex flex-wrap"><Button type="button" className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]" onClick={onRegisterCorrection}>Registrar subsanación</Button></div>}
             {pendingCount === 0 ? <p>No hay observaciones pendientes.</p> : <ul className="m-0 grid list-none gap-5 p-0">
               {pending.flatMap((review) => review.observations.map((observation, index) => {
                 const itemId = `${titleId}-${review.id}-${index}`
