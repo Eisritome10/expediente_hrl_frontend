@@ -20,7 +20,7 @@ export interface PendingObservation {
   reviewer?: { fullName?: string; username?: string } | null
 }
 
-export function PendingObservationPanel({ reviews, corrections, status, currentCommittee, loading = false, error = false, emptyHistory, onCorrect }: {
+export function PendingObservationPanel({ reviews, corrections, status, currentCommittee, loading = false, error = false, emptyHistory, onCorrect, expedientNumber }: {
   reviews: TimelineReview[]
   corrections: TimelineCorrection[]
   status: ProtocolStatus
@@ -29,6 +29,7 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
   error?: boolean
   emptyHistory: string
   onCorrect?: (observationId: string) => void
+  expedientNumber?: string
 }) {
   const titleId = useId()
   const [chosenTab, setChosenTab] = useState<string | null>(null)
@@ -70,6 +71,13 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
             <TabsTrigger value="history" className="h-auto flex-none whitespace-normal">Todo el historial</TabsTrigger>
           </TabsList>
           <TabsContent value="pending" forceMount className="min-w-0 data-[state=inactive]:hidden">
+            {pendingCount > 0 && expedientNumber && <section aria-label="Envío de correcciones" className="mb-5 grid min-w-0 gap-2 bg-info-soft p-4 text-sm text-info-foreground">
+              <h3 className="font-semibold">Cómo enviar tus correcciones</h3>
+              <p>Envía las correcciones a ambos correos: <a className="underline [overflow-wrap:anywhere]" href="mailto:ciei@hrloreto.gob.pe">ciei@hrloreto.gob.pe</a> y <a className="underline [overflow-wrap:anywhere]" href="mailto:cieihrloreto@gmail.com">cieihrloreto@gmail.com</a>.</p>
+              <p><strong>Asunto:</strong> Corrección de observaciones - Protocolo N.° {expedientNumber}</p>
+              <p><strong>Mensaje:</strong> Indica tu nombre, el número de protocolo y explica qué observaciones corregiste.</p>
+              <p><strong>Adjuntos:</strong> Adjunta los archivos corregidos e identifica a qué observación corresponde cada archivo.</p>
+            </section>}
             {pendingCount === 0 ? <p>No hay observaciones pendientes.</p> : <ul className="m-0 grid list-none gap-5 p-0">
               {pending.flatMap((review) => review.observations.map((observation, index) => {
                 const itemId = `${titleId}-${review.id}-${index}`
