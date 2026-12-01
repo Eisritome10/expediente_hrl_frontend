@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
-import type { ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
+import { ATTACHED_DOCUMENTS_MAX, type ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
+import { documentNameFromFile, validateProtocolFile } from '@/features/protocolos/components/protocol-file-rules'
 import {
   alignWizardFiles, reconcileWizardFiles, removeWizardAttachment, setWizardAttachment,
   type WizardFiles,
@@ -39,10 +40,18 @@ export function useProtocolWizardFiles(methods: UseFormReturn<ProtocolFormValues
     files, hasFiles,
     setProtocol: (file: File | null) => update({ ...current.current, protocol: file }),
     setAttachment: (index: number, file: File | null) => update(setWizardAttachment(current.current, index, file)),
-    appendDocument: (append: () => void) => {
-      previous.current = [...previous.current, { value: '' }]
-      update(alignWizardFiles(current.current, previous.current.length))
-      append()
+    addAttachment: (file: File, append: (row: { value: string }) => void) => {
+      const documents = methods.getValues('attachedDocuments')
+      if (documents.length >= ATTACHED_DOCUMENTS_MAX || validateProtocolFile(file, 'attachment')) return
+      const row = { value: documentNameFromFile(file.name, documents.map(({ value }) => value)) }
+      previous.current = [...documents, row]
+      update(setWizardAttachment(current.current, documents.length, file))
+      append(row)
+    },
+    removeProtocolAndAttachments: (remove: () => void) => {
+      previous.current = []
+      update({ protocol: null, attachments: [] })
+      remove()
     },
     removeDocument: (index: number, remove: () => void) => {
       previous.current = previous.current.filter((_, position) => position !== index)

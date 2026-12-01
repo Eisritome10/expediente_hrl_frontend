@@ -29,7 +29,7 @@ import { ProtocolWizardExpedientNotice } from '@/features/protocolos/components/
 import { ApiError } from '@/types/common'
 import { TipoRegistroStep } from '@/features/protocolos/components/steps/TipoRegistroStep'
 import { ExpedienteStep } from '@/features/protocolos/components/steps/ExpedienteStep'
-import { DocumentosAdjuntadosStep } from '@/features/protocolos/components/steps/DocumentosAdjuntadosStep'
+import { ProtocoloDocumentosStep } from '@/features/protocolos/components/steps/ProtocoloDocumentosStep'
 import { EquipoInstitucionStep } from '@/features/protocolos/components/steps/EquipoInstitucionStep'
 import { PagoTecnicasStep } from '@/features/protocolos/components/steps/PagoTecnicasStep'
 import { ResumenStep } from '@/features/protocolos/components/steps/ResumenStep'
@@ -38,18 +38,16 @@ import type { CreateProtocolInput } from '@/types/entities'
 import { PROTOCOL_WIZARD_STEPS } from '@/features/protocolos/components/protocol-wizard-steps'
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
 import { useProtocolWizardFiles } from '@/features/protocolos/hooks/useProtocolWizardFiles'
-import { executeWizardUploads, planWizardUploads, unnamedWizardFiles } from '@/features/protocolos/components/protocol-wizard-files'
+import { executeWizardUploads, planWizardUploads, incompleteWizardRows } from '@/features/protocolos/components/protocol-wizard-files'
 import { uploadProtocolFile, uploadAttachmentFile } from '@/api/protocol-files'
 
-const STEP_RENDERERS: Record<ProtocolStepKey, (goToStep: (key: ProtocolStepKey) => void) => ReactElement> = {
+const STEP_RENDERERS: Record<Exclude<ProtocolStepKey, 'documentos' | 'resumen'>, () => ReactElement> = {
   tipo: () => <TipoRegistroStep />,
   expediente: () => <ExpedienteStep />,
   equipoInstitucion: () => <EquipoInstitucionStep />,
   pagoTecnicas: () => <PagoTecnicasStep synchronizePayment={false} />,
-  documentos: () => <DocumentosAdjuntadosStep />,
-  resumen: (goToStep) => <ResumenStep onEditStep={goToStep} />,
 }
-const STEPS = PROTOCOL_WIZARD_STEPS.map((step) => ({ ...step, render: STEP_RENDERERS[step.key] }))
+const STEPS = PROTOCOL_WIZARD_STEPS
 
 function emptyToUndefined(value: string | undefined): string | undefined {
   return value && value.trim().length > 0 ? value : undefined
@@ -156,11 +154,12 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
     defaultValues: initial.status === 'ok' ? initial.draft.values : baseline,
   })
   const wizardFiles = useProtocolWizardFiles(methods, uploadingFiles)
-  const filesWithoutName = unnamedWizardFiles(wizardFiles.files, methods.watch('attachedDocuments'))
+  const incompleteFiles = incompleteWizardRows(wizardFiles.files, methods.watch('attachedDocuments'))
   const registrationBusy = createProtocol.isPending || checkingRegistration || uploadingFiles
   // Esta lectura observa todos los datos sin publicar errores en react-hook-form.
   useProtocolPayment(methods)
   const stepValidity = protocolStepValidity(methods.watch())
+  stepValidity.documentos &&= incompleteFiles.length === 0
   const { savedAt, storageFailed, externalChange, saveNow, discard } = useProtocolDraft({
     userId, draftId, methods, stepIndex, maxStepReached, baseline, initial,
   })
@@ -287,8 +286,8 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
     try {
       const fields = protocolStepFields[currentStep.key]
       const isValid = fields.length === 0 || (await methods.trigger(fields, { shouldFocus: true }))
-      if (currentStep.key === 'documentos' && filesWithoutName.length) {
-        setFormError('Escribe el nombre de cada documento con archivo o quita su archivo antes de continuar.')
+      if (currentStep.key === 'documentos' && incompleteFiles.length) {
+        setFormError('Completa el nombre y selecciona el archivo de cada adjunto, o quita la fila antes de continuar.')
         return
       }
       setFormError(null)
@@ -335,8 +334,8 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
   }
 
   const openRegistration = async () => {
-    if (filesWithoutName.length) {
-      setFormError('Escribe el nombre de cada documento con archivo o quita su archivo antes de registrar.')
+    if (incompleteFiles.length) {
+      setFormError('Completa el nombre y selecciona el archivo de cada adjunto, o quita la fila antes de registrar.')
       goToStep(STEPS.findIndex((step) => step.key === 'documentos'))
       return
     }
@@ -360,10 +359,10 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
       return
     }
     setFormError(null)
-    if (unnamedWizardFiles(wizardFiles.files, values.attachedDocuments).length) {
+    if (incompleteWizardRows(wizardFiles.files, values.attachedDocuments).length) {
       setConfirmOpen(false)
       setStepIndex(STEPS.findIndex((step) => step.key === 'documentos'))
-      setFormError('Escribe el nombre de cada documento con archivo o quita su archivo antes de registrar.')
+      setFormError('Completa el nombre y selecciona el archivo de cada adjunto, o quita la fila antes de registrar.')
       return
     }
     const plan = planWizardUploads(wizardFiles.files, values.attachedDocuments)
@@ -577,10 +576,10 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
               <h2 data-slot="protocol-step-title" ref={headingRef} tabIndex={-1} id="protocol-step-title"
                 className="text-section font-semibold focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">{currentStep.label}</h2>
               <div data-slot="protocol-wizard-step-body" ref={panelRef}>{currentStep.key === 'documentos'
-                ? <DocumentosAdjuntadosStep wizardFiles={wizardFiles} />
+                ? <ProtocoloDocumentosStep wizardFiles={wizardFiles} />
                 : currentStep.key === 'resumen'
                   ? <ResumenStep files={wizardFiles.files} onEditStep={(key) => goToStep(STEPS.findIndex((step) => step.key === key), true)} />
-                  : currentStep.render((key) => goToStep(STEPS.findIndex((step) => step.key === key), true))}</div>
+                  : STEP_RENDERERS[currentStep.key]()}</div>
             </section>
             {formError && <FormAlert>{formError}</FormAlert>}
           </form>

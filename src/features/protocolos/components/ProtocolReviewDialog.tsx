@@ -51,7 +51,7 @@ function ReviewForm({ protocol: currentProtocol, action, committee: currentCommi
     if (action === 'observe' && !values.observations.length) { setFormError('Agrega al menos una observación.'); return }
     const file = reportForReviewAction(action, report)
     if (file) {
-      const error = validateProtocolFile(file)
+      const error = validateProtocolFile(file, 'attachment')
       if (error) { setFormError(error); return }
     }
     try {

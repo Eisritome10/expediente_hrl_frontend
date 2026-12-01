@@ -25,14 +25,14 @@ export interface ProtocolFilesCardProps {
   reviews?: ProtocolReview[] | ResearcherProtocolReview[]
 }
 
-function FileUpload({ label, disabled, onUpload, buttonLabel = 'Guardar archivo' }: { label: string; disabled: boolean; onUpload: (file: File) => Promise<unknown>; buttonLabel?: string }) {
+function FileUpload({ label, disabled, onUpload, buttonLabel = 'Guardar archivo', slot = 'attachment' }: { slot?: 'protocol' | 'attachment'; label: string; disabled: boolean; onUpload: (file: File) => Promise<unknown>; buttonLabel?: string }) {
   const [file, setFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   return <div className="space-y-2">
-    <ProtocolFileInput label={label} value={file} onChange={setFile} disabled={disabled} uploading={saving} />
+    <ProtocolFileInput slot={slot} label={label} value={file} onChange={setFile} disabled={disabled} uploading={saving} />
     <Button type="button" disabled={disabled || saving || !file} aria-label={`Guardar archivo: ${label}`} onClick={async () => {
       if (!file) return
-      const error = validateProtocolFile(file)
+      const error = validateProtocolFile(file, slot)
       if (error) { notify.error(error); return }
       setSaving(true)
       try {
@@ -84,14 +84,14 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
           <section className="space-y-3" aria-label="Protocolo vigente">
             <h3 className="font-semibold">Protocolo vigente</h3>
             {protocol ? fileRow(protocol) : <p className="text-sm text-muted-foreground">Sin archivo del protocolo.</p>}
-            {editable && <FileUpload label={protocol ? 'Reemplazar protocolo' : 'Adjuntar protocolo'} disabled={uploading} onUpload={(file) => protocolUpload.mutateAsync(file)} />}
+            {editable && <FileUpload slot="protocol" label={protocol ? 'Reemplazar protocolo' : 'Adjuntar protocolo'} disabled={uploading} onUpload={(file) => protocolUpload.mutateAsync(file)} />}
           </section>
           <section className="space-y-3" aria-label="Documentos adjuntos">
             <h3 className="font-semibold">Documentos adjuntos</h3>
             {!attachments.length && <p className="text-sm text-muted-foreground">Sin documentos adjuntos declarados.</p>}
             {attachments.map(({ documentName, file }) => <div key={documentName} className="space-y-2">
               <h4 className="text-sm font-medium">{documentName}</h4>
-              {file ? fileRow(file) : <p className="text-sm text-muted-foreground">Sin archivo.</p>}
+              {file ? fileRow(file) : <p className="text-sm text-muted-foreground">Sin archivo</p>}
               {editable && <FileUpload label={`${file ? 'Reemplazar' : 'Adjuntar'}: ${documentName}`} disabled={uploading} onUpload={(selected) => attachmentUpload.mutateAsync({ documentName, file: selected })} />}
             </div>)}
           </section>

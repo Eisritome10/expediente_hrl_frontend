@@ -67,7 +67,7 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
       <TabsContent value="files" className="min-w-0">
         <section aria-labelledby="researcher-files-title" className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3"><h3 id="researcher-files-title" className="font-semibold">Archivos del protocolo</h3>{protocol.status === 'FINALIZED' && <Button variant="outline" onClick={() => download(protocol)}><Download aria-hidden="true" />Descargar constancia CIEI</Button>}</div>
-          <ResearcherProtocolFiles protocolId={protocol.id} />
+          <ResearcherProtocolFiles protocolId={protocol.id} attachedDocuments={protocol.attachedDocuments} />
         </section>
       </TabsContent>
       {hasHistory && <TabsContent value="corrections" className="min-w-0">

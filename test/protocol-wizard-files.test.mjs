@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   alignWizardFiles, setWizardAttachment, removeWizardAttachment, reconcileWizardFiles,
-  unnamedWizardFiles, planWizardUploads, executeWizardUploads, WIZARD_FILE_UNNAMED_MESSAGE,
+  unnamedWizardFiles, incompleteWizardRows, planWizardUploads, executeWizardUploads, WIZARD_FILE_UNNAMED_MESSAGE,
 } from '../src/features/protocolos/components/protocol-wizard-files.ts'
 
 const file = (name) => new File(['contenido'], name)
@@ -11,6 +11,24 @@ const a = file('a.pdf')
 const b = file('b.docx')
 const c = file('c.pdf')
 const rows = (...names) => names.map((value) => ({ value }))
+
+test('filas incompletas requieren nombre y archivo, con o sin protocolo', () => {
+  for (const selectedProtocol of [protocol, null]) {
+    const files = { protocol: selectedProtocol, attachments: [a, null, c, null] }
+    const documents = rows(' A ', 'B', ' ', '')
+    assert.deepEqual(incompleteWizardRows(files, documents), [1, 2, 3])
+    assert.deepEqual(files.attachments, [a, null, c, null])
+    assert.deepEqual(documents, rows(' A ', 'B', ' ', ''))
+  }
+})
+
+test('filas restauradas sin archivos y archivos sin fila son incompletos', () => {
+  assert.deepEqual(incompleteWizardRows({ protocol: null, attachments: [] }, rows('A', 'B')), [0, 1])
+  assert.deepEqual(incompleteWizardRows({ protocol, attachments: [a, b] }, rows('A')), [1])
+  assert.deepEqual(incompleteWizardRows({ protocol, attachments: [a, b] }, rows('A', 'B')), [])
+  assert.deepEqual(incompleteWizardRows({ protocol: null, attachments: [] }, []), [])
+  assert.deepEqual(incompleteWizardRows({ protocol, attachments: [] }, []), [])
+})
 
 test('quitar al inicio, medio y fin desplaza los archivos sin mutar el original', () => {
   const files = { protocol, attachments: [a, b, c] }

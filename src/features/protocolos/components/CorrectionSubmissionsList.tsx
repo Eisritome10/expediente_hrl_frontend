@@ -75,7 +75,7 @@ function AssessmentDialog({ protocolId, submissionId, observation, onClose }: { 
   const sending = useRef(false)
   async function submit() {
     if (sending.current) return
-    const message = !decision ? 'Selecciona el resultado de la revisión.' : !detail.trim() ? 'Describe el resultado de la revisión.' : file ? validateProtocolFile(file) : null
+    const message = !decision ? 'Selecciona el resultado de la revisión.' : !detail.trim() ? 'Describe el resultado de la revisión.' : file ? validateProtocolFile(file, 'attachment') : null
     if (message || !decision) { setError(message ?? 'Selecciona el resultado.'); return }
     sending.current = true
     setError('')

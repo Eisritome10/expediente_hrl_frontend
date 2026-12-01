@@ -1,4 +1,5 @@
 import { FileVisual } from '@/components/shared/FileVisual'
+import { LocalFileActions } from '../LocalFileActions'
 import { RECEIPT_TYPE_LABELS } from '@/lib/comprobante'
 import type { ReactNode } from 'react'
 import { useFormContext } from 'react-hook-form'
@@ -19,12 +20,12 @@ import { useResearchLinesByType } from '@/hooks/useResearchLines'
 import { HC_REVIEW_FEE, type ProtocolFormValues, type ProtocolStepKey } from '@/features/protocolos/schemas/protocol.schema'
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
 import { formatDisplayDate } from '@/lib/iso-date'
-import { unnamedWizardFiles, type WizardFiles } from '@/features/protocolos/components/protocol-wizard-files'
+import { incompleteWizardRows, type WizardFiles } from '@/features/protocolos/components/protocol-wizard-files'
 
 const CATALOG_LIMIT = 100
 
-function SummaryRow({ label, value, wide = false, mono = false, fileName }: {
-  label: string; value: string; wide?: boolean; mono?: boolean; fileName?: string
+function SummaryRow({ label, value, wide = false, mono = false, file }: {
+  label: string; value: string; wide?: boolean; mono?: boolean; file?: File | null
 }) {
   return (
     <div data-slot="summary-row" className={cn('grid min-w-0 gap-1', wide && 'col-span-full')}>
@@ -33,7 +34,7 @@ function SummaryRow({ label, value, wide = false, mono = false, fileName }: {
         'm-0 break-words text-sm [overflow-wrap:anywhere]',
         mono && 'font-mono tabular-nums',
         !value.trim() && 'font-normal text-muted-foreground',
-      )}>{fileName ? <span className="flex min-w-0 items-center gap-3"><FileVisual name={fileName} /><span className="min-w-0 [overflow-wrap:anywhere]">{value.trim()}</span></span> : value.trim() || 'No registrado'}</dd>
+      )}>{file ? <><span className="flex min-w-0 items-center gap-3"><FileVisual name={file.name} /><span className="min-w-0 [overflow-wrap:anywhere]">{value.trim()}</span></span><LocalFileActions file={file} /></> : value.trim() || 'No registrado'}</dd>
     </div>
   )
 }
@@ -191,16 +192,19 @@ export function ResumenStep({ onEditStep, files }: { onEditStep: (key: ProtocolS
           )}
         </SummarySection>
 
-        <SummarySection wide title="Documentos adjuntados" incomplete={!validity.documentos || Boolean(files && unnamedWizardFiles(files, values.attachedDocuments).length)} onEdit={() => onEditStep('documentos')}>
+        <SummarySection wide title="Protocolo" incomplete={false} onEdit={() => onEditStep('documentos')}>
+          <SummaryRow label="Archivo del protocolo" file={files?.protocol} value={files?.protocol?.name ?? 'Sin archivo'} />
+        </SummarySection>
+        <SummarySection wide title="Adjuntos" incomplete={!validity.documentos || Boolean(files && incompleteWizardRows(files, values.attachedDocuments).length)} onEdit={() => onEditStep('documentos')}>
           {files ? <>
-            <SummaryRow label="Archivo del protocolo" fileName={files.protocol?.name} value={files.protocol?.name ?? 'Sin archivo'} />
             {values.attachedDocuments.map(({ value }, index) => value.trim() || files.attachments[index] ? (
               <SummaryRow key={index} label={value.trim().toUpperCase() || `Documento ${index + 1}: falta el nombre`}
-                fileName={files.attachments[index]?.name} value={files.attachments[index]?.name ?? 'Sin archivo'} />
+                file={files.attachments[index]} value={files.attachments[index]?.name ?? 'Sin archivo'} />
             ) : null)}
+            {!values.attachedDocuments.length && <SummaryRow label="Documentos" value="Sin documentos adjuntos" />}
           </> : attachedDocuments.length ? attachedDocuments.map((document, index) => (
-            <SummaryRow key={index} label={`Documento ${index + 1}`} value={document} />
-          )) : <SummaryRow label="Documentos" value="" />}
+            <SummaryRow key={index} label={document} value="Sin archivo" />
+          )) : <SummaryRow label="Documentos" value="Sin documentos adjuntos" />}
         </SummarySection>
       </div>
 

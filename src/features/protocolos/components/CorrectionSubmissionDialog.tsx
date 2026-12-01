@@ -30,7 +30,7 @@ export function CorrectionSubmissionDialog({ protocolId, reviews, onClose, initi
   async function send() {
     if (sending.current) return
     const ids = effectiveIds
-    const message = selectionError ?? (!detail.trim() ? 'Describe la corrección.' : !file ? 'Selecciona un archivo.' : validateProtocolFile(file))
+    const message = selectionError ?? (!detail.trim() ? 'Describe la corrección.' : !file ? 'Selecciona un archivo.' : validateProtocolFile(file, 'attachment'))
     if (message || !file) { setError(message || 'Selecciona un archivo.'); return }
     setError('')
     sending.current = true

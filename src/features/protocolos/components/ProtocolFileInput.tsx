@@ -12,9 +12,10 @@ export interface ProtocolFileInputProps {
   onChange: (file: File | null) => void
   disabled?: boolean
   uploading?: boolean
+  slot?: 'protocol' | 'attachment'
 }
 
-export function ProtocolFileInput({ label, value, onChange, disabled = false, uploading = false }: ProtocolFileInputProps) {
+export function ProtocolFileInput({ label, value, onChange, disabled = false, uploading = false, slot = 'attachment' }: ProtocolFileInputProps) {
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
@@ -30,20 +31,20 @@ export function ProtocolFileInput({ label, value, onChange, disabled = false, up
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <p id={`${id}-help`} className="text-xs text-muted-foreground">JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB.</p>
-      <div className="flex min-w-0 items-center gap-3 border border-dashed border-border bg-muted/40 p-4">
+      <p id={`${id}-help`} className="text-xs text-muted-foreground">{slot === 'protocol' ? 'PDF o DOCX, hasta 20 MB.' : 'JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB.'}</p>
+      <div className="flex min-w-0 flex-wrap items-center gap-3 border border-dashed border-border bg-muted/40 p-4">
         <Upload aria-hidden="true" className="size-6 shrink-0 text-muted-foreground" />
         <Button type="button" variant="outline" disabled={locked} className="min-h-11" aria-label={`${value ? 'Cambiar archivo' : 'Seleccionar archivo'}: ${label}`} onClick={() => inputRef.current?.click()}>{value ? 'Cambiar archivo' : 'Seleccionar archivo'}</Button>
-        <Input ref={inputRef} id={id} type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.txt" disabled={locked} className="sr-only"
+        <Input ref={inputRef} id={id} type="file" accept={slot === 'protocol' ? '.pdf,.docx' : '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'} disabled={locked} className="sr-only"
         aria-invalid={Boolean(error)} aria-describedby={`${id}-help${error ? ` ${id}-error` : ''}`}
         onChange={(event) => {
           const file = event.currentTarget.files?.[0]
           // El valor se conserva en la prop; limpiar el input permite elegir el mismo archivo.
           event.currentTarget.value = ''
           if (!file) return
-          const message = validateProtocolFile(file)
+          const message = validateProtocolFile(file, slot)
           setError(message)
-          onChange(message ? null : file)
+          if (!message) onChange(file)
         }} />
       </div>
       {value && <div className="flex min-w-0 items-start gap-3 border border-border bg-card p-4" aria-live="polite" aria-busy={uploading}>
@@ -54,7 +55,7 @@ export function ProtocolFileInput({ label, value, onChange, disabled = false, up
       </div>}
       {(value || error) && <Button type="button" variant="ghost" disabled={locked} aria-label={`Quitar selección: ${label}`} onClick={() => {
         setError(null)
-        onChange(null)
+        if (value) onChange(null)
         if (inputRef.current) { inputRef.current.value = ''; inputRef.current.focus() }
       }}><X aria-hidden="true" />Quitar selección</Button>}
       {error && <p id={`${id}-error`} role="alert" className="text-sm text-danger-foreground">{error}</p>}

@@ -53,6 +53,11 @@ export function unnamedWizardFiles(files: WizardFiles, documents: readonly Docum
   return files.attachments.flatMap((file, index) => file && !documents[index]?.value.trim() ? [index] : [])
 }
 
+export function incompleteWizardRows(files: WizardFiles, documents: readonly DocumentRow[]): number[] {
+  return Array.from({ length: Math.max(files.attachments.length, documents.length) }, (_, index) => index)
+    .filter((index) => !documents[index]?.value.trim() || !files.attachments[index])
+}
+
 export type WizardUpload = { kind: 'protocol'; file: File } | { kind: 'attachment'; file: File; documentName: string }
 
 export function planWizardUploads(files: WizardFiles, documents: readonly DocumentRow[]): WizardUpload[] {
