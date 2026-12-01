@@ -17,7 +17,7 @@ import { useViewMode } from '@/hooks/useViewMode'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { formatNotificationMeta } from '@/lib/notification-display'
-import { NAV_GROUPS, NAV_HOME, NAV_MODE_ADMIN, NAV_MODE_RESEARCHER, NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf, getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination, viewHasOwnSearch, type NavDestination } from '@/lib/navigation'
+import { NAV_GROUPS, NAV_HOME, NAV_MODE_ADMIN, NAV_MODE_RESEARCHER, NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf, getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination, viewHasOwnSearch, usesListLayout, type NavDestination } from '@/lib/navigation'
 import { USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import type { ViewMode } from '@/lib/view-mode'
 
@@ -28,10 +28,10 @@ function ShellMenuTrigger() {
 
   return (
     <>
-      <Button type="button" variant="ghost" size="icon" className="shrink-0 md:hidden" aria-label="Abrir menú lateral" aria-expanded={openMobile} onClick={() => setOpenMobile(true)}>
+      <Button type="button" variant="ghost" size="icon" className="shrink-0 lg:hidden" aria-label="Abrir menú lateral" aria-expanded={openMobile} onClick={() => setOpenMobile(true)}>
         <Menu aria-hidden="true" />
       </Button>
-      <SidebarTrigger className="size-8 shrink-0 max-md:hidden" aria-label="Alternar menú lateral" />
+      <SidebarTrigger className="size-8 shrink-0 max-lg:hidden" aria-label="Alternar menú lateral" />
     </>
   )
 }
@@ -180,8 +180,8 @@ function ShellContent({ mode }: { mode: ShellMode }) {
             </DropdownMenu>
           </header>
           <main data-slot="page-main" id="contenido-principal" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
-            <div data-slot="page-heading-area" className={cn('mx-auto w-full max-w-6xl bg-background p-4', pathname === '/protocolos' && 'pb-0')}><PageHeader title={title ?? ''} breadcrumbs={[]} /></div>
-            <div ref={contentRef} data-slot="page-content" className={cn('bg-background font-sans text-sm text-foreground mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-4 p-4', pathname === '/protocolos' && 'pt-3', mode === 'researcher' && pathname !== '/mis-protocolos' && pathname !== '/mis-constancias' && 'mx-auto w-full max-w-6xl')}>
+            <div data-slot="page-heading-area" className={cn('mx-auto w-full max-w-6xl bg-background p-4', usesListLayout(pathname) && 'pb-0')}><PageHeader title={title ?? ''} breadcrumbs={[]} /></div>
+            <div ref={contentRef} data-slot="page-content" className={cn('bg-background font-sans text-sm text-foreground mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-4 p-4', usesListLayout(pathname) && 'pt-3', mode === 'researcher' && pathname !== '/mis-protocolos' && pathname !== '/mis-constancias' && 'mx-auto w-full max-w-6xl')}>
               <Outlet />
             </div>
           </main>

@@ -16,7 +16,7 @@ import type { CreateProtocolInput, Protocol, ProtocolListFilters, UpdateProtocol
 
 export const PROTOCOLS_PAGE_SIZE = 20
 
-export function useInfiniteProtocolsList(filters: ProtocolListFilters) {
+export function useInfiniteProtocolsList(filters: ProtocolListFilters, enabled = true) {
   return useInfiniteQuery({
     queryKey: ['protocols', 'list', 'infinite', filters],
     queryFn: ({ pageParam }) => listProtocols({ ...filters, page: pageParam, limit: PROTOCOLS_PAGE_SIZE }),
@@ -25,6 +25,7 @@ export function useInfiniteProtocolsList(filters: ProtocolListFilters) {
       data.length > 0 && meta.page * meta.limit < meta.total ? meta.page + 1 : undefined
     ),
     gcTime: 0,
+    enabled,
   })
 }
 

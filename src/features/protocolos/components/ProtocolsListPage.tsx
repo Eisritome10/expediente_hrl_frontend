@@ -1,32 +1,63 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Download, Plus } from 'lucide-react'
+import { useCallback, useId, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Download } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDashboardReport } from '@/hooks/useDashboardStats'
 import { useDownloadTask } from '@/hooks/useDownloadTask'
-import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useInfiniteScroll } from '@/hooks/useInfiniteScroll'
+import { useListSearch } from '@/hooks/useListSearch'
+import { useIsDesktop } from '@/hooks/useIsDesktop'
+import { usePagedList } from '@/hooks/usePagedList'
+import { listProtocols } from '@/api/protocols'
+import { DataTable } from '@/components/shared/data-table'
+import { ProtocolStatusBadge } from '@/features/protocolos/components/ProtocolStatusBadge'
+import { ProtocolCommitteeBadge } from '@/features/protocolos/components/ProtocolCommitteeBadge'
+import { useResetScrollOnChange } from '@/hooks/useResetScrollOnChange'
+import { uniqueById } from '@/lib/infinite-list'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { useAuth } from '@/hooks/useAuth'
 import { useInfiniteProtocolsList } from '@/features/protocolos/hooks/useProtocols'
 import { useProtocolDrafts } from '@/features/protocolos/hooks/useProtocolDrafts'
 import { ProtocolDraftsView } from '@/features/protocolos/components/ProtocolDraftsView'
 import { ProtocolCard, ProtocolCardSkeleton } from '@/features/protocolos/components/ProtocolCard'
-import { ProtocolListToolbar } from '@/features/protocolos/components/ProtocolListToolbar'
-import { ScrollToTopButton } from '@/features/protocolos/components/ScrollToTopButton'
+import { ListToolbar } from '@/components/shared/list/ListToolbar'
+import { ListHeading } from '@/components/shared/list/ListHeading'
+import { NewEntityButton } from '@/components/shared/list/NewEntityButton'
+import { InfiniteList } from '@/components/shared/list/InfiniteList'
+import { ProtocolListFiltersPanel } from '@/features/protocolos/components/ProtocolListFiltersPanel'
 import { matchesCommittee } from '@/features/protocolos/components/protocol-filters'
-import { activeFilterChips, DEFAULT_PROTOCOL_LIST_FILTERS, resolveReceptionRange } from '@/features/protocolos/components/protocol-list-filters'
+import { activeFilterChips, removeProtocolFilter, DEFAULT_PROTOCOL_LIST_FILTERS, resolveReceptionRange } from '@/features/protocolos/components/protocol-list-filters'
 import { matchesReportSearch } from '@/features/protocolos/components/protocol-search'
 import { downloadDashboardReport } from '@/utils/dashboardReport'
-import type { ProtocolStatus } from '@/types/entities'
+import type { Protocol, ProtocolStatus } from '@/types/entities'
+
+const columns: ColumnDef<Protocol>[] = [
+  {
+    accessorKey: 'expedientNumber', meta: { label: 'N° Expediente', mono: true },
+    cell: ({ row: { original: protocol } }) => (
+      <Link data-slot="protocol-expedient-link" className="font-mono tabular-nums hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2" to={`/protocolos/${protocol.id}`}>
+        {protocol.expedientNumber}
+      </Link>
+    ),
+  },
+  {
+    accessorKey: 'title', meta: { label: 'Título' },
+    cell: ({ row: { original: protocol } }) => <span data-slot="protocol-title" className="block max-w-80 truncate">{protocol.title}</span>,
+  },
+  { accessorKey: 'stage', meta: { label: 'Estado' }, cell: ({ row }) => <ProtocolStatusBadge stage={row.original.stage} /> },
+  { accessorKey: 'currentCommittee', meta: { label: 'Comité' }, cell: ({ row }) => <ProtocolCommitteeBadge currentCommittee={row.original.currentCommittee} /> },
+  {
+    id: 'principalInvestigator', meta: { label: 'Investigador principal' },
+    cell: ({ row: { original: protocol } }) => `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`,
+  },
+  { accessorKey: 'receptionDate', meta: { label: 'Fecha de recepción', mono: true }, cell: ({ row }) => row.original.receptionDate.slice(0, 10) },
+]
 
 function NewProtocolButton() {
   const navigate = useNavigate()
-  return <Button size="sm" className="ml-auto shrink-0" aria-label="Nuevo protocolo" onClick={() => navigate('/protocolos/nuevo')}>
-    <Plus aria-hidden="true" /><span className="sm:hidden">Nuevo</span><span className="hidden sm:inline">Nuevo protocolo</span>
-  </Button>
+  return <NewEntityButton shortLabel="Nuevo" label="Nuevo protocolo" onClick={() => navigate('/protocolos/nuevo')} />
 }
 
 export function ProtocolsListPage() {
@@ -59,17 +90,16 @@ export function ProtocolsListPage() {
 }
 
 function ProtocolsListContent() {
+  const isDesktop = useIsDesktop()
   const searchRef = useRef<HTMLInputElement>(null)
   useSlashFocus(searchRef)
   const navigate = useNavigate()
   const [searchInput, setSearchInput] = useState('')
   const [filters, setFilters] = useState(DEFAULT_PROTOCOL_LIST_FILTERS)
   const [downloadError, setDownloadError] = useState('')
-  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null)
   const reportHintId = useId()
   const { run } = useDownloadTask()
-  const debounced = useDebouncedValue(searchInput, 300)
-  const search = (searchInput.trim() ? debounced : '').trim()
+  const search = useListSearch(searchInput)
   const range = resolveReceptionRange(filters)
   const queryFilters = {
     search: search || undefined,
@@ -81,36 +111,28 @@ function ProtocolsListContent() {
   const {
     data, isPending, isError, hasNextPage, isFetching, isFetchingNextPage,
     isFetchNextPageError, fetchNextPage,
-  } = useInfiniteProtocolsList(queryFilters)
+  } = useInfiniteProtocolsList(queryFilters, !isDesktop)
+  const paged = usePagedList({
+    queryKey: ['protocols', 'list'],
+    filtersKey: JSON.stringify(queryFilters),
+    fetchPage: (pagination) => listProtocols({ ...queryFilters, ...pagination }),
+    enabled: isDesktop,
+  })
   const report = useDashboardReport(range.from, range.to, true, filters.period === 'all')
-  const protocols = useMemo(() => {
-    const seen = new Set<string>()
-    return (data?.pages.flatMap((page) => page.data) ?? []).filter((protocol) => {
-      if (seen.has(protocol.id)) return false
-      seen.add(protocol.id)
-      return true
-    })
-  }, [data])
-  const total = data?.pages.at(-1)?.meta.total
+  const protocols = useMemo(() => uniqueById(data?.pages ?? []), [data])
+  const total = isDesktop ? paged.meta?.total : data?.pages.at(-1)?.meta.total
   const hasCriteria = Boolean(search || activeFilterChips(filters).length)
   const loadMore = useCallback(() => {
     void fetchNextPage({ cancelRefetch: false })
   }, [fetchNextPage])
-  useInfiniteScroll(sentinel, {
-    enabled: hasNextPage && !isFetching && !isFetchNextPageError,
-    onIntersect: loadMore,
-    resetKey: data?.pages.length ?? 0,
-  })
+  useResetScrollOnChange(JSON.stringify(queryFilters))
 
-  const serializedFilters = JSON.stringify(queryFilters)
-  const previousFilters = useRef(serializedFilters)
-  useEffect(() => {
-    if (previousFilters.current !== serializedFilters) {
-      previousFilters.current = serializedFilters
-      window.scrollTo({ top: 0 })
-    }
-  }, [serializedFilters])
-  useEffect(() => () => { window.scrollTo({ top: 0 }) }, [])
+  const empty = <div data-slot="protocol-list-empty" className="flex flex-col items-start gap-3 text-left">
+    <p data-slot="protocol-list-empty-message" className="m-0">{hasCriteria
+      ? 'No se encontraron protocolos con los filtros aplicados.'
+      : 'Aún no hay protocolos registrados.'}</p>
+    {!hasCriteria && <Button variant="ghost" onClick={() => navigate('/protocolos/nuevo')}>Registrar el primero</Button>}
+  </div>
 
   async function handleDownload() {
     setDownloadError('')
@@ -131,11 +153,12 @@ function ProtocolsListContent() {
 
   return (
     <div data-slot="protocol-list-content" className="flex min-w-0 flex-col gap-3">
-      <ProtocolListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
-        filters={filters} onFiltersChange={setFilters} />
+      <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
+        searchLabel="Buscar protocolo" placeholder="Buscar expediente, título o investigador..."
+        filters={<ProtocolListFiltersPanel value={filters} activeCount={activeFilterChips(filters).length} onApply={setFilters} />}
+        chips={activeFilterChips(filters)} onRemoveChip={(key) => setFilters(removeProtocolFilter(filters, key))} />
       {(downloadError || report.isError) && <Alert variant="destructive"><AlertDescription>{downloadError || 'No se pudo cargar el periodo de protocolos.'}</AlertDescription></Alert>}
-      <div data-slot="protocol-list-heading" className="flex items-center justify-between gap-3">
-        <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Listado{total !== undefined ? ` (${total})` : ''}</h2>
+      <ListHeading total={total} action={
         <div data-slot="protocol-report-action" className="flex min-w-0 flex-col items-start gap-1">
           <Button variant="outline" size="sm" aria-label="Exportar Excel" title="Exporta los resultados filtrados actuales" aria-describedby={reportHintId} onClick={handleDownload}
             disabled={report.isFetching || report.isError || !report.data}>
@@ -143,37 +166,25 @@ function ProtocolsListContent() {
           </Button>
           <p id={reportHintId} data-slot="protocol-report-hint" className="sr-only">Exporta los resultados filtrados actuales</p>
         </div>
-      </div>
+      } />
 
-      {isPending ? (
-        <>
-          {Array.from({ length: 5 }, (_, index) => <ProtocolCardSkeleton key={index} />)}
-          <span className="sr-only" role="status">Cargando protocolos…</span>
-        </>
-      ) : isError && !data ? (
+      {isDesktop ? paged.isError ? (
         <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de protocolos. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
-      ) : protocols.length === 0 ? (
-        <div data-slot="protocol-list-empty" className="flex flex-col items-start gap-3 text-left">
-          <p data-slot="protocol-list-empty-message" className="m-0">{hasCriteria
-            ? 'No se encontraron protocolos con los filtros aplicados.'
-            : 'Aún no hay protocolos registrados.'}</p>
-          {!hasCriteria && <Button variant="ghost" onClick={() => navigate('/protocolos/nuevo')}>Registrar el primero</Button>}
-        </div>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-          {protocols.map((protocol) => <li key={protocol.id}><ProtocolCard protocol={protocol} /></li>)}
-        </ul>
-      )}
-      {isFetchingNextPage && Array.from({ length: 3 }, (_, index) => <ProtocolCardSkeleton key={index} />)}
-      {isFetchNextPageError && <Alert variant="destructive"><AlertDescription>
-        No se pudieron cargar más protocolos.
-        <Button variant="outline" size="sm" onClick={loadMore} disabled={isFetching}>Reintentar</Button>
-      </AlertDescription></Alert>}
-      <div ref={setSentinel} className="h-px" aria-hidden="true" />
-      {protocols.length > 0 && <p role="status" className="m-0 text-xs text-muted-foreground">
-        {hasNextPage ? `Mostrando ${protocols.length} de ${total} protocolos` : 'Fin de los resultados'}
-      </p>}
-      <ScrollToTopButton />
+        <div className="[&_[data-slot=card-header]]:sr-only">
+          <DataTable title="Protocolos" columns={columns} data={paged.items} getRowId={(protocol) => protocol.id}
+            loading={paged.isPending} loadingRows={8} empty={empty}
+            onRowClick={(protocol) => navigate(`/protocolos/${protocol.id}`)}
+            pagination={paged.meta && { meta: paged.meta, onPageChange: paged.setPage }} />
+        </div>
+      ) : <InfiniteList list={{
+        items: protocols, total, isPending, isError, hasData: Boolean(data), hasNextPage,
+        isFetching, isFetchingNextPage, isFetchNextPageError, loadedPages: data?.pages.length ?? 0, loadMore,
+      }} renderItem={(protocol) => <ProtocolCard protocol={protocol} />}
+        renderSkeleton={() => <ProtocolCardSkeleton />} noun="protocolos" loadingLabel="Cargando protocolos…"
+        errorMessage="No se pudo cargar la lista de protocolos. Verifica tu conexión e intenta nuevamente."
+        nextErrorMessage="No se pudieron cargar más protocolos."
+        empty={empty} />}
     </div>
   )
 }

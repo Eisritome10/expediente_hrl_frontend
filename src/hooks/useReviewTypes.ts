@@ -1,5 +1,7 @@
 import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { usePagedList } from '@/hooks/usePagedList'
+import { useInfiniteList } from '@/hooks/useInfiniteList'
 import { notify } from '@/lib/notify'
 import {
   createReviewType,
@@ -10,6 +12,21 @@ import {
 } from '@/api/review-types'
 import { getReviewTypeErrorMessage } from '@/pages/review-types/review-type-error-messages'
 import type { CreateReviewTypeInput, UpdateReviewTypeInput } from '@/types/entities'
+
+export function usePagedReviewTypesList(filters: { search?: string }) {
+  return usePagedList({
+    queryKey: ['review-types', 'list'],
+    filtersKey: JSON.stringify(filters),
+    fetchPage: (pagination) => listReviewTypes({ ...filters, ...pagination }),
+  })
+}
+
+export function useInfiniteReviewTypesList(filters: { search?: string }) {
+  return useInfiniteList({
+    queryKey: ['review-types', 'list', 'infinite', filters],
+    fetchPage: ({ page, limit }) => listReviewTypes({ ...filters, page, limit }),
+  })
+}
 
 export function useReviewTypesList(params: { page?: number; limit?: number } = {}, enabled = true) {
   return useQuery({

@@ -1,5 +1,7 @@
 import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { usePagedList } from '@/hooks/usePagedList'
+import { useInfiniteList } from '@/hooks/useInfiniteList'
 import { notify } from '@/lib/notify'
 import {
   createInstitution,
@@ -20,20 +22,25 @@ import type {
   UpdateInstitutionInput,
 } from '@/types/entities'
 
-export function useInstitutionsList(params: { page: number; limit: number; type?: InstitutionType }, fetchAll = false) {
+export function usePagedInstitutionsList(filters: { search?: string; type?: InstitutionType }) {
+  return usePagedList({
+    queryKey: ['institutions', 'list'],
+    filtersKey: JSON.stringify(filters),
+    fetchPage: (pagination) => listInstitutions({ ...filters, ...pagination }),
+  })
+}
+
+export function useInfiniteInstitutionsList(filters: { search?: string; type?: InstitutionType }) {
+  return useInfiniteList({
+    queryKey: ['institutions', 'list', 'infinite', filters],
+    fetchPage: ({ page, limit }) => listInstitutions({ ...filters, page, limit }),
+  })
+}
+
+export function useInstitutionsList(params: { page: number; limit: number; type?: InstitutionType; search?: string }) {
   return useQuery({
-    queryKey: ['institutions', 'list', params.page, params.limit, params.type ?? null, fetchAll],
-    queryFn: async () => {
-      const first = await listInstitutions(params)
-      if (!fetchAll) return first
-      const data = [...first.data]
-      for (let page = 2; data.length < first.meta.total; page++) {
-        const next = await listInstitutions({ ...params, page })
-        if (!next.data.length) break
-        data.push(...next.data)
-      }
-      return { ...first, data }
-    },
+    queryKey: ['institutions', 'list', params.page, params.limit, params.type ?? null, params.search ?? null],
+    queryFn: () => listInstitutions(params),
     placeholderData: (previous) => previous,
   })
 }

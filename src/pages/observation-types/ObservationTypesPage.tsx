@@ -1,36 +1,57 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
+import { useIsDesktop } from '@/hooks/useIsDesktop'
+import { Pencil, Trash2 } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
+import { InfiniteList } from '@/components/shared/list/InfiniteList'
+import { ListHeading } from '@/components/shared/list/ListHeading'
+import { ListToolbar } from '@/components/shared/list/ListToolbar'
+import { NewEntityButton } from '@/components/shared/list/NewEntityButton'
+import { SingleSelectListFilter } from '@/components/shared/list/SingleSelectListFilter'
 import { COMMITTEE_COLOR_CLASSES } from '@/features/protocolos/components/committee-colors'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { DataTable, DataTableRowActions, DataTableToolbar } from '@/components/shared/data-table'
+import { useClientBatches } from '@/hooks/useClientBatches'
+import { useListSearch } from '@/hooks/useListSearch'
+import { useResetScrollOnChange } from '@/hooks/useResetScrollOnChange'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { useDeleteObservationType, useObservationTypes } from '@/hooks/useObservationTypes'
 import { ObservationTypeFormDialog } from '@/pages/observation-types/ObservationTypeFormDialog'
 import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import type { Committee, ObservationType } from '@/types/entities'
 
+const PAGE_SIZE = 8
+
 export function ObservationTypesPage() {
-  const types = useObservationTypes()
+  const isDesktop = useIsDesktop()
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
+  const [searchInput, setSearchInput] = useState('')
+  const [committee, setCommittee] = useState<Committee | ''>('')
+  const search = useListSearch(searchInput)
+  const types = useObservationTypes(undefined, search)
   const remove = useDeleteObservationType()
   const [editing, setEditing] = useState<ObservationType | null | undefined>(undefined)
   const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
-  const [committee, setCommittee] = useState<Committee | ''>('')
-  const [page, setPage] = useState(1)
-  const pageSize = 8
-  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
-  const filtered = useMemo(() => {
-    const term = normalize(search)
-    return (types.data ?? []).filter((type) =>
-      (!committee || type.committee === committee || type.committee === null) &&
-      (!term || [type.name, type.description ?? ''].some((value) => normalize(value).includes(term))),
-    )
-  }, [types.data, search, committee])
-  const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))
-  const visible = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const filtered = useMemo(() => (types.data ?? []).filter((type) =>
+    !committee || type.committee === committee || type.committee === null,
+  ), [types.data, committee])
+  const resetKey = JSON.stringify({ search, committee })
+
+  const deleteType = async (type: ObservationType) => {
+    setError('')
+    try {
+      await remove.mutateAsync(type.id)
+    } catch (err) {
+      if (!(err instanceof ConfirmationCancelledError)) setError('No se pudo eliminar el tipo. Si está en uso, conserva las observaciones existentes.')
+    }
+  }
+
+  const empty = <div data-slot="observation-type-list-empty" className="text-left">
+  <strong data-slot="observation-type-list-empty-title" className="text-sm font-semibold">{searchInput || committee ? 'No se encontraron tipos de observación con los filtros aplicados.' : 'No hay tipos de observación registrados.'}</strong>
+</div>
+
   const columns: ColumnDef<ObservationType>[] = [
     {
       accessorKey: 'name', meta: { label: 'Nombre' },
@@ -45,51 +66,97 @@ export function ObservationTypesPage() {
       cell: ({ row: { original: type } }) => !type.committee ? null : (
         <DataTableRowActions label={`Acciones de ${type.name}`} actions={[
           { label: 'Editar', icon: Pencil, onSelect: () => setEditing(type) },
-          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: async () => {
-            setError('')
-            try { await remove.mutateAsync(type.id) } catch (err) { if (!(err instanceof ConfirmationCancelledError)) setError('No se pudo eliminar el tipo. Si está en uso, conserva las observaciones existentes.') }
-          } },
+          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => deleteType(type) },
         ]} />
       ),
     },
   ]
+
   return (
-    <div data-slot="observation-type-list" className="flex min-w-0 flex-col gap-4">
-      <DataTableToolbar search={{
-        value: search, onChange: (value) => { setSearch(value); setPage(1) },
-        label: 'Buscar tipo de observación', placeholder: 'Buscar por nombre o descripción...',
-      }} actions={
-        <Button onClick={() => setEditing(null)}><Plus aria-hidden="true" />Nuevo tipo de observación</Button>
-      }>
-        <Select value={committee || 'all'} onValueChange={(value) => { setCommittee(value === 'all' ? '' : value as Committee); setPage(1) }}>
-          <SelectTrigger aria-label="Filtrar por comité" className="w-full sm:w-48"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos los comités</SelectItem>
-            <SelectItem value="CIC">CIC</SelectItem>
-            <SelectItem value="CIEI">CIEI</SelectItem>
-          </SelectContent>
-        </Select>
-      </DataTableToolbar>
-      {(types.isError || error) && <Alert variant="destructive"><AlertDescription>{error || 'No se pudieron cargar los tipos de observación.'}</AlertDescription></Alert>}
-      <div data-slot="observation-type-table"
-        className="[&_tbody_tr:has([data-editable-id])]:cursor-pointer [&_[data-slot=data-table-card]:has([data-editable-id])]:cursor-pointer"
-        onClick={(event) => {
-          if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return
-          if (event.target.closest('button, a, input, select, textarea, [role="button"]')) return
-          const row = event.target.closest('tbody tr, [data-slot="data-table-card"]')
-          const id = row?.querySelector('[data-editable-id]')?.getAttribute('data-editable-id')
-          const type = visible.find((type) => type.id === id)
-          if (type) setEditing(type)
-        }}>
-        <DataTable title="Tipos de observación" columns={columns} data={visible} getRowId={(type) => type.id} loading={types.isPending}
-          empty={
-            <div data-slot="observation-type-list-empty" className="text-left">
-              <strong data-slot="observation-type-list-empty-title" className="text-sm font-semibold">{search || committee ? 'No se encontraron tipos de observación con los filtros aplicados.' : 'No hay tipos de observación registrados.'}</strong>
-            </div>
-          }
-          pagination={{ meta: { page: currentPage, limit: pageSize, total: filtered.length }, onPageChange: setPage }} />
+    <div data-slot="observation-type-list" className="flex min-w-0 flex-col gap-3 [&_[data-slot=entity-card]_h3]:line-clamp-none">
+      <div className="flex justify-end">
+        <NewEntityButton shortLabel="Nuevo" label="Nuevo tipo de observación" onClick={() => setEditing(null)} />
       </div>
+      <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
+        searchLabel="Buscar tipo de observación" placeholder="Buscar por nombre o descripción..."
+        filters={<SingleSelectListFilter<Committee> value={committee} onApply={setCommittee}
+          label="Comité" allLabel="Todos los comités" ariaLabel="Filtrar por comité"
+          description="Filtra por comité. Los tipos compartidos se incluyen en ambos comités."
+          options={[{ value: 'CIC', label: 'CIC' }, { value: 'CIEI', label: 'CIEI' }]} />}
+        chips={committee ? [{ key: 'committee', label: committee }] : []}
+        onRemoveChip={() => setCommittee('')} />
+      {(error || (types.isError && (isDesktop || types.data !== undefined))) && <Alert variant="destructive"><AlertDescription>{error || 'No se pudieron cargar los tipos de observación.'}</AlertDescription></Alert>}
+      <ListHeading total={types.data !== undefined ? filtered.length : undefined} />
+      {isDesktop ? (
+        <DesktopObservationTypes items={filtered} resetKey={resetKey} columns={columns}
+          isPending={types.isPending} isError={types.isError} onEdit={setEditing} empty={empty} />
+      ) : (
+        <MobileObservationTypes items={filtered} resetKey={resetKey} isPending={types.isPending}
+          isError={types.isError} hasData={types.data !== undefined} onEdit={setEditing} onDelete={deleteType} empty={empty} />
+      )}
       {editing !== undefined && <ObservationTypeFormDialog type={editing} onClose={() => setEditing(undefined)} />}
     </div>
   )
+}
+
+function DesktopObservationTypes({ items, resetKey, columns, isPending, isError, onEdit, empty }: {
+  items: ObservationType[]
+  resetKey: string
+  columns: ColumnDef<ObservationType>[]
+  isPending: boolean
+  isError: boolean
+  onEdit(type: ObservationType): void
+  empty: ReactNode
+}) {
+  const [pagination, setPagination] = useState({ resetKey, page: 1 })
+  const requestedPage = pagination.resetKey === resetKey ? pagination.page : 1
+  const page = isPending || isError ? requestedPage : Math.min(requestedPage, Math.max(1, Math.ceil(items.length / PAGE_SIZE)))
+  if (pagination.resetKey !== resetKey || pagination.page !== page) setPagination({ resetKey, page })
+  const visible = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  if (isError) return null
+  return <div data-slot="observation-type-table"
+    className="[&_[data-slot=card-header]]:hidden [&_tbody_tr:not(:has([data-editable-id]))]:cursor-default"
+    onClickCapture={(event) => {
+      const target = event.target
+      if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
+        target.closest('tr')?.focus()
+      }
+    }}>
+    <DataTable title="Listado" columns={columns} data={visible} getRowId={(type) => type.id}
+      loading={isPending} loadingRows={PAGE_SIZE} empty={empty}
+      onRowClick={(type) => { if (type.committee) onEdit(type) }}
+      pagination={{ meta: { page, limit: PAGE_SIZE, total: items.length }, onPageChange: (next) => setPagination({ resetKey, page: next }) }} />
+  </div>
+}
+
+function MobileObservationTypes({ items, resetKey, isPending, isError, hasData, onEdit, onDelete, empty }: {
+  items: ObservationType[]
+  resetKey: string
+  isPending: boolean
+  isError: boolean
+  hasData: boolean
+  onEdit(type: ObservationType): void
+  onDelete(type: ObservationType): void
+  empty: ReactNode
+}) {
+  const list = useClientBatches(items, resetKey, { isPending, isError, hasData })
+  useResetScrollOnChange(resetKey)
+  return <>
+    <InfiniteList list={list}
+      renderItem={(type) => (
+        <EntityCard kind="Nombre" title={type.name} onOpen={type.committee ? () => onEdit(type) : undefined}
+          actionsLabel={`Acciones de ${type.name}`} actions={type.committee ? [
+            { label: 'Editar', icon: Pencil, onSelect: () => onEdit(type) },
+            { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(type) },
+          ] : []} details={[
+            { label: 'Descripción', value: type.description, wide: true },
+            { label: 'Comité', value: type.committee ? <Badge className={COMMITTEE_COLOR_CLASSES[type.committee]}>{type.committee}</Badge> : 'Todos' },
+          ]} />
+      )}
+      renderSkeleton={() => <EntityCardSkeleton />}
+      noun="tipos de observación" loadingLabel="Cargando tipos de observación…"
+      errorMessage="No se pudieron cargar los tipos de observación."
+      nextErrorMessage="No se pudieron cargar más tipos de observación."
+      empty={empty} />
+  </>
 }

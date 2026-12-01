@@ -1,17 +1,12 @@
-import { useId, useState, type JSX } from 'react'
-import { SlidersHorizontal } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { ListFiltersPanel } from '@/components/shared/list/ListFiltersPanel'
+import { useId, type JSX } from 'react'
 import { Calendar } from '@/components/ui/calendar'
 import { Label } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { COMMITTEE_COLOR_CLASSES } from '@/features/protocolos/components/committee-colors'
 import { stagesForCommittee } from '@/features/protocolos/components/protocol-filters'
 import { DEFAULT_PROTOCOL_LIST_FILTERS, isFilterStateComplete, periodLabel, type ProtocolListFilterState, type ProtocolPeriod } from '@/features/protocolos/components/protocol-list-filters'
 import { PROTOCOL_STAGE_CONFIG } from '@/features/protocolos/components/protocol-status'
-import { useIsMobile } from '@/hooks/use-mobile'
 import { formatDisplayDate, parseIsoDate, toIsoDate } from '@/lib/iso-date'
 import type { Committee, ProtocolStage } from '@/types/entities'
 
@@ -24,32 +19,13 @@ export function ProtocolListFiltersPanel({ value, activeCount, onApply }: {
   onApply(next: ProtocolListFilterState): void
 }): JSX.Element {
   const id = useId()
-  const isMobile = useIsMobile()
-  const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState(value)
-  const from = parseIsoDate(draft.from)
-  const to = parseIsoDate(draft.to)
-
-  function handleOpenChange(next: boolean) {
-    setDraft(value)
-    setOpen(next)
-  }
-
-  function apply(next: ProtocolListFilterState) {
-    onApply(next)
-    setOpen(false)
-  }
-
-  const trigger = (
-    <Button data-slot="protocol-list-filters-trigger" type="button" variant="outline"
-      aria-label={activeCount > 0 ? `Filtros (${activeCount} activos)` : 'Filtros'}>
-      <SlidersHorizontal aria-hidden="true" />
-      Filtros
-      {activeCount > 0 && <Badge className="bg-foreground text-background font-mono tabular-nums">{activeCount}</Badge>}
-    </Button>
-  )
-
-  const fields = (
+  return <ListFiltersPanel value={value} clearedValue={DEFAULT_PROTOCOL_LIST_FILTERS} activeCount={activeCount}
+    onApply={onApply} ariaLabel="Filtros de protocolos" description="Filtra protocolos por periodo, comité y estado."
+    canApply={isFilterStateComplete}>
+    {(draft, setDraft) => {
+      const from = parseIsoDate(draft.from)
+      const to = parseIsoDate(draft.to)
+      return (
     <div data-slot="protocol-list-filter-fields" className="flex flex-col gap-4 py-4">
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-period`}>Periodo</Label>
@@ -110,37 +86,6 @@ export function ProtocolListFiltersPanel({ value, activeCount, onApply }: {
       </div>
     </div>
   )
-
-  const actions = (
-    <>
-      <Button type="button" variant="ghost" onClick={() => apply(DEFAULT_PROTOCOL_LIST_FILTERS)}>Limpiar filtros</Button>
-      <Button type="button" disabled={!isFilterStateComplete(draft)} onClick={() => apply(draft)}>Aplicar</Button>
-    </>
-  )
-
-  if (isMobile) {
-    return (
-      <Sheet open={open} onOpenChange={handleOpenChange}>
-        <SheetTrigger asChild>{trigger}</SheetTrigger>
-        <SheetContent side="bottom" className="max-h-[85dvh] gap-0 p-0">
-          <SheetHeader>
-            <SheetTitle>Filtros</SheetTitle>
-            <SheetDescription className="sr-only">Filtra protocolos por periodo, comité y estado.</SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4">{fields}</div>
-          <SheetFooter className="flex-row justify-between">{actions}</SheetFooter>
-        </SheetContent>
-      </Sheet>
-    )
-  }
-
-  return (
-    <Popover modal open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align="end" aria-label="Filtros de protocolos" className="w-80 max-h-(--radix-popover-content-available-height) overflow-y-auto">
-        {fields}
-        <div data-slot="protocol-list-filter-actions" className="flex items-center justify-between gap-2">{actions}</div>
-      </PopoverContent>
-    </Popover>
-  )
+    }}
+  </ListFiltersPanel>
 }

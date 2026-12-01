@@ -84,6 +84,10 @@ export function viewHasOwnSearch(pathname: string, search: string): boolean {
   ].includes(pathname) || /^\/instituciones\/[^/]+\/editar$/.test(pathname)
 }
 
+export function usesListLayout(pathname: string): boolean {
+  return pathname === '/comite/tipos-observacion' || viewHasOwnSearch(pathname, '')
+}
+
 export interface Crumb {
   label: string
   /** Sin `to`, la miga es solo contexto (por ejemplo el grupo del menú). */

@@ -19,3 +19,11 @@ export function formatDisplayDate(value: string): string {
 
   return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getFullYear()).padStart(4, '0')}`
 }
+
+/** Format an ISO timestamp for list details, including missing or invalid values. */
+export function formatTimestampDate(value: string | null | undefined): string {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return formatDisplayDate(toIsoDate(date)) || '—'
+}
