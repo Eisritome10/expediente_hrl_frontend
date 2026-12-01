@@ -1,16 +1,25 @@
 import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { usePagedList } from '@/hooks/usePagedList'
+import { useInfiniteList } from '@/hooks/useInfiniteList'
 import { notify } from '@/lib/notify'
 import { createUser, deleteUser, getUserById, listUsers, updateUser } from '@/api/users'
 import { getUserErrorMessage } from '@/pages/users/user-error-messages'
 import type { UserRole } from '@/types/auth'
 import type { CreateUserInput, UpdateUserInput } from '@/types/entities'
 
-export function useUsersList(params: { page: number; limit: number; role?: UserRole; isResearcher?: boolean }) {
-  return useQuery({
-    queryKey: ['users', 'list', params.page, params.limit, params.role ?? null, params.isResearcher ?? null],
-    queryFn: () => listUsers(params),
-    placeholderData: (previous) => previous,
+export function usePagedUsersList(filters: { search?: string; role?: UserRole }) {
+  return usePagedList({
+    queryKey: ['users', 'list'],
+    filtersKey: JSON.stringify(filters),
+    fetchPage: (pagination) => listUsers({ ...filters, ...pagination }),
+  })
+}
+
+export function useInfiniteUsersList(filters: { search?: string; role?: UserRole }) {
+  return useInfiniteList({
+    queryKey: ['users', 'list', 'infinite', filters],
+    fetchPage: ({ page, limit }) => listUsers({ ...filters, page, limit }),
   })
 }
 

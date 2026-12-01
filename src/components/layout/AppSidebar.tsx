@@ -23,7 +23,7 @@ export function AppSidebar({ destinations, switches, active }: { destinations: N
     </SidebarMenu>
   )
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" mobileSide="top">
       <SidebarHeader>
         <SidebarMenu className="list-none">
           <SidebarMenuItem>

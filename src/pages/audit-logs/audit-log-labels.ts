@@ -1,7 +1,7 @@
 import { RECEIPT_TYPE_LABELS } from '@/lib/comprobante'
 import { USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import { INSTITUTION_TYPE_LABELS } from '@/pages/institutions/institution-types'
-import { lineTypeLabels } from '@/pages/research-lines/research-line-search'
+import { lineTypeLabels } from '@/pages/research-lines/research-line-types'
 import { PROTOCOL_STAGE_CONFIG, AUDIT_STATUS_STAGE } from '@/features/protocolos/components/protocol-status'
 import { OUTCOME_LABELS } from '@/features/protocolos/components/protocol-review-labels'
 import type { AuditAction, AuditResourceType } from '@/types/entities'

@@ -68,6 +68,26 @@ export function isPathInDestination(pathname: string, destination: NavDestinatio
   return pathname === destination.to || pathname.startsWith(`${destination.to}/`)
 }
 
+export function viewHasOwnSearch(pathname: string, search: string): boolean {
+  if (pathname === '/protocolos') return new URLSearchParams(search).get('vista') !== 'borradores'
+
+  return [
+    '/instituciones',
+    '/instituciones/nueva',
+    '/destinos',
+    '/modalidades',
+    '/convenios',
+    '/tipos-observacion',
+    '/tipos-revision',
+    '/lineas-investigacion',
+    '/usuarios',
+  ].includes(pathname) || /^\/instituciones\/[^/]+\/editar$/.test(pathname)
+}
+
+export function usesListLayout(pathname: string): boolean {
+  return pathname === '/comite/tipos-observacion' || viewHasOwnSearch(pathname, '')
+}
+
 export interface Crumb {
   label: string
   /** Sin `to`, la miga es solo contexto (por ejemplo el grupo del menú). */

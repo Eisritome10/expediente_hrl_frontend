@@ -9,11 +9,12 @@ import type {
   UpdateInstitutionInput,
 } from '@/types/entities'
 
-export function listInstitutions(params: { page?: number; limit?: number; type?: InstitutionType } = {}) {
+export function listInstitutions(params: { page?: number; limit?: number; type?: InstitutionType; search?: string } = {}) {
   const query = new URLSearchParams()
   if (params.page) query.set('page', String(params.page))
   if (params.limit) query.set('limit', String(params.limit))
   if (params.type) query.set('type', params.type)
+  if (params.search) query.set('search', params.search)
   const qs = query.toString()
   return apiFetch<Paginated<Institution>>(`/institutions${qs ? `?${qs}` : ''}`)
 }
