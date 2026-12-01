@@ -15,7 +15,7 @@ import { useModalitiesList } from '@/hooks/useModalities'
 import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useResearchersList } from '@/hooks/useResearchers'
 import { useResearchLinesByType } from '@/hooks/useResearchLines'
-import { HC_REVIEW_FEE, type ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
+import { HC_REVIEW_FEE, type ProtocolFormValues, type ProtocolStepKey } from '@/features/protocolos/schemas/protocol.schema'
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
 import { formatDisplayDate } from '@/lib/iso-date'
 
@@ -58,7 +58,7 @@ function SummarySection({ title, onEdit, incomplete, wide = false, children }: {
   )
 }
 
-export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => void }) {
+export function ResumenStep({ onEditStep }: { onEditStep: (key: ProtocolStepKey) => void }) {
   const { watch } = useFormContext<ProtocolFormValues>()
   const values = watch()
   const validity = protocolStepValidity(values)
@@ -115,7 +115,7 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
           <div data-slot="summary-type-header" className="flex flex-wrap items-center gap-2">
             <h4 data-slot="summary-type-title" className="section-heading mr-auto text-section font-semibold">Tipo de registro</h4>
             {!validity.tipo && <Badge className="bg-warning-soft text-warning-foreground">Falta completar</Badge>}
-            <Button type="button" variant="ghost" onClick={() => onEditStep(0)} size="sm" aria-label="Editar Tipo de registro">
+            <Button type="button" variant="ghost" onClick={() => onEditStep('tipo')} size="sm" aria-label="Editar Tipo de registro">
               <Pencil aria-hidden="true" className="size-3.5" />
               Editar
             </Button>
@@ -137,7 +137,7 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
       </Card>
 
       <div data-slot="summary-sections" className="grid min-w-0 grid-cols-1 items-start gap-3 @min-[680px]/summary:grid-cols-2">
-        <SummarySection wide title="Expediente" incomplete={!validity.expediente} onEdit={() => onEditStep(1)}>
+        <SummarySection wide title="Expediente y líneas" incomplete={!validity.expediente} onEdit={() => onEditStep('expediente')}>
           <SummaryRow
             label="N° de expediente"
             mono
@@ -149,22 +149,19 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
           <SummaryRow label="Lugar de ejecución" value={values.executionLocation} />
           <SummaryRow label="Institucional" value={values.isInstitutional ? 'Sí' : 'No'} />
           <SummaryRow label="Destinos (memos)" value={destinationLabels} />
-        </SummarySection>
-
-        <SummarySection title="Equipo y líneas" incomplete={!validity.equipo} onEdit={() => onEditStep(2)}>
-          <SummaryRow label="Investigador principal" value={researcherLabel(values.principalInvestigatorId)} />
-          <SummaryRow label="Coinvestigadores" value={researcherList(values.coinvestigatorIds)} />
-          <SummaryRow label="Asesores" value={researcherList(values.advisorIds)} />
           <SummaryRow label="Línea HRL" value={hrlResearchLineLabel} />
           <SummaryRow label="Línea Meta 2030" value={meta2030ResearchLineLabel} />
         </SummarySection>
 
-        <SummarySection title="Institución" incomplete={!validity.institucion} onEdit={() => onEditStep(3)}>
+        <SummarySection title="Equipo e institución" incomplete={!validity.equipoInstitucion} onEdit={() => onEditStep('equipoInstitucion')}>
+          <SummaryRow label="Investigador principal" value={researcherLabel(values.principalInvestigatorId)} />
+          <SummaryRow label="Coinvestigadores" value={researcherList(values.coinvestigatorIds)} />
+          <SummaryRow label="Asesores" value={researcherList(values.advisorIds)} />
           <SummaryRow label="Institución" value={institutionLabel} />
           <SummaryRow label="Facultad" value={facultyLabel} />
         </SummarySection>
 
-        <SummarySection title="Pago" incomplete={!validity.pago} onEdit={() => onEditStep(4)}>
+        <SummarySection title="Pago y Técnicas e Instrumentos" incomplete={!validity.pagoTecnicas} onEdit={() => onEditStep('pagoTecnicas')}>
           <SummaryRow label="Propósito de revisión" value={values.reviewPurpose} />
           <SummaryRow label="Modalidad" value={modalityLabel} />
           <SummaryRow label="Convenio" value={values.isAgreement ? agreementLabel : 'No'} />
@@ -173,9 +170,6 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
             <SummaryRow label="Tipo de comprobante" value={RECEIPT_TYPE_LABELS[values.receiptType] ?? ''} />
             <SummaryRow label="N° de comprobante" mono value={values.reviewReceipt} />
           </>}
-        </SummarySection>
-
-        <SummarySection title="Técnicas e Instrumentos" incomplete={!validity.historiaClinica} onEdit={() => onEditStep(5)}>
           <SummaryRow label="Consentimiento informado" value={values.informedConsent ? 'Sí' : 'No'} />
           <SummaryRow label="Uso de historias clínicas" value={values.usesClinicalHistory ? 'Sí' : 'No'} />
           {values.usesClinicalHistory && (
@@ -195,7 +189,7 @@ export function ResumenStep({ onEditStep }: { onEditStep: (index: number) => voi
           )}
         </SummarySection>
 
-        <SummarySection wide title="Documentos adjuntados" incomplete={!validity.documentos} onEdit={() => onEditStep(6)}>
+        <SummarySection wide title="Documentos adjuntados" incomplete={!validity.documentos} onEdit={() => onEditStep('documentos')}>
           {attachedDocuments.length ? attachedDocuments.map((document, index) => (
             <SummaryRow key={index} label={`Documento ${index + 1}`} value={document} />
           )) : <SummaryRow label="Documentos" value="" />}

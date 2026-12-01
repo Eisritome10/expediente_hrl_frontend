@@ -19,7 +19,7 @@ export interface DraftReferenceReview {
   unverified: boolean
 }
 
-type ReferenceStep = 'tipo' | 'expediente' | 'equipo' | 'institucion' | 'pago'
+type ReferenceStep = 'tipo' | 'expediente' | 'equipoInstitucion' | 'pagoTecnicas'
 
 export interface DraftReferenceCorrection {
   patch: Partial<ProtocolFormValues>
@@ -98,15 +98,15 @@ export async function reviewDraftReferences(values: ProtocolFormValues): Promise
 const REFERENCES: { field: DraftReferenceField; label: string; step: ReferenceStep }[] = [
   { field: 'originalProtocolId', label: 'Protocolo original', step: 'tipo' },
   { field: 'destinationIds', label: 'Destinos (memos)', step: 'expediente' },
-  { field: 'principalInvestigatorId', label: 'Investigador principal', step: 'equipo' },
-  { field: 'coinvestigatorIds', label: 'Coinvestigadores', step: 'equipo' },
-  { field: 'advisorIds', label: 'Asesores', step: 'equipo' },
-  { field: 'hrlResearchLineId', label: 'Línea de investigación HRL', step: 'equipo' },
-  { field: 'meta2030ResearchLineId', label: 'Línea de investigación Meta 2030', step: 'equipo' },
-  { field: 'institutionId', label: 'Institución', step: 'institucion' },
-  { field: 'facultyId', label: 'Facultad', step: 'institucion' },
-  { field: 'modalityId', label: 'Modalidad', step: 'pago' },
-  { field: 'agreementId', label: 'Convenio', step: 'pago' },
+  { field: 'hrlResearchLineId', label: 'Línea de investigación HRL', step: 'expediente' },
+  { field: 'meta2030ResearchLineId', label: 'Línea de investigación Meta 2030', step: 'expediente' },
+  { field: 'principalInvestigatorId', label: 'Investigador principal', step: 'equipoInstitucion' },
+  { field: 'coinvestigatorIds', label: 'Coinvestigadores', step: 'equipoInstitucion' },
+  { field: 'advisorIds', label: 'Asesores', step: 'equipoInstitucion' },
+  { field: 'institutionId', label: 'Institución', step: 'equipoInstitucion' },
+  { field: 'facultyId', label: 'Facultad', step: 'equipoInstitucion' },
+  { field: 'modalityId', label: 'Modalidad', step: 'pagoTecnicas' },
+  { field: 'agreementId', label: 'Convenio', step: 'pagoTecnicas' },
 ]
 
 /** Compara con los valores actuales para conservar lo que se editó durante la consulta. */
@@ -140,7 +140,7 @@ export function getDraftReferenceCorrection(current: ProtocolFormValues, review:
     && current.modalityId === review.modalityFee.modalityId
     && current.reviewPayment !== review.modalityFee.fee) {
     patch.reviewPayment = review.modalityFee.fee
-    correction.firstStep ??= 'pago'
+    correction.firstStep ??= 'pagoTecnicas'
   }
   return correction
 }

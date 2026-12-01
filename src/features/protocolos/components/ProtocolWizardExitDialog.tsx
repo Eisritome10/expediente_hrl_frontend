@@ -17,14 +17,16 @@ export function ProtocolWizardExitDialog({
   return (
     <FormDialog title="Salir del registro" size="sm" onClose={onClose}
       footer={
-        <div data-slot="protocol-exit-actions" className="flex flex-wrap justify-end gap-2">
-          <Button data-form-dismiss type="button" variant="ghost" autoFocus data-form-autofocus onClick={onClose}>Seguir editando</Button>
-          <Button data-form-dismiss type="button" variant="destructive" onClick={onDiscard}>Descartar y salir</Button>
-          <Button data-form-dismiss type="button" onClick={onSave}>Guardar borrador y salir</Button>
+        <div data-slot="protocol-exit-actions" className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+          <Button data-form-dismiss type="button" variant="ghost" className="text-destructive hover:bg-danger-soft hover:text-danger-foreground dark:hover:bg-danger-soft" onClick={onDiscard}>Descartar y salir</Button>
+          <Button data-form-dismiss type="button" autoFocus data-form-autofocus onClick={onSave}>Guardar borrador y salir</Button>
         </div>
       }>
       <div data-slot="protocol-exit-description" className="space-y-3">
-        Puedes guardar este borrador para continuar desde la vista Borradores o descartarlo y salir.
+        Guarda el borrador para continuarlo desde la vista Borradores, o descártalo.
+        <p data-slot="protocol-exit-hint" className="bg-muted p-3 text-xs">
+          Para seguir editando, cierra este mensaje con la X de la esquina o la tecla Esc.
+        </p>
         {externalChange && (
           <Alert className="bg-warning-soft text-warning-foreground">
             <AlertTitle>El borrador cambió en otra pestaña</AlertTitle>

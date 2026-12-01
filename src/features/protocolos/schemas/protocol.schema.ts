@@ -156,7 +156,7 @@ export function addAttachedDocumentsIssues(values: Pick<ProtocolFormValues, 'att
   })
 }
 
-export const protocolFormSchema = protocolFormObjectSchema.superRefine((values, ctx) => {
+export const protocolFormSchema = withProtocolFormNormalization(protocolFormObjectSchema.superRefine((values, ctx) => {
   addAttachedDocumentsIssues(values, ctx)
 
   if (values.isAmendment && !values.originalProtocolId) {
@@ -203,9 +203,11 @@ export const protocolFormSchema = protocolFormObjectSchema.superRefine((values, 
       if (message) ctx.addIssue({ code: 'custom', path: ['clinicalHistoryReceiptNumber'], message })
     }
   }
-})
+}))
 
-export const protocolStepFields: Record<string, (keyof ProtocolFormValues)[]> = {
+export type ProtocolStepKey = 'tipo' | 'expediente' | 'equipoInstitucion' | 'pagoTecnicas' | 'documentos' | 'resumen'
+
+export const protocolStepFields: Record<ProtocolStepKey, (keyof ProtocolFormValues)[]> = {
   tipo: ['isAmendment', 'originalProtocolId'],
   expediente: [
     'expedientNumber',
@@ -215,13 +217,17 @@ export const protocolStepFields: Record<string, (keyof ProtocolFormValues)[]> = 
     'isInstitutional',
     'destinationIds',
     'studyDesign',
+    'hrlResearchLineId',
+    'meta2030ResearchLineId',
   ],
-  equipo: ['principalInvestigatorId', 'coinvestigatorIds', 'advisorIds', 'hrlResearchLineId', 'meta2030ResearchLineId'],
-  institucion: [
+  equipoInstitucion: [
+    'principalInvestigatorId',
+    'coinvestigatorIds',
+    'advisorIds',
     'institutionId',
     'facultyId',
   ],
-  pago: [
+  pagoTecnicas: [
     'reviewPurpose',
     'modalityId',
     'isAgreement',
@@ -229,8 +235,14 @@ export const protocolStepFields: Record<string, (keyof ProtocolFormValues)[]> = 
     'reviewPayment',
     'receiptType',
     'reviewReceipt',
+    'informedConsent',
+    'usesClinicalHistory',
+    'requiresClinicalHistoryReview',
+    'clinicalHistoryReviewAmount',
+    'clinicalHistoryReceiptType',
+    'clinicalHistoryReceiptNumber',
+    'goodPracticesCertificate',
   ],
-  historiaClinica: ['informedConsent', 'usesClinicalHistory', 'requiresClinicalHistoryReview', 'clinicalHistoryReviewAmount', 'clinicalHistoryReceiptType', 'clinicalHistoryReceiptNumber', 'goodPracticesCertificate'],
   documentos: ['attachedDocuments'],
   resumen: [],
 }
@@ -273,6 +285,51 @@ export const protocolFormDefaultValues: ProtocolFormValues = {
   goodPracticesCertificate: false,
   informedConsent: false,
   attachedDocuments: [],
+}
+
+/**
+ * RHF puede entregar claves sin valor para controles condicionales. Los vacíos
+ * deben pasar por las reglas cruzadas, sin inventar fechas, lugares ni decisiones.
+ * Se comparte entre el indicador de pasos, los resolvers y la carga de borradores.
+ */
+export function withProtocolFormNormalization<T extends Record<string, unknown>, Input extends Record<string, unknown> = T>(
+  schema: z.ZodType<T, Input>,
+  extraDefaults: Record<string, unknown> = {},
+) {
+  return z.custom<Input>().transform((input, ctx) => {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      const result = schema.safeParse(input)
+      if (!result.success) result.error.issues.forEach((issue) => ctx.addIssue({ ...issue }))
+      return z.NEVER
+    }
+    const values: Record<string, unknown> = { ...input }
+    const missingBooleans: string[] = []
+    for (const [key, defaultValue] of Object.entries({ ...protocolFormDefaultValues, ...extraDefaults })) {
+      if (values[key] !== undefined) continue
+      if (typeof defaultValue === 'string') values[key] = ''
+      else if (Array.isArray(defaultValue)) values[key] = []
+      else if (typeof defaultValue === 'boolean') {
+        values[key] = false
+        missingBooleans.push(key)
+      }
+      // Los montos opcionales se conservan ausentes, incluso si tienen un default.
+    }
+    let result = schema.safeParse(values)
+    // El NaN rechazado por el esquema no debe ocultar las reglas cruzadas.
+    // Se conserva su error original; los esquemas que admiten NaN no cambian.
+    const nanIssue = !result.success && Number.isNaN(values.reviewPayment)
+      ? result.error.issues.find((issue) => issue.code === 'invalid_type' && issue.path[0] === 'reviewPayment')
+      : undefined
+    if (nanIssue) {
+      ctx.addIssue({ ...nanIssue })
+      result = schema.safeParse({ ...values, reviewPayment: undefined })
+    }
+    if (!result.success) result.error.issues.forEach((issue) => ctx.addIssue({ ...issue }))
+    for (const key of missingBooleans) {
+      ctx.addIssue({ code: 'invalid_type', expected: 'boolean', path: [key], message: 'Selecciona una opción.' })
+    }
+    return result.success ? result.data : z.NEVER
+  })
 }
 
 /** Crea valores independientes y calcula la fecha al iniciar o reiniciar el registro. */

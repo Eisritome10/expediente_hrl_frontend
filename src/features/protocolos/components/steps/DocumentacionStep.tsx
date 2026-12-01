@@ -1,37 +1,15 @@
-import { useId, type JSX } from 'react'
-import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
-import { Switch } from '@/components/ui/switch'
-import { Controller, useFormContext, useWatch } from 'react-hook-form'
+import type { JSX } from 'react'
+import { useFormContext, useWatch } from 'react-hook-form'
 import { FormInput } from '@/components/shared/form'
 import type { ProtocolCorrectionFormValues } from '@/features/protocolos/schemas/protocol-correction.schema'
+import { DocumentosAdjuntadosStep } from './DocumentosAdjuntadosStep'
 
 export function DocumentacionStep(): JSX.Element {
-  const switchId = useId()
-  const {
-    control,
-    setValue,
-  } = useFormContext<ProtocolCorrectionFormValues>()
-  const [informedConsent, hasEthicsCertificate] = useWatch({
-    control,
-    name: ['informedConsent', 'hasEthicsCertificate'],
-  })
+  const { control } = useFormContext<ProtocolCorrectionFormValues>()
+  const hasEthicsCertificate = useWatch({ control, name: 'hasEthicsCertificate' })
 
   return (
     <div data-slot="documentation-step" className="@container min-w-0 space-y-4">
-      <Controller name="informedConsent" control={control} render={({ field }) => (
-        <Field className="gap-1.5">
-          <div data-slot="form-toggle-control" className="flex min-h-8 items-center gap-2">
-            <Switch ref={field.ref} id={`${switchId}-informedConsent`} name={field.name}
-              onBlur={field.onBlur} checked={informedConsent} onCheckedChange={(checked) => setValue('informedConsent', checked, { shouldValidate: true })}
-              aria-describedby={`${switchId}-informedConsent-description`} />
-            <FieldLabel htmlFor={`${switchId}-informedConsent`} className="text-xs font-medium">Cuenta con consentimiento informado</FieldLabel>
-          </div>
-          <FieldDescription id={`${switchId}-informedConsent-description`} className="text-xs text-muted-foreground">
-            Indica si el protocolo cuenta con el consentimiento informado.
-          </FieldDescription>
-        </Field>
-      )} />
-
       {hasEthicsCertificate && (
         <section data-slot="ethics-certificate" className="space-y-4">
           <h3 data-slot="ethics-certificate-heading" className="text-sm font-semibold">Constancia ética (dato histórico)</h3>
@@ -52,6 +30,7 @@ export function DocumentacionStep(): JSX.Element {
           </div>
         </section>
       )}
+      <DocumentosAdjuntadosStep />
     </div>
   )
 }

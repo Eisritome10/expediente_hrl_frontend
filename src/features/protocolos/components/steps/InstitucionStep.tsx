@@ -84,6 +84,7 @@ export function InstitucionStep() {
 
         {facultadEnabled && (
           <FormCombobox name="facultyId" control={control} label="Facultad" id="facultyId"
+            defaultValue="" shouldUnregister={false}
             options={facultyOptions} loading={faculties.isPending}
             placeholder={facultyOptions.length === 0 && !faculties.isPending
               ? 'Esta universidad aún no tiene facultades' : 'Selecciona la facultad (opcional)'} />

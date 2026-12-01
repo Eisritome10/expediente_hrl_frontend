@@ -15,6 +15,7 @@ import { useDestinationsList } from '@/hooks/useDestinations'
 import { useInstitutionsList } from '@/hooks/useInstitutions'
 import { DestinationFormDialog } from '@/pages/destinations/DestinationFormDialog'
 import { normalizeAlnum, type ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
+import { LineasInvestigacionFields } from '@/features/protocolos/components/steps/LineasInvestigacionFields'
 
 const CATALOG_LIMIT = 100
 
@@ -144,6 +145,8 @@ export function ExpedienteStep() {
             options={destinationOptions} loading={destinations.isPending} placeholder="Agregar destino (opcional)"
             onCreateNew={canCreateCatalog ? () => setOpenDestinationDialog(true) : undefined} />
         )}
+
+        <LineasInvestigacionFields />
       </Card>
 
       {openDestinationDialog && createPortal(

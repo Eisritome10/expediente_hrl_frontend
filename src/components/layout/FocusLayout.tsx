@@ -1,9 +1,11 @@
 import { ignoreNonUserBlur } from '@/lib/field-blur'
 import { Fragment, type ReactNode } from 'react'
+import { Moon, Sun } from 'lucide-react'
 import { PageBreadcrumbs } from '@/components/shared/page-header'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import type { Crumb } from '@/lib/navigation'
+import { useTheme } from '@/lib/theme'
 
 export interface FocusLayoutProps {
   breadcrumbs: Crumb[]
@@ -17,9 +19,11 @@ export interface FocusLayoutProps {
 }
 
 export function FocusLayout({ breadcrumbs, onNavigateCrumb, status, onExit, exitDisabled, aside, footer, children }: FocusLayoutProps) {
+  const { theme, toggleTheme } = useTheme()
+
   return (
     <div data-slot="focus-layout" onBlurCapture={ignoreNonUserBlur} className="flex h-dvh flex-col overflow-hidden bg-background font-sans text-sm text-foreground">
-      <header data-slot="focus-header" className="flex h-14 shrink-0 items-center gap-2 bg-card px-4 sm:gap-3">
+      <header data-slot="focus-header" className="flex min-h-14 shrink-0 items-center gap-1 bg-card px-3 py-2 sm:gap-3 sm:px-4">
         <img data-slot="focus-logo" src="/icono-hrl.png" alt="Hospital Regional de Loreto · OADI" className="size-6 shrink-0 object-contain" />
         {onNavigateCrumb ? (
           <Breadcrumb aria-label="Ruta de navegación" className="min-w-0 flex-1">
@@ -39,16 +43,21 @@ export function FocusLayout({ breadcrumbs, onNavigateCrumb, status, onExit, exit
             </BreadcrumbList>
           </Breadcrumb>
         ) : <PageBreadcrumbs breadcrumbs={breadcrumbs} />}
-        <div data-slot="focus-status" className="min-w-0 max-w-[45%] text-2xs [&_[data-slot=badge]]:whitespace-normal">{status}</div>
-        <Button data-form-dismiss type="button" variant="outline" size="sm" disabled={exitDisabled} onClick={onExit}>Salir</Button>
+        <div data-slot="focus-status" className="min-w-0 max-w-[30%] text-2xs sm:max-w-[45%] [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:flex-wrap [&_[data-slot=badge]]:whitespace-normal">{status}</div>
+        <Button data-form-dismiss type="button" variant="ghost" size="icon" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro'}>
+          {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+        </Button>
+        <Button data-form-dismiss type="button" variant="destructive" size="sm" disabled={exitDisabled} onClick={onExit}>Salir</Button>
       </header>
       <div data-slot="focus-body" className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        {aside != null && <aside data-slot="focus-aside" className="shrink-0 bg-card p-4 lg:w-60 lg:overflow-y-auto">{aside}</aside>}
-        <main data-slot="focus-main" aria-label="Contenido del formulario" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background p-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2">
-          <div data-slot="focus-content" className="mx-auto w-full max-w-6xl">{children}</div>
-        </main>
+        {aside != null && <aside data-slot="focus-aside" className="shrink-0 bg-card px-4 py-2 lg:w-72 lg:overflow-y-auto lg:p-4">{aside}</aside>}
+        <div data-slot="focus-main-column" className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <main data-slot="focus-main" aria-label="Contenido del formulario" tabIndex={-1} className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background p-4 focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2">
+            <div data-slot="focus-content" className="mx-auto w-full max-w-6xl">{children}</div>
+          </main>
+          {footer != null && <footer data-slot="focus-footer" className="shrink-0 bg-card px-4 py-3" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}>{footer}</footer>}
+        </div>
       </div>
-      {footer != null && <footer data-slot="focus-footer" className="shrink-0 bg-card px-4 py-3" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}>{footer}</footer>}
     </div>
   )
 }

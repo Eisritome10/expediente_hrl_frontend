@@ -24,7 +24,7 @@ Panel de administración para el seguimiento de protocolos de investigación del
 - **Exportación:** `exceljs` para el reporte Excel de protocolos
 - **Lint:** `oxlint`
 
-No hay script npm de tests ni framework de pruebas adicional configurado; `test/pending-reviews.test.mjs` se ejecuta con el runner integrado de Node.
+No hay script npm de tests ni framework de pruebas adicional configurado; las pruebas de `test/*.test.mjs` se ejecutan con el runner integrado de Node.
 
 ## Estado actual del proyecto
 
@@ -76,8 +76,12 @@ Los campos de selección con búsqueda usan `src/components/shared/Combobox.tsx`
 - Protocolos vive en `src/features/protocolos/{components,schemas,hooks}`. Sus helpers de estado, errores, búsqueda, borradores y correcciones están en `components/`, y los pasos en `components/steps/`. Los clientes siguen en `src/api/protocols.ts` y `protocol-reviews.ts`, los tipos compartidos en `src/types/` y el comprobante en `src/lib/comprobante.ts`.
 - Los demás módulos conservan `src/pages/<recurso>/`, `src/hooks/` y `src/schemas/`. Investigadores solo tiene un helper de errores en `pages/researchers/`; auditoría sigue sin ruta.
 - `src/layouts/AppShellLayout.tsx` compone Sidebar, cabecera, breadcrumbs y contenido centrado `max-w-6xl`. `PageActions` publica acciones en la cabecera. El logo `/icono-hrl.png` y el nombre "Hospital Regional de Loreto · OADI" identifican sidebar y login.
-- Registro (`/protocolos/nuevo`) y edición (`/protocolos/:id/editar`, `/comite/:id/editar`) usan `src/components/layout/FocusLayout.tsx`, fuera de los shells y con las mismas guardas: sin Sidebar ni búsqueda global, con main desplazable y pie de acciones visible.
-- El registro usa FormStepper con 8 pasos en 4 bloques y autoguardado local del borrador (400 ms). AutosaveBadge informa guardado, pausa o fallo. Salir permite seguir editando, guardar borrador y salir o descartar con confirmación. La edición usa 6 pasos y confirma la salida con cambios sin guardar; no tiene autoguardado.
+- Registro (`/protocolos/nuevo`) y edición (`/protocolos/:id/editar`, `/comite/:id/editar`) usan `src/components/layout/FocusLayout.tsx`, fuera de los shells y con las mismas guardas: sin Sidebar ni búsqueda global, con main desplazable y acciones centradas en un pie siempre visible, alineado con el contenido en escritorio. La cabecera ofrece cambio de tema y Salir; el timeline incluye progreso accesible y resplandor del paso actual (sin animación con movimiento reducido).
+- El registro usa FormStepper con 6 pasos, sin encabezados de grupo: Tipo de registro · Expediente y líneas · Equipo e institución · Pago y Técnicas e Instrumentos · Documentos adjuntados · Revisión final. Las líneas HRL y Meta 2030 se capturan en Expediente mediante `LineasInvestigacionFields`; `EquipoInstitucionStep` y `PagoTecnicasStep` componen los pasos compartidos con edición. Los botones Editar de la revisión final permiten volver al paso correspondiente y regresar al resumen; los pasos aún no alcanzados permanecen deshabilitados.
+- FormStepper muestra el progreso «Paso X de N · n completados». Los pasos completados tienen check verde; el actual, número amarillo; los pendientes, número neutro; los alcanzados incompletos, círculo discontinuo y «Falta completar». También distingue «Por revisar» y «Con errores» con iconos y texto; un paso activo con error anuncia «Paso actual · Con errores». En escritorio hay conectores verticales y etiquetas de estado; en móvil se muestra además el nombre del paso actual, con etiquetas accesibles para cada botón.
+- El borrador local se autoguarda con 400 ms de espera; AutosaveBadge informa guardado, pausa o fallo. El formato actual es v3: `protocol-draft.schema.ts` acepta v1/v2/v3 y usa `protocol-draft-migration.ts` para remapear el progreso antiguo a los 6 pasos. Si un borrador v1/v2 estaba en Equipo y le faltan líneas, vuelve a Expediente sin reducir el máximo alcanzado. La migración conserva los índices v3; una versión anterior del frontend puede considerar incompatible el borrador v3.
+- Salir y el breadcrumb Protocolos abren «Salir del registro» con dos acciones: «Descartar y salir» (sin segunda confirmación desde este modal) y «Guardar borrador y salir», que recibe el foco inicial. Para seguir editando se cierra con la X, Esc o clic fuera; el cuerpo incluye esa indicación, los avisos de cambios en otra pestaña y los errores de guardado.
+- La edición usa 4 pasos habilitados: Expediente y líneas · Equipo e institución · Pago y Técnicas e Instrumentos · Documentos adjuntados. El último reúne los adjuntos y la constancia ética histórica cuando corresponde. Los estados siguen la precedencia error → actual → incompleto → completado: `useProtocolCorrectionForm` expone el esquema y `ProtocolEditPage` evalúa los valores con `safeParse`, sin bloquear la navegación. Los pasos montados se ocultan al quedar inactivos; la edición confirma la salida con cambios sin guardar y no tiene autoguardado.
 - Formularios modales compartidos: `FormDialog` compone Dialog/Sheet con tamaños, foco y scroll; `ConfirmDialog` usa AlertDialog. `FormAlert` presenta errores de formulario, Alert avisos de pantalla y Skeleton estados de carga. Los avisos globales usan `notify` sobre Sonner.
 
 ## Configuración del entorno
@@ -125,10 +129,10 @@ El build es estático (`dist/`); se despliega en cualquier hosting de archivos e
 
 ```bash
 npm run lint && npm run build  # oxlint; TypeScript + Vite
-node --test test/pending-reviews.test.mjs
+node --test test/*.test.mjs
 ```
 
-La prueba de Node verifica las observaciones pendientes de la etapa activa y oculta las ya subsanadas. No se necesita levantar servidores para estas comprobaciones.
+Las pruebas de Node verifican las observaciones pendientes de la etapa activa (excluyendo las ya subsanadas) y la migración del progreso de borradores: mapas v1/v2, conservación de v3, límites de índices antiguos y retorno a Expediente cuando faltan líneas. También comprueban la validez de los pasos cuando llegan valores ausentes. No se necesita levantar servidores para estas comprobaciones.
 
 ## Licencia
 

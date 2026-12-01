@@ -1,4 +1,4 @@
-import { useState, type JSX } from 'react'
+import { useState, type ComponentType, type JSX } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FormProvider, type Path, type SubmitErrorHandler } from 'react-hook-form'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -20,30 +20,30 @@ import {
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { ProtocolEditingContext } from '@/features/protocolos/components/steps/editing-context'
 import { DocumentacionStep } from '@/features/protocolos/components/steps/DocumentacionStep'
-import { DocumentosAdjuntadosStep } from '@/features/protocolos/components/steps/DocumentosAdjuntadosStep'
-import { EquipoStep } from '@/features/protocolos/components/steps/EquipoStep'
+import { EquipoInstitucionStep } from '@/features/protocolos/components/steps/EquipoInstitucionStep'
+import { PagoTecnicasStep } from '@/features/protocolos/components/steps/PagoTecnicasStep'
 import { ExpedienteStep } from '@/features/protocolos/components/steps/ExpedienteStep'
-import { HistoriaClinicaStep } from '@/features/protocolos/components/steps/HistoriaClinicaStep'
-import { InstitucionPagoStep } from '@/features/protocolos/components/steps/InstitucionPagoStep'
 import type { ProtocolCorrectionFormValues } from '@/features/protocolos/schemas/protocol-correction.schema'
 import { protocolStepFields } from '@/features/protocolos/schemas/protocol.schema'
 import type { Protocol } from '@/types/entities'
 
-const EDIT_STEPS = [
-  { id: 'expediente', label: 'Expediente', Component: ExpedienteStep },
-  { id: 'equipo', label: 'Equipo y líneas', Component: EquipoStep },
-  { id: 'institucionPago', label: 'Institución y pago', Component: InstitucionPagoStep },
-  { id: 'historiaClinica', label: 'Técnicas e Instrumentos', Component: HistoriaClinicaStep },
-  { id: 'documentacion', label: 'Documentación', Component: DocumentacionStep },
-  { id: 'documentos', label: 'Documentos adjuntados', Component: DocumentosAdjuntadosStep },
-]
-
-function editStepFields(id: string): (keyof ProtocolCorrectionFormValues)[] {
-  if (id === 'institucionPago') return [...protocolStepFields.institucion, ...protocolStepFields.pago]
-  return id === 'documentacion'
-    ? ['informedConsent', 'departmentDirectedPermission', 'ethicsCertificateId', 'ethicsCertificateDate']
-    : protocolStepFields[id] ?? []
+interface EditStep {
+  id: string
+  label: string
+  fields: (keyof ProtocolCorrectionFormValues)[]
+  Component: ComponentType
 }
+
+const EDIT_STEPS: EditStep[] = [
+  { id: 'expediente', label: 'Expediente y líneas', fields: protocolStepFields.expediente, Component: ExpedienteStep },
+  { id: 'equipoInstitucion', label: 'Equipo e institución', fields: protocolStepFields.equipoInstitucion, Component: EquipoInstitucionStep },
+  { id: 'pagoTecnicas', label: 'Pago y Técnicas e Instrumentos', fields: protocolStepFields.pagoTecnicas, Component: PagoTecnicasStep },
+  {
+    id: 'documentos', label: 'Documentos adjuntados',
+    fields: ['ethicsCertificateId', 'ethicsCertificateDate', 'departmentDirectedPermission', ...protocolStepFields.documentos],
+    Component: DocumentacionStep,
+  },
+]
 
 export function ProtocolEditPage({ committee = false }: { committee?: boolean }): JSX.Element {
   const { user } = useAuth()
@@ -118,17 +118,18 @@ function ProtocolEditForm({
   draft: ProtocolCorrectionDraft | undefined
 }): JSX.Element {
   const navigate = useNavigate()
-  const { methods } = useProtocolCorrectionForm(protocol, draft?.values)
+  const { methods, schema } = useProtocolCorrectionForm(protocol, draft?.values)
   const comment = draft?.values.correctionComment ?? ''
   const [formError, setFormError] = useState<string | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
   const [exitOpen, setExitOpen] = useState(false)
   const isDirty = methods.formState.isDirty
   const currentStep = EDIT_STEPS[stepIndex]
+  const validation = schema.safeParse(methods.getValues())
   const goToStep = (index: number) => setStepIndex(Math.max(0, Math.min(index, EDIT_STEPS.length - 1)))
 
-  const onValid = () => {
-    const values = { ...methods.getValues(), correctionComment: comment }
+  const onValid = (validatedValues: ProtocolCorrectionFormValues) => {
+    const values = { ...validatedValues, correctionComment: comment }
     navigate(protocolDetailPath(protocol.id, committee), {
       replace: true,
       state: { correctionDraft: { values, observationId: draft?.observationId } },
@@ -138,10 +139,10 @@ function ProtocolEditForm({
   const onInvalid: SubmitErrorHandler<ProtocolCorrectionFormValues> = (errors) => {
     setFormError('Revisa los campos marcados antes de guardar.')
     // Mostrar el primer campo inválido aunque pertenezca a un paso oculto.
-    const index = EDIT_STEPS.findIndex((step) => editStepFields(step.id).some((field) => errors[field]))
+    const index = EDIT_STEPS.findIndex((step) => step.fields.some((field) => errors[field]))
     if (index >= 0) {
       goToStep(index)
-      const field = editStepFields(EDIT_STEPS[index].id).find((name) => errors[name])
+      const field = EDIT_STEPS[index].fields.find((name) => errors[name])
       let focusField: Path<ProtocolCorrectionFormValues> | undefined = field
       if (field === 'attachedDocuments') {
         const documentErrors = errors.attachedDocuments
@@ -181,23 +182,28 @@ function ProtocolEditForm({
           aside={<FormStepper
             label="Pasos de la edición"
             activeId={currentStep.id}
-            steps={EDIT_STEPS.map((step, index) => ({
-              id: step.id, label: step.label,
-              state: editStepFields(step.id).some((field) => methods.formState.errors[field])
-                ? 'error' : index === stepIndex ? 'current' : 'complete',
-            }))}
+            steps={EDIT_STEPS.map((step, index) => {
+              return {
+                id: step.id, label: step.label,
+                state: step.fields.some((field) => methods.formState.errors[field])
+                  ? 'error' : index === stepIndex ? 'current'
+                    : !validation.success && validation.error.issues.some((issue) =>
+                        issue.path.length === 0 || step.fields.some((field) => field === issue.path[0]))
+                        ? 'incomplete' : 'complete',
+              }
+            })}
             onSelect={(id) => {
               const index = EDIT_STEPS.findIndex((step) => step.id === id)
               if (index >= 0) goToStep(index)
             }}
           />}
           footer={
-            <div data-slot="protocol-edit-actions" className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
-              <Button type="button" variant="outline" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0}>
+            <div data-slot="protocol-edit-actions" className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 sm:gap-3 [&_button]:gap-1 [&_button]:px-2 [&_button]:text-xs sm:[&_button]:gap-2 sm:[&_button]:px-4 sm:[&_button]:text-sm">
+              <Button type="button" variant="outline" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0} className="bg-warning text-committee-ciei-foreground hover:bg-warning hover:text-committee-ciei-foreground hover:opacity-90">
                 <ChevronLeft aria-hidden="true" />
                 Anterior
               </Button>
-              <div data-slot="protocol-edit-save-actions" className="flex flex-wrap items-center gap-2">
+              <div data-slot="protocol-edit-save-actions" className="contents">
                 {stepIndex < EDIT_STEPS.length - 1 && (
                   <Button type="button" variant="ghost" onClick={() => goToStep(stepIndex + 1)}>
                     Siguiente <ChevronRight aria-hidden="true" />
