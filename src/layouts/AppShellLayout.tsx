@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
-import { Bell, TriangleAlert, Search, Sun, Moon, LogOut, Settings, UserRound, Shield, LayoutDashboard, FileText, ListChecks } from 'lucide-react'
+import { Bell, TriangleAlert, Search, Sun, Moon, LogOut, Settings, UserRound, Shield, LayoutDashboard, FileText, ListChecks, Menu } from 'lucide-react'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import { CommandPalette, searchShortcut } from '@/components/layout/CommandPalette'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { PageBreadcrumbs, PageHeader } from '@/components/shared/page-header'
-import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuItem } from '@/components/ui/dropdown-menu'
@@ -17,11 +17,24 @@ import { useViewMode } from '@/hooks/useViewMode'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { formatNotificationMeta } from '@/lib/notification-display'
-import { NAV_GROUPS, NAV_HOME, NAV_MODE_ADMIN, NAV_MODE_RESEARCHER, NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf, getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination, type NavDestination } from '@/lib/navigation'
+import { NAV_GROUPS, NAV_HOME, NAV_MODE_ADMIN, NAV_MODE_RESEARCHER, NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf, getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination, viewHasOwnSearch, usesListLayout, type NavDestination } from '@/lib/navigation'
 import { USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import type { ViewMode } from '@/lib/view-mode'
 
 type ShellMode = ViewMode | 'committee'
+
+function ShellMenuTrigger() {
+  const { openMobile, setOpenMobile } = useSidebar()
+
+  return (
+    <>
+      <Button type="button" variant="ghost" size="icon" className="shrink-0 lg:hidden" aria-label="Abrir menú lateral" aria-expanded={openMobile} onClick={() => setOpenMobile(true)}>
+        <Menu aria-hidden="true" />
+      </Button>
+      <SidebarTrigger className="size-8 shrink-0 max-lg:hidden" aria-label="Alternar menú lateral" />
+    </>
+  )
+}
 
 export function AppShellLayout({ mode: requestedMode }: { mode?: ShellMode }) {
   const viewMode = useViewMode()
@@ -30,7 +43,7 @@ export function AppShellLayout({ mode: requestedMode }: { mode?: ShellMode }) {
 }
 
 function ShellContent({ mode }: { mode: ShellMode }) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
   const { data: myNotifications } = useMyNotifications(mode !== 'admin')
@@ -102,9 +115,9 @@ function ShellContent({ mode }: { mode: ShellMode }) {
         <AppSidebar destinations={destinations} switches={switches} active={active} />
         <div data-slot="shell-main" className="flex min-w-0 flex-1 flex-col">
           <header data-slot="shell-topbar" className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-3 bg-card px-4">
-            <SidebarTrigger aria-label="Alternar menú lateral" className="size-8 shrink-0" />
+            <ShellMenuTrigger />
             <PageBreadcrumbs breadcrumbs={crumbs} />
-            {mode === 'admin' ? <Button variant="ghost" className="ml-auto h-8 w-8 shrink-0 bg-muted px-2 focus-visible:outline-solid sm:w-56 sm:justify-start" aria-label="Buscar en el sistema" aria-keyshortcuts="Control+K Meta+K" onClick={() => setSearchOpen(true)}>
+            {mode === 'admin' ? <Button variant="ghost" className={cn('ml-auto h-8 w-8 shrink-0 bg-muted px-2 focus-visible:outline-solid sm:w-56 sm:justify-start', viewHasOwnSearch(pathname, search) && 'hidden md:inline-flex')} aria-label="Buscar en el sistema" aria-keyshortcuts="Control+K Meta+K" onClick={() => setSearchOpen(true)}>
               <Search aria-hidden="true" className="shrink-0" />
               <span className="hidden min-w-0 truncate sm:inline">Buscar opciones…</span>
               <kbd aria-hidden="true" className="ml-auto hidden shrink-0 font-mono text-2xs text-muted-foreground sm:inline">{searchShortcut}</kbd>
@@ -167,8 +180,8 @@ function ShellContent({ mode }: { mode: ShellMode }) {
             </DropdownMenu>
           </header>
           <main data-slot="page-main" id="contenido-principal" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
-            <div data-slot="page-heading-area" className="mx-auto w-full max-w-6xl bg-background p-4"><PageHeader title={title ?? ''} breadcrumbs={[]} /></div>
-            <div ref={contentRef} data-slot="page-content" className={cn('bg-background font-sans text-sm text-foreground mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-4 p-4', mode === 'researcher' && pathname !== '/mis-protocolos' && pathname !== '/mis-constancias' && 'mx-auto w-full max-w-6xl')}>
+            <div data-slot="page-heading-area" className={cn('mx-auto w-full max-w-6xl bg-background p-4', usesListLayout(pathname) && 'pb-0')}><PageHeader title={title ?? ''} breadcrumbs={[]} /></div>
+            <div ref={contentRef} data-slot="page-content" className={cn('bg-background font-sans text-sm text-foreground mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-4 p-4', usesListLayout(pathname) && 'pt-3', mode === 'researcher' && pathname !== '/mis-protocolos' && pathname !== '/mis-constancias' && 'mx-auto w-full max-w-6xl')}>
               <Outlet />
             </div>
           </main>

@@ -1,5 +1,7 @@
 import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { usePagedList } from '@/hooks/usePagedList'
+import { useInfiniteList } from '@/hooks/useInfiniteList'
 import { notify } from '@/lib/notify'
 import {
   createResearchLine,
@@ -20,11 +22,18 @@ export function useResearchLinesByType(type: LineType) {
   })
 }
 
-export function useResearchLinesList(params: { page: number; limit: number; type?: LineType }) {
-  return useQuery({
-    queryKey: ['research-lines', 'list', 'all', params.page, params.limit, params.type ?? null],
-    queryFn: () => listResearchLines(params),
-    placeholderData: (previous) => previous,
+export function usePagedResearchLinesList(filters: { search?: string; type?: LineType }) {
+  return usePagedList({
+    queryKey: ['research-lines', 'list'],
+    filtersKey: JSON.stringify(filters),
+    fetchPage: (pagination) => listResearchLines({ ...filters, ...pagination }),
+  })
+}
+
+export function useInfiniteResearchLinesList(filters: { search?: string; type?: LineType }) {
+  return useInfiniteList({
+    queryKey: ['research-lines', 'list', 'infinite', filters],
+    fetchPage: ({ page, limit }) => listResearchLines({ ...filters, page, limit }),
   })
 }
 

@@ -2,8 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '@/api/client'
 import type { Committee, ObservationType } from '@/types/entities'
 
-export function useObservationTypes(committee?: Committee) {
-  return useQuery({ queryKey: ['observation-types', committee], queryFn: () => apiFetch<ObservationType[]>(`/observation-types${committee ? `?committee=${committee}` : ''}`) })
+export function useObservationTypes(committee?: Committee, search?: string) {
+  const params = new URLSearchParams()
+  if (committee) params.set('committee', committee)
+  if (search) params.set('search', search)
+  const query = params.toString()
+  return useQuery({
+    queryKey: search ? ['observation-types', committee, search] : ['observation-types', committee],
+    queryFn: () => apiFetch<ObservationType[]>(`/observation-types${query ? `?${query}` : ''}`),
+  })
 }
 export function useSaveObservationType() {
   const client = useQueryClient()

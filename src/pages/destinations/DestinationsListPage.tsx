@@ -1,56 +1,35 @@
-import { useMemo, useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
+import { useIsDesktop } from '@/hooks/useIsDesktop'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { DataTable, DataTableRowActions, DataTableToolbar } from '@/components/shared/data-table'
-import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useDeleteDestination, useDestinationsList } from '@/hooks/useDestinations'
+import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
+import { InfiniteList } from '@/components/shared/list/InfiniteList'
+import { ListHeading } from '@/components/shared/list/ListHeading'
+import { ListToolbar } from '@/components/shared/list/ListToolbar'
+import { NewEntityButton } from '@/components/shared/list/NewEntityButton'
+import { useDeleteDestination, useInfiniteDestinationsList, usePagedDestinationsList } from '@/hooks/useDestinations'
+import { useListSearch } from '@/hooks/useListSearch'
+import { useResetScrollOnChange } from '@/hooks/useResetScrollOnChange'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { DestinationFormDialog } from '@/pages/destinations/DestinationFormDialog'
-import { matchesDestinationSearch } from '@/pages/destinations/destination-search'
 import type { Destination } from '@/types/entities'
 
-const PAGE_SIZE = 8
-const SEARCH_FETCH_LIMIT = 100
-
 export function DestinationsListPage() {
+  const isDesktop = useIsDesktop()
   const searchRef = useRef<HTMLInputElement>(null)
   useSlashFocus(searchRef)
-  const [page, setPage] = useState(1)
-  const [searchPage, setSearchPage] = useState(1)
   const [searchInput, setSearchInput] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [editingDestination, setEditingDestination] = useState<Destination | null>(null)
   const [deletingDestination, setDeletingDestination] = useState<Destination | null>(null)
 
-  const searchTerm = useDebouncedValue(searchInput, 300)
-  const isSearching = searchTerm.trim().length > 0
-
-  const handleSearchChange = (value: string) => {
-    setSearchInput(value)
-    setSearchPage(1)
-  }
-
-  const { data, isPending, isError } = useDestinationsList(
-    isSearching ? { page: 1, limit: SEARCH_FETCH_LIMIT } : { page, limit: PAGE_SIZE },
-  )
+  const search = useListSearch(searchInput)
+  const hasCriteria = Boolean(search)
   const deleteDestination = useDeleteDestination()
-
-  const filteredDestinations = useMemo(
-    () =>
-      isSearching && data ? data.data.filter((destination) => matchesDestinationSearch(destination, searchTerm)) : null,
-    [isSearching, data, searchTerm],
-  )
-
-  const visibleDestinations = isSearching
-    ? (filteredDestinations ?? []).slice((searchPage - 1) * PAGE_SIZE, searchPage * PAGE_SIZE)
-    : (data?.data ?? [])
-
-  const paginationMeta = isSearching
-    ? { page: searchPage, limit: PAGE_SIZE, total: filteredDestinations?.length ?? 0 }
-    : data?.meta
 
   const openCreateDialog = () => {
     setEditingDestination(null)
@@ -67,6 +46,13 @@ export function DestinationsListPage() {
     await deleteDestination.mutateAsync(deletingDestination.id)
     setDeletingDestination(null)
   }
+
+  const empty = <div data-slot="destination-list-empty" className="flex flex-col items-start gap-3 text-left">
+    <strong data-slot="destination-list-empty-title" className="text-sm font-semibold">{hasCriteria ? 'No se encontraron destinos para esa búsqueda.' : 'Aún no hay destinos registrados.'}</strong>
+    {!hasCriteria && (
+      <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar el primero</Button>
+    )}
+  </div>
 
   const columns: ColumnDef<Destination>[] = [
     { accessorKey: 'description', meta: { label: 'Descripción' } },
@@ -86,35 +72,16 @@ export function DestinationsListPage() {
   ]
 
   return (
-    <div data-slot="destination-list" className="flex min-w-0 flex-col gap-5">
-      <DataTableToolbar search={{
-        inputRef: searchRef, value: searchInput, onChange: handleSearchChange,
-        label: 'Buscar destino', placeholder: 'Buscar por descripción...',
-      }} actions={
-        <Button onClick={openCreateDialog}><Plus aria-hidden="true" />Nuevo destino</Button>
-      } />
-
-      {isError ? (
-        <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+    <div data-slot="destination-list" className="flex min-w-0 flex-col gap-3 [&_[data-slot=entity-card]_h3]:line-clamp-none">
+      <div className="flex justify-end">
+        <NewEntityButton shortLabel="Nuevo" label="Nuevo destino" onClick={openCreateDialog} />
+      </div>
+      <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
+        searchLabel="Buscar destino" placeholder="Buscar por descripción..." />
+      {isDesktop ? (
+        <DesktopDestinations search={search} columns={columns} onEdit={openEditDialog} empty={empty} />
       ) : (
-        <DataTable
-          title="Listado"
-          columns={columns}
-          data={visibleDestinations}
-          getRowId={(destination) => destination.id}
-          loading={isPending}
-          loadingRows={PAGE_SIZE}
-          onRowClick={openEditDialog}
-          empty={
-            <div data-slot="destination-list-empty" className="flex flex-col items-start gap-3 text-left">
-              <strong data-slot="destination-list-empty-title" className="text-sm font-semibold">{isSearching ? 'No se encontraron destinos para esa búsqueda.' : 'Aún no hay destinos registrados.'}</strong>
-              {!isSearching && (
-                <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar el primero</Button>
-              )}
-            </div>
-          }
-          pagination={paginationMeta && { meta: paginationMeta, onPageChange: isSearching ? setSearchPage : setPage }}
-        />
+        <MobileDestinations search={search} onEdit={openEditDialog} onDelete={setDeletingDestination} empty={empty} />
       )}
 
       {formOpen && (
@@ -138,4 +105,61 @@ export function DestinationsListPage() {
       />
     </div>
   )
+}
+
+function DesktopDestinations({ search, columns, onEdit, empty }: {
+  search?: string
+  columns: ColumnDef<Destination>[]
+  onEdit(item: Destination): void
+  empty: ReactNode
+}) {
+  const list = usePagedDestinationsList({ search })
+  return <>
+    <ListHeading total={list.meta?.total} />
+    {list.isError ? (
+      <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+    ) : (
+      <div className="[&_[data-slot=card-header]]:hidden" onClickCapture={(event) => {
+        // Focus the clicked row so the dialog can restore focus when it closes.
+        const target = event.target
+        if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
+          target.closest('tr')?.focus()
+        }
+      }}>
+        <DataTable title="Listado" columns={columns} data={list.items}
+          getRowId={(item) => item.id} loading={list.isPending} loadingRows={8}
+          onRowClick={onEdit} empty={empty}
+          pagination={list.meta && { meta: list.meta, onPageChange: list.setPage }} />
+      </div>
+    )}
+  </>
+}
+
+function MobileDestinations({ search, onEdit, onDelete, empty }: {
+  search?: string
+  onEdit(item: Destination): void
+  onDelete(item: Destination): void
+  empty: ReactNode
+}) {
+  const list = useInfiniteDestinationsList({ search })
+  useResetScrollOnChange(JSON.stringify({ search }))
+  return <>
+    <ListHeading total={list.total} />
+    <InfiniteList list={list}
+      renderItem={(destination) => (
+        <EntityCard kind="Descripción" title={destination.description} onOpen={() => onEdit(destination)}
+          actionsLabel={`Acciones de ${destination.description}`} actions={[
+            { label: 'Editar', icon: Pencil, onSelect: () => onEdit(destination) },
+            { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(destination) },
+          ]} details={[
+            { label: 'Jefe de departamento', value: destination.departmentHead || '—', wide: true },
+          ]} />
+      )}
+      renderSkeleton={() => <EntityCardSkeleton />}
+      noun="destinos" loadingLabel="Cargando destinos…"
+      errorMessage="No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente."
+      nextErrorMessage="No se pudieron cargar más destinos."
+      empty={empty}
+    />
+  </>
 }

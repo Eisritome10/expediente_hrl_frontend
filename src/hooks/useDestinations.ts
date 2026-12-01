@@ -1,5 +1,7 @@
 import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { usePagedList } from '@/hooks/usePagedList'
+import { useInfiniteList } from '@/hooks/useInfiniteList'
 import { notify } from '@/lib/notify'
 import {
   createDestination,
@@ -10,6 +12,21 @@ import {
 } from '@/api/destinations'
 import { getDestinationErrorMessage } from '@/pages/destinations/destination-error-messages'
 import type { CreateDestinationInput, UpdateDestinationInput } from '@/types/entities'
+
+export function usePagedDestinationsList(filters: { search?: string }) {
+  return usePagedList({
+    queryKey: ['destinations', 'list'],
+    filtersKey: JSON.stringify(filters),
+    fetchPage: (pagination) => listDestinations({ ...filters, ...pagination }),
+  })
+}
+
+export function useInfiniteDestinationsList(filters: { search?: string }) {
+  return useInfiniteList({
+    queryKey: ['destinations', 'list', 'infinite', filters],
+    fetchPage: ({ page, limit }) => listDestinations({ ...filters, page, limit }),
+  })
+}
 
 export function useDestinationsList(params: { page: number; limit: number }) {
   return useQuery({

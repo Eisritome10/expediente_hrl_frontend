@@ -3,11 +3,12 @@ import type { UserRole } from '@/types/auth'
 import type { Paginated } from '@/types/common'
 import type { CreateUserInput, UpdateUserInput, User } from '@/types/entities'
 
-export function listUsers(params: { page?: number; limit?: number; role?: UserRole; isResearcher?: boolean } = {}) {
+export function listUsers(params: { page?: number; limit?: number; role?: UserRole; isResearcher?: boolean; search?: string } = {}) {
   const query = new URLSearchParams()
   if (params.page) query.set('page', String(params.page))
   if (params.limit) query.set('limit', String(params.limit))
   if (params.role) query.set('role', params.role)
+  if (params.search) query.set('search', params.search)
   if (params.isResearcher !== undefined) query.set('isResearcher', String(params.isResearcher))
   const qs = query.toString()
   return apiFetch<Paginated<User>>(`/users${qs ? `?${qs}` : ''}`)

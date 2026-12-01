@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { NUMERO_EXPEDIENTE_PATTERN } from '@/lib/comprobante'
 import { notify } from '@/lib/notify'
 import {
@@ -13,6 +13,21 @@ import {
 } from '@/api/protocols'
 import { ApiError } from '@/types/common'
 import type { CreateProtocolInput, Protocol, ProtocolListFilters, UpdateProtocolInput, RiskLevel, Committee, ProtocolStage } from '@/types/entities'
+
+export const PROTOCOLS_PAGE_SIZE = 20
+
+export function useInfiniteProtocolsList(filters: ProtocolListFilters, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: ['protocols', 'list', 'infinite', filters],
+    queryFn: ({ pageParam }) => listProtocols({ ...filters, page: pageParam, limit: PROTOCOLS_PAGE_SIZE }),
+    initialPageParam: 1,
+    getNextPageParam: ({ data, meta }) => (
+      data.length > 0 && meta.page * meta.limit < meta.total ? meta.page + 1 : undefined
+    ),
+    gcTime: 0,
+    enabled,
+  })
+}
 
 export function useRegisteredExpedient(
   expedientNumber: string,
@@ -51,20 +66,10 @@ export function useRegisteredExpedient(
   return query
 }
 
-export function useProtocolsList(params: { page: number; limit: number } & ProtocolListFilters, fetchAll = false) {
+export function useProtocolsList(params: { page: number; limit: number } & ProtocolListFilters) {
   return useQuery({
-    queryKey: ['protocols', 'list', params, fetchAll],
-    queryFn: async () => {
-      const first = await listProtocols(params)
-      if (!fetchAll) return first
-      const data = [...first.data]
-      for (let page = 2; data.length < first.meta.total; page++) {
-        const next = await listProtocols({ ...params, page })
-        if (!next.data.length) break
-        data.push(...next.data)
-      }
-      return { ...first, data }
-    },
+    queryKey: ['protocols', 'list', params],
+    queryFn: () => listProtocols(params),
     placeholderData: (previous) => previous,
   })
 }

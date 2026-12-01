@@ -2,10 +2,11 @@ import { apiFetch } from '@/api/client'
 import type { Paginated } from '@/types/common'
 import type { ReviewType, CreateReviewTypeInput, UpdateReviewTypeInput } from '@/types/entities'
 
-export function listReviewTypes(params: { page?: number; limit?: number } = {}) {
+export function listReviewTypes(params: { page?: number; limit?: number; search?: string } = {}) {
   const query = new URLSearchParams()
   if (params.page) query.set('page', String(params.page))
   if (params.limit) query.set('limit', String(params.limit))
+  if (params.search) query.set('search', params.search)
   const qs = query.toString()
   return apiFetch<Paginated<ReviewType>>(`/review-types${qs ? `?${qs}` : ''}`)
 }
