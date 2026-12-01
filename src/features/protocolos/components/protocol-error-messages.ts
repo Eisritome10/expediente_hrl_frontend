@@ -1,8 +1,30 @@
 import { ApiError } from '@/types/common'
+import { PROTOCOL_FILE_TOO_LARGE_MESSAGE } from '@/features/protocolos/components/protocol-file-rules'
 
 export function getProtocolErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.status === 413 && !error.body?.code) return PROTOCOL_FILE_TOO_LARGE_MESSAGE
     switch (error.body?.code) {
+      case 'STORAGE_UNAVAILABLE':
+        return 'El almacenamiento de archivos no está disponible. Intenta nuevamente más tarde.'
+      case 'PROTOCOL_FILE_NOT_FOUND':
+        return 'No se encontró el archivo o el dictamen de este protocolo. Actualiza la página e intenta nuevamente.'
+      case 'PROTOCOL_FILE_REQUIRED':
+        return 'Selecciona un archivo para continuar.'
+      case 'PROTOCOL_FILE_DOCUMENT_NAME_UNKNOWN':
+        return 'El nombre del adjunto ya no está incluido en los documentos del protocolo. Actualiza la página.'
+      case 'PROTOCOL_FILE_INVALID_TYPE':
+        return 'El archivo debe ser JPG, PNG, WebP, PDF, DOCX o TXT y su contenido debe corresponder a su extensión.'
+      case 'PROTOCOL_FILE_LOCKED':
+        return 'No se pueden reemplazar archivos de un protocolo finalizado.'
+      case 'REVIEW_REPORT_NOT_ALLOWED':
+        return 'Solo puedes adjuntar un informe a un dictamen observado con observaciones pendientes y sin subsanaciones relacionadas, antes de finalizar el protocolo.'
+      case 'REVIEW_REPORT_FORBIDDEN':
+        return 'Solo el autor del dictamen o un superadministrador puede adjuntar este informe.'
+      case 'CORRECTION_SUBMISSION_NOT_ALLOWED':
+        return 'Solo el investigador principal puede enviar subsanaciones cuando el protocolo está observado.'
+      case 'CORRECTION_SUBMISSION_OBSERVATION_INVALID':
+        return 'Selecciona observaciones pendientes de este protocolo y del comité actual, sin duplicados.'
       case 'PROTOCOL_EXPEDIENT_NUMBER_ALREADY_EXISTS':
         return 'Ya existe un protocolo registrado con ese número de expediente.'
       case 'PROTOCOL_NOT_FOUND':

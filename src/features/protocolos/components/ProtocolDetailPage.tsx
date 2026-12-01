@@ -20,6 +20,10 @@ import { ProtocolSummaryHeader } from '@/features/protocolos/components/Protocol
 import { EthicsAssessmentDialog } from '@/features/protocolos/components/EthicsAssessmentDialog'
 import { ProtocolReviewDialog } from '@/features/protocolos/components/ProtocolReviewDialog'
 import { ProtocolCorrectDialog } from '@/features/protocolos/components/ProtocolCorrectDialog'
+import { ProtocolFilesCard } from '@/features/protocolos/components/ProtocolFilesCard'
+import { ProtocolHistoryCard } from '@/features/protocolos/components/ProtocolHistoryCard'
+import { CorrectionSubmissionsList } from '@/features/protocolos/components/CorrectionSubmissionsList'
+import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
 import { PendingObservationPanel } from '@/features/protocolos/components/PendingObservationPanel'
 import { pendingReviews } from '@/features/protocolos/components/pending-reviews'
 import { readCorrectionDraft, type ProtocolCorrectionDraft } from '@/features/protocolos/components/protocol-correction-draft'
@@ -84,6 +88,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
   const location = useLocation()
   const { data: protocol, isPending, isError, error } = useProtocol(id ?? null)
   const { data: reviewsData, isPending: loadingReviews, isError: reviewsError } = useAllProtocolReviews(id ?? null)
+  const submissions = useProtocolSubmissions(id ?? null, 'staff')
   const { run } = useDownloadTask()
 
   const [reviewAction, setReviewAction] = useState<'observe' | 'approve' | null>(null)
@@ -347,9 +352,15 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
             </DetailSection>
           </div>
 
+          <ProtocolFilesCard key={protocol.id} protocolId={protocol.id} scope="staff" attachedDocuments={protocol.attachedDocuments} status={protocol.status} reviews={reviewsData?.data ?? []} canUpload={canManage && !isFinalized} />
+          <ProtocolHistoryCard title="Subsanaciones">
+            <CorrectionSubmissionsList key={protocol.id} protocolId={protocol.id} scope="staff" protocolStatus={protocol.status} submissions={submissions.data} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} />
+          </ProtocolHistoryCard>
+
           {ethicsDialogOpen && canAssessEthics && <EthicsAssessmentDialog protocol={protocol} onClose={() => setEthicsDialogOpen(false)} />}
 
           <ProtocolReviewDialog
+            key={`review-${protocol.id}`}
             action={reviewAction}
             onClose={() => setReviewAction(null)}
             protocol={protocol}

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { FormProvider, useForm, type FieldErrors, type FieldPathValue } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useGSAP } from '@gsap/react'
+import { useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { FocusLayout } from '@/components/layout/FocusLayout'
@@ -36,6 +37,9 @@ import { HC_REVIEW_FEE, createProtocolFormDefaultValues, protocolFormSchema, pro
 import type { CreateProtocolInput } from '@/types/entities'
 import { PROTOCOL_WIZARD_STEPS } from '@/features/protocolos/components/protocol-wizard-steps'
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
+import { useProtocolWizardFiles } from '@/features/protocolos/hooks/useProtocolWizardFiles'
+import { executeWizardUploads, planWizardUploads, unnamedWizardFiles } from '@/features/protocolos/components/protocol-wizard-files'
+import { uploadProtocolFile, uploadAttachmentFile } from '@/api/protocol-files'
 
 const STEP_RENDERERS: Record<ProtocolStepKey, (goToStep: (key: ProtocolStepKey) => void) => ReactElement> = {
   tipo: () => <TipoRegistroStep />,
@@ -119,6 +123,8 @@ export function ProtocolWizardPage() {
 
 function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftId: string; onRestart: () => void }) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [uploadingFiles, setUploadingFiles] = useState(false)
   const [baseline] = useState(createProtocolFormDefaultValues)
   const [initial] = useState(() => readProtocolDraft(userId, draftId))
   const [initialProgress] = useState(() => initial.status === 'ok'
@@ -147,6 +153,9 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
     resolver: zodResolver(protocolFormSchema),
     defaultValues: initial.status === 'ok' ? initial.draft.values : baseline,
   })
+  const wizardFiles = useProtocolWizardFiles(methods, uploadingFiles)
+  const filesWithoutName = unnamedWizardFiles(wizardFiles.files, methods.watch('attachedDocuments'))
+  const registrationBusy = createProtocol.isPending || checkingRegistration || uploadingFiles
   // Esta lectura observa todos los datos sin publicar errores en react-hook-form.
   useProtocolPayment(methods)
   const stepValidity = protocolStepValidity(methods.watch())
@@ -198,17 +207,17 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
   // Cierra confirmOpen cuando esas condiciones ponen el diálogo fuera de visibilidad
   // sin POST pendiente.
   useEffect(() => {
-    if (createProtocol.isPending) return // No cerrar mientras se registra
+    if (createProtocol.isPending || uploadingFiles || registrationLock.current) return // No cerrar mientras se registra o se suben archivos
     if (registeredProtocolId !== null || externalChange !== null || reviewingReferences) {
       setConfirmOpen(false)
     }
-  }, [registeredProtocolId, externalChange, reviewingReferences, createProtocol.isPending])
+  }, [registeredProtocolId, externalChange, reviewingReferences, createProtocol.isPending, uploadingFiles])
 
   // Cierra confirmOpen cuando el usuario edita el número de expediente
   useEffect(() => {
-    if (createProtocol.isPending) return
+    if (createProtocol.isPending || uploadingFiles || registrationLock.current) return
     setConfirmOpen(false)
-  }, [expedientNumber, createProtocol.isPending])
+  }, [expedientNumber, createProtocol.isPending, uploadingFiles])
 
   useGSAP(
     () => {
@@ -219,6 +228,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
   )
 
   useEffect(() => {
+    if (createProtocol.isPending || uploadingFiles || createProtocol.isSuccess) return
     const review = referenceReview.data
     if (!review || referenceReview.isFetching || appliedReferenceReview.current === review) return
     appliedReferenceReview.current = review
@@ -242,7 +252,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
     }
     setReferenceNotice({ review, correction })
     if (index >= 0) setConfirmOpen(false)
-  }, [referenceReview.data, referenceReview.isFetching, methods, stepIndex, initial])
+  }, [referenceReview.data, referenceReview.isFetching, methods, stepIndex, initial, createProtocol.isPending, uploadingFiles, createProtocol.isSuccess])
 
   useLayoutEffect(() => {
     if (previousStep.current === stepIndex) return
@@ -262,6 +272,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
   const { data: originalProtocol } = useProtocol(isAmendment && originalProtocolId ? originalProtocolId : null)
 
   const goToStep = (index: number, fromSummary = false) => {
+    if (registrationLock.current || registrationBusy || createProtocol.isSuccess) return
     const nextIndex = Math.max(0, Math.min(index, STEPS.length - 1))
     setReturnToSummary(fromSummary && nextIndex !== STEPS.length - 1)
     setStepIndex(nextIndex)
@@ -269,11 +280,16 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
   }
 
   const goNext = async () => {
-    if (navigationLock.current || isLastStep) return
+    if (navigationLock.current || registrationLock.current || registrationBusy || isLastStep) return
     navigationLock.current = true
     try {
       const fields = protocolStepFields[currentStep.key]
       const isValid = fields.length === 0 || (await methods.trigger(fields, { shouldFocus: true }))
+      if (currentStep.key === 'documentos' && filesWithoutName.length) {
+        setFormError('Escribe el nombre de cada documento con archivo o quita su archivo antes de continuar.')
+        return
+      }
+      setFormError(null)
       if (isValid) goToStep(returnToSummary ? STEPS.length - 1 : stepIndex + 1)
     } finally {
       navigationLock.current = false
@@ -317,6 +333,11 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
   }
 
   const openRegistration = async () => {
+    if (filesWithoutName.length) {
+      setFormError('Escribe el nombre de cada documento con archivo o quita su archivo antes de registrar.')
+      goToStep(STEPS.findIndex((step) => step.key === 'documentos'))
+      return
+    }
     if (registrationLock.current || latestExternalChange.current || registeredProtocolId
       || latestReviewingReferences.current || registeredExpedient.isFetching
       || createProtocol.isPending || createProtocol.isSuccess) return
@@ -337,12 +358,17 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
       return
     }
     setFormError(null)
+    if (unnamedWizardFiles(wizardFiles.files, values.attachedDocuments).length) {
+      setConfirmOpen(false)
+      setStepIndex(STEPS.findIndex((step) => step.key === 'documentos'))
+      setFormError('Escribe el nombre de cada documento con archivo o quita su archivo antes de registrar.')
+      return
+    }
+    const plan = planWizardUploads(wizardFiles.files, values.attachedDocuments)
+    let protocol: { id: string }
     try {
       if (!await checkBeforeRegistration(values.expedientNumber)) return
-      const protocol = await createProtocol.mutateAsync(toCreateProtocolInput(values))
-      discard()
-      setConfirmOpen(false)
-      navigate(`/protocolos/${protocol.id}`)
+      protocol = await createProtocol.mutateAsync(toCreateProtocolInput(values))
     } catch (error) {
       setConfirmOpen(false)
       setFormError(error instanceof TypeError ? 'No se pudo conectar con el servidor. Tu borrador se conserva.' : getProtocolErrorMessage(error))
@@ -350,7 +376,27 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         && error.body?.code === 'PROTOCOL_EXPEDIENT_NUMBER_ALREADY_EXISTS') {
         await registeredExpedient.refetch({ cancelRefetch: false })
       }
+      return
     }
+    discard()
+    if (plan.length) {
+      setUploadingFiles(true)
+      const failures = await executeWizardUploads(protocol.id, plan, {
+        protocol: uploadProtocolFile, attachment: uploadAttachmentFile,
+      })
+      if (failures.length) {
+        notify.error('El protocolo se registró, pero algunos archivos no se pudieron subir.', {
+          description: `${failures.map(({ item, error }) => `${item.kind === 'protocol' ? 'Protocolo' : item.documentName} (${item.file.name}): ${error instanceof TypeError ? 'No se pudo conectar con el servidor.' : getProtocolErrorMessage(error)}`).join('; ')} Reintenta estos archivos desde el detalle del protocolo.`,
+        })
+      }
+      await Promise.allSettled([
+        queryClient.invalidateQueries({ queryKey: ['protocol-files', protocol.id] }),
+        queryClient.invalidateQueries({ queryKey: ['protocols'] }),
+      ])
+      setUploadingFiles(false)
+    }
+    setConfirmOpen(false)
+    navigate(`/protocolos/${protocol.id}`)
   }
 
   const confirmRegistration = async () => {
@@ -387,9 +433,9 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
     if (stepIndex === 1) methods.setFocus('expedientNumber')
   }
 
-  const exitDisabled = createProtocol.isPending || checkingRegistration
+  const exitDisabled = registrationBusy
   const openExit = () => {
-    if (exitDisabled) return
+    if (exitDisabled || registrationLock.current) return
     setExitError(null)
     setExitOpen(true)
   }
@@ -406,7 +452,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         steps={STEPS.map((step, index) => ({
           id: step.id,
           label: step.label,
-          disabled: index > maxStepReached,
+          disabled: registrationBusy || createProtocol.isSuccess || index > maxStepReached,
           state: index === stepIndex ? 'current' : index > maxStepReached ? 'pending'
             : step.key === 'resumen' ? 'review' : stepValidity[step.key] ? 'complete' : 'incomplete',
         }))}
@@ -418,18 +464,18 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
       />}
       footer={
         <div data-slot="protocol-wizard-actions" className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 sm:gap-3">
-          <Button type="button" variant="outline" onClick={goBack} disabled={stepIndex === 0} className="bg-warning text-committee-ciei-foreground hover:bg-warning hover:text-committee-ciei-foreground hover:opacity-90">
+          <Button type="button" variant="outline" onClick={goBack} disabled={registrationBusy || createProtocol.isSuccess || stepIndex === 0} className="bg-warning text-committee-ciei-foreground hover:bg-warning hover:text-committee-ciei-foreground hover:opacity-90">
             <ChevronLeft aria-hidden="true" />
             Anterior
           </Button>
           {isLastStep ? (
-            <Button type="button" disabled={externalChange !== null || createProtocol.isPending || createProtocol.isSuccess
+            <Button type="button" disabled={externalChange !== null || registrationBusy || createProtocol.isSuccess
               || checkingRegistration || registeredExpedient.isFetching || reviewingReferences || registeredProtocolId !== null}
               onClick={() => { void openRegistration() }}>
-              Registrar protocolo
+              {uploadingFiles ? 'Subiendo archivos…' : 'Registrar protocolo'}
             </Button>
           ) : (
-            <Button type="button" onClick={goNext} className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal text-center">
+            <Button type="button" onClick={goNext} disabled={registrationBusy || createProtocol.isSuccess} className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal text-center">
               {returnToSummary ? (
                 <>
                   <span className="sm:hidden">Guardar</span>
@@ -445,6 +491,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
       }
     >
       <div data-slot="protocol-wizard-content" className="space-y-4">
+        {uploadingFiles && <p role="status" className="bg-warning-soft p-3 text-sm text-warning-foreground">El protocolo se registró. Subiendo archivos, espera a que termine la operación.</p>}
         {initial.status === 'invalid' && (
           <Alert className="bg-warning-soft text-warning-foreground">
             <AlertDescription className="text-inherit">
@@ -489,15 +536,15 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
                 ? 'Otra pestaña eliminó el borrador. El guardado automático está pausado.'
                 : 'Otra pestaña actualizó el borrador. El guardado automático está pausado.'}
               <div data-slot="protocol-draft-conflict-actions" className="flex flex-wrap gap-2">
-                <Button type="button" variant="ghost" disabled={createProtocol.isPending} onClick={onRestart}>
+                <Button type="button" variant="ghost" disabled={registrationBusy || createProtocol.isSuccess} onClick={onRestart}>
                   Cargar la otra versión
                 </Button>
-                <Button type="button" variant="ghost" disabled={createProtocol.isPending}
+                <Button type="button" variant="ghost" disabled={registrationBusy || createProtocol.isSuccess}
                   onClick={() => { if (saveNow()) notify.success('Borrador guardado.') }}>
                   Conservar esta versión
                 </Button>
                 {externalChange === 'removed' && (
-                  <Button type="button" variant="ghost" disabled={createProtocol.isPending}
+                  <Button type="button" variant="ghost" disabled={registrationBusy || createProtocol.isSuccess}
                     onClick={() => { if (discard()) onRestart() }}>
                     Empezar de cero
                   </Button>
@@ -526,7 +573,11 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
             <section data-slot="protocol-wizard-panel" className="space-y-3" aria-labelledby="protocol-step-title">
               <h2 data-slot="protocol-step-title" ref={headingRef} tabIndex={-1} id="protocol-step-title"
                 className="text-section font-semibold focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">{currentStep.label}</h2>
-              <div data-slot="protocol-wizard-step-body" ref={panelRef}>{currentStep.render((key) => goToStep(STEPS.findIndex((step) => step.key === key), true))}</div>
+              <div data-slot="protocol-wizard-step-body" ref={panelRef}>{currentStep.key === 'documentos'
+                ? <DocumentosAdjuntadosStep wizardFiles={wizardFiles} />
+                : currentStep.key === 'resumen'
+                  ? <ResumenStep files={wizardFiles.files} onEditStep={(key) => goToStep(STEPS.findIndex((step) => step.key === key), true)} />
+                  : currentStep.render((key) => goToStep(STEPS.findIndex((step) => step.key === key), true))}</div>
             </section>
             {formError && <FormAlert>{formError}</FormAlert>}
           </form>
@@ -534,6 +585,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
       </div>
 
       {exitOpen && <ProtocolWizardExitDialog
+        hasFiles={wizardFiles.hasFiles}
         externalChange={externalChange}
         error={exitError}
         onClose={() => setExitOpen(false)}
@@ -564,17 +616,17 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         </div>}
       />}
 
-      {confirmOpen && (createProtocol.isPending || (!registeredProtocolId && !externalChange
+      {confirmOpen && (registrationBusy || (!registeredProtocolId && !externalChange
         && !reviewingReferences)) && <ConfirmDialog
         open={confirmOpen}
-        onClose={() => { if (!createProtocol.isPending && !registrationLock.current) setConfirmOpen(false) }}
+        onClose={() => { if (!registrationBusy && !registrationLock.current) setConfirmOpen(false) }}
         onConfirm={() => { void confirmRegistration() }}
-        loading={createProtocol.isPending || checkingRegistration || registeredExpedient.isFetching}
-        confirmLabel="Registrar"
+        loading={registrationBusy || registeredExpedient.isFetching}
+        confirmLabel={uploadingFiles ? 'Subiendo archivos…' : 'Registrar'}
         cancelTone="danger"
         tone="brand"
         title="Confirmar registro"
-        description={
+        description={uploadingFiles ? 'El protocolo se registró. Subiendo archivos, espera a que termine la operación.' :
           isAmendment ? (
             <>
               ¿Confirmas registrar la enmienda del protocolo original{' '}

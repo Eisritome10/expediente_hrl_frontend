@@ -1,3 +1,4 @@
+import { FileVisual } from '@/components/shared/FileVisual'
 import { RECEIPT_TYPE_LABELS } from '@/lib/comprobante'
 import type { ReactNode } from 'react'
 import { useFormContext } from 'react-hook-form'
@@ -18,11 +19,12 @@ import { useResearchLinesByType } from '@/hooks/useResearchLines'
 import { HC_REVIEW_FEE, type ProtocolFormValues, type ProtocolStepKey } from '@/features/protocolos/schemas/protocol.schema'
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
 import { formatDisplayDate } from '@/lib/iso-date'
+import { unnamedWizardFiles, type WizardFiles } from '@/features/protocolos/components/protocol-wizard-files'
 
 const CATALOG_LIMIT = 100
 
-function SummaryRow({ label, value, wide = false, mono = false }: {
-  label: string; value: string; wide?: boolean; mono?: boolean
+function SummaryRow({ label, value, wide = false, mono = false, fileName }: {
+  label: string; value: string; wide?: boolean; mono?: boolean; fileName?: string
 }) {
   return (
     <div data-slot="summary-row" className={cn('grid min-w-0 gap-1', wide && 'col-span-full')}>
@@ -31,7 +33,7 @@ function SummaryRow({ label, value, wide = false, mono = false }: {
         'm-0 break-words text-sm [overflow-wrap:anywhere]',
         mono && 'font-mono tabular-nums',
         !value.trim() && 'font-normal text-muted-foreground',
-      )}>{value.trim() || 'No registrado'}</dd>
+      )}>{fileName ? <span className="flex min-w-0 items-center gap-3"><FileVisual name={fileName} /><span className="min-w-0 [overflow-wrap:anywhere]">{value.trim()}</span></span> : value.trim() || 'No registrado'}</dd>
     </div>
   )
 }
@@ -58,7 +60,7 @@ function SummarySection({ title, onEdit, incomplete, wide = false, children }: {
   )
 }
 
-export function ResumenStep({ onEditStep }: { onEditStep: (key: ProtocolStepKey) => void }) {
+export function ResumenStep({ onEditStep, files }: { onEditStep: (key: ProtocolStepKey) => void; files?: WizardFiles }) {
   const { watch } = useFormContext<ProtocolFormValues>()
   const values = watch()
   const validity = protocolStepValidity(values)
@@ -189,8 +191,14 @@ export function ResumenStep({ onEditStep }: { onEditStep: (key: ProtocolStepKey)
           )}
         </SummarySection>
 
-        <SummarySection wide title="Documentos adjuntados" incomplete={!validity.documentos} onEdit={() => onEditStep('documentos')}>
-          {attachedDocuments.length ? attachedDocuments.map((document, index) => (
+        <SummarySection wide title="Documentos adjuntados" incomplete={!validity.documentos || Boolean(files && unnamedWizardFiles(files, values.attachedDocuments).length)} onEdit={() => onEditStep('documentos')}>
+          {files ? <>
+            <SummaryRow label="Archivo del protocolo" fileName={files.protocol?.name} value={files.protocol?.name ?? 'Sin archivo'} />
+            {values.attachedDocuments.map(({ value }, index) => value.trim() || files.attachments[index] ? (
+              <SummaryRow key={index} label={value.trim().toUpperCase() || `Documento ${index + 1}: falta el nombre`}
+                fileName={files.attachments[index]?.name} value={files.attachments[index]?.name ?? 'Sin archivo'} />
+            ) : null)}
+          </> : attachedDocuments.length ? attachedDocuments.map((document, index) => (
             <SummaryRow key={index} label={`Documento ${index + 1}`} value={document} />
           )) : <SummaryRow label="Documentos" value="" />}
         </SummarySection>

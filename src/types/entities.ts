@@ -174,6 +174,49 @@ export type ProtocolStage = 'CREATED' | 'CLEAR' | 'OBSERVED' | 'FINALIZED'
 
 export type Committee = 'CIC' | 'CIEI'
 
+export type ProtocolFileKind = 'PROTOCOL' | 'ATTACHMENT' | 'REVIEW_REPORT' | 'CORRECTION_SUBMISSION' | 'CORRECTION_REPORT'
+
+export interface FileAuthor {
+  id: string
+  fullName: string
+}
+
+export interface ProtocolFile {
+  id: string
+  kind: ProtocolFileKind
+  documentName: string | null
+  reviewId: string | null
+  committee: Committee | null
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  current: boolean
+  createdAt: string
+  /** Ausente en las respuestas para investigadores. */
+  uploadedBy?: FileAuthor | null
+}
+
+export interface SubmissionObservation {
+  status: 'IN_REVIEW' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED'
+  reviewComment: string | null
+  reviewedAt: string | null
+  reviewerName: string | null
+  report: ProtocolFile | null
+  id: string
+  text: string
+  committee: Committee
+  resolvedAt: string | null
+}
+
+export interface CorrectionSubmission {
+  id: string
+  detail: string
+  createdAt: string
+  submittedBy: FileAuthor | null
+  file: ProtocolFile
+  observations: SubmissionObservation[]
+}
+
 export type ReviewOutcome = 'OBSERVED' | 'APPROVED' | 'FINALIZED'
 
 export type RiskLevel = 'NO_RISK' | 'MINIMAL_RISK' | 'MODERATE_RISK' | 'HIGH_RISK'
@@ -418,8 +461,9 @@ export interface MyProtocolSummary extends ProtocolSummary {
   ethicsCertificate: EthicsCertificateSummary | null
 }
 
-/** Dictamen tal como lo ve el investigador: sin revisor ni montos (`GET /protocols/mine/:id`). */
+/** Dictamen del investigador: nombre del revisor, sin datos de acceso ni montos. */
 export interface ResearcherProtocolReview {
+  reviewer?: { fullName: string } | null
   id: string
   committee: Committee
   outcome: ReviewOutcome
@@ -432,6 +476,7 @@ export interface ResearcherProtocolDetail {
   id: string
   expedientNumber: string
   title: string
+  attachedDocuments: string[]
   receptionDate: string
   status: ProtocolStatus
   currentCommittee: Committee | null

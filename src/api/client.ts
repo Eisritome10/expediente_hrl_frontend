@@ -34,7 +34,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
   const doFetch = () => {
     const finalHeaders = new Headers(headers)
-    finalHeaders.set('Content-Type', 'application/json')
+    if (body instanceof FormData) finalHeaders.delete('Content-Type')
+    else finalHeaders.set('Content-Type', 'application/json')
     if (auth) {
       const accessToken = tokenStorage.getAccessToken()
       if (accessToken) finalHeaders.set('Authorization', `Bearer ${accessToken}`)
@@ -42,7 +43,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     return fetch(`${API_URL}${path}`, {
       ...rest,
       headers: finalHeaders,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
     })
   }
 

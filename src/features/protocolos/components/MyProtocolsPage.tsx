@@ -95,7 +95,7 @@ export function MyProtocolsPage() {
       cell: ({ row: { original: protocol } }) => (
         <div data-slot="protocol-status" className="flex flex-col items-start gap-1">
           <ProtocolStatusBadge stage={protocol.stage} />
-          <span data-slot="protocol-status-hint" className="max-w-60 text-2xs text-muted-foreground">{RESEARCHER_STAGE_HINT[protocol.stage]}</span>
+          <span data-slot="protocol-status-hint" className="block max-w-60 whitespace-normal text-2xs leading-relaxed text-muted-foreground">{RESEARCHER_STAGE_HINT[protocol.stage]}</span>
         </div>
       ),
     },

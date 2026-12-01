@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -8,6 +9,9 @@ import { FormTextarea } from '@/components/shared/form'
 import { useProtocolCorrectionForm } from '@/features/protocolos/hooks/useProtocolCorrectionForm'
 import { useUpdateProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useSubmitDelay } from '@/features/protocolos/hooks/useSubmitDelay'
+import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
+import { CorrectionSubmissionsList } from '@/features/protocolos/components/CorrectionSubmissionsList'
+import { filterCorrectionSubmissions } from '@/features/protocolos/components/protocol-correction-submissions'
 import { protocolEditPath, type ProtocolCorrectionDraft } from './protocol-correction-draft'
 import { toUpdateProtocolInput } from './protocol-correction-payload'
 import { protocolCorrectionChanges } from './protocol-correction-changes'
@@ -38,6 +42,8 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
   const committeeRoute = useLocation().pathname.startsWith('/comite/')
   const committee = protocol.status === 'CIC_OBSERVED' ? 'CIC' : 'CIEI'
   const updateProtocol = useUpdateProtocol()
+  const queryClient = useQueryClient()
+  const submissions = useProtocolSubmissions(protocol.id, 'staff')
   const delay = useSubmitDelay(true)
   const formId = useId()
   const sending = useRef(false)
@@ -67,6 +73,7 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
   const submitCorrection = async (payload: UpdateProtocolInput) => {
     try {
       await updateProtocol.mutateAsync({ id: protocol.id, payload: { ...payload, observationId: effectiveId } })
+      void queryClient.invalidateQueries({ queryKey: ['protocol-files', protocol.id] })
       onSubmitted()
     } catch (error) {
       const message = getProtocolErrorMessage(error)
@@ -117,6 +124,10 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
           {remaining > 0 && <span className={`${COMMITTEE_COLOR_CLASSES[selectedItem.committee]} px-2 py-1 font-mono`}>{selectedItem.committee}</span>}
           <span className="font-mono">{formatReviewDate(selectedItem.createdAt)}</span>
         </div>
+      </section>}
+      {effectiveId && <section className="grid min-w-0 gap-3" aria-label="Subsanaciones para esta observación">
+        <h3 className="text-section font-semibold">Subsanaciones del investigador</h3>
+        <CorrectionSubmissionsList protocolId={protocol.id} scope="staff" observationId={effectiveId} submissions={filterCorrectionSubmissions(submissions.data ?? [], effectiveId)} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} emptyMessage="El investigador no ha enviado subsanaciones para esta observación." />
       </section>}
       <div className="flex justify-start">
         <Button data-form-dismiss type="button" variant="secondary" className="h-auto min-h-10 whitespace-normal px-4 py-2" onClick={() => navigate(protocolEditPath(protocol.id, committeeRoute), {

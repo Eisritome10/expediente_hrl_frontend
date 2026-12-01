@@ -4,6 +4,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
 interface ProtocolWizardExitDialogProps {
+  hasFiles?: boolean
   externalChange: 'updated' | 'removed' | null
   error: string | null
   onSave: () => void
@@ -12,7 +13,7 @@ interface ProtocolWizardExitDialogProps {
 }
 
 export function ProtocolWizardExitDialog({
-  externalChange, error, onSave, onDiscard, onClose,
+  externalChange, error, onSave, onDiscard, onClose, hasFiles = false,
 }: ProtocolWizardExitDialogProps) {
   return (
     <FormDialog title="Salir del registro" size="sm" onClose={onClose}
@@ -27,6 +28,9 @@ export function ProtocolWizardExitDialog({
         <p data-slot="protocol-exit-hint" className="bg-muted p-3 text-xs">
           Para seguir editando, cierra este mensaje con la X de la esquina o la tecla Esc.
         </p>
+        {hasFiles && <p className="bg-warning-soft p-3 text-sm text-warning-foreground">
+          Los archivos seleccionados se perderán al salir, incluso si guardas el borrador. Tendrás que seleccionarlos de nuevo.
+        </p>}
         {externalChange && (
           <Alert className="bg-warning-soft text-warning-foreground">
             <AlertTitle>El borrador cambió en otra pestaña</AlertTitle>
