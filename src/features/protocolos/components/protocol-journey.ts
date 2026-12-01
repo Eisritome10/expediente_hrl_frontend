@@ -81,7 +81,7 @@ export function buildJourney(protocol: ResearcherProtocolDetail): Journey {
   if (concluded) {
     detail = 'Tu protocolo completó todas las etapas y cuenta con aprobación ética.'
   } else if (needsAction) {
-    detail = `El ${committee} revisó tu protocolo y pidió cambios. Acércate a la oficina de investigación para corregirlos y que el protocolo continúe.`
+    detail = `El ${committee} revisó tu protocolo y pidió cambios. Revisa las observaciones y envía las correcciones por correo según las instrucciones indicadas.`
   } else if (corrected) {
     detail = `Las observaciones ya fueron corregidas. El ${committee} volverá a evaluar tu protocolo.`
   } else {

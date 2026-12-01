@@ -74,7 +74,7 @@ export function MyProtocolDetailPage() {
 
       {protocol && journey && !isPending && !isError && !isNotLinked && !isNotFound && <PendingObservationPanel key={protocol.id}
         reviews={reviews} corrections={protocol.corrections} status={protocol.status}
-        currentCommittee={protocol.currentCommittee}
+        currentCommittee={protocol.currentCommittee} expedientNumber={protocol.expedientNumber}
         emptyHistory="Aún no hay novedades. La primera la registra el Comité de Investigación Científica (CIC)." />}
 
       {isNotLinked ? (

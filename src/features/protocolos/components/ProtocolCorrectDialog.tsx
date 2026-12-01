@@ -1,6 +1,4 @@
 import { useId, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
@@ -8,7 +6,7 @@ import { FormTextarea } from '@/components/shared/form'
 import { useProtocolCorrectionForm } from '@/features/protocolos/hooks/useProtocolCorrectionForm'
 import { useUpdateProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useSubmitDelay } from '@/features/protocolos/hooks/useSubmitDelay'
-import { protocolEditPath, type ProtocolCorrectionDraft } from './protocol-correction-draft'
+import { type ProtocolCorrectionDraft } from './protocol-correction-draft'
 import { toUpdateProtocolInput } from './protocol-correction-payload'
 import { protocolCorrectionChanges } from './protocol-correction-changes'
 import { getProtocolErrorMessage } from './protocol-error-messages'
@@ -34,8 +32,6 @@ export function ProtocolCorrectDialog({ open, ...props }: CorrectProps & { open:
 }
 
 function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, observationId }: CorrectProps) {
-  const navigate = useNavigate()
-  const committeeRoute = useLocation().pathname.startsWith('/comite/')
   const committee = protocol.status === 'CIC_OBSERVED' ? 'CIC' : 'CIEI'
   const updateProtocol = useUpdateProtocol()
   const delay = useSubmitDelay(true)
@@ -58,7 +54,6 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
   const unavailable = items.length > 0 && !effectiveId
   const remaining = items.length - 1
   const correctionCommittee = selectedItem?.committee ?? committee
-  const editLabel = draft ? 'Seguir corrigiendo documentos y datos' : 'Corregir documentos y datos'
   const changes = draft ? protocolCorrectionChanges(toUpdateProtocolInput({
     values: methods.getValues(), initial, initialModalityFee,
     modalityFee: modalityFeeOf(methods.getValues('modalityId')),
@@ -79,7 +74,7 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
   const onValid = async (values: ProtocolCorrectionFormValues) => {
     await submitCorrection(toUpdateProtocolInput({ values, initial, modalityFee: modalityFeeOf(values.modalityId), initialModalityFee }))
   }
-  const onInvalid = () => setFormError(`Los cambios del expediente tienen campos inválidos. Abre «${editLabel}» para revisarlos.`)
+  const onInvalid = () => setFormError("Los cambios preparados contienen campos inválidos. Cierra esta ventana y vuelve a editar el expediente para revisarlos.")
   const sendCorrection = async () => {
     if (saving || sending.current || delay > 0) return
     setFormError(null)
@@ -118,11 +113,6 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
           <span className="font-mono">{formatReviewDate(selectedItem.createdAt)}</span>
         </div>
       </section>}
-      <div className="flex justify-start">
-        <Button data-form-dismiss type="button" variant="secondary" className="h-auto min-h-10 whitespace-normal px-4 py-2" onClick={() => navigate(protocolEditPath(protocol.id, committeeRoute), {
-          state: { correctionDraft: { values: methods.getValues(), observationId: effectiveId } },
-        })}><Pencil aria-hidden="true" />{editLabel}</Button>
-      </div>
       {draft && <section className="grid gap-2 bg-muted p-4 text-sm">
         <h3 className="font-semibold">Cambios preparados</h3>
         <p>Estos cambios aún no se han enviado.</p>
