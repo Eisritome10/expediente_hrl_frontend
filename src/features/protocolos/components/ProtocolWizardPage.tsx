@@ -98,6 +98,8 @@ function toCreateProtocolInput(values: ProtocolFormValues): CreateProtocolInput 
   }
 }
 
+const WIZARD_UPLOAD_FAILURE_DURATION_MS = 8000
+
 export function ProtocolWizardPage() {
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
@@ -386,6 +388,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
       })
       if (failures.length) {
         notify.error('El protocolo se registró, pero algunos archivos no se pudieron subir.', {
+          duration: WIZARD_UPLOAD_FAILURE_DURATION_MS,
           description: `${failures.map(({ item, error }) => `${item.kind === 'protocol' ? 'Protocolo' : item.documentName} (${item.file.name}): ${error instanceof TypeError ? 'No se pudo conectar con el servidor.' : getProtocolErrorMessage(error)}`).join('; ')} Reintenta estos archivos desde el detalle del protocolo.`,
         })
       }

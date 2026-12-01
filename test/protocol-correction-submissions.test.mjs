@@ -1,7 +1,68 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { filterCorrectionSubmissions, sortCorrectionSubmissions, reviewReportAction, createReviewWithReport } from '../src/features/protocolos/components/protocol-correction-submissions.ts'
+import { filterCorrectionSubmissions, sortCorrectionSubmissions, reviewReportAction, createReviewWithReport, isReviewDialogLocked, reportForReviewAction, effectiveCorrectionObservationId, canReviewCorrectionSubmission } from '../src/features/protocolos/components/protocol-correction-submissions.ts'
+
+test('el cierre solo se bloquea durante la subida o el envío con informe', () => {
+  const report = new File(['informe'], 'informe.pdf')
+  for (const uploading of [false, true]) {
+    for (const busy of [false, true]) {
+      assert.equal(isReviewDialogLocked(uploading, busy, null), uploading)
+      assert.equal(isReviewDialogLocked(uploading, busy, report), uploading || busy)
+    }
+  }
+})
+
+test('solo observar envía el informe seleccionado', () => {
+  const report = new File(['informe'], 'informe.pdf')
+  assert.equal(reportForReviewAction('observe', report), report)
+  assert.equal(reportForReviewAction('approve', report), null)
+  assert.equal(reportForReviewAction('observe', null), null)
+  assert.equal(reportForReviewAction('approve', null), null)
+})
+
+test('sin observaciones conserva el id recibido, incluidos valores ausentes y vacíos', () => {
+  for (const id of [undefined, null, '', 'a']) assert.equal(effectiveCorrectionObservationId([], id), id)
+})
+
+test('resuelve la selección explícita sin sustituir ids obsoletos, nulos o vacíos', () => {
+  const items = [{ observationId: 'a' }, { observationId: 'b' }]
+  assert.equal(effectiveCorrectionObservationId(items, 'b'), 'b')
+  for (const id of ['missing', null, '']) assert.equal(effectiveCorrectionObservationId(items, id), undefined)
+  assert.equal(effectiveCorrectionObservationId([{ observationId: 'a' }], null), undefined)
+  assert.equal(effectiveCorrectionObservationId([{ observationId: '' }], ''), '')
+  assert.equal(effectiveCorrectionObservationId([{ observationId: 1 }], '1'), undefined)
+})
+
+test('solo infiere una observación seleccionable cuando el id es undefined', () => {
+  assert.equal(effectiveCorrectionObservationId([{ observationId: 'a' }], undefined), 'a')
+  assert.equal(effectiveCorrectionObservationId([{}, { observationId: '' }, { observationId: 'a' }], undefined), 'a')
+  for (const items of [[{}], [{ observationId: '' }], [{ observationId: 'a' }, { observationId: 'b' }], [{ observationId: 'a' }, { observationId: 'a' }]]) {
+    assert.equal(effectiveCorrectionObservationId(items, undefined), undefined)
+  }
+})
+
+test('permite revisar al comité correspondiente o superadministrador en la etapa observada', () => {
+  for (const committee of ['CIC', 'CIEI']) {
+    const observation = { committee, status: 'IN_REVIEW', resolvedAt: null }
+    for (const roles of [[committee], ['SUPERADMIN'], [null, undefined, 'ADMIN', committee]]) {
+      assert.equal(canReviewCorrectionSubmission('staff', observation, `${committee}_OBSERVED`, roles), true)
+    }
+    assert.equal(canReviewCorrectionSubmission('staff', { ...observation, resolvedAt: '' }, `${committee}_OBSERVED`, [committee]), true)
+  }
+})
+
+test('deniega la revisión al fallar cualquier condición y conserva comparaciones estrictas', () => {
+  const observation = { committee: 'CIC', status: 'IN_REVIEW', resolvedAt: null }
+  const cases = [
+    ['mine', observation, 'CIC_OBSERVED', ['SUPERADMIN']],
+    [new String('staff'), observation, 'CIC_OBSERVED', ['CIC']],
+    ...['ACCEPTED', 'REJECTED', 'SUPERSEDED', new String('IN_REVIEW')].map((status) => ['staff', { ...observation, status }, 'CIC_OBSERVED', ['CIC']]),
+    ['staff', { ...observation, resolvedAt: '2026-01-01' }, 'CIC_OBSERVED', ['CIC']],
+    ...[undefined, 'CIEI_OBSERVED', 'CIC_CORRECTED', 'FINALIZED', new String('CIC_OBSERVED')].map((status) => ['staff', observation, status, ['SUPERADMIN']]),
+    ...[[], ['CIEI'], ['ADMIN'], ['INVESTIGADOR'], [null, undefined], [new String('CIC')], [new String('SUPERADMIN')]].map((roles) => ['staff', observation, 'CIC_OBSERVED', roles]),
+  ]
+  for (const args of cases) assert.equal(canReviewCorrectionSubmission(...args), false)
+})
 
 const submissions = Object.freeze([
   { id: 'old', createdAt: '2026-01-01T10:00:00Z', observations: [{ id: 'a' }, { id: 'b' }] },
@@ -69,45 +130,4 @@ test('fallo de subida se devuelve sin repetir ni rechazar el dictamen creado', a
   assert.deepEqual(result, { review, report: 'failed', error })
   assert.equal(creations, 1)
   assert.equal(uploads, 1)
-})
-
-const source = (name) => readFileSync(new URL(`../src/features/protocolos/${name}`, import.meta.url), 'utf8')
-
-test('integración: el personal comparte consulta staff y descarga, con corrección independiente de la consulta', () => {
-  const detail = source('components/ProtocolDetailPage.tsx')
-  assert.match(detail, /useProtocolSubmissions\(id \?\? null, 'staff'\)/)
-  assert.match(detail, /ProtocolFilesCard key=\{protocol.id\}[^\n]+scope="staff"[^\n]+canUpload=\{canManage && !isFinalized\}/)
-  assert.match(detail, /ProtocolHistoryCard title="Subsanaciones"/)
-  const correction = source('components/ProtocolCorrectDialog.tsx')
-  assert.match(correction, /effectiveId && <section/)
-  assert.match(correction, /filterCorrectionSubmissions\(submissions.data \?\? \[\], effectiveId\)/)
-  assert.match(correction, /queryKey: \['protocol-files', protocol.id\]/)
-  assert.match(correction, /disabled=\{delay > 0 \|\| saving \|\| unavailable\}/)
-  for (const component of ['ProtocolFilesCard', 'CorrectionSubmissionsList']) assert.match(source(`components/${component}.tsx`), /useProtocolFileDownload\(protocolId, scope\)/)
-})
-
-test('integración: la lista conserva detalle y citas, con remitente neutro, carga, error y descarga sin submit', () => {
-  const list = source('components/CorrectionSubmissionsList.tsx')
-  assert.match(list, /submission.submittedBy\?\.fullName \?\? 'Remitente no disponible'/)
-  assert.match(list, /whitespace-pre-wrap">\{submission.detail\}/)
-  assert.match(list, /whitespace-pre-wrap">\{observation.text\}/)
-  assert.match(list, /attemptLabels\[observation.status\]/)
-  assert.match(list, /Skeleton/)
-  assert.match(list, /Alert variant="destructive"/)
-  assert.match(list, /fileButton\(submission.file\)/)
-})
-
-test('integración: informe opcional, contexto estable, un único toast y bloqueo de envío/cierre', () => {
-  const dialog = source('components/ProtocolReviewDialog.tsx')
-  assert.match(dialog, /useState\(\(\) => \(\{ protocol: currentProtocol, committee: currentCommittee \}\)\)/)
-  assert.match(dialog, /action === 'observe' \? report : null/)
-  assert.match(dialog, /createReviewWithReport\(/)
-  assert.match(dialog, /useUploadReviewReport\(protocol.id, \(error\) => `El dictamen quedó registrado/)
-  assert.match(dialog, /getProtocolErrorMessage\(error\).*Adjuntar informe.*Archivos del protocolo/)
-  assert.doesNotMatch(dialog, /notify\./)
-  assert.match(dialog, /dismissible=\{!locked\}/)
-  assert.match(dialog, /disabled=\{locked\} onClick=\{close\}/)
-  assert.match(dialog, /sending.current && report !== null/)
-  assert.match(dialog, /if \(delay > 0 \|\| saving \|\| sending.current\) return/)
-  assert.match(dialog, /Subiendo informe\.\.\./)
 })

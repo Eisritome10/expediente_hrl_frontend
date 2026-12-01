@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   alignWizardFiles, setWizardAttachment, removeWizardAttachment, reconcileWizardFiles,
-  unnamedWizardFiles, planWizardUploads, executeWizardUploads,
+  unnamedWizardFiles, planWizardUploads, executeWizardUploads, WIZARD_FILE_UNNAMED_MESSAGE,
 } from '../src/features/protocolos/components/protocol-wizard-files.ts'
 
 const file = (name) => new File(['contenido'], name)
@@ -40,7 +40,7 @@ test('archivo sin nombre bloquea el plan, incluidas filas ausentes; nombre vací
   const files = { protocol, attachments: [a, null, c] }
   assert.deepEqual(unnamedWizardFiles(files, rows(' ', '', 'C')), [0])
   assert.deepEqual(unnamedWizardFiles(files, rows('A')), [2])
-  assert.throws(() => planWizardUploads(files, rows('', '', 'C')), /nombre/)
+  assert.throws(() => planWizardUploads(files, rows('', '', 'C')), { message: WIZARD_FILE_UNNAMED_MESSAGE })
   assert.deepEqual(unnamedWizardFiles(files, rows('A', '', 'C')), [])
 })
 

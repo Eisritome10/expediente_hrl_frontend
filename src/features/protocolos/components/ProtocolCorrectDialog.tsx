@@ -11,7 +11,7 @@ import { useUpdateProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useSubmitDelay } from '@/features/protocolos/hooks/useSubmitDelay'
 import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
 import { CorrectionSubmissionsList } from '@/features/protocolos/components/CorrectionSubmissionsList'
-import { filterCorrectionSubmissions } from '@/features/protocolos/components/protocol-correction-submissions'
+import { effectiveCorrectionObservationId, filterCorrectionSubmissions } from '@/features/protocolos/components/protocol-correction-submissions'
 import { protocolEditPath, type ProtocolCorrectionDraft } from './protocol-correction-draft'
 import { toUpdateProtocolInput } from './protocol-correction-payload'
 import { protocolCorrectionChanges } from './protocol-correction-changes'
@@ -56,10 +56,7 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
     ...observation, committee: review.committee, createdAt: review.createdAt,
     observationId: review.observationId ?? observation.id ?? undefined,
   })))
-  const selectableItems = items.filter((item) => item.observationId)
-  const effectiveId = items.length === 0 ? observationId
-    : observationId !== undefined ? items.find((item) => item.observationId === observationId)?.observationId
-      : selectableItems.length === 1 ? selectableItems[0].observationId : undefined
+  const effectiveId = effectiveCorrectionObservationId(items, observationId)
   const selectedItem = effectiveId ? items.find((item) => item.observationId === effectiveId) : undefined
   const unavailable = items.length > 0 && !effectiveId
   const remaining = items.length - 1

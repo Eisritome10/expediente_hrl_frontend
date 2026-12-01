@@ -10,7 +10,7 @@ import { FormDialog } from '@/components/shared/FormDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useAuth } from '@/hooks/useAuth'
 import { getProtocolErrorMessage } from './protocol-error-messages'
-import { sortCorrectionSubmissions } from './protocol-correction-submissions'
+import { canReviewCorrectionSubmission, sortCorrectionSubmissions } from './protocol-correction-submissions'
 import { attemptLabels } from './observation-status'
 import { ProtocolFileInput } from './ProtocolFileInput'
 import { validateProtocolFile } from './protocol-file-rules'
@@ -57,7 +57,7 @@ export function CorrectionSubmissionsList({ protocolId, scope, submissions = [],
           {observation.reviewedAt && <p className="text-xs text-muted-foreground">Revisado el {new Date(observation.reviewedAt).toLocaleString('es-PE')}{observation.reviewerName ? ` · ${observation.reviewerName}` : ''}</p>}
           {observation.reviewComment && <p className="whitespace-pre-wrap"><strong>Informe de revisión: </strong>{observation.reviewComment}</p>}
           {observation.report && fileButton(observation.report)}
-          {scope === 'staff' && observation.status === 'IN_REVIEW' && !observation.resolvedAt && protocolStatus === `${observation.committee}_OBSERVED` && (roles.includes('SUPERADMIN') || roles.includes(observation.committee)) && <Button type="button" variant="outline" className="min-h-11 justify-self-start" onClick={() => setAssessment({ submissionId: submission.id, observation })}>Revisar subsanación</Button>}
+          {canReviewCorrectionSubmission(scope, observation, protocolStatus, roles) && <Button type="button" variant="outline" className="min-h-11 justify-self-start" onClick={() => setAssessment({ submissionId: submission.id, observation })}>Revisar subsanación</Button>}
         </div>)}
       </div>
     </article>)}

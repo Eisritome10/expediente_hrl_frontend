@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ATTACHED_DOCUMENTS_MAX, ATTACHED_DOCUMENT_MAX_LENGTH, type ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
 import { ProtocolFileInput } from '@/features/protocolos/components/ProtocolFileInput'
+import { WIZARD_FILE_UNNAMED_MESSAGE } from '@/features/protocolos/components/protocol-wizard-files'
 import type { useProtocolWizardFiles } from '@/features/protocolos/hooks/useProtocolWizardFiles'
 
 export function DocumentosAdjuntadosStep({ wizardFiles }: { wizardFiles?: ReturnType<typeof useProtocolWizardFiles> }) {
@@ -66,7 +67,7 @@ export function DocumentosAdjuntadosStep({ wizardFiles }: { wizardFiles?: Return
                   onChange={(file) => wizardFiles.setAttachment(i, file)} />
                 {!input.value?.trim() && wizardFiles.files.attachments[i] && (
                   <p role="alert" className="text-sm text-danger-foreground">
-                    Escribe el nombre del documento o quita su archivo antes de registrar.
+                    {WIZARD_FILE_UNNAMED_MESSAGE}
                   </p>
                 )}
               </div>}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { validateProtocolFile, PROTOCOL_FILE_MAX_BYTES, PROTOCOL_FILE_TOO_LARGE_MESSAGE, groupProtocolFiles, matchProtocolAttachments, normalizeDocumentName, canUploadReviewReport } from '../src/features/protocolos/components/protocol-file-rules.ts'
+import { validateProtocolFile, PROTOCOL_FILE_MAX_BYTES, PROTOCOL_FILE_TOO_LARGE_MESSAGE, PROTOCOL_FILE_EMPTY_MESSAGE, PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE, groupProtocolFiles, matchProtocolAttachments, normalizeDocumentName, canUploadReviewReport } from '../src/features/protocolos/components/protocol-file-rules.ts'
 
 test('acepta PDF y DOCX sin distinguir mayúsculas', () => {
   for (const name of ['protocolo.pdf', 'protocolo.docx', 'PROTOCOLO.PDF', 'protocolo.DoCx', 'foto.JPG', 'foto.jpeg', 'foto.png', 'foto.webp', 'respuesta.txt']) {
@@ -10,16 +10,16 @@ test('acepta PDF y DOCX sin distinguir mayúsculas', () => {
 
 test('rechaza extensiones inválidas, ausentes y archivos vacíos', () => {
   for (const name of ['archivo', 'archivo.doc', 'archivo.pdf.exe', 'archivo.pdf.']) {
-    assert.match(validateProtocolFile({ name, size: 1 }), /JPG, PNG, WebP, PDF, DOCX o TXT/)
+    assert.equal(validateProtocolFile({ name, size: 1 }), PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE)
   }
-  assert.match(validateProtocolFile({ name: 'archivo.pdf', size: 0 }), /vacío/)
+  assert.equal(validateProtocolFile({ name: 'archivo.pdf', size: 0 }), PROTOCOL_FILE_EMPTY_MESSAGE)
 })
 
 test('20 MB es inclusivo y el mensaje reutilizable de 413 explica el límite', () => {
   assert.equal(PROTOCOL_FILE_MAX_BYTES, 20 * 1024 * 1024)
   assert.equal(validateProtocolFile({ name: 'archivo.pdf', size: PROTOCOL_FILE_MAX_BYTES }), null)
   assert.equal(validateProtocolFile({ name: 'archivo.pdf', size: PROTOCOL_FILE_MAX_BYTES + 1 }), PROTOCOL_FILE_TOO_LARGE_MESSAGE)
-  assert.match(PROTOCOL_FILE_TOO_LARGE_MESSAGE, /20 MB/)
+  assert.equal(PROTOCOL_FILE_TOO_LARGE_MESSAGE, 'El archivo supera el máximo permitido de 20 MB.')
 })
 
 test('agrupa todos los archivos sin perder versiones ni subsanaciones', () => {

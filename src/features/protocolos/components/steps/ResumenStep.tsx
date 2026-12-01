@@ -28,7 +28,7 @@ function SummaryRow({ label, value, wide = false, mono = false, fileName }: {
 }) {
   return (
     <div data-slot="summary-row" className={cn('grid min-w-0 gap-1', wide && 'col-span-full')}>
-      <dt data-slot="summary-label" className="font-mono text-2xs font-medium tracking-wide text-muted-foreground uppercase">{label}</dt>
+      <dt data-slot="summary-label" className="min-w-0 font-mono text-2xs font-medium tracking-wide text-muted-foreground uppercase [overflow-wrap:anywhere]">{label}</dt>
       <dd data-slot="summary-value" data-empty={!value.trim()} className={cn(
         'm-0 break-words text-sm [overflow-wrap:anywhere]',
         mono && 'font-mono tabular-nums',

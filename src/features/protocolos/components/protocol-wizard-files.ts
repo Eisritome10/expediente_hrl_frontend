@@ -1,5 +1,7 @@
 import { normalizeDocumentName } from './protocol-file-rules.ts'
 
+export const WIZARD_FILE_UNNAMED_MESSAGE = 'Escribe el nombre del documento o quita su archivo antes de registrar.'
+
 export type WizardFiles = { protocol: File | null; attachments: (File | null)[] }
 type DocumentRow = { value: string }
 
@@ -54,7 +56,7 @@ export function unnamedWizardFiles(files: WizardFiles, documents: readonly Docum
 export type WizardUpload = { kind: 'protocol'; file: File } | { kind: 'attachment'; file: File; documentName: string }
 
 export function planWizardUploads(files: WizardFiles, documents: readonly DocumentRow[]): WizardUpload[] {
-  if (unnamedWizardFiles(files, documents).length) throw new Error('Escribe el nombre del documento o quita su archivo antes de registrar.')
+  if (unnamedWizardFiles(files, documents).length) throw new Error(WIZARD_FILE_UNNAMED_MESSAGE)
   const plan: WizardUpload[] = files.protocol ? [{ kind: 'protocol', file: files.protocol }] : []
   documents.forEach(({ value }, index) => {
     const file = files.attachments[index]

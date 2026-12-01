@@ -8,6 +8,7 @@ import { useProtocolFiles } from '@/features/protocolos/hooks/useProtocolFiles'
 import { useProtocolFileDownload } from '@/features/protocolos/hooks/useProtocolFileDownload'
 import { getProtocolErrorMessage } from './protocol-error-messages'
 import { formatReviewDate } from './protocol-review-labels'
+import { groupProtocolFiles } from './protocol-file-rules'
 import type { ProtocolFile } from '@/types/entities'
 
 export function ResearcherProtocolFiles({ protocolId }: { protocolId: string }) {
@@ -16,8 +17,7 @@ export function ResearcherProtocolFiles({ protocolId }: { protocolId: string }) 
   // Las correcciones se consultan con su detalle e historial en la pestaña Corregir.
   const order = { PROTOCOL: 0, ATTACHMENT: 1, REVIEW_REPORT: 2, CORRECTION_SUBMISSION: 3, CORRECTION_REPORT: 4 }
   const files = (query.data ?? []).filter((file) => file.kind !== 'CORRECTION_SUBMISSION' && file.kind !== 'CORRECTION_REPORT').sort((a, b) => order[a.kind] - order[b.kind])
-  const current = files.filter((file) => file.current)
-  const previous = files.filter((file) => !file.current)
+  const { current, previous } = groupProtocolFiles(files)
   function rows(items: ProtocolFile[]) {
     return <ul className="m-0 grid list-none divide-y divide-border p-0">{items.map((file) => <li key={file.id} className="flex min-w-0 flex-wrap items-center gap-3 py-4">
       <FileVisual name={file.originalName} />

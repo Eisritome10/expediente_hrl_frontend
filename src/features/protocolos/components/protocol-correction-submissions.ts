@@ -1,4 +1,30 @@
-import type { CorrectionSubmission, ProtocolFile } from '@/types/entities'
+import type { CorrectionSubmission, ProtocolFile, ProtocolStatus, SubmissionObservation } from '@/types/entities'
+import type { ProtocolFilesScope } from '@/api/protocol-files'
+import type { UserRole } from '@/types/auth'
+
+export function isReviewDialogLocked(uploadingReport: boolean, busy: boolean, report: File | null) {
+  return uploadingReport || (busy && report !== null)
+}
+
+export function reportForReviewAction(action: 'observe' | 'approve', report: File | null) {
+  return action === 'observe' ? report : null
+}
+
+export function effectiveCorrectionObservationId(items: readonly { observationId?: string }[], observationId: string | undefined) {
+  const selectableItems = items.filter((item) => item.observationId)
+  return items.length === 0 ? observationId
+    : observationId !== undefined ? items.find((item) => item.observationId === observationId)?.observationId
+      : selectableItems.length === 1 ? selectableItems[0].observationId : undefined
+}
+
+export function canReviewCorrectionSubmission(
+  scope: ProtocolFilesScope,
+  observation: Pick<SubmissionObservation, 'status' | 'resolvedAt' | 'committee'>,
+  protocolStatus: ProtocolStatus | undefined,
+  roles: readonly (UserRole | null | undefined)[],
+) {
+  return scope === 'staff' && observation.status === 'IN_REVIEW' && !observation.resolvedAt && protocolStatus === `${observation.committee}_OBSERVED` && (roles.includes('SUPERADMIN') || roles.includes(observation.committee))
+}
 
 export function sortCorrectionSubmissions(submissions: readonly CorrectionSubmission[]) {
   return [...submissions].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))

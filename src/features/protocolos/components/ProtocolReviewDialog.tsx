@@ -11,7 +11,7 @@ import { useCreateProtocolReview } from '@/features/protocolos/hooks/useProtocol
 import { useUploadReviewReport } from '@/features/protocolos/hooks/useProtocolFiles'
 import { ProtocolFileInput } from '@/features/protocolos/components/ProtocolFileInput'
 import { validateProtocolFile } from '@/features/protocolos/components/protocol-file-rules'
-import { createReviewWithReport } from '@/features/protocolos/components/protocol-correction-submissions'
+import { createReviewWithReport, isReviewDialogLocked, reportForReviewAction } from '@/features/protocolos/components/protocol-correction-submissions'
 import { useObservationTypes } from '@/hooks/useObservationTypes'
 import { ObservationTypeFormDialog } from '@/pages/observation-types/ObservationTypeFormDialog'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
@@ -40,16 +40,16 @@ function ReviewForm({ protocol: currentProtocol, action, committee: currentCommi
   const [uploadingReport, setUploadingReport] = useState(false)
   const { control, handleSubmit, getFieldState, setValue, formState: { isSubmitting } } = useForm<Values>({ mode: 'onTouched', reValidateMode: 'onChange', defaultValues: { observations: [{ typeId: '', text: '' }], comment: '' } })
   const saving = isSubmitting || createReview.isPending || uploadingReport || reportUpload.isPending
-  const locked = uploadingReport || (saving && report !== null)
+  const locked = isReviewDialogLocked(uploadingReport, saving, report)
   const close = () => {
-    if (uploadingReport || (sending.current && report !== null)) return
+    if (isReviewDialogLocked(uploadingReport, sending.current, report)) return
     onClose()
   }
   const { fields, append, remove } = useFieldArray({ control, name: 'observations' })
   const submit = async (values: Values) => {
     setFormError('')
     if (action === 'observe' && !values.observations.length) { setFormError('Agrega al menos una observación.'); return }
-    const file = action === 'observe' ? report : null
+    const file = reportForReviewAction(action, report)
     if (file) {
       const error = validateProtocolFile(file)
       if (error) { setFormError(error); return }
