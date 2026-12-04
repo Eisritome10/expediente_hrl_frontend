@@ -1,4 +1,4 @@
-﻿// Contenido de la pantalla pública de inicio. Todo lo editable está acá: la página solo lo dibuja.
+// Contenido de la pantalla pública de inicio. Todo lo editable está acá: la página solo lo dibuja.
 //
 // PENDIENTE: los nombres y cargos del equipo OADI y las 3 personas colaboradoras son
 // marcadores de posición; reemplazar con los datos reales. Para mostrar una foto, dejar el archivo

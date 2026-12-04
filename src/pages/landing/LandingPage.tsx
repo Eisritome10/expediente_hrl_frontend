@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, User, ClipboardList, Search, ShieldCheck, FileCheck } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'

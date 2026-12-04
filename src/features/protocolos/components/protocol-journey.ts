@@ -1,4 +1,4 @@
-﻿import { PROTOCOL_STAGE_CONFIG } from './protocol-status'
+import { PROTOCOL_STAGE_CONFIG } from './protocol-status'
 import type { ProtocolStatus, ResearcherProtocolDetail } from '@/types/entities'
 
 export type JourneyStageId = 'registered' | 'clinical' | 'ethics' | 'concluded'
