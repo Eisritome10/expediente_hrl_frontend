@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+﻿import { useId, useState } from 'react'
 import { Pencil } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -73,7 +73,7 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
           <TabsContent value="pending" forceMount className="min-w-0 data-[state=inactive]:hidden">
             {pendingCount > 0 && expedientNumber && <section aria-label="Envío de correcciones" className="mb-5 grid min-w-0 gap-2 bg-info-soft p-4 text-sm text-info-foreground">
               <h3 className="font-semibold">Cómo enviar tus correcciones</h3>
-              <p>Envía las correcciones a ambos correos: <a className="underline [overflow-wrap:anywhere]" href="mailto:ciei@hrloreto.gob.pe">ciei@hrloreto.gob.pe</a> y <a className="underline [overflow-wrap:anywhere]" href="mailto:cieihrloreto@gmail.com">cieihrloreto@gmail.com</a>.</p>
+              <p>Envía las correcciones a ambos correos: <a className="underline [overflow-wrap:anywhere]" href="mailto:ciei@hrloreto.gob.pe">ciei@hrloreto.gob.pe</a> y <a className="underline [overflow-wrap:anywhere]" href="mailto:ciei@hrloreto.gob.pe">ciei@hrloreto.gob.pe</a>.</p>
               <p><strong>Asunto:</strong> Corrección de observaciones - Protocolo N.° {expedientNumber}</p>
               <p><strong>Mensaje:</strong> Indica tu nombre, el número de protocolo y explica qué observaciones corregiste.</p>
               <p><strong>Adjuntos:</strong> Adjunta los archivos corregidos e identifica a qué observación corresponde cada archivo.</p>
@@ -121,3 +121,4 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
         </Tabs>}
   </ProtocolHistoryCard>
 }
+
