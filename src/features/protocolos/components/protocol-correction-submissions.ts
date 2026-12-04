@@ -25,8 +25,8 @@ export function registrationSelection(selected: readonly string[], available: re
   }
 }
 
-export function isReviewDialogLocked(uploadingReport: boolean, busy: boolean, report: File | null) {
-  return uploadingReport || (busy && report !== null)
+export function isReviewDialogLocked(busy: boolean, report: File | null) {
+  return busy && report !== null
 }
 
 export function reportForReviewAction(action: 'observe' | 'approve', report: File | null) {
@@ -90,19 +90,4 @@ export function filterCorrectionSubmissions(submissions: readonly CorrectionSubm
 export function reviewReportAction(files: readonly ProtocolFile[], reviewId: string) {
   return files.some((file) => file.current && file.kind === 'REVIEW_REPORT' && file.reviewId === reviewId)
     ? 'Reemplazar informe' : 'Adjuntar informe'
-}
-
-export async function createReviewWithReport<T extends { id: string; outcome: string }, F>({ create, file, upload }: {
-  create: () => Promise<T>
-  file: F | null
-  upload: (reviewId: string, file: F) => Promise<unknown>
-}) {
-  const review = await create()
-  if (file === null || review.outcome !== 'OBSERVED') return { review, report: 'skipped' as const }
-  try {
-    await upload(review.id, file)
-    return { review, report: 'uploaded' as const }
-  } catch (error) {
-    return { review, report: 'failed' as const, error }
-  }
 }

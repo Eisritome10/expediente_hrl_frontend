@@ -11,12 +11,16 @@ import { FormAlert } from '@/components/shared/FormAlert'
 import { useAuth } from '@/hooks/useAuth'
 import { getProtocolErrorMessage } from './protocol-error-messages'
 import { canReviewCorrectionSubmission, correctionSubmissionOriginLabels, reviewableObservations, sortCorrectionSubmissions } from './protocol-correction-submissions'
+import { submissionContingencyNote } from './correction-submission-files'
+import { acceptanceNotice } from './document-version-history'
+import { SubmissionFilesReview } from './SubmissionFilesReview'
+import { SubmissionDataChanges } from './SubmissionDataChanges'
 import { attemptLabels } from './observation-status'
 import { ProtocolFileInput } from './ProtocolFileInput'
 import { validateProtocolFile } from './protocol-file-rules'
 import { useProtocolFileDownload } from '../hooks/useProtocolFileDownload'
 import { useAssessCorrection, useAssessCorrectionGroup } from '../hooks/useProtocolFiles'
-import type { CorrectionSubmission, ProtocolFile, ProtocolStatus, SubmissionObservation } from '@/types/entities'
+import type { CorrectionSubmission, ProtocolFile, ProtocolStatus, SubmissionFile, SubmissionObservation } from '@/types/entities'
 
 type Assessment = { submissionId: string; observations: SubmissionObservation[]; group: boolean }
 
@@ -66,6 +70,7 @@ export function CorrectionSubmissionsList({ protocolId, scope, submissions = [],
       : visible.map(({ submission, number }) => {
         const reviewable = reviewableObservations(scope, submission, protocolStatus, roles)
         const others = observationId ? submission.observations.filter(o => o.id !== observationId) : []
+        const contingencyNote = submissionContingencyNote(submission)
         return <article key={submission.id} className="grid min-w-0 gap-3 border-l-2 border-border bg-muted p-4 text-sm [overflow-wrap:anywhere]">
       <div className="grid gap-1">
         <h4 className="font-semibold">Envío {number}</h4>
@@ -75,7 +80,11 @@ export function CorrectionSubmissionsList({ protocolId, scope, submissions = [],
         <p>Incluye {submission.observations.length} {submission.observations.length === 1 ? 'observación' : 'observaciones'}</p>
       </div>
       <p className="whitespace-pre-wrap">{submission.detail}</p>
-      {submission.file ? fileButton(submission.file) : <p className="text-muted-foreground">Sin archivo adjunto</p>}
+      {contingencyNote && <p className="text-xs text-muted-foreground">{contingencyNote}</p>}
+      {submission.files.length === 0
+        ? (submission.dataChanges?.length ? null : <p className="text-muted-foreground">Sin archivos ni datos propuestos</p>)
+        : <SubmissionFilesReview protocolId={protocolId} scope={scope} files={submission.files} />}
+      <SubmissionDataChanges submission={submission} />
       {reviewable.length >= 2 && <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full justify-self-start whitespace-normal" onClick={() => setAssessment({ submissionId: submission.id, observations: reviewable, group: true })}>Evaluar grupo ({reviewable.length})</Button>}
       <div className="grid min-w-0 gap-3">
         {submission.observations.filter(o => !observationId || o.id === observationId).map(observation => renderObservation(observation, submission.id))}
@@ -85,11 +94,11 @@ export function CorrectionSubmissionsList({ protocolId, scope, submissions = [],
         </section>}
       </div>
     </article>})}
-    {assessment && <AssessmentDialog protocolId={protocolId} {...assessment} unavailable={loading || isError || assessmentChanged} onClose={() => setAssessment(null)} />}
+    {assessment && <AssessmentDialog protocolId={protocolId} {...assessment} submission={currentSubmission} files={currentSubmission?.files ?? []} scope={scope} unavailable={loading || isError || assessmentChanged} onClose={() => setAssessment(null)} />}
   </div>
 }
 
-function AssessmentDialog({ protocolId, submissionId, observations, group, unavailable, onClose }: Assessment & { protocolId: string; unavailable: boolean; onClose: () => void }) {
+function AssessmentDialog({ protocolId, submissionId, observations, group, submission, files, scope, unavailable, onClose }: Assessment & { protocolId: string; submission: CorrectionSubmission | null | undefined; files: SubmissionFile[]; scope: ProtocolFilesScope; unavailable: boolean; onClose: () => void }) {
   const id = useId()
   const individualMutation = useAssessCorrection(protocolId)
   const groupMutation = useAssessCorrectionGroup(protocolId)
@@ -99,6 +108,7 @@ function AssessmentDialog({ protocolId, submissionId, observations, group, unava
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState('')
   const sending = useRef(false)
+  const notice = acceptanceNotice(files)
   async function submit() {
     if (sending.current || mutation.isPending || unavailable) return
     const message = !decision ? 'Selecciona el resultado de la revisión.' : !detail.trim() ? 'Describe el resultado de la revisión.' : file ? validateProtocolFile(file, 'attachment') : null
@@ -122,6 +132,12 @@ function AssessmentDialog({ protocolId, submissionId, observations, group, unava
         <h4 className="font-semibold">{group ? 'Observaciones que se evaluarán' : 'Observación que se evaluará'}</h4>
         {observations.map(observation => <p key={observation.id} className="whitespace-pre-wrap bg-muted p-4 [overflow-wrap:anywhere]">{observation.committee} · {observation.text}</p>)}
       </section>
+      <section className="grid min-w-0 gap-3" aria-label="Archivos del intento">
+        <h4 className="font-semibold">Archivos del intento</h4>
+        <SubmissionFilesReview protocolId={protocolId} scope={scope} files={files} />
+        {notice && <Alert className="bg-info-soft text-info-foreground"><AlertDescription>{notice}</AlertDescription></Alert>}
+      </section>
+      {submission?.dataChanges?.length ? <section className="grid min-w-0 gap-3" aria-label="Datos propuestos"><h4 className="font-semibold">Datos propuestos</h4><SubmissionDataChanges submission={submission} /><Alert className="bg-info-soft text-info-foreground"><AlertDescription>Al aceptar, estos datos reemplazarán los vigentes del protocolo.</AlertDescription></Alert></section> : null}
       <fieldset className="grid gap-3" disabled={mutation.isPending}><legend className="mb-2 font-semibold">Resultado</legend>
         <label className="flex min-h-11 items-center gap-3"><input type="radio" name={`${id}-decision`} checked={decision === 'ACCEPTED'} onChange={() => setDecision('ACCEPTED')} />Aceptar: marcar como Corregido</label>
         <label className="flex min-h-11 items-center gap-3"><input type="radio" name={`${id}-decision`} checked={decision === 'REJECTED'} onChange={() => setDecision('REJECTED')} />Solicitar otra corrección</label>

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notify } from '@/lib/notify'
-import { createProtocolReview, listProtocolReviews } from '@/api/protocol-reviews'
-import type { CreateProtocolReviewInput, ProtocolReview } from '@/types/entities'
+import { createProtocolReview, listProtocolReviews, updateProtocolReview } from '@/api/protocol-reviews'
+import type { CreateProtocolReviewInput, ProtocolReview, UpdateProtocolReviewInput } from '@/types/entities'
 
 export function useProtocolReviewsList(protocolId: string | null, params: { page?: number; limit?: number } = {}) {
   return useQuery({
@@ -32,11 +32,26 @@ export function useAllProtocolReviews(protocolId: string | null) {
 export function useCreateProtocolReview(protocolId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payload: CreateProtocolReviewInput) => createProtocolReview(protocolId, payload),
+    mutationFn: ({ payload, file }: { payload: CreateProtocolReviewInput; file?: File | null }) => createProtocolReview(protocolId, payload, file),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['protocols'] })
       queryClient.invalidateQueries({ queryKey: ['protocol-reviews', protocolId] })
+      queryClient.invalidateQueries({ queryKey: ['protocol-files', protocolId] })
       notify.success('Dictamen de revisión registrado')
+    },
+  })
+}
+
+export function useUpdateProtocolReview(protocolId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ reviewId, payload, file }: { reviewId: string; payload: UpdateProtocolReviewInput; file?: File | null }) =>
+      updateProtocolReview(protocolId, reviewId, payload, file),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['protocols'] })
+      queryClient.invalidateQueries({ queryKey: ['protocol-reviews', protocolId] })
+      queryClient.invalidateQueries({ queryKey: ['protocol-files', protocolId] })
+      notify.success('Dictamen actualizado')
     },
   })
 }

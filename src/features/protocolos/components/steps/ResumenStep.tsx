@@ -1,5 +1,5 @@
 import { FileVisual } from '@/components/shared/FileVisual'
-import { LocalFileActions } from '../LocalFileActions'
+import { DraftFileActions } from '../DraftFileActions'
 import { RECEIPT_TYPE_LABELS } from '@/lib/comprobante'
 import type { ReactNode } from 'react'
 import { useFormContext } from 'react-hook-form'
@@ -20,12 +20,14 @@ import { useResearchLinesByType } from '@/hooks/useResearchLines'
 import { HC_REVIEW_FEE, type ProtocolFormValues, type ProtocolStepKey } from '@/features/protocolos/schemas/protocol.schema'
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
 import { formatDisplayDate } from '@/lib/iso-date'
-import { incompleteWizardRows, type WizardFiles } from '@/features/protocolos/components/protocol-wizard-files'
+import { incompleteWizardRows, type WizardDraftFiles } from '@/features/protocolos/components/protocol-draft-files'
+import type { ProtocolDraftFile } from '@/types/entities'
 
 const CATALOG_LIMIT = 100
 
-function SummaryRow({ label, value, wide = false, mono = false, file }: {
-  label: string; value: string; wide?: boolean; mono?: boolean; file?: File | null
+function SummaryRow({ label, value, wide = false, mono = false, draftFile, load }: {
+  label: string; value: string; wide?: boolean; mono?: boolean; draftFile?: ProtocolDraftFile | null
+  load?: () => Promise<Blob>
 }) {
   return (
     <div data-slot="summary-row" className={cn('grid min-w-0 gap-1', wide && 'col-span-full')}>
@@ -34,7 +36,7 @@ function SummaryRow({ label, value, wide = false, mono = false, file }: {
         'm-0 break-words text-sm [overflow-wrap:anywhere]',
         mono && 'font-mono tabular-nums',
         !value.trim() && 'font-normal text-muted-foreground',
-      )}>{file ? <><span className="flex min-w-0 items-center gap-3"><FileVisual name={file.name} /><span className="min-w-0 [overflow-wrap:anywhere]">{value.trim()}</span></span><LocalFileActions file={file} /></> : value.trim() || 'No registrado'}</dd>
+      )}>{draftFile ? <><span className="flex min-w-0 items-center gap-3"><FileVisual name={draftFile.originalName} /><span className="min-w-0 [overflow-wrap:anywhere]">{value.trim()}</span></span>{load && <DraftFileActions file={draftFile} load={load} />}</> : value.trim() || 'No registrado'}</dd>
     </div>
   )
 }
@@ -61,7 +63,11 @@ function SummarySection({ title, onEdit, incomplete, wide = false, children }: {
   )
 }
 
-export function ResumenStep({ onEditStep, files }: { onEditStep: (key: ProtocolStepKey) => void; files?: WizardFiles }) {
+export function ResumenStep({ onEditStep, files, loadDraftFile }: {
+  onEditStep: (key: ProtocolStepKey) => void
+  files?: WizardDraftFiles
+  loadDraftFile?: (file: ProtocolDraftFile) => () => Promise<Blob>
+}) {
   const { watch } = useFormContext<ProtocolFormValues>()
   const values = watch()
   const validity = protocolStepValidity(values)
@@ -193,14 +199,20 @@ export function ResumenStep({ onEditStep, files }: { onEditStep: (key: ProtocolS
         </SummarySection>
 
         <SummarySection wide title="Protocolo" incomplete={false} onEdit={() => onEditStep('documentos')}>
-          <SummaryRow label="Archivo del protocolo" file={files?.protocol} value={files?.protocol?.name ?? 'Sin archivo'} />
+          <SummaryRow label="Archivo del protocolo" draftFile={files?.protocol}
+            load={files?.protocol && loadDraftFile ? loadDraftFile(files.protocol) : undefined}
+            value={files?.protocol?.originalName ?? 'Sin archivo'} />
         </SummarySection>
         <SummarySection wide title="Adjuntos" incomplete={!validity.documentos || Boolean(files && incompleteWizardRows(files, values.attachedDocuments).length)} onEdit={() => onEditStep('documentos')}>
           {files ? <>
-            {values.attachedDocuments.map(({ value }, index) => value.trim() || files.attachments[index] ? (
-              <SummaryRow key={index} label={value.trim().toUpperCase() || `Documento ${index + 1}: falta el nombre`}
-                file={files.attachments[index]} value={files.attachments[index]?.name ?? 'Sin archivo'} />
-            ) : null)}
+            {values.attachedDocuments.map(({ value }, index) => {
+              const attachment = files.attachments[index] ?? null
+              return value.trim() || attachment ? (
+                <SummaryRow key={index} label={value.trim().toUpperCase() || `Documento ${index + 1}: falta el nombre`}
+                  draftFile={attachment} value={attachment?.originalName ?? 'Sin archivo'}
+                  load={attachment && loadDraftFile ? loadDraftFile(attachment) : undefined} />
+              ) : null
+            })}
             {!values.attachedDocuments.length && <SummaryRow label="Documentos" value="Sin documentos adjuntos" />}
           </> : attachedDocuments.length ? attachedDocuments.map((document, index) => (
             <SummaryRow key={index} label={document} value="Sin archivo" />

@@ -37,9 +37,9 @@ import { HC_REVIEW_FEE, createProtocolFormDefaultValues, protocolFormSchema, pro
 import type { CreateProtocolInput } from '@/types/entities'
 import { PROTOCOL_WIZARD_STEPS } from '@/features/protocolos/components/protocol-wizard-steps'
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
-import { useProtocolWizardFiles } from '@/features/protocolos/hooks/useProtocolWizardFiles'
-import { executeWizardUploads, planWizardUploads, incompleteWizardRows } from '@/features/protocolos/components/protocol-wizard-files'
-import { uploadProtocolFile, uploadAttachmentFile } from '@/api/protocol-files'
+import { useWizardDraftFiles } from '@/features/protocolos/hooks/useWizardDraftFiles'
+import { hasWizardDraftFiles, incompleteWizardRows } from '@/features/protocolos/components/protocol-draft-files'
+import { promoteProtocolDraft } from '@/api/protocol-drafts'
 
 const STEP_RENDERERS: Record<Exclude<ProtocolStepKey, 'documentos' | 'resumen'>, () => ReactElement> = {
   tipo: () => <TipoRegistroStep />,
@@ -153,9 +153,9 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
     resolver: zodResolver(protocolFormSchema),
     defaultValues: initial.status === 'ok' ? initial.draft.values : baseline,
   })
-  const wizardFiles = useProtocolWizardFiles(methods, uploadingFiles)
+  const wizardFiles = useWizardDraftFiles(methods, draftId)
   const incompleteFiles = incompleteWizardRows(wizardFiles.files, methods.watch('attachedDocuments'))
-  const registrationBusy = createProtocol.isPending || checkingRegistration || uploadingFiles
+  const registrationBusy = createProtocol.isPending || checkingRegistration || uploadingFiles || wizardFiles.busy
   // Esta lectura observa todos los datos sin publicar errores en react-hook-form.
   useProtocolPayment(methods)
   const stepValidity = protocolStepValidity(methods.watch())
@@ -365,7 +365,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
       setFormError('Completa el nombre y selecciona el archivo de cada adjunto, o quita la fila antes de registrar.')
       return
     }
-    const plan = planWizardUploads(wizardFiles.files, values.attachedDocuments)
+    const hadFiles = hasWizardDraftFiles(wizardFiles.files)
     let protocol: { id: string }
     try {
       if (!await checkBeforeRegistration(values.expedientNumber)) return
@@ -380,15 +380,26 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
       return
     }
     discard()
-    if (plan.length) {
+    if (hadFiles) {
       setUploadingFiles(true)
-      const failures = await executeWizardUploads(protocol.id, plan, {
-        protocol: uploadProtocolFile, attachment: uploadAttachmentFile,
-      })
-      if (failures.length) {
-        notify.error('El protocolo se registró, pero algunos archivos no se pudieron subir.', {
+      let result: Awaited<ReturnType<typeof promoteProtocolDraft>> | null = null
+      for (let attempt = 0; attempt < 2 && !result; attempt += 1) {
+        try {
+          result = await promoteProtocolDraft(draftId, protocol.id)
+        } catch {
+          // se reintenta una vez
+        }
+      }
+      const failedNames = result === null
+        ? [
+            ...(wizardFiles.files.protocol ? [wizardFiles.files.protocol.originalName] : []),
+            ...wizardFiles.files.attachments.flatMap((file) => (file ? [file.originalName] : [])),
+          ]
+        : result.pending.map((item) => item.documentName ?? item.originalName)
+      if (result === null || result.pending.length > 0) {
+        notify.error('El protocolo se registró, pero algunos archivos no se pudieron adjuntar.', {
           duration: WIZARD_UPLOAD_FAILURE_DURATION_MS,
-          description: `${failures.map(({ item, error }) => `${item.kind === 'protocol' ? 'Protocolo' : item.documentName} (${item.file.name}): ${error instanceof TypeError ? 'No se pudo conectar con el servidor.' : getProtocolErrorMessage(error)}`).join('; ')} Reintenta estos archivos desde el detalle del protocolo.`,
+          description: `${failedNames.join(', ')} Súbelos desde el detalle del protocolo.`,
         })
       }
       await Promise.allSettled([
@@ -426,8 +437,10 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
   }
 
   const discardAndExit = () => {
-    if (discard()) navigate('/protocolos')
-    else setExitError('No se pudo eliminar el borrador. Intenta nuevamente antes de salir.')
+    if (discard()) {
+      void wizardFiles.discardServer()
+      navigate('/protocolos')
+    } else setExitError('No se pudo eliminar el borrador. Intenta nuevamente antes de salir.')
   }
 
   const changeExpedientNumber = () => {
@@ -578,7 +591,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
               <div data-slot="protocol-wizard-step-body" ref={panelRef}>{currentStep.key === 'documentos'
                 ? <ProtocoloDocumentosStep wizardFiles={wizardFiles} />
                 : currentStep.key === 'resumen'
-                  ? <ResumenStep files={wizardFiles.files} onEditStep={(key) => goToStep(STEPS.findIndex((step) => step.key === key), true)} />
+                  ? <ResumenStep files={wizardFiles.files} loadDraftFile={wizardFiles.loadFile} onEditStep={(key) => goToStep(STEPS.findIndex((step) => step.key === key), true)} />
                   : STEP_RENDERERS[currentStep.key]()}</div>
             </section>
             {formError && <FormAlert>{formError}</FormAlert>}
@@ -587,7 +600,6 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
       </div>
 
       {exitOpen && <ProtocolWizardExitDialog
-        hasFiles={wizardFiles.hasFiles}
         externalChange={externalChange}
         error={exitError}
         onClose={() => setExitOpen(false)}

@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { documentNameFromFile, viewableMimeType, PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE } from '../src/features/protocolos/components/protocol-file-rules.ts'
 import { validateProtocolFile, PROTOCOL_FILE_MAX_BYTES, PROTOCOL_FILE_TOO_LARGE_MESSAGE, PROTOCOL_FILE_EMPTY_MESSAGE, PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE, groupProtocolFiles, matchProtocolAttachments, normalizeDocumentName, canUploadReviewReport } from '../src/features/protocolos/components/protocol-file-rules.ts'
+import { viewerKind, splitFileName, validateFileBaseName, isDuplicateDocumentName, formatFileSize, canManageProtocolFiles, PROTOCOL_FILE_NAME_EMPTY_MESSAGE, PROTOCOL_FILE_NAME_TOO_LONG_MESSAGE, PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE, buildRenameBody, deleteLabelFor, fileRowActions, docxContainerClassName, filterDroppedFiles, PROTOCOL_FILE_LIMIT_MESSAGE } from '../src/features/protocolos/components/protocol-file-rules.ts'
+import { fileTypeLabel } from '../src/features/protocolos/components/protocol-file-rules.ts'
 
 test('adjuntos aceptan todos los formatos permitidos sin distinguir mayúsculas', () => {
   for (const name of ['protocolo.pdf', 'protocolo.docx', 'PROTOCOLO.PDF', 'protocolo.DoCx', 'foto.JPG', 'foto.jpeg', 'foto.png', 'foto.webp', 'respuesta.txt']) {
@@ -123,4 +125,149 @@ test('informe denegado según alcance, identidad, rol, resultado y estado', () =
 test('cualquier subsanación relacionada bloquea el informe, incluso de observaciones resueltas', () => {
   for (const id of ['o1', 'o2']) assert.equal(allowed({ submissions: [{ observations: [{ id }] }] }), false)
   assert.equal(allowed({ submissions: [{ observations: [{ id: 'otra' }] }] }), true)
+})
+
+test('viewerKind detecta el visor por extensión sin distinguir mayúsculas', () => {
+  for (const name of ['foto.jpg', 'FOTO.JPEG', 'foto.Png', 'foto.WebP']) assert.equal(viewerKind(name), 'image')
+  assert.equal(viewerKind('protocolo.PDF'), 'pdf')
+  assert.equal(viewerKind('notas.TxT'), 'text')
+  assert.equal(viewerKind('documento.DOCX'), 'docx')
+  assert.equal(viewerKind('documento.docx'), 'docx')
+  for (const name of ['archivo.doc', 'archivo', '', 'pdf', 'archivo.pdf.exe', 'archivo.pdf.']) assert.equal(viewerKind(name), null)
+  assert.equal(viewableMimeType('a.docx'), null)
+})
+
+test('docxContainerClassName mantiene el DOCX en el layout solo mientras renderiza', () => {
+  assert.equal(docxContainerClassName('docx', true, false), 'invisible h-0 overflow-hidden')
+  assert.equal(docxContainerClassName('docx', true, true), 'invisible h-0 overflow-hidden')
+  assert.equal(docxContainerClassName('docx', false, true), 'invisible h-0 overflow-hidden')
+  assert.equal(docxContainerClassName('docx', false, false), 'min-w-0 overflow-auto')
+  for (const kind of ['image', 'pdf', 'text', null]) {
+    assert.equal(docxContainerClassName(kind, true, false), 'hidden')
+    assert.equal(docxContainerClassName(kind, false, false), 'hidden')
+  }
+})
+
+test('splitFileName separa la última extensión e incluye el punto', () => {
+  assert.deepEqual(splitFileName('informe.pdf'), { base: 'informe', extension: '.pdf' })
+  assert.deepEqual(splitFileName('a.b.pdf'), { base: 'a.b', extension: '.pdf' })
+  assert.deepEqual(splitFileName('documento'), { base: 'documento', extension: '' })
+  assert.deepEqual(splitFileName('.oculto'), { base: '.oculto', extension: '' })
+  assert.deepEqual(splitFileName('archivo.'), { base: 'archivo.', extension: '' })
+  assert.deepEqual(splitFileName(''), { base: '', extension: '' })
+})
+
+test('validateFileBaseName acepta nombres válidos y recorta espacios', () => {
+  for (const base of ['consentimiento', 'Ánexo 2 (final)', 'a'.repeat(180), ' consentimiento ']) assert.equal(validateFileBaseName(base), null)
+  assert.equal(validateFileBaseName(''), PROTOCOL_FILE_NAME_EMPTY_MESSAGE)
+  assert.equal(validateFileBaseName('   '), PROTOCOL_FILE_NAME_EMPTY_MESSAGE)
+  const emoji180 = '😀'.repeat(180)
+  assert.equal(Array.from(emoji180).length, 180)
+  assert.equal(validateFileBaseName(emoji180), null)
+  assert.equal(validateFileBaseName('😀'.repeat(181)), PROTOCOL_FILE_NAME_TOO_LONG_MESSAGE)
+  assert.equal(validateFileBaseName('a'.repeat(181)), PROTOCOL_FILE_NAME_TOO_LONG_MESSAGE)
+})
+
+test('validateFileBaseName rechaza cada carácter prohibido y los de control', () => {
+  for (const char of ['/', '\\', '<', '>', ':', '"', '|', '?', '*']) {
+    assert.equal(validateFileBaseName(`a${char}b`), PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE)
+  }
+  for (const char of ['\u0000', '\u001f', '\u007f']) {
+    assert.equal(validateFileBaseName(`a${char}b`), PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE)
+  }
+})
+
+test('buildRenameBody envía solo el nombre base porque el backend agrega la extensión', () => {
+  assert.deepEqual(buildRenameBody('nuevo', '.pdf'), { name: 'nuevo' })
+  assert.deepEqual(buildRenameBody('informe final', '.docx'), { name: 'informe final' })
+})
+
+test('buildRenameBody conserva el nombre base vacío y delega la validación al diálogo', () => {
+  assert.deepEqual(buildRenameBody('', '.pdf'), { name: '' })
+  assert.deepEqual(buildRenameBody('   ', '.pdf'), { name: '   ' })
+})
+
+test('isDuplicateDocumentName compara trim y mayúsculas y trata el vacío como no duplicado', () => {
+  const existing = [' Consentimiento ', 'ÁNEXO']
+  assert.equal(isDuplicateDocumentName('consentimiento', existing), true)
+  assert.equal(isDuplicateDocumentName('  ánexo  ', existing), true)
+  assert.equal(isDuplicateDocumentName('otro', existing), false)
+  assert.equal(isDuplicateDocumentName('', existing), false)
+  assert.equal(isDuplicateDocumentName('   ', existing), false)
+})
+
+test('formatFileSize usa B, KB y MB con un decimal sin .0', () => {
+  assert.equal(formatFileSize(0), '0 B')
+  assert.equal(formatFileSize(512), '512 B')
+  assert.equal(formatFileSize(1023), '1023 B')
+  assert.equal(formatFileSize(1024), '1 KB')
+  assert.equal(formatFileSize(1536), '1.5 KB')
+  assert.equal(formatFileSize(20 * 1024 * 1024), '20 MB')
+  assert.equal(formatFileSize(2.5 * 1024 * 1024), '2.5 MB')
+  for (const bytes of [-1, Number.NaN, Number.NEGATIVE_INFINITY]) assert.equal(formatFileSize(bytes), '0 B')
+})
+
+const canManage = (role, status = 'CREATED', roles) => canManageProtocolFiles(role === undefined ? null : { id: 'u', username: 'u', role, roles }, status)
+
+test('canManageProtocolFiles permite a administradores mientras el protocolo no esté finalizado', () => {
+  assert.equal(canManage('SUPERADMIN'), true)
+  assert.equal(canManage('ADMIN'), true)
+  assert.equal(canManage(null, 'CREATED', ['ADMIN']), true)
+  assert.equal(canManage('CIC', 'CREATED', ['SUPERADMIN', 'CIC']), true)
+  for (const role of ['CIC', 'CIEI', 'INVESTIGADOR']) assert.equal(canManage(role), false)
+  for (const role of ['SUPERADMIN', 'ADMIN']) assert.equal(canManage(role, 'FINALIZED'), false)
+  assert.equal(canManage(undefined), false)
+  assert.equal(canManageProtocolFiles(null, 'CREATED'), false)
+})
+
+test('fileRowActions ordena Editar, Ver, Descargar y Eliminar según las reglas', () => {
+  assert.deepEqual(fileRowActions({ editable: true, viewable: true, removal: 'DELETE' }), ['edit', 'view', 'download', 'delete'])
+  assert.deepEqual(fileRowActions({ editable: true, viewable: true, removal: 'ARCHIVE' }), ['edit', 'view', 'download', 'delete'])
+  assert.deepEqual(fileRowActions({ editable: true, viewable: true, removal: null }), ['edit', 'view', 'download'])
+  assert.deepEqual(fileRowActions({ editable: false, viewable: true, removal: 'DELETE' }), ['view', 'download'])
+  assert.deepEqual(fileRowActions({ editable: true, viewable: false, removal: 'DELETE' }), ['edit', 'download', 'delete'])
+  assert.deepEqual(fileRowActions({ editable: false, viewable: true, removal: null }), ['view', 'download'])
+  assert.deepEqual(fileRowActions({ editable: false, viewable: false, removal: null }), ['download'])
+})
+
+test('deleteLabelFor distingue borrado definitivo, archivado y ausencia de motivo', () => {
+  assert.deepEqual(deleteLabelFor('DELETE'), { title: 'Eliminar archivo', description: 'El archivo se eliminará de forma definitiva. Esta acción no se puede deshacer.' })
+  assert.deepEqual(deleteLabelFor('ARCHIVE'), { title: 'Eliminar archivo', description: 'El archivo ya fue considerado en una evaluación, por lo que se archivará en el historial en lugar de borrarse.' })
+  assert.equal(deleteLabelFor(null), null)
+  assert.equal(deleteLabelFor(undefined), null)
+})
+
+test('filterDroppedFiles usa el mensaje de cupo personalizado o el predeterminado al rechazar el sobrante', () => {
+  const files = [{ name: 'a.pdf', size: 1 }, { name: 'b.pdf', size: 1 }]
+  const custom = filterDroppedFiles(files, 'attachment', 1, 'Solo puedes agregar un archivo aquí.')
+  assert.deepEqual(custom.accepted, [files[0]])
+  assert.deepEqual(custom.rejected, [{ name: 'b.pdf', message: 'Solo puedes agregar un archivo aquí.' }])
+  const fallback = filterDroppedFiles(files, 'attachment', 1)
+  assert.deepEqual(fallback.accepted, [files[0]])
+  assert.deepEqual(fallback.rejected, [{ name: 'b.pdf', message: PROTOCOL_FILE_LIMIT_MESSAGE }])
+  const explicitDefault = filterDroppedFiles(files, 'attachment', 1, PROTOCOL_FILE_LIMIT_MESSAGE)
+  assert.deepEqual(explicitDefault, fallback)
+})
+
+test('fileTypeLabel nombra el tipo de archivo por extensión sin distinguir mayúsculas', () => {
+  for (const [name, label] of [
+    ['protocolo.pdf', 'PDF'],
+    ['A.PDF', 'PDF'],
+    ['informe.docx', 'Word'],
+    ['INFORME.DOCX', 'Word'],
+    ['foto.jpg', 'Imagen JPG'],
+    ['FOTO.JPEG', 'Imagen JPG'],
+    ['foto.png', 'Imagen PNG'],
+    ['FOTO.PNG', 'Imagen PNG'],
+    ['foto.webp', 'Imagen WebP'],
+    ['FOTO.WEBP', 'Imagen WebP'],
+    ['notas.txt', 'Texto'],
+    ['NOTAS.TXT', 'Texto'],
+  ]) assert.equal(fileTypeLabel(name), label)
+})
+
+test('fileTypeLabel usa Archivo para extensiones desconocidas o sin extensión', () => {
+  for (const name of ['archivo', 'archivo.doc', 'archivo.exe', 'archivo.pdf.exe', 'archivo.pdf.', '', 'pdf']) {
+    assert.equal(fileTypeLabel(name), 'Archivo')
+  }
 })

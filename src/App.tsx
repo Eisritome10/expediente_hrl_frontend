@@ -23,6 +23,7 @@ import { ProtocolDetailPage } from '@/features/protocolos/components/ProtocolDet
 import { MyProtocolsPage } from '@/features/protocolos/components/MyProtocolsPage'
 import { MyCertificatesPage } from '@/features/protocolos/components/MyCertificatesPage'
 import { MyProtocolDetailPage } from '@/features/protocolos/components/MyProtocolDetailPage'
+import { CorrectionWizardPage } from '@/features/protocolos/components/correction-wizard/CorrectionWizardPage'
 import { UsersListPage } from '@/pages/users/UsersListPage'
 import { ResearchLinesListPage } from '@/pages/research-lines/ResearchLinesListPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
@@ -60,6 +61,9 @@ export function App() {
 
           <Route path="/comite/:id/editar" element={<RequireAuth roles={['CIC', 'CIEI']}><ProtocolEditPage committee /></RequireAuth>} />
           <Route path="/protocolos/:id/editar" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><ProtocolEditPage /></RequireAuth>} />
+          <Route path="/mis-protocolos/:id/subsanar" element={<RequireAuth requirePerson><CorrectionWizardPage scope="mine" /></RequireAuth>} />
+          <Route path="/protocolos/:id/subsanar" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><CorrectionWizardPage scope="staff" /></RequireAuth>} />
+          <Route path="/comite/:id/subsanar" element={<RequireAuth roles={['CIC', 'CIEI']}><CorrectionWizardPage scope="staff" committee /></RequireAuth>} />
 
           <Route element={<AdminEntry />}>
             <Route path="/" element={<DashboardPage />} />

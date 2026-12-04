@@ -1,0 +1,566 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  applyUrlObservation,
+  buildDraftPayload,
+  dataChangeRows,
+  draftFileTitle,
+  draftFilesToEntries,
+  payloadsEqual,
+  restoreDraftState,
+  staleDraftFileIds,
+  uncoveredDocumentTasks,
+} from '../src/features/protocolos/components/correction-wizard-payload.ts'
+import { validateCorrectionEntries } from '../src/features/protocolos/components/correction-submission-files.ts'
+
+const ORIGINAL = {
+  title: 'TITULO',
+  studyDesign: 'DISENO',
+  executionLocation: 'LUGAR',
+  hrlResearchLineId: 'l1',
+  meta2030ResearchLineId: 'm1',
+  informedConsent: false,
+  usesClinicalHistory: true,
+  requiresClinicalHistoryReview: true,
+  goodPracticesCertificate: true,
+}
+
+const ALL_FIELDS = ['title', 'studyDesign', 'executionLocation', 'hrlResearchLineId', 'meta2030ResearchLineId', 'informedConsent', 'usesClinicalHistory', 'requiresClinicalHistoryReview', 'goodPracticesCertificate']
+
+function payload(overrides = {}) {
+  return {
+    observationIds: [],
+    detail: '',
+    proposedData: {},
+    resolution: null,
+    step: 'selection',
+    maxStep: 'selection',
+    ...overrides,
+  }
+}
+
+function draftFile(overrides = {}) {
+  return {
+    id: 'df1',
+    action: 'ADD',
+    targetFileId: null,
+    documentName: null,
+    originalName: 'archivo.pdf',
+    mimeType: 'application/pdf',
+    sizeBytes: 1024,
+    order: 0,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  }
+}
+
+function obs(overrides = {}) {
+  return { id: 'o1', editableFields: [], requiresNewDocument: false, document: null, ...overrides }
+}
+
+test('buildDraftPayload sin cambios deja proposedData vacío', () => {
+  const result = buildDraftPayload({
+    observationIds: ['o1'],
+    detail: '',
+    resolution: null,
+    values: { ...ORIGINAL },
+    original: ORIGINAL,
+    fields: ALL_FIELDS,
+    step: 'selection',
+    maxStep: 'selection',
+  })
+
+  assert.deepEqual(result.proposedData, {})
+})
+
+test('buildDraftPayload solo envía campos habilitados y normaliza los textos', () => {
+  const result = buildDraftPayload({
+    observationIds: [],
+    detail: '',
+    resolution: null,
+    values: { ...ORIGINAL, title: '  nuevo titulo  ', studyDesign: 'OTRO', informedConsent: true },
+    original: ORIGINAL,
+    fields: ['title', 'informedConsent'],
+    step: 'data',
+    maxStep: 'data',
+  })
+
+  assert.deepEqual(result.proposedData, {
+    title: 'NUEVO TITULO',
+    informedConsent: true,
+  })
+})
+
+test('buildDraftPayload copia observationIds sin compartir la referencia', () => {
+  const observationIds = ['o1', 'o2']
+  const result = buildDraftPayload({
+    observationIds,
+    detail: '',
+    resolution: null,
+    values: {
+      ...ORIGINAL,
+    },
+    original: ORIGINAL,
+    fields: ['title'],
+    step: 'selection',
+    maxStep: 'selection',
+  })
+
+  assert.deepEqual(result.observationIds, ['o1', 'o2'])
+  assert.notEqual(result.observationIds, observationIds)
+})
+
+test('buildDraftPayload propaga detail, resolution, step y maxStep', () => {
+  const result = buildDraftPayload({
+    observationIds: ['o1'],
+    detail: 'Detalle del borrador',
+    resolution: 'IN_REVIEW',
+    values: { ...ORIGINAL },
+    original: ORIGINAL,
+    fields: [],
+    step: 'documents',
+    maxStep: 'summary',
+  })
+
+  assert.equal(result.detail, 'Detalle del borrador')
+  assert.equal(result.resolution, 'IN_REVIEW')
+  assert.equal(result.step, 'documents')
+  assert.equal(result.maxStep, 'summary')
+})
+
+test('restoreDraftState reproduce los values de ida y vuelta para campos habilitados', () => {
+  const values = { ...ORIGINAL, title: 'NUEVO TITULO', informedConsent: true }
+  const built = buildDraftPayload({
+    observationIds: ['o1'],
+    detail: 'Detalle',
+    resolution: 'IN_REVIEW',
+    values,
+    original: ORIGINAL,
+    fields: ['title', 'informedConsent'],
+    step: 'summary',
+    maxStep: 'summary',
+  })
+
+  const restored = restoreDraftState(built, {
+    observations: [obs({ id: 'o1', editableFields: ['title', 'informedConsent'] })],
+    original: ORIGINAL,
+  })
+
+  assert.equal(restored.droppedCount, 0)
+  assert.deepEqual(restored.values, values)
+  assert.deepEqual(restored.observationIds, ['o1'])
+})
+
+test('restoreDraftState descarta observaciones no disponibles y duplicadas con droppedCount correcto', () => {
+  const restored = restoreDraftState(
+    payload({
+      observationIds: ['o1', 'o2', 'o1', 'o3'],
+      step: 'data',
+      maxStep: 'documents',
+    }),
+    {
+      observations: [
+        obs({ id: 'o1', editableFields: ['title'] }),
+        obs({ id: 'o3', editableFields: ['studyDesign'] }),
+      ],
+      original: ORIGINAL,
+    },
+  )
+
+  assert.deepEqual(restored.observationIds, ['o1', 'o3'])
+  assert.equal(restored.droppedCount, 2)
+})
+
+test('restoreDraftState ignora campos no permitidos, claves desconocidas y tipos incompatibles', () => {
+  const restored = restoreDraftState(
+    payload({
+      observationIds: ['o1'],
+      proposedData: {
+        title: 'NUEVO',
+        studyDesign: 'OTRO',
+        informedConsent: 'SI',
+        desconocido: 'x',
+      },
+    }),
+    {
+      observations: [obs({ id: 'o1', editableFields: ['title', 'informedConsent'] })],
+      original: ORIGINAL,
+    },
+  )
+
+  assert.equal(restored.values.title, 'NUEVO')
+  assert.equal(restored.values.studyDesign, ORIGINAL.studyDesign)
+  assert.equal(restored.values.informedConsent, ORIGINAL.informedConsent)
+  assert.equal(restored.values.desconocido, undefined)
+})
+
+test('restoreDraftState apaga en cascada revisión de HC y certificado al apagar usesClinicalHistory', () => {
+  const restored = restoreDraftState(
+    payload({
+      observationIds: ['o1'],
+      proposedData: { usesClinicalHistory: false },
+    }),
+    {
+      observations: [obs({ id: 'o1', editableFields: ['usesClinicalHistory'] })],
+      original: ORIGINAL,
+    },
+  )
+
+  assert.equal(restored.values.usesClinicalHistory, false)
+  assert.equal(restored.values.requiresClinicalHistoryReview, false)
+  assert.equal(restored.values.goodPracticesCertificate, false)
+})
+
+test('restoreDraftState conserva detail, resolution, step y maxStep', () => {
+  const restored = restoreDraftState(
+    payload({
+      observationIds: ['o1'],
+      detail: 'Detalle conservado',
+      resolution: 'ACCEPTED',
+      step: 'summary',
+      maxStep: 'summary',
+    }),
+    {
+      observations: [obs({ id: 'o1', editableFields: ['title'] })],
+      original: ORIGINAL,
+    },
+  )
+
+  assert.equal(restored.detail, 'Detalle conservado')
+  assert.equal(restored.resolution, 'ACCEPTED')
+  assert.equal(restored.step, 'summary')
+  assert.equal(restored.maxStep, 'summary')
+})
+
+test('payloadsEqual compara igualdad sin depender del orden de claves de proposedData', () => {
+  const a = payload({
+    observationIds: ['o1', 'o2'],
+    detail: 'Detalle',
+    proposedData: { title: 'NUEVO', informedConsent: true },
+    resolution: 'IN_REVIEW',
+    step: 'data',
+    maxStep: 'summary',
+  })
+  const b = payload({
+    observationIds: ['o1', 'o2'],
+    detail: 'Detalle',
+    proposedData: { informedConsent: true, title: 'NUEVO' },
+    resolution: 'IN_REVIEW',
+    step: 'data',
+    maxStep: 'summary',
+  })
+
+  assert.equal(payloadsEqual(a, b), true)
+})
+
+test('payloadsEqual distingue el orden de observationIds', () => {
+  const a = payload({ observationIds: ['o1', 'o2'] })
+  const b = payload({ observationIds: ['o2', 'o1'] })
+
+  assert.equal(payloadsEqual(a, b), false)
+})
+
+test('payloadsEqual detecta diferencias en detail, resolution, step, maxStep y proposedData', () => {
+  const base = payload({
+    observationIds: ['o1'],
+    detail: 'Detalle',
+    proposedData: { title: 'NUEVO' },
+    resolution: 'IN_REVIEW',
+    step: 'data',
+    maxStep: 'summary',
+  })
+
+  assert.equal(payloadsEqual(base, payload({ ...base, detail: 'Otro detalle' })), false)
+  assert.equal(payloadsEqual(base, payload({ ...base, resolution: 'ACCEPTED' })), false)
+  assert.equal(payloadsEqual(base, payload({ ...base, step: 'documents' })), false)
+  assert.equal(payloadsEqual(base, payload({ ...base, maxStep: 'documents' })), false)
+  assert.equal(payloadsEqual(base, payload({ ...base, proposedData: { title: 'OTRO' } })), false)
+})
+
+test('draftFilesToEntries ordena por order y mapea REPLACE/ADD con null a cadena vacía', () => {
+  const entries = draftFilesToEntries([
+    draftFile({ id: 'd', action: 'ADD', documentName: 'Anexo', originalName: 'anexo.pdf', sizeBytes: 1234, order: 2 }),
+    draftFile({ id: 'b', action: 'REPLACE', targetFileId: 'pf1', originalName: 'protocolo.pdf', sizeBytes: 2048, order: 0 }),
+    draftFile({ id: 'c', action: 'REPLACE', targetFileId: null, originalName: 'otro.pdf', sizeBytes: 512, order: 1 }),
+    draftFile({ id: 'e', action: 'ADD', documentName: null, originalName: 'nuevo.pdf', sizeBytes: 100, order: 3 }),
+  ])
+
+  assert.deepEqual(entries, [
+    { file: { name: 'protocolo.pdf', size: 2048 }, item: { action: 'REPLACE', targetFileId: 'pf1' } },
+    { file: { name: 'otro.pdf', size: 512 }, item: { action: 'REPLACE', targetFileId: '' } },
+    { file: { name: 'anexo.pdf', size: 1234 }, item: { action: 'ADD', documentName: 'Anexo' } },
+    { file: { name: 'nuevo.pdf', size: 100 }, item: { action: 'ADD', documentName: '' } },
+  ])
+})
+
+test('draftFilesToEntries produce entradas válidas para validateCorrectionEntries', () => {
+  const entries = draftFilesToEntries([
+    draftFile({ action: 'REPLACE', targetFileId: 'pf1', originalName: 'protocolo-v2.pdf', sizeBytes: 2048, order: 0 }),
+    draftFile({ action: 'ADD', documentName: 'Anexo', originalName: 'anexo.pdf', sizeBytes: 1024, order: 1 }),
+  ])
+
+  const message = validateCorrectionEntries({
+    entries,
+    requiresFiles: true,
+    currentFiles: [{ id: 'pf1', kind: 'PROTOCOL', documentName: 'Protocolo', current: true }],
+    attachedDocuments: [],
+    reservations: { targetFileIds: [], documentNames: [] },
+  })
+
+  assert.equal(message, null)
+})
+
+test('draftFilesToEntries con destino no vigente devuelve el mensaje de obsoleto', () => {
+  const entries = draftFilesToEntries([
+    draftFile({ action: 'REPLACE', targetFileId: 'pf-viejo', originalName: 'protocolo.pdf', sizeBytes: 2048, order: 0 }),
+  ])
+
+  const message = validateCorrectionEntries({
+    entries,
+    requiresFiles: true,
+    currentFiles: [{ id: 'pf1', kind: 'PROTOCOL', documentName: 'Protocolo', current: true }],
+    attachedDocuments: [],
+    reservations: { targetFileIds: [], documentNames: [] },
+  })
+
+  assert.equal(message, 'El documento a reemplazar ya no está vigente. Actualiza la página.')
+})
+
+test('draftFileTitle describe un REPLACE con el documento vigente', () => {
+  const title = draftFileTitle(
+    { action: 'REPLACE', targetFileId: 'f2', documentName: null },
+    [
+      { id: 'f1', documentName: 'Protocolo', version: 1 },
+      { id: 'f2', documentName: 'Consentimiento', version: 2 },
+    ],
+  )
+
+  assert.equal(title, 'Reemplaza: Consentimiento (v2)')
+})
+
+test('draftFileTitle usa «Protocolo» cuando documentName es null', () => {
+  const title = draftFileTitle(
+    { action: 'REPLACE', targetFileId: 'f1', documentName: null },
+    [{ id: 'f1', documentName: null, version: 1 }],
+  )
+
+  assert.equal(title, 'Reemplaza: Protocolo (v1)')
+})
+
+test('draftFileTitle indica documento no disponible si el destino no existe', () => {
+  const title = draftFileTitle(
+    { action: 'REPLACE', targetFileId: 'f9', documentName: null },
+    [{ id: 'f1', documentName: 'Protocolo', version: 1 }],
+  )
+
+  assert.equal(title, 'Reemplaza: Documento no disponible')
+})
+
+test('draftFileTitle describe un ADD con y sin nombre de documento', () => {
+  const withName = draftFileTitle(
+    { action: 'ADD', targetFileId: null, documentName: 'Anexo' },
+    [],
+  )
+  const withoutName = draftFileTitle(
+    { action: 'ADD', targetFileId: null, documentName: null },
+    [],
+  )
+
+  assert.equal(withName, 'Agrega: Anexo')
+  assert.equal(withoutName, 'Agrega: Documento nuevo')
+})
+
+test('staleDraftFileIds marca solo REPLACE con destino inválido y conserva el orden', () => {
+  const currentFiles = [
+    { id: 'f1', kind: 'PROTOCOL', current: true },
+    { id: 'f2', kind: 'ATTACHMENT', current: true },
+    { id: 'f3', kind: 'OTHER', current: true },
+    { id: 'f4', kind: 'PROTOCOL', current: false },
+  ]
+
+  const stale = staleDraftFileIds(
+    [
+      { id: 'a', action: 'REPLACE', targetFileId: 'f1' },
+      { id: 'b', action: 'REPLACE', targetFileId: 'f4' },
+      { id: 'c', action: 'REPLACE', targetFileId: 'f3' },
+      { id: 'd', action: 'REPLACE', targetFileId: 'f9' },
+      { id: 'e', action: 'REPLACE', targetFileId: null },
+      { id: 'f', action: 'ADD', targetFileId: null },
+      { id: 'g', action: 'REPLACE', targetFileId: 'f2' },
+    ],
+    currentFiles,
+  )
+
+  assert.deepEqual(stale, ['b', 'c', 'd', 'e'])
+})
+
+test('uncoveredDocumentTasks no marca un REPLACE cubierto por un archivo', () => {
+  const currentFiles = [
+    { id: 'f1', kind: 'PROTOCOL', documentName: 'Protocolo', current: true, version: 2, documentId: 'd1' },
+  ]
+
+  const uncovered = uncoveredDocumentTasks(
+    [{ id: 'o1', document: { fileId: 'f1', documentId: 'd1', documentName: 'Protocolo', kind: 'PROTOCOL' } }],
+    [{ action: 'REPLACE', targetFileId: 'f1' }],
+    currentFiles,
+  )
+
+  assert.deepEqual(uncovered, [])
+})
+
+test('uncoveredDocumentTasks marca un REPLACE sin archivo que lo cubra', () => {
+  const currentFiles = [
+    { id: 'f1', kind: 'PROTOCOL', documentName: 'Protocolo', current: true, version: 2, documentId: 'd1' },
+  ]
+
+  const uncovered = uncoveredDocumentTasks(
+    [{ id: 'o1', document: { fileId: 'f1', documentId: 'd1', documentName: 'Protocolo', kind: 'PROTOCOL' } }],
+    [],
+    currentFiles,
+  )
+
+  assert.deepEqual(uncovered, [
+    { observationId: 'o1', kind: 'REPLACE', label: 'Reemplazar «Protocolo»' },
+  ])
+})
+
+test('uncoveredDocumentTasks deja sin cubrir un hint con destino no vigente', () => {
+  const currentFiles = [
+    { id: 'f1', kind: 'PROTOCOL', documentName: 'Protocolo', current: true, version: 2, documentId: 'd1' },
+  ]
+
+  const uncovered = uncoveredDocumentTasks(
+    [{ id: 'o1', document: { fileId: 'f9', documentId: 'd9', documentName: 'Protocolo', kind: 'PROTOCOL' } }],
+    [{ action: 'REPLACE', targetFileId: 'f1' }],
+    currentFiles,
+  )
+
+  assert.deepEqual(uncovered, [
+    { observationId: 'o1', kind: 'REPLACE', label: 'Reemplazar «Protocolo»' },
+  ])
+})
+
+test('uncoveredDocumentTasks deja sin cubrir el segundo ADD cuando hay un solo archivo ADD', () => {
+  const uncovered = uncoveredDocumentTasks(
+    [
+      { id: 'o1', requiresNewDocument: true, document: null },
+      { id: 'o2', requiresNewDocument: true, document: null },
+    ],
+    [{ action: 'ADD', targetFileId: null }],
+    [],
+  )
+
+  assert.deepEqual(uncovered, [
+    { observationId: 'o2', kind: 'ADD', label: 'Agregar un documento nuevo' },
+  ])
+})
+
+test('uncoveredDocumentTasks devuelve [] sin observaciones con documento', () => {
+  assert.deepEqual(
+    uncoveredDocumentTasks(
+      [{ id: 'o1', requiresNewDocument: false, document: null }],
+      [],
+      [],
+    ),
+    [],
+  )
+  assert.deepEqual(uncoveredDocumentTasks([], [], []), [])
+})
+
+test('dataChangeRows sin cambios devuelve []', () => {
+  assert.deepEqual(dataChangeRows(ORIGINAL, { ...ORIGINAL }, ALL_FIELDS), [])
+})
+
+test('dataChangeRows arma filas en orden canónico con labels y valores formateados', () => {
+  const rows = dataChangeRows(
+    ORIGINAL,
+    { ...ORIGINAL, title: '  nuevo titulo ', informedConsent: true, hrlResearchLineId: 'l2' },
+    ['informedConsent', 'title', 'hrlResearchLineId'],
+    { l1: 'Línea Uno', l2: 'Línea Dos' },
+  )
+
+  assert.deepEqual(rows, [
+    {
+      field: 'title',
+      label: 'Título del proyecto',
+      before: 'TITULO',
+      after: 'NUEVO TITULO',
+    },
+    {
+      field: 'hrlResearchLineId',
+      label: 'Línea de investigación HRL',
+      before: 'Línea Uno',
+      after: 'Línea Dos',
+    },
+    {
+      field: 'informedConsent',
+      label: 'Consentimiento informado',
+      before: 'No',
+      after: 'Sí',
+    },
+  ])
+})
+
+test('dataChangeRows muestra «Línea no disponible» sin mapa de nombres', () => {
+  const rows = dataChangeRows(
+    ORIGINAL,
+    { ...ORIGINAL, hrlResearchLineId: 'l2' },
+    ['hrlResearchLineId'],
+  )
+
+  assert.deepEqual(rows, [
+    {
+      field: 'hrlResearchLineId',
+      label: 'Línea de investigación HRL',
+      before: 'Línea no disponible',
+      after: 'Línea no disponible',
+    },
+  ])
+})
+
+test('dataChangeRows respeta fields y omite cambios de campos no habilitados', () => {
+  const rows = dataChangeRows(
+    ORIGINAL,
+    { ...ORIGINAL, title: 'NUEVO', studyDesign: 'OTRO' },
+    ['studyDesign'],
+  )
+
+  assert.deepEqual(rows, [
+    {
+      field: 'studyDesign',
+      label: 'Diseño del estudio',
+      before: 'DISENO',
+      after: 'OTRO',
+    },
+  ])
+  assert.deepEqual(dataChangeRows(ORIGINAL, { ...ORIGINAL, title: 'NUEVO' }, []), [])
+})
+
+test('applyUrlObservation agrega el id disponible sin duplicar ni mutar el arreglo', () => {
+  const selected = ['o1']
+  const available = [{ id: 'o1' }, { id: 'o2' }]
+
+  const next = applyUrlObservation(selected, 'o2', available)
+
+  assert.deepEqual(next, ['o1', 'o2'])
+  assert.notEqual(next, selected)
+  assert.deepEqual(selected, ['o1'])
+})
+
+test('applyUrlObservation no duplica un id ya seleccionado', () => {
+  const selected = ['o1', 'o2']
+  const next = applyUrlObservation(selected, 'o2', [{ id: 'o1' }, { id: 'o2' }])
+
+  assert.deepEqual(next, ['o1', 'o2'])
+  assert.notEqual(next, selected)
+})
+
+test('applyUrlObservation ignora ids inexistentes, null y undefined', () => {
+  const selected = ['o1']
+  const available = [{ id: 'o1' }, { id: 'o2' }]
+
+  assert.deepEqual(applyUrlObservation(selected, 'o9', available), ['o1'])
+  assert.deepEqual(applyUrlObservation(selected, null, available), ['o1'])
+  assert.deepEqual(applyUrlObservation(selected, undefined, available), ['o1'])
+})

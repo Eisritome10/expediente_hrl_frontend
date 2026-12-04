@@ -1,0 +1,504 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { FocusLayout } from '@/components/layout/FocusLayout'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { FormStepper } from '@/components/shared/form-stepper'
+import { FormAlert } from '@/components/shared/FormAlert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import type { ProtocolFilesScope } from '@/api/protocol-files'
+import { notify } from '@/lib/notify'
+import { ApiError } from '@/types/common'
+import { AutosaveBadge } from '@/features/protocolos/components/AutosaveBadge'
+import { useCorrectionWizardSource, type WizardSource, type WizardSourceResult } from '@/features/protocolos/hooks/useCorrectionWizardSource'
+import { useCorrectionDraftMutations } from '@/features/protocolos/hooks/useCorrectionDraft'
+import { useCorrectionWizardState } from '@/features/protocolos/hooks/useCorrectionWizardState'
+import { useCorrectionLineOptions } from '@/features/protocolos/hooks/useCorrectionLineOptions'
+import {
+  CORRECTION_STEP_LABELS,
+  clampStep,
+  correctionShortcut,
+  correctionStepValidity,
+  correctionStepperStates,
+  nextStep,
+  prevStep,
+  stepForErrorCode,
+  type CorrectionStepId,
+  type StepValidity,
+} from '@/features/protocolos/components/correction-wizard-steps'
+import {
+  dataChangeRows,
+  draftFilesToEntries,
+  staleDraftFileIds,
+  uncoveredDocumentTasks,
+} from '@/features/protocolos/components/correction-wizard-payload'
+import { pendingReservations, requiresCorrectionFiles, validateCorrectionEntries } from '@/features/protocolos/components/correction-submission-files'
+import { buildProposedData, validateProposedDraft } from '@/features/protocolos/components/protocol-editable-fields'
+import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
+import { CorrectionTasksStep } from '@/features/protocolos/components/correction-wizard/CorrectionTasksStep'
+import { CorrectionDataStep } from '@/features/protocolos/components/correction-wizard/CorrectionDataStep'
+import { CorrectionDocumentsStep } from '@/features/protocolos/components/correction-wizard/CorrectionDocumentsStep'
+import { CorrectionSummaryStep } from '@/features/protocolos/components/correction-wizard/CorrectionSummaryStep'
+import { CorrectionWizardExitDialog } from '@/features/protocolos/components/correction-wizard/CorrectionWizardExitDialog'
+
+type WizardStatus = Exclude<WizardSourceResult['status'], 'ready'>
+
+export function CorrectionWizardPage({ scope, committee = false }: { scope: ProtocolFilesScope; committee?: boolean }) {
+  const { id } = useParams<{ id: string }>()
+  const [params] = useSearchParams()
+  const urlObservationId = params.get('observacion')
+  const result = useCorrectionWizardSource(scope, id, committee)
+  const backTo = scope === 'mine' ? '/mis-protocolos' : committee ? '/comite' : '/protocolos'
+
+  if (result.status !== 'ready') return <WizardStatusScreen status={result.status} backTo={backTo} />
+
+  return <CorrectionWizard key={result.source.protocolId} source={result.source} scope={scope} committee={committee} urlObservationId={urlObservationId} />
+}
+
+function WizardStatusScreen({ status, backTo }: { status: WizardStatus; backTo: string }) {
+  const navigate = useNavigate()
+  const rootLabel = backTo === '/mis-protocolos' ? 'Mis protocolos' : 'Protocolos'
+
+  return (
+    <FocusLayout
+      breadcrumbs={[{ label: rootLabel, to: backTo }, { label: 'Subsanar' }]}
+      onNavigateCrumb={(to) => navigate(to)}
+      onExit={() => navigate(backTo)}
+    >
+      <div data-slot="correction-wizard-status" className="space-y-4">
+        {status === 'loading' ? (
+          <Skeleton role="status" className="h-40 w-full">
+            <span className="sr-only">Cargando…</span>
+          </Skeleton>
+        ) : (
+          <>
+            {status === 'error' && (
+              <Alert variant="destructive">
+                <AlertTitle>No se pudo cargar la subsanación</AlertTitle>
+                <AlertDescription>Intenta nuevamente en unos minutos.</AlertDescription>
+              </Alert>
+            )}
+            {status === 'not-found' && (
+              <Alert variant="destructive">
+                <AlertTitle>Protocolo no encontrado</AlertTitle>
+              </Alert>
+            )}
+            {status === 'not-available' && (
+              <Alert>
+                <AlertTitle>Subsanación no disponible</AlertTitle>
+                <AlertDescription>Este protocolo no admite subsanaciones en este momento o no tienes permiso para registrarlas.</AlertDescription>
+              </Alert>
+            )}
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => navigate(backTo)}>
+              Volver
+            </Button>
+          </>
+        )}
+      </div>
+    </FocusLayout>
+  )
+}
+
+function CorrectionWizard({ source, scope, committee, urlObservationId }: {
+  source: WizardSource
+  scope: ProtocolFilesScope
+  committee: boolean
+  urlObservationId?: string | null
+}) {
+  const navigate = useNavigate()
+  const state = useCorrectionWizardState({ source, scope, urlObservationId })
+  const { submit } = useCorrectionDraftMutations(source.protocolId, scope)
+  const submitLock = useRef(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [exitOpen, setExitOpen] = useState(false)
+  const [exiting, setExiting] = useState(false)
+  const [exitError, setExitError] = useState<string | null>(null)
+  const [draftFilesBusy, setDraftFilesBusy] = useState(false)
+  const exitPath = useRef(source.detailPath)
+  const needsLines = state.dataFields.some((field) => field === 'hrlResearchLineId' || field === 'meta2030ResearchLineId')
+  const lineOptions = useCorrectionLineOptions(scope, source.protocolId, needsLines)
+  const lineNames: Record<string, string> = {}
+  if (lineOptions.options) {
+    for (const line of [...lineOptions.options.hrl, ...lineOptions.options.meta2030]) lineNames[line.id] = line.name
+  }
+  const dataRows = dataChangeRows(source.values, state.values, state.dataFields, lineNames)
+
+  const reservations = pendingReservations(source.submissions)
+  const requiresFiles = requiresCorrectionFiles(state.selected)
+  const draftFiles = state.draftFiles
+  const staleIds = staleDraftFileIds(draftFiles, source.currentFiles)
+  const uncovered = uncoveredDocumentTasks(state.selected, draftFiles, source.currentFiles)
+  const documentsError = validateCorrectionEntries({
+    entries: draftFilesToEntries(draftFiles),
+    requiresFiles,
+    currentFiles: source.currentFiles,
+    attachedDocuments: source.attachedDocuments,
+    reservations,
+  })
+  const dataError = validateProposedDraft(state.values, state.dataFields)
+  const effectiveResolution = scope === 'staff'
+    ? (state.resolution === 'ACCEPTED' && !source.canAccept ? 'IN_REVIEW' : state.resolution ?? 'IN_REVIEW')
+    : null
+
+  const validity: Record<CorrectionStepId, StepValidity> = {
+    selection: 'valid',
+    data: 'valid',
+    documents: 'valid',
+    summary: 'valid',
+  }
+  for (const step of state.visibleSteps) {
+    validity[step] = correctionStepValidity({
+      step,
+      selectedCount: state.selectedIds.length,
+      dataError,
+      filesInvalid: staleIds.length > 0 || documentsError !== null,
+      uncoveredTasks: uncovered.length,
+      detail: state.detail,
+    })
+  }
+
+  const [serverErrorStep, setServerErrorStep] = useState<CorrectionStepId | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  useEffect(() => {
+    if (serverErrorStep !== null && state.step !== serverErrorStep) setServerErrorStep(null)
+  }, [serverErrorStep, state.step])
+
+  const current = clampStep(state.step, state.visibleSteps)
+  const index = state.visibleSteps.indexOf(current)
+  const total = state.visibleSteps.length
+  const maxIndex = state.visibleSteps.indexOf(clampStep(state.maxStep, state.visibleSteps))
+  const isLast = current === 'summary'
+  const next = nextStep(current, state.visibleSteps)
+  const prev = prevStep(current, state.visibleSteps)
+  const busy = submitting || exiting || draftFilesBusy
+
+  // El paso de documentos eleva su estado de ocupado; el aviso del navegador
+  // debe sobrevivir al desmontaje de ese paso.
+  useEffect(() => {
+    if (!draftFilesBusy) return
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [draftFilesBusy])
+
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const previousStep = useRef(current)
+  useLayoutEffect(() => {
+    if (previousStep.current === current) return
+    const frame = requestAnimationFrame(() => {
+      previousStep.current = current
+      headingRef.current?.focus({ preventScroll: true })
+      headingRef.current?.closest('main')?.scrollTo({ top: 0, behavior: 'instant' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [current])
+
+  const stepErrorMessage = (step: CorrectionStepId): string | null => {
+    if (step === 'selection') return 'Elige al menos una observación para continuar.'
+    if (step === 'data') return dataError
+    if (step === 'documents') return documentsError ?? 'Hay archivos que ya no se pueden aplicar. Quítalos o cámbialos para continuar.'
+    return state.selectedIds.length === 0
+      ? 'Elige al menos una observación para continuar.'
+      : 'Describe la corrección en el detalle (máximo 2000 caracteres).'
+  }
+
+  // Los atajos respetan el estado ocupado y la validez del paso actual.
+  const handleKeyDown = (event: Parameters<typeof state.onKeyDown>[0]) => {
+    if (busy) return
+    if (validity[current] === 'invalid' && correctionShortcut(event) === 'next') return
+    state.onKeyDown(event)
+  }
+
+  const handleNext = () => {
+    if (validity[current] === 'invalid') {
+      setFormError(stepErrorMessage(current))
+      return
+    }
+    setFormError(null)
+    state.goNext()
+  }
+
+  const handlePrev = () => {
+    setFormError(null)
+    state.goPrev()
+  }
+
+  const openSubmit = () => {
+    if (submitLock.current || busy) return
+    for (const step of state.visibleSteps) {
+      if (validity[step] === 'invalid') {
+        setFormError(stepErrorMessage(step))
+        state.goTo(step)
+        return
+      }
+    }
+    if (!state.visibleSteps.includes('documents') && (documentsError !== null || staleIds.length > 0)) {
+      setFormError(stepErrorMessage('documents'))
+      state.goTo('summary')
+      return
+    }
+    setFormError(null)
+    setConfirmOpen(true)
+  }
+
+  const confirmSubmit = async () => {
+    if (submitLock.current || submitting) return
+    submitLock.current = true
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      // El envío lleva el payload completo; flush evita que un autoguardado en vuelo recree el borrador.
+      await state.flush()
+      const proposedData = buildProposedData(source.values, state.values, state.dataFields)
+      await submit.mutateAsync({
+        detail: state.detail.trim(),
+        observationIds: [...state.selectedIds],
+        proposedData,
+        resolution: scope === 'staff' ? (effectiveResolution ?? 'IN_REVIEW') : undefined,
+      })
+      notify.success(scope === 'mine' ? 'Subsanación enviada.' : 'Subsanación registrada.')
+      navigate(source.detailPath)
+    } catch (error) {
+      setConfirmOpen(false)
+      const code = error instanceof ApiError ? error.body?.code : undefined
+      setFormError(error instanceof TypeError
+        ? 'No se pudo conectar con el servidor. Tu borrador se conserva.'
+        : getProtocolErrorMessage(error))
+      const step = stepForErrorCode(code)
+      if (step !== null && state.visibleSteps.includes(step)) {
+        setServerErrorStep(step)
+        state.goTo(step)
+      }
+    } finally {
+      submitLock.current = false
+      setSubmitting(false)
+    }
+  }
+
+  const openExit = (path?: string) => {
+    if (busy || submitLock.current) return
+    exitPath.current = path ?? source.detailPath
+    setExitError(null)
+    setExitOpen(true)
+  }
+
+  const saveAndExit = async () => {
+    setExiting(true)
+    setExitError(null)
+    try {
+      const ok = await state.flush()
+      if (ok) {
+        notify.success('Borrador guardado.')
+        navigate(exitPath.current)
+      } else {
+        setExitError('No se pudo guardar el borrador. Intenta nuevamente antes de salir.')
+      }
+    } catch {
+      setExitError('No se pudo guardar el borrador. Intenta nuevamente antes de salir.')
+    } finally {
+      setExiting(false)
+    }
+  }
+
+  const discardAndExit = async () => {
+    setExiting(true)
+    setExitError(null)
+    try {
+      await state.discardDraft()
+      navigate(exitPath.current)
+    } catch {
+      setExitError('No se pudo descartar el borrador. Intenta nuevamente antes de salir.')
+    } finally {
+      setExiting(false)
+    }
+  }
+
+  const breadcrumbs = scope === 'mine'
+    ? [
+        { label: 'Mis protocolos', to: '/mis-protocolos' },
+        { label: `Protocolo ${source.expedientNumber}`, to: source.detailPath },
+        { label: 'Subsanar' },
+      ]
+    : [
+        { label: 'Protocolos', to: committee ? '/comite/protocolos' : '/protocolos' },
+        { label: `Protocolo ${source.expedientNumber}`, to: source.detailPath },
+        { label: 'Subsanar' },
+      ]
+
+  const stepperStates = correctionStepperStates({
+    visible: state.visibleSteps,
+    current,
+    maxStep: state.maxStep,
+    validity,
+    serverErrorStep,
+  })
+
+  return (
+    <FocusLayout
+      breadcrumbs={breadcrumbs}
+      onNavigateCrumb={(to) => openExit(to)}
+      onExit={() => openExit()}
+      exitDisabled={busy}
+      status={<AutosaveBadge savedAt={state.savedAt ? state.savedAt.toISOString() : null} storageFailed={state.saveFailed} paused={false} />}
+      aside={<FormStepper
+        label="Pasos de la subsanación"
+        steps={stepperStates.map((step, visibleIndex) => ({
+          id: step.id,
+          label: CORRECTION_STEP_LABELS[step.id],
+          state: step.state,
+          disabled: busy || visibleIndex > maxIndex,
+        }))}
+        activeId={current}
+        onSelect={(id) => {
+          const targetIndex = state.visibleSteps.findIndex((step) => step === id)
+          if (targetIndex >= 0 && targetIndex <= maxIndex && id !== current) {
+            setFormError(null)
+            state.goTo(state.visibleSteps[targetIndex])
+          }
+        }}
+      />}
+      footer={
+        <div data-slot="correction-wizard-actions" className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <Button type="button" variant="outline" onClick={handlePrev} disabled={busy || prev === null}
+            className="min-h-11 bg-warning text-committee-ciei-foreground hover:bg-warning hover:text-committee-ciei-foreground hover:opacity-90">
+            <ChevronLeft aria-hidden="true" />
+            Anterior
+          </Button>
+          {!isLast && next !== null && (
+            <Button type="button" onClick={handleNext} disabled={busy || next === null || validity[current] === 'invalid'}
+              className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal text-center">
+              <span>Continuar<span className="hidden sm:inline">: {CORRECTION_STEP_LABELS[next]}</span></span>
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          )}
+          {isLast && (
+            <Button type="button" className="min-h-11" loading={submitting}
+              disabled={busy || validity.summary === 'invalid'} onClick={openSubmit}>
+              {scope === 'mine' ? 'Enviar subsanación' : 'Registrar subsanación'}
+            </Button>
+          )}
+        </div>
+      }
+    >
+      <div data-slot="correction-wizard-content" className="space-y-4" onKeyDown={handleKeyDown}>
+        {!state.hydrated ? (
+          <Skeleton role="status" className="h-40 w-full">
+            <span className="sr-only">Cargando borrador…</span>
+          </Skeleton>
+        ) : (
+          <form data-slot="correction-wizard-form" onSubmit={(event) => event.preventDefault()} noValidate className="space-y-4">
+            {state.saveFailed && (
+              <Alert className="bg-warning-soft text-warning-foreground">
+                <AlertTitle>No se pudo guardar el borrador</AlertTitle>
+                <AlertDescription className="text-inherit">
+                  Se reintentará al seguir editando. Conserva esta pestaña abierta para no perder los cambios.
+                </AlertDescription>
+              </Alert>
+            )}
+            <section aria-labelledby="correction-step-title" className="space-y-3">
+              <p role="status" className="font-mono text-xs tabular-nums text-muted-foreground">Paso {index + 1} de {total}</p>
+              <h2 id="correction-step-title" ref={headingRef} tabIndex={-1}
+                className="text-section font-semibold focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+                {CORRECTION_STEP_LABELS[current]}
+              </h2>
+              <div ref={panelRef}>
+                {current === 'selection' && <CorrectionTasksStep
+                  observations={source.observations}
+                  selectedIds={state.selectedIds}
+                  onChange={state.setSelectedIds}
+                  droppedCount={state.restoredDroppedCount}
+                  disabled={busy}
+                />}
+                {current === 'data' && <CorrectionDataStep
+                  fields={state.dataFields}
+                  draft={state.values}
+                  onChange={state.changeValue}
+                  lineOptions={lineOptions.options}
+                  lineLoading={lineOptions.isPending}
+                  lineError={lineOptions.isError}
+                  disabled={busy}
+                />}
+                {current === 'documents' && <CorrectionDocumentsStep
+                  protocolId={source.protocolId}
+                  scope={scope}
+                  files={draftFiles}
+                  currentFiles={source.currentFiles}
+                  reservations={reservations}
+                  attachedDocuments={source.attachedDocuments}
+                  observations={state.selected}
+                  requiresFiles={requiresFiles}
+                  disabled={busy}
+                  onBusyChange={setDraftFilesBusy}
+                />}
+                {current === 'summary' && <CorrectionSummaryStep
+                  observations={state.selected}
+                  detail={state.detail}
+                  onDetailChange={state.setDetail}
+                  dataRows={dataRows}
+                  files={draftFiles}
+                  currentFiles={source.currentFiles}
+                  uncovered={uncovered}
+                  staleFileIds={staleIds}
+                  scope={scope === 'mine' ? 'researcher' : 'staff'}
+                  canAccept={source.canAccept}
+                  resolution={effectiveResolution}
+                  onResolutionChange={state.setResolution}
+                  disabled={busy}
+                />}
+              </div>
+            </section>
+            {formError && <FormAlert>{formError}</FormAlert>}
+          </form>
+        )}
+      </div>
+
+      {confirmOpen && <ConfirmDialog
+        open={confirmOpen}
+        onClose={() => { if (!submitting && !submitLock.current) setConfirmOpen(false) }}
+        onConfirm={() => { void confirmSubmit() }}
+        loading={submitting}
+        confirmLabel={scope === 'mine' ? 'Enviar' : 'Registrar'}
+        cancelTone="danger"
+        tone="brand"
+        title={scope === 'mine' ? 'Confirmar envío' : 'Confirmar registro'}
+        description={<div className="space-y-2">
+          {scope === 'mine' ? (
+            <>
+              <p>
+                ¿Confirmas enviar la subsanación de {state.selectedIds.length}{' '}
+                {state.selectedIds.length === 1 ? 'observación' : 'observaciones'}?
+              </p>
+              <p>Quedarán En revisión del comité y no podrás editar este envío.</p>
+            </>
+          ) : (
+            <>
+              <p>Se registrará la subsanación en nombre del investigador principal, a quien se notificará por correo.</p>
+              {effectiveResolution === 'ACCEPTED' ? (
+                <>
+                  <p>Las observaciones se marcarán como corregidas.</p>
+                  {dataRows.length > 0 && <p>Los datos propuestos se aplicarán al protocolo.</p>}
+                </>
+              ) : <p>Quedarán en revisión.</p>}
+            </>
+          )}
+          {uncovered.length > 0 && <p>Aún hay tareas de documentos sin cubrir; el envío se permite igualmente.</p>}
+        </div>}
+      />}
+
+      {exitOpen && <CorrectionWizardExitDialog
+        saving={exiting}
+        error={exitError}
+        onClose={() => setExitOpen(false)}
+        onSave={() => { void saveAndExit() }}
+        onDiscard={() => { void discardAndExit() }}
+      />}
+    </FocusLayout>
+  )
+}

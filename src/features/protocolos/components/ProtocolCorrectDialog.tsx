@@ -12,6 +12,7 @@ import { useSubmitDelay } from '@/features/protocolos/hooks/useSubmitDelay'
 import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
 import { useAuth } from '@/hooks/useAuth'
 import { canSubmitCorrection } from '@/features/protocolos/utils/can-submit-correction'
+import { canCorrectProtocolData } from '@/features/protocolos/utils/can-correct-protocol-data'
 import { CorrectionSubmissionsList } from '@/features/protocolos/components/CorrectionSubmissionsList'
 import { effectiveCorrectionObservationId } from '@/features/protocolos/components/protocol-correction-submissions'
 import { protocolEditPath, type ProtocolCorrectionDraft } from './protocol-correction-draft'
@@ -129,7 +130,9 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
     <form id={formId} data-slot="protocol-correction-form" className="grid gap-5" onSubmit={(event) => { event.preventDefault(); void sendCorrection() }} noValidate>
       {unavailable && !saving && <FormAlert>Esta observación ya no está disponible. Cierra la ventana y elige «Subsanar» en una observación pendiente.</FormAlert>}
       {selectedItem && <section className="grid min-w-0 gap-2 bg-muted p-4">
+        <p className="m-0 text-xs font-semibold text-muted-foreground">Tipo de observación</p>
         <h3 className="text-section font-semibold">{selectedItem.type?.name ?? 'General'}</h3>
+        <p className="m-0 text-xs font-semibold text-muted-foreground">Descripción</p>
         <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{selectedItem.text}</p>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {remaining > 0 && <span className={`${COMMITTEE_COLOR_CLASSES[selectedItem.committee]} px-2 py-1 font-mono`}>{selectedItem.committee}</span>}
@@ -140,11 +143,11 @@ function CorrectForm({ protocol, observations, onClose, onSubmitted, draft, obse
         <h3 className="text-section font-semibold">Subsanaciones de esta observación</h3>
         <CorrectionSubmissionsList protocolId={protocol.id} scope="staff" observationId={effectiveId} submissions={submissions.data ?? []} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} emptyMessage="Aún no hay subsanaciones para esta observación." />
       </section>}
-      <div className="flex justify-start">
+      {canCorrectProtocolData(roles) && <div className="flex justify-start">
         <Button data-form-dismiss type="button" variant="secondary" className="h-auto min-h-10 whitespace-normal px-4 py-2" onClick={() => navigate(protocolEditPath(protocol.id, committeeRoute), {
           state: { correctionDraft: { values: methods.getValues(), observationId: effectiveId } },
         })}><Pencil aria-hidden="true" />{editLabel}</Button>
-      </div>
+      </div>}
       {draft && <section className="grid gap-2 bg-muted p-4 text-sm">
         <h3 className="font-semibold">Cambios preparados</h3>
         <p>Estos cambios aún no se han enviado.</p>

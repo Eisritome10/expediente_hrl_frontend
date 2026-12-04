@@ -5,6 +5,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { discardProtocolDraftFiles } from '@/api/protocol-drafts'
 import { protocolDraftProgress, removeProtocolDraft, type ProtocolDraftEntry, type ProtocolDraftList } from '@/features/protocolos/components/protocol-wizard-draft'
 import { PROTOCOL_WIZARD_STEPS } from '@/features/protocolos/components/protocol-wizard-steps'
 
@@ -32,7 +33,7 @@ export function ProtocolDraftsView({ userId, result, loading, refresh }: {
     ]} /> },
   ]
   return <div data-slot="protocol-drafts" className="flex min-w-0 flex-col gap-4">
-    <Alert><AlertDescription>Los borradores se guardan solo en este navegador.</AlertDescription></Alert>
+    <Alert><AlertDescription>Los datos del borrador se guardan solo en este navegador; los archivos se guardan en el servidor hasta 30 días sin actividad.</AlertDescription></Alert>
     {result.status === 'unavailable' && <Alert className="bg-warning-soft text-warning-foreground">
       <AlertTitle>Almacenamiento no disponible</AlertTitle>
       <AlertDescription className="text-warning-foreground">
@@ -55,13 +56,15 @@ export function ProtocolDraftsView({ userId, result, loading, refresh }: {
     </Alert>)}
     {discardId !== null && <ConfirmDialog open title="Descartar borrador" confirmLabel="Descartar" cancelTone="danger"
       onClose={() => setDiscardId(null)} onConfirm={() => {
-        if (removeProtocolDraft(userId, discardId)) {
+        const id = discardId
+        if (removeProtocolDraft(userId, id)) {
+          void discardProtocolDraftFiles(id).catch(() => undefined)
           setDiscardId(null)
           setError(null)
           refresh()
         } else setError('No se pudo eliminar el borrador. Intenta nuevamente.')
       }} description={<div data-slot="protocol-draft-discard-description" className="flex flex-col gap-3">
-        Se eliminará solo este borrador de este navegador. Esta acción no se puede deshacer.
+        Se eliminará este borrador de este navegador y sus archivos del servidor. Esta acción no se puede deshacer.
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       </div>} />}
   </div>

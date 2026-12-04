@@ -15,9 +15,9 @@ import { ApiError } from '@/types/common'
 import type { ResearcherProtocolDetail } from '@/types/entities'
 import { useAuth } from '@/hooks/useAuth'
 import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
+import { useCorrectionDraftQuery } from '@/features/protocolos/hooks/useCorrectionDraft'
 import { ResearcherProtocolFiles } from './ResearcherProtocolFiles'
 import { CorrectionSubmissionsList } from './CorrectionSubmissionsList'
-import { CorrectionSubmissionDialog } from './CorrectionSubmissionDialog'
 import { pendingReviews } from './pending-reviews'
 import { pendingObservations } from '@/features/protocolos/utils/pending-observations'
 
@@ -39,14 +39,15 @@ export function MyProtocolDetailPage() {
 
 function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolDetail }) {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const download = useDownloadMyCertificate()
-  const [submission, setSubmission] = useState<{ mode: 'single' | 'multiple'; observationId?: string } | null>(null)
   const submissions = useProtocolSubmissions(protocol.id, 'mine')
   const pending = pendingReviews(protocol.status, protocol.reviews)
   const isPrincipal = Boolean(user?.profileId && user.profileId === protocol.principalInvestigator.id)
   const canSubmit = isPrincipal && pending.some((review) => review.observations.some((observation) => observation.id))
+  const draft = useCorrectionDraftQuery(protocol.id, 'mine', { touch: false })
   const correctableIds = new Set(submissions.isSuccess ? pending.flatMap((review) => review.observations.flatMap((observation) => observation.id && observationStatus(observation.id, observation.resolvedAt, submissions.data) !== 'IN_REVIEW' ? [observation.id] : [])) : [])
-  const [tab, setTab] = useState('files')
+  const [tab, setTab] = useState(protocol.stage === 'OBSERVED' ? 'observations' : 'files')
   const { count, hasObservations } = pendingObservations(protocol.reviews)
   const hasHistory = hasObservations && (Boolean(submissions.data?.length) || submissions.isError)
   const activeTab = tab === 'observations' && !hasObservations || tab === 'corrections' && !hasHistory ? 'files' : tab
@@ -55,6 +56,7 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
       <h2 className="text-xl font-semibold leading-snug [overflow-wrap:anywhere]">Protocolo <span className="font-mono tabular-nums">N° {protocol.expedientNumber}</span></h2>
     </header>
     <ProtocolJourney protocol={protocol} />
+    {canSubmit && draft.data?.exists && <Alert><AlertDescription><p>Tienes un borrador de subsanación guardado.</p><Button variant="outline" onClick={() => navigate(`/mis-protocolos/${protocol.id}/subsanar`)}>Continuar borrador de subsanación</Button></AlertDescription></Alert>}
     <Tabs value={activeTab} onValueChange={setTab} className="min-w-0 gap-5">
       <TabsList aria-label="Consultar mi protocolo" className="flex w-full flex-wrap gap-1 group-data-[orientation=horizontal]/tabs:h-auto">
         <TabsTrigger value="files" className="min-h-11">Archivos</TabsTrigger>
@@ -62,7 +64,7 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
         {hasHistory && <TabsTrigger value="corrections" className="min-h-11 whitespace-normal">Historial de correcciones</TabsTrigger>}
       </TabsList>
       {hasObservations && <TabsContent value="observations" className="min-w-0">
-        <ResearcherObservations protocolId={protocol.id} submissions={submissions.data ?? []} historyLoading={submissions.isPending} historyError={submissions.isError} onRetry={() => void submissions.refetch()} reviews={protocol.reviews} correctableIds={correctableIds} onCorrect={canSubmit ? (observationId) => setSubmission({ mode: 'single', observationId }) : undefined} onCorrectMany={canSubmit && correctableIds.size >= 2 ? () => setSubmission({ mode: 'multiple' }) : undefined} />
+        <ResearcherObservations protocolId={protocol.id} submissions={submissions.data ?? []} historyLoading={submissions.isPending} historyError={submissions.isError} onRetry={() => void submissions.refetch()} reviews={protocol.reviews} correctableIds={correctableIds} onCorrect={canSubmit ? (observationId) => navigate(`/mis-protocolos/${protocol.id}/subsanar?observacion=${observationId}`) : undefined} onCorrectMany={canSubmit && correctableIds.size >= 2 ? () => navigate(`/mis-protocolos/${protocol.id}/subsanar`) : undefined} />
       </TabsContent>}
       <TabsContent value="files" className="min-w-0">
         <section aria-labelledby="researcher-files-title" className="grid gap-4">
@@ -77,6 +79,5 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
         </section>
       </TabsContent>}
     </Tabs>
-    {submission && canSubmit && <CorrectionSubmissionDialog protocolId={protocol.id} reviews={pending} correctableIds={correctableIds} initialObservationId={submission.observationId} onClose={() => setSubmission(null)} />}
   </>
 }

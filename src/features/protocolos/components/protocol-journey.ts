@@ -1,4 +1,4 @@
-import { PROTOCOL_STAGE_CONFIG } from './protocol-status'
+import { PROTOCOL_STAGE_CONFIG } from './protocol-status.ts'
 import type { ProtocolStatus, ResearcherProtocolDetail } from '@/types/entities'
 
 export type JourneyStageId = 'registered' | 'clinical' | 'ethics' | 'concluded'
@@ -81,7 +81,7 @@ export function buildJourney(protocol: ResearcherProtocolDetail): Journey {
   if (concluded) {
     detail = 'Tu protocolo completó todas las etapas y cuenta con aprobación ética.'
   } else if (needsAction) {
-    detail = `El ${committee} pidió cambios. Revisa las observaciones; el investigador principal puede enviar el documento corregido desde «Observaciones».`
+    detail = `El ${committee} pidió cambios. Revisa las observaciones en la pestaña «Observaciones»; el investigador principal puede enviar el documento corregido de las que estén pendientes de corrección.`
   } else if (corrected) {
     detail = `Las observaciones ya fueron corregidas. El ${committee} volverá a evaluar tu protocolo.`
   } else {

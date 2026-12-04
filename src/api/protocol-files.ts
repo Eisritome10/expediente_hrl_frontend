@@ -1,27 +1,26 @@
 import { apiFetch, apiFetchBlob } from '@/api/client'
+import { buildCorrectionFormData, type CorrectionEntry } from '@/features/protocolos/components/correction-submission-files'
 import type { CorrectionSubmission, ProtocolFile } from '@/types/entities'
 
 export type ProtocolFilesScope = 'staff' | 'mine'
 
 export interface SubmitCorrectionInput {
-  file: File
   detail: string
   observationIds: string[]
+  entries: CorrectionEntry[]
+  proposedData?: Record<string, string | boolean>
 }
 
 export interface RegisterCorrectionInput {
   detail: string
   observationIds: string[]
   resolution: 'IN_REVIEW' | 'ACCEPTED'
-  file?: File
+  entries: CorrectionEntry[]
+  proposedData?: Record<string, string | boolean>
 }
 
-export function registerCorrection(protocolId: string, { detail, observationIds, resolution, file }: RegisterCorrectionInput) {
-  const body = new FormData()
-  body.append('detail', detail)
-  observationIds.forEach((observationId) => body.append('observationIds', observationId))
-  body.append('resolution', resolution)
-  if (file) body.append('file', file)
+export function registerCorrection(protocolId: string, { detail, observationIds, resolution, entries, proposedData }: RegisterCorrectionInput) {
+  const body = buildCorrectionFormData({ detail, observationIds, resolution, entries, proposedData })
   return apiFetch<CorrectionSubmission>(`${filesPath(protocolId, 'staff')}/submissions`, { method: 'POST', body, skipConfirm: true })
 }
 
@@ -55,17 +54,35 @@ export function uploadAttachmentFile(id: string, documentName: string, file: Fil
   return apiFetch<ProtocolFile>(`${filesPath(id, 'staff')}/attachment`, { method: 'PUT', body, skipConfirm: true })
 }
 
+export function addAttachmentFile(id: string, name: string | null, file: File) {
+  const body = new FormData()
+  body.append('file', file)
+  if (name !== null) body.append('documentName', name)
+  return apiFetch<ProtocolFile>(`${filesPath(id, 'staff')}/attachments`, { method: 'POST', body, skipConfirm: true })
+}
+
+export function renameProtocolFile(id: string, fileId: string, name: string) {
+  return apiFetch<ProtocolFile>(`${filesPath(id, 'staff')}/${fileId}`, { method: 'PATCH', body: { name }, skipConfirm: true })
+}
+
+export type ProtocolFileDeleteResult = {
+  outcome: 'DELETED' | 'ARCHIVED'
+  fileId: string
+}
+
+export async function deleteProtocolFile(id: string, fileId: string): Promise<ProtocolFileDeleteResult> {
+  const response = await apiFetch<{ mode: 'DELETED' | 'ARCHIVED' }>(`${filesPath(id, 'staff')}/${fileId}`, { method: 'DELETE', skipConfirm: true })
+  return { outcome: response.mode, fileId }
+}
+
 export function uploadReviewReport(id: string, reviewId: string, file: File) {
   const body = new FormData()
   body.append('file', file)
   return apiFetch<ProtocolFile>(`${filesPath(id, 'staff')}/reviews/${reviewId}/report`, { method: 'PUT', body, skipConfirm: true })
 }
 
-export function submitCorrection(id: string, { file, detail, observationIds }: SubmitCorrectionInput) {
-  const body = new FormData()
-  body.append('file', file)
-  body.append('detail', detail)
-  observationIds.forEach((observationId) => body.append('observationIds', observationId))
+export function submitCorrection(id: string, { detail, observationIds, entries, proposedData }: SubmitCorrectionInput) {
+  const body = buildCorrectionFormData({ detail, observationIds, entries, proposedData })
   return apiFetch<CorrectionSubmission>(`/protocols/mine/${id}/submissions`, { method: 'POST', body, skipConfirm: true })
 }
 

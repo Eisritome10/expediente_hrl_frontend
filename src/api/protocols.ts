@@ -10,6 +10,7 @@ import type {
   ProtocolStage,
   Committee,
   ResearcherProtocolDetail,
+  ResearchLineOptions,
   UpdateProtocolInput,
 } from '@/types/entities'
 
@@ -57,6 +58,10 @@ export function listMyProtocols(params: { page?: number; limit?: number; committ
 
 export function getMyProtocolById(id: string) {
   return apiFetch<ResearcherProtocolDetail>(`/protocols/mine/${id}`)
+}
+
+export function getMyResearchLineOptions(id: string) {
+  return apiFetch<ResearchLineOptions>(`/protocols/mine/${id}/research-line-options`)
 }
 
 // Fila de detalle del reporte: un protocolo con los datos de la hoja "2026" del registro de Investigación.

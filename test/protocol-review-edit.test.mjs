@@ -1,0 +1,234 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  buildReviewUpdateRequestBody,
+  canEditReview,
+  changedObservations,
+  pendingObservations,
+} from '../src/features/protocolos/components/protocol-review-edit.ts'
+
+function user(overrides = {}) {
+  return { id: 'u1', username: 'u1', role: 'CIC', ...overrides }
+}
+
+function review(overrides = {}) {
+  return {
+    id: 'r1',
+    committee: 'CIC',
+    outcome: 'OBSERVED',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    observations: [
+      { id: 'o1', resolvedAt: null, type: { id: 't1', committee: 'CIC', name: 'Tipo', description: '' }, text: 'Corregir' },
+    ],
+    ...overrides,
+  }
+}
+
+test('canEditReview permite a SUPERADMIN y ADMIN en staff', () => {
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: 'SUPERADMIN' }), review()), true)
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: 'ADMIN', roles: [] }), review()), true)
+})
+
+test('canEditReview permite al comité autor por role y por roles', () => {
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: 'CIC' }), review()), true)
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: 'ADMIN', roles: ['CIC'] }), review()), true)
+})
+
+test('canEditReview permite role null cuando roles incluye el comité autor', () => {
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: null, roles: ['CIC'] }), review()), true)
+})
+
+test('canEditReview rechaza comité ajeno, scope mine y user null', () => {
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: 'CIEI' }), review()), false)
+  assert.equal(canEditReview('mine', 'CIC_OBSERVED', user({ role: 'CIC' }), review()), false)
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', null, review()), false)
+})
+
+test('canEditReview rechaza protocolo finalizado y dictamen no observado', () => {
+  assert.equal(canEditReview('staff', 'FINALIZED', user({ role: 'ADMIN' }), review()), false)
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: 'ADMIN' }), review({ outcome: 'APPROVED' })), false)
+})
+
+test('canEditReview rechaza sin observaciones pendientes o con id null', () => {
+  const resolved = review({ observations: [{ id: 'o1', resolvedAt: '2026-02-01T00:00:00.000Z', type: null, text: 'A' }] })
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: 'ADMIN' }), resolved), false)
+  const withoutId = review({ observations: [{ id: null, resolvedAt: null, type: null, text: 'A' }] })
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: 'ADMIN' }), withoutId), false)
+})
+
+test('pendingObservations excluye resueltas e id null y deja typeId vacío sin tipo', () => {
+  const pending = pendingObservations(
+    review({
+      observations: [
+        { id: 'o1', resolvedAt: null, type: { id: 't1', committee: 'CIC', name: 'Tipo', description: '' }, text: 'A' },
+        { id: 'o2', resolvedAt: '2026-02-01T00:00:00.000Z', type: null, text: 'B' },
+        { id: null, resolvedAt: null, type: null, text: 'C' },
+        { id: 'o4', resolvedAt: null, type: null, text: 'D' },
+      ],
+    }),
+  )
+  assert.deepEqual(pending, [
+    { id: 'o1', typeId: 't1', text: 'A', link: { mode: 'GENERAL', fileId: '' }, editableFields: [] },
+    { id: 'o4', typeId: '', text: 'D', link: { mode: 'GENERAL', fileId: '' }, editableFields: [] },
+  ])
+})
+
+test('pendingObservations precarga el vínculo desde document o requiresNewDocument', () => {
+  const pending = pendingObservations(
+    review({
+      observations: [
+        {
+          id: 'o1',
+          resolvedAt: null,
+          type: null,
+          text: 'A',
+          requiresNewDocument: false,
+          document: { fileId: 'f1', documentId: 'd1', kind: 'PROTOCOL', documentName: 'Protocolo', version: 2, superseded: false },
+        },
+        { id: 'o2', resolvedAt: null, type: null, text: 'B', requiresNewDocument: true, document: null },
+        { id: 'o3', resolvedAt: null, type: null, text: 'C', requiresNewDocument: false, document: null },
+      ],
+    }),
+  )
+  assert.deepEqual(pending, [
+    { id: 'o1', typeId: '', text: 'A', link: { mode: 'EXISTING', fileId: 'f1' }, editableFields: [] },
+    { id: 'o2', typeId: '', text: 'B', link: { mode: 'NEW', fileId: '' }, editableFields: [] },
+    { id: 'o3', typeId: '', text: 'C', link: { mode: 'GENERAL', fileId: '' }, editableFields: [] },
+  ])
+})
+
+test('pendingObservations precarga editableFields y usa [] cuando falta', () => {
+  const pending = pendingObservations(
+    review({
+      observations: [
+        { id: 'o1', resolvedAt: null, type: null, text: 'A', editableFields: ['title', 'informedConsent'] },
+        { id: 'o2', resolvedAt: null, type: null, text: 'B' },
+      ],
+    }),
+  )
+  assert.deepEqual(pending.map((observation) => observation.editableFields), [
+    ['title', 'informedConsent'],
+    [],
+  ])
+})
+
+test('changedObservations devuelve vacío sin cambios', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir' }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir' }]), [])
+})
+
+test('changedObservations detecta solo cambio de tipo', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir' }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't2', text: 'Corregir' }]), [
+    { id: 'o1', typeId: 't2', text: 'Corregir' },
+  ])
+})
+
+test('changedObservations detecta solo cambio de texto y lo devuelve trimmeado', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir' }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: '  Cambiar redacción  ' }]), [
+    { id: 'o1', typeId: 't1', text: 'Cambiar redacción' },
+  ])
+})
+
+test('changedObservations ignora diferencias solo de espacios extremos', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir' }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: '  Corregir  ' }]), [])
+})
+
+test('changedObservations no envía campos de vínculo si el link no cambió', () => {
+  const link = { mode: 'EXISTING', fileId: 'f1' }
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', link }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Cambiar', link }]), [
+    { id: 'o1', typeId: 't1', text: 'Cambiar' },
+  ])
+})
+
+test('changedObservations envía fileId null al quitar el vínculo existente', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'EXISTING', fileId: 'f1' } }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'GENERAL', fileId: '' } }]), [
+    { id: 'o1', typeId: 't1', text: 'Corregir', fileId: null, requiresNewDocument: false },
+  ])
+})
+
+test('changedObservations envía requiresNewDocument al pasar a documento nuevo', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'GENERAL', fileId: '' } }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'NEW', fileId: '' } }]), [
+    { id: 'o1', typeId: 't1', text: 'Corregir', fileId: null, requiresNewDocument: true },
+  ])
+})
+
+test('changedObservations detecta solo cambio de vínculo existente', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'EXISTING', fileId: 'f1' } }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'EXISTING', fileId: 'f2' } }]), [
+    { id: 'o1', typeId: 't1', text: 'Corregir', fileId: 'f2', requiresNewDocument: false },
+  ])
+})
+
+test('changedObservations detecta solo cambio de editableFields e incluye el arreglo', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: [] }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title', 'studyDesign'] }]), [
+    { id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title', 'studyDesign'] },
+  ])
+})
+
+test('changedObservations compara editableFields como conjuntos: orden y duplicados no cuentan', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title', 'studyDesign'] }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['studyDesign', 'title'] }]), [])
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title', 'title', 'studyDesign'] }]), [])
+})
+
+test('changedObservations trata vaciar editableFields como cambio válido y envía []', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title'] }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: [] }]), [
+    { id: 'o1', typeId: 't1', text: 'Corregir', editableFields: [] },
+  ])
+})
+
+test('changedObservations no incluye editableFields cuando no cambió', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title'] }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Cambiar', editableFields: ['title'] }]), [
+    { id: 'o1', typeId: 't1', text: 'Cambiar' },
+  ])
+})
+
+test('changedObservations considera undefined y [] el mismo conjunto vacío', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir' }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: [] }]), [])
+  const withEmpty = [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: [] }]
+  assert.deepEqual(changedObservations(withEmpty, [{ id: 'o1', typeId: 't1', text: 'Corregir' }]), [])
+})
+
+test('changedObservations sin observación original trata editableFields definido como cambio', () => {
+  assert.deepEqual(changedObservations([], [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title'] }]), [
+    { id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title'] },
+  ])
+  assert.deepEqual(changedObservations([], [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: [] }]), [
+    { id: 'o1', typeId: 't1', text: 'Corregir' },
+  ])
+})
+
+test('buildReviewUpdateRequestBody sin archivo devuelve el mismo payload', () => {
+  const payload = { observations: [{ id: 'o1', typeId: 't1', text: 'Corregir' }] }
+  const body = buildReviewUpdateRequestBody(payload, null)
+  assert.equal(body, payload)
+  assert.equal(body instanceof FormData, false)
+})
+
+test('buildReviewUpdateRequestBody con archivo arma FormData sin committee ni outcome', () => {
+  const file = new File(['informe'], 'informe.pdf', { type: 'application/pdf' })
+  const observations = [{ id: 'o1', typeId: 't1', text: 'Corregir' }]
+  const body = buildReviewUpdateRequestBody({ observations }, file)
+  assert.equal(body instanceof FormData, true)
+  assert.deepEqual(JSON.parse(body.get('observations')), observations)
+  assert.equal(body.get('file'), file)
+  assert.equal(body.get('committee'), null)
+  assert.equal(body.get('outcome'), null)
+})
+
+test('buildReviewUpdateRequestBody serializa observaciones vacías como arreglo vacío', () => {
+  const file = new File(['informe'], 'informe.pdf')
+  const body = buildReviewUpdateRequestBody({ observations: [] }, file)
+  assert.equal(body.get('observations'), '[]')
+  assert.deepEqual(JSON.parse(body.get('observations')), [])
+})

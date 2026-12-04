@@ -18,6 +18,8 @@ const buttonVariants = cva(
           "bg-button-secondary text-button-secondary-foreground hover:bg-button-secondary/90 [&[aria-expanded]]:bg-muted [&[aria-expanded]]:text-foreground [&[aria-expanded]:hover]:bg-accent",
         ghost:
           "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+        warning: "bg-warning text-[#151515] hover:bg-warning/85",
+        info: "bg-info text-white hover:bg-info/85",
         link: "text-foreground underline-offset-4 hover:underline",
       },
       size: {

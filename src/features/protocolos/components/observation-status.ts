@@ -6,3 +6,18 @@ export function observationStatus(id: string | null, resolvedAt: string | null, 
   const latest = attempts[0]?.observations.find(o => o.id === id)
   return latest?.status === 'IN_REVIEW' ? 'IN_REVIEW' as const : 'REJECTED' as const
 }
+
+/** Separa las observaciones abiertas: pendientes de corrección frente a las que ya están en revisión. */
+export function countPendingCorrections(
+  observations: readonly { id: string | null; resolvedAt: string | null }[],
+  submissions: readonly CorrectionSubmission[],
+): { pending: number; inReview: number } {
+  let pending = 0
+  let inReview = 0
+  for (const observation of observations) {
+    if (observation.resolvedAt) continue
+    if (observation.id && observationStatus(observation.id, observation.resolvedAt, submissions) === 'IN_REVIEW') inReview += 1
+    else pending += 1
+  }
+  return { pending, inReview }
+}

@@ -1,14 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filterCorrectionSubmissions, sortCorrectionSubmissions, reviewReportAction, createReviewWithReport, isReviewDialogLocked, reportForReviewAction, effectiveCorrectionObservationId, canReviewCorrectionSubmission } from '../src/features/protocolos/components/protocol-correction-submissions.ts'
+import { filterCorrectionSubmissions, sortCorrectionSubmissions, reviewReportAction, isReviewDialogLocked, reportForReviewAction, effectiveCorrectionObservationId, canReviewCorrectionSubmission } from '../src/features/protocolos/components/protocol-correction-submissions.ts'
 
-test('el cierre solo se bloquea durante la subida o el envío con informe', () => {
+test('el cierre solo se bloquea mientras hay un envío en curso con informe', () => {
   const report = new File(['informe'], 'informe.pdf')
-  for (const uploading of [false, true]) {
-    for (const busy of [false, true]) {
-      assert.equal(isReviewDialogLocked(uploading, busy, null), uploading)
-      assert.equal(isReviewDialogLocked(uploading, busy, report), uploading || busy)
-    }
+  for (const busy of [false, true]) {
+    assert.equal(isReviewDialogLocked(busy, null), false)
+    assert.equal(isReviewDialogLocked(busy, report), busy)
   }
 })
 
@@ -88,46 +86,4 @@ test('reemplaza solo el informe vigente del mismo dictamen', () => {
   for (const files of [[], [{ ...report, current: false }], [{ ...report, reviewId: 'other' }], [{ ...report, kind: 'PROTOCOL' }]]) {
     assert.equal(reviewReportAction(files, 'r'), 'Adjuntar informe')
   }
-})
-
-test('crea una sola vez y espera la creación antes de subir con el id devuelto', async () => {
-  const events = []
-  const file = { name: 'informe.pdf' }
-  const review = { id: 'created', outcome: 'OBSERVED' }
-  let finishCreation
-  const pending = createReviewWithReport({
-    create: () => { events.push('create'); return new Promise((resolve) => { finishCreation = resolve }) },
-    file,
-    upload: async (id, selected) => { events.push('upload'); assert.equal(id, review.id); assert.equal(selected, file) },
-  })
-  assert.deepEqual(events, ['create'])
-  finishCreation(review)
-  assert.deepEqual(await pending, { review, report: 'uploaded' })
-  assert.deepEqual(events, ['create', 'upload'])
-})
-
-test('sin archivo o con resultado distinto de OBSERVED no sube', async () => {
-  for (const [outcome, file] of [['OBSERVED', null], ['APPROVED', {}], ['FINALIZED', {}], ['APPROVED', null]]) {
-    const review = { id: 'r', outcome }
-    assert.deepEqual(await createReviewWithReport({ create: async () => review, file, upload: async () => assert.fail('No debe subir') }), { review, report: 'skipped' })
-  }
-})
-
-test('fallo de creación se propaga sin subir', async () => {
-  const error = new Error('creación fallida')
-  await assert.rejects(createReviewWithReport({ create: async () => { throw error }, file: {}, upload: async () => assert.fail('No debe subir') }), (actual) => actual === error)
-})
-
-test('fallo de subida se devuelve sin repetir ni rechazar el dictamen creado', async () => {
-  const review = { id: 'saved', outcome: 'OBSERVED' }
-  const error = new Error('almacenamiento no disponible')
-  let creations = 0
-  let uploads = 0
-  const result = await createReviewWithReport({
-    create: async () => { creations++; return review }, file: {},
-    upload: async () => { uploads++; throw error },
-  })
-  assert.deepEqual(result, { review, report: 'failed', error })
-  assert.equal(creations, 1)
-  assert.equal(uploads, 1)
 })
