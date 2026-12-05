@@ -167,6 +167,28 @@ function TeamCard({ member }: { member: TeamMember }) {
   )
 }
 
+/** Con pocas personas el carrusel deja huecos: hasta este número se muestran en una fila fija. */
+const MAX_STATIC_MEMBERS = 3
+
+function TeamMembers({ id, members }: { id: string; members: TeamMember[] }) {
+  if (members.length <= MAX_STATIC_MEMBERS) return <TeamGrid members={members} />
+  return <TeamCarousel id={id} members={members} />
+}
+
+function TeamGrid({ members }: { members: TeamMember[] }) {
+  return (
+    <div className="rounded-[2rem] border border-[#CFE6C3] bg-gradient-to-br from-[#E3F2DA] via-[#F3FAEE] to-[#E3F2DA] p-5 sm:p-8">
+      <ul className="flex flex-wrap justify-center gap-6">
+        {members.map((member, index) => (
+          <li key={`${member.name}-${index}`} className="h-[470px] w-full max-w-[340px]">
+            <TeamCard member={member} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function TeamCarousel({ id, members }: { id: string; members: TeamMember[] }) {
   const [activeIndex, setActiveIndex] = useState(0)
   // La rotación automática se detiene mientras el usuario mira o navega el carrusel.
@@ -477,7 +499,7 @@ export function LandingPage() {
                     </h3>
                     <p className="text-base text-[#3F5A48]">{group.description}</p>
                   </div>
-                  <TeamCarousel id={group.id} members={group.members} />
+                  <TeamMembers id={group.id} members={group.members} />
                 </div>
               ))}
             </div>
@@ -523,7 +545,7 @@ export function LandingPage() {
         {developerMembers.length > 0 && (
           <section id="desarrollo" className="scroll-mt-24 pb-16 sm:pb-20" aria-labelledby="desarrollo-title">
             <SectionHeading id="desarrollo-title" eyebrow="Ventanilla virtual" title={DEVELOPERS_TITLE} description={DEVELOPERS_DESCRIPTION} />
-            <TeamCarousel id="desarrollo" members={developerMembers} />
+            <TeamMembers id="desarrollo" members={developerMembers} />
           </section>
         )}
       </main>
