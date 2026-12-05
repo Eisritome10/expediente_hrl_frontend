@@ -13,7 +13,7 @@ import { FormTextarea } from '@/components/shared/form/FormTextarea'
 import { getTeamMemberPhotoBlob } from '@/api/team-members'
 import { useCreateTeamMember, useUpdateTeamMember } from '@/hooks/useTeamMembers'
 import { getTeamMemberErrorMessage } from '@/pages/team-members/team-member-error-messages'
-import { TEAM_MEMBER_PROFILE_LABELS, teamMemberFormSchema, type TeamMemberFormValues } from '@/schemas/team-member.schema'
+import { TEAM_MEMBER_PROFILE_LABELS, TEAM_MEMBER_PROFILES, teamMemberFormSchema, type TeamMemberFormValues } from '@/schemas/team-member.schema'
 import type { TeamMember } from '@/types/entities'
 
 export function TeamMemberFormDialog({
@@ -152,10 +152,7 @@ function TeamMemberFormFields({ member, onClose }: { member: TeamMember | null; 
           <div className="grid gap-4">
             <FormInput name="name" label="Nombre" required autoFocus placeholder="Dra. Ana Pérez" maxLength={120} />
             <FormInput name="position" label="Cargo" required placeholder="Coordinadora de investigación" maxLength={120} />
-            <FormSelect name="profile" label="Perfil" required options={[
-              { value: 'OADI', label: TEAM_MEMBER_PROFILE_LABELS.OADI },
-              { value: 'DEVELOPER', label: TEAM_MEMBER_PROFILE_LABELS.DEVELOPER },
-            ]} />
+            <FormSelect name="profile" label="Perfil" required options={TEAM_MEMBER_PROFILES.map((value) => ({ value, label: TEAM_MEMBER_PROFILE_LABELS[value] }))} />
           </div>
         </div>
 

@@ -5,6 +5,8 @@
 @import 'tw-animate-css';
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
+/* Tipografía de la página pública: redondeada y legible, en línea con la identidad de OADI. */
+@import '@fontsource-variable/nunito';
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
@@ -71,6 +73,7 @@
   --color-chart-3: var(--chart-3);
   --font-sans: 'Geist Variable', system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --font-landing: 'Nunito Variable', system-ui, sans-serif;
   --radius: 0;
   --radius-xs: 0;
   --radius-sm: 0;
