@@ -1,22 +1,33 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, User, ClipboardList, Search, ShieldCheck, FileCheck } from 'lucide-react'
+import { apiAssetUrl } from '@/api/client'
+import { listPublicTeam, type PublicTeam, type PublicTeamMember } from '@/api/public-team'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/lib/theme'
 import {
   CONTACT_EMAIL,
-  DEVELOPERS,
   DEVELOPERS_DESCRIPTION,
   DEVELOPERS_TITLE,
   HERO,
   PROCESS_STEPS,
-  STAFF,
   STAFF_DESCRIPTION,
   STAFF_TITLE,
   SYSTEM_NAME,
   type TeamMember,
 } from '@/pages/landing/landing-content'
+
+const EMPTY_TEAM: PublicTeam = { OADI: [], DEVELOPER: [] }
+
+function toTeamMember(member: PublicTeamMember): TeamMember {
+  return {
+    name: member.name,
+    role: member.position,
+    detail: member.detail ?? undefined,
+    photo: member.photoUrl ? apiAssetUrl(member.photoUrl) : undefined,
+  }
+}
 
 function TeamCard({ member }: { member: TeamMember }) {
   const [showDescription, setShowDescription] = useState(false)
@@ -283,8 +294,29 @@ export function LandingPage() {
   const { theme, setTheme } = useTheme()
   const navigate = useNavigate()
   const goToLogin = () => navigate('/login')
+  const [team, setTeam] = useState<PublicTeam>(EMPTY_TEAM)
+  const [teamStatus, setTeamStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
   const stepIcons = [ClipboardList, Search, ShieldCheck, FileCheck]
+
+  useEffect(() => {
+    let cancelled = false
+    listPublicTeam()
+      .then((data) => {
+        if (cancelled) return
+        setTeam(data)
+        setTeamStatus('ready')
+      })
+      .catch(() => {
+        if (!cancelled) setTeamStatus('error')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const staffMembers = team.OADI.filter((member) => member.isVisible).map(toTeamMember)
+  const developerMembers = team.DEVELOPER.filter((member) => member.isVisible).map(toTeamMember)
 
   useEffect(() => {
     setTheme(theme)
@@ -317,12 +349,16 @@ export function LandingPage() {
             <a className="transition-colors hover:text-[#286447]" href="#como-funciona">
               Cómo funciona
             </a>
-            <a className="transition-colors hover:text-[#286447]" href="#equipo-oadi">
-              {STAFF_TITLE}
-            </a>
-            <a className="transition-colors hover:text-[#286447]" href="#desarrollo">
-              {DEVELOPERS_TITLE}
-            </a>
+            {staffMembers.length > 0 && (
+              <a className="transition-colors hover:text-[#286447]" href="#equipo-oadi">
+                {STAFF_TITLE}
+              </a>
+            )}
+            {developerMembers.length > 0 && (
+              <a className="transition-colors hover:text-[#286447]" href="#desarrollo">
+                {DEVELOPERS_TITLE}
+              </a>
+            )}
           </nav>
 
           <Button
@@ -517,19 +553,32 @@ export function LandingPage() {
             })}
           </div></section>
 
-        <TeamSection
-          id="equipo-oadi"
-          title={STAFF_TITLE}
-          description={STAFF_DESCRIPTION}
-          members={STAFF}
-        />
-
-        <TeamSection
-          id="desarrollo"
-          title={DEVELOPERS_TITLE}
-          description={DEVELOPERS_DESCRIPTION}
-          members={DEVELOPERS}
-        />
+        {teamStatus === 'loading' && (
+          <p className="py-6 text-center text-sm text-[#52675A]" role="status">
+            Cargando los equipos…
+          </p>
+        )}
+        {teamStatus === 'error' && (
+          <p className="py-6 text-center text-sm text-[#52675A]" role="status">
+            No se pudo cargar el equipo. El resto de la página sigue disponible.
+          </p>
+        )}
+        {staffMembers.length > 0 && (
+          <TeamSection
+            id="equipo-oadi"
+            title={STAFF_TITLE}
+            description={STAFF_DESCRIPTION}
+            members={staffMembers}
+          />
+        )}
+        {developerMembers.length > 0 && (
+          <TeamSection
+            id="desarrollo"
+            title={DEVELOPERS_TITLE}
+            description={DEVELOPERS_DESCRIPTION}
+            members={developerMembers}
+          />
+        )}
       </main>
 
       <footer className="mt-8 border-t border-emerald-900/10 bg-[#E2EEE4]">

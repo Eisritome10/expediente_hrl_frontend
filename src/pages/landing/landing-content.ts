@@ -1,9 +1,4 @@
-// Contenido de la pantalla pública de inicio. Todo lo editable está acá: la página solo lo dibuja.
-//
-// PENDIENTE: los nombres y cargos del equipo OADI y las 3 personas colaboradoras son
-// marcadores de posición; reemplazar con los datos reales. Para mostrar una foto, dejar el archivo
-// en `public/equipo/` y poner su ruta en `photo` (p. ej. '/equipo/emanuel-rios.jpg'). Sin foto se
-// muestran las iniciales.
+// Contenido estático de la pantalla pública. Los equipos se cargan desde la API.
 
 export const SYSTEM_NAME = 'Ventanilla de expedientes de investigación'
 
@@ -48,30 +43,14 @@ export interface TeamMember {
   role: string
   /** Línea opcional bajo el nombre (colegiatura, especialidad, etc.). */
   detail?: string
-  /** Ruta pública de la foto, p. ej. '/equipo/nombre.jpg'. Sin ella se muestran las iniciales. */
+  /** URL pública de la foto. Si no está disponible, se muestran las iniciales. */
   photo?: string
 }
 
 export const STAFF_TITLE = 'Equipo responsable'
 export const STAFF_DESCRIPTION = 'Profesionales a cargo de los procesos de investigación del Hospital Regional de Loreto.'
 
-export const STAFF: TeamMember[] = [
-  { name: 'Dr(a). Nombre Apellido', role: 'Responsable de OADI', detail: 'CMP · por definir' },
-  { name: 'Dr(a). Nombre Apellido', role: 'Presidencia del CIC', detail: 'CMP · por definir' },
-  { name: 'Dr(a). Nombre Apellido', role: 'Presidencia del CIEI', detail: 'CMP · por definir' },
-  { name: 'Dr(a). Nombre Apellido', role: 'Secretaría técnica del CIEI', detail: 'CMP · por definir' },
-]
-
 export const DEVELOPERS_TITLE = 'Equipo de desarrollo'
 export const DEVELOPERS_DESCRIPTION = 'Las personas que construyeron y mantienen esta plataforma.'
-
-export const DEVELOPERS: TeamMember[] = [
-  { name: 'Emanuel Israel Ríos Torres', role: 'Desarrollo de software' },
-  { name: 'Joan Piero Solignac Lovera', role: 'Desarrollo de software' },
-  { name: 'Fidel Troncos', role: 'Desarrollo de software' },
-  { name: 'Colaborador(a) por definir', role: 'Colaboración en el desarrollo' },
-  { name: 'Colaborador(a) por definir', role: 'Colaboración en el desarrollo' },
-  { name: 'Colaborador(a) por definir', role: 'Colaboración en el desarrollo' },
-]
 
 export const CONTACT_EMAIL = 'ciei@hrloreto.gob.pe'
