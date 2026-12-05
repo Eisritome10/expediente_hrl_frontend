@@ -1,10 +1,12 @@
 import { z } from 'zod'
 
-export const TEAM_MEMBER_PROFILES = ['OADI', 'DEVELOPER'] as const
+export const TEAM_MEMBER_PROFILES = ['OADI', 'CIC', 'CIEI', 'DEVELOPER'] as const
 export type TeamMemberProfileValue = (typeof TEAM_MEMBER_PROFILES)[number]
 
 export const TEAM_MEMBER_PROFILE_LABELS: Record<TeamMemberProfileValue, string> = {
-  OADI: 'OADI',
+  OADI: 'OADI y Unidad de Investigación',
+  CIC: 'CIC-HRL',
+  CIEI: 'CIEI-HRL',
   DEVELOPER: 'Desarrollador',
 }
 

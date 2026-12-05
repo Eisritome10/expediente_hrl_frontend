@@ -12,6 +12,8 @@ export interface PublicTeamMember {
 
 export interface PublicTeam {
   OADI: PublicTeamMember[]
+  CIC: PublicTeamMember[]
+  CIEI: PublicTeamMember[]
   DEVELOPER: PublicTeamMember[]
 }
 

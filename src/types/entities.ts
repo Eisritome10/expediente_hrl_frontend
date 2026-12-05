@@ -500,7 +500,7 @@ export interface AppNotification {
   createdAt: string
 }
 
-export type TeamMemberProfile = 'OADI' | 'DEVELOPER'
+export type TeamMemberProfile = 'OADI' | 'CIC' | 'CIEI' | 'DEVELOPER'
 
 export interface TeamMember {
   id: string

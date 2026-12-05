@@ -1,24 +1,48 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, User, ClipboardList, Search, ShieldCheck, FileCheck } from 'lucide-react'
+import {
+  ArrowRight,
+  ClipboardList,
+  Download,
+  FileCheck,
+  FileText,
+  Mail,
+  Search,
+  ShieldCheck,
+  User,
+} from 'lucide-react'
 import { apiAssetUrl } from '@/api/client'
 import { listPublicTeam, type PublicTeam, type PublicTeamMember } from '@/api/public-team'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/lib/theme'
 import {
+  ABOUT,
+  ABOUT_DESCRIPTION,
+  ABOUT_TITLE,
   CONTACT_EMAIL,
   DEVELOPERS_DESCRIPTION,
   DEVELOPERS_TITLE,
+  DOCUMENT_GROUPS,
+  DOCUMENTS_DESCRIPTION,
+  DOCUMENTS_TITLE,
   HERO,
+  HOSPITAL_NAME,
+  PROCESS_DESCRIPTION,
   PROCESS_STEPS,
   STAFF_DESCRIPTION,
+  STAFF_GROUPS,
   STAFF_TITLE,
   SYSTEM_NAME,
   type TeamMember,
 } from '@/pages/landing/landing-content'
 
-const EMPTY_TEAM: PublicTeam = { OADI: [], DEVELOPER: [] }
+// Paleta tomada de la difusión institucional de la ventanilla: verdes vivos con acento lima sobre fondo claro.
+// forest #0E4D2B (títulos) · primary #1E8B3E (acciones y números) · lime #9BCB3C (acentos) · mint #F3FAEE (fondo)
+
+const EMPTY_TEAM: PublicTeam = { OADI: [], CIC: [], CIEI: [], DEVELOPER: [] }
+
+const STEP_ICONS = [ClipboardList, Search, ShieldCheck, FileCheck]
 
 function toTeamMember(member: PublicTeamMember): TeamMember {
   return {
@@ -29,128 +53,125 @@ function toTeamMember(member: PublicTeamMember): TeamMember {
   }
 }
 
+function visibleMembers(members: PublicTeamMember[] | undefined): TeamMember[] {
+  return (members ?? []).filter((member) => member.isVisible).map(toTeamMember)
+}
+
+function initialsOf(name: string): string {
+  return (
+    name
+      .replace(/^(dra?|lic|abog|mg|mag)\.?\s+/i, '')
+      .replace(/[^\p{L}\s]/gu, ' ')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((word) => word[0])
+      .join('')
+      .toUpperCase() || 'HRL'
+  )
+}
+
+function SectionHeading({
+  id,
+  eyebrow,
+  title,
+  description,
+}: {
+  id: string
+  eyebrow: string
+  title: string
+  description?: string
+}) {
+  return (
+    <header className="mx-auto mb-10 max-w-3xl text-center">
+      <span className="inline-flex items-center gap-2 rounded-full bg-[#E3F2DA] px-4 py-1.5 text-xs font-extrabold tracking-[0.14em] text-[#1E8B3E] uppercase">
+        <span className="size-2 rounded-full bg-[#9BCB3C]" aria-hidden="true" />
+        {eyebrow}
+      </span>
+      <h2 id={id} className="mt-4 text-3xl font-extrabold tracking-tight text-[#0E4D2B] sm:text-4xl">
+        {title}
+      </h2>
+      {description && <p className="mt-3 text-base leading-7 text-[#3F5A48]">{description}</p>}
+    </header>
+  )
+}
+
+function StepNumber({ value, size = 'md' }: { value: number; size?: 'sm' | 'md' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid shrink-0 place-items-center rounded-full bg-[#1E8B3E] font-extrabold text-white shadow-[0_6px_16px_rgba(30,139,62,0.35)] ring-4 ring-[#E3F2DA] tabular-nums ${
+        size === 'sm' ? 'size-9 text-sm' : 'size-12 text-lg'
+      }`}
+    >
+      {String(value).padStart(2, '0')}
+    </span>
+  )
+}
+
 function TeamCard({ member }: { member: TeamMember }) {
-  const [showDescription, setShowDescription] = useState(false)
-
-  const initials = member.name
-    .replace(/[^\p{L}\s]/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0])
-    .join('')
-    .toUpperCase() || 'HRL'
-
-  const role = member.role.toLowerCase()
-  const roleStyle = role.includes('cic')
-    ? 'bg-blue-50 text-blue-700 ring-blue-200'
-    : role.includes('ciei')
-      ? 'bg-yellow-50 text-yellow-800 ring-yellow-200'
-      : 'bg-emerald-50 text-emerald-800 ring-emerald-200'
-
-  const detail = member.detail?.toLowerCase().includes('pendientes de confirmar')
-    ? ''
-    : member.detail
+  const [showDetail, setShowDetail] = useState(false)
+  const hasDetail = Boolean(member.detail)
 
   return (
-    <article className="group flex h-full min-h-[390px] flex-col overflow-hidden rounded-3xl border border-emerald-900/15 bg-[#E2EEE4] p-3 shadow-[0_12px_35px_rgba(0,70,35,0.14)] sm:min-h-[430px] sm:p-4">
-      <div className="relative h-[250px] shrink-0 overflow-hidden rounded-2xl border border-emerald-900/10 bg-gradient-to-br from-[#E6F2E9] via-[#D4E9DA] to-[#B8D9C2] sm:h-[280px]">
-        <div className="absolute left-0 top-0 z-10 h-1.5 w-full bg-gradient-to-r from-[#174A35] via-[#286447] to-[#64A879]" />
+    <article className="flex h-full flex-col overflow-hidden rounded-3xl border border-[#CFE6C3] bg-white shadow-[0_12px_32px_rgba(14,77,43,0.12)]">
+      <div className="relative h-[270px] shrink-0 overflow-hidden bg-gradient-to-b from-[#F3FAEE] to-[#E3F2DA] sm:h-[290px]">
+        <div className="absolute left-0 top-0 z-10 h-1.5 w-full bg-gradient-to-r from-[#0E4D2B] via-[#1E8B3E] to-[#9BCB3C]" />
 
-        <button
-          type="button"
-          onClick={() => setShowDescription((visible) => !visible)}
-          aria-label={`Ver información de ${member.name || 'integrante'}`}
-          aria-expanded={showDescription}
-          className="absolute inset-0 z-20 flex size-full items-center justify-center"
-        >
-          {member.photo ? (
-            <img
-              src={member.photo}
-              alt={`Fotografía de ${member.name}`}
-              loading="lazy"
-              className="w-full h-full object-contain object-center transition-transform duration-700"
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="absolute -right-8 -top-8 size-36 rounded-full border-[20px] border-white/20" />
-              <div className="absolute -bottom-12 -left-8 size-40 rounded-full bg-white/20" />
-              <Avatar size="lg" className="relative size-24 rounded-full border-[5px] border-white shadow-xl sm:size-28">
-                <AvatarFallback className="rounded-full bg-[#286447] text-2xl font-bold text-white">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
-            </div>
-          )}
+        {member.photo ? (
+          <img
+            src={member.photo}
+            alt={`Fotografía de ${member.name}`}
+            loading="lazy"
+            className="size-full object-cover object-top"
+          />
+        ) : (
+          <div className="flex size-full items-center justify-center">
+            <Avatar size="lg" className="size-28 rounded-full border-[5px] border-white shadow-xl">
+              <AvatarFallback className="rounded-full bg-[#1E8B3E] text-3xl font-extrabold text-white">
+                {initialsOf(member.name)}
+              </AvatarFallback>
+            </Avatar>
+          </div>
+        )}
 
-          {showDescription && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center overflow-y-auto bg-[#123D2B]/95 p-5 text-center text-white">
-              <span className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-emerald-200">
-                Información del integrante
-              </span>
-              {member.name && (
-                <span className="text-lg font-extrabold leading-snug sm:text-xl">
-                  {member.name}
-                </span>
-              )}
-              {member.role && (
-                <span className="mt-3 text-sm font-semibold text-emerald-100">
-                  {member.role}
-                </span>
-              )}
-              {detail && (
-                <span className="mt-2 text-sm leading-relaxed text-white/85">
-                  {detail}
-                </span>
-              )}
-              <span className="mt-4 rounded-full border border-white/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider">
-                Clic para cerrar
-              </span>
-            </div>
-          )}
-        </button>
+        {showDetail && hasDetail && (
+          <div className="absolute inset-0 z-20 overflow-y-auto bg-[#0E4D2B]/95 p-5 text-left text-white">
+            <p className="text-base font-extrabold leading-snug">{member.name}</p>
+            <p className="mt-1 text-sm font-bold text-[#C8E89A]">{member.role}</p>
+            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-white/90">{member.detail}</p>
+          </div>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col items-center justify-center px-2 py-5 text-center">
+      <div className="flex flex-1 flex-col items-center px-4 py-5 text-center">
         {member.role && (
-          <span className={`mb-3 max-w-full rounded-full px-4 py-2 text-[10px] font-bold uppercase leading-relaxed tracking-[0.10em] ring-1 sm:text-xs ${roleStyle}`}>
+          <span className="max-w-full rounded-full bg-[#E3F2DA] px-3 py-1 text-xs font-extrabold tracking-wide text-[#1E6F33]">
             {member.role}
           </span>
         )}
-
-        {member.name && (
-          <h3 className="w-full break-words text-lg font-extrabold leading-snug text-[#173B2A] sm:text-xl">
-            {member.name}
-          </h3>
-        )}
-
-        {detail && (
-          <p className="mt-3 max-w-full break-words text-sm font-medium leading-relaxed text-slate-600">
-            {detail}
-          </p>
+        <h4 className="mt-3 w-full break-words text-lg font-extrabold leading-snug text-[#0E4D2B]">{member.name}</h4>
+        {hasDetail && (
+          <button
+            type="button"
+            onClick={() => setShowDetail((visible) => !visible)}
+            aria-expanded={showDetail}
+            className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-bold text-[#1E8B3E] underline-offset-4 hover:underline focus-visible:underline"
+          >
+            {showDetail ? 'Ocultar perfil' : 'Ver perfil'}
+            <ArrowRight className={`size-4 transition-transform ${showDetail ? '-rotate-90' : 'rotate-90'}`} aria-hidden="true" />
+          </button>
         )}
       </div>
     </article>
   )
 }
-function TeamSection({
-  id,
-  title,
-  description,
-  members,
-}: {
-  id: string
-  title: string
-  description: string
-  members: TeamMember[]
-}) {
+
+function TeamCarousel({ id, members }: { id: string; members: TeamMember[] }) {
   const [activeIndex, setActiveIndex] = useState(0)
   // La rotación automática se detiene mientras el usuario mira o navega el carrusel.
   const [paused, setPaused] = useState(false)
-
-  const allMembers = members
-
-  const total = allMembers.length
+  const total = members.length
 
   useEffect(() => {
     if (total <= 1 || paused) return
@@ -163,141 +184,103 @@ function TeamSection({
     return () => window.clearInterval(timer)
   }, [total, paused])
 
-  const previous = () => {
-    setActiveIndex((current) => (current - 1 + total) % total)
-  }
-
-  const next = () => {
-    setActiveIndex((current) => (current + 1) % total)
-  }
+  const previous = () => setActiveIndex((current) => (current - 1 + total) % total)
+  const next = () => setActiveIndex((current) => (current + 1) % total)
 
   return (
-    <section
-      id={id}
-      className="scroll-mt-[72px] border-t border-emerald-900/10 py-14 sm:py-16"
-      aria-labelledby={`${id}-title`}
-    >
-      <header className="relative z-10 mb-7 px-2 text-center sm:mb-9">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#286447]/15 bg-[#F0F6EF]/80 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#286447]">
-            <span className="size-2 rounded-full bg-[#286447]" />
-            Hospital Regional de Loreto
-          </span>
+    <div className="relative overflow-hidden rounded-[2rem] border border-[#CFE6C3] bg-gradient-to-br from-[#E3F2DA] via-[#F3FAEE] to-[#E3F2DA] px-4 py-3 sm:px-6 lg:px-8">
+      <div
+        className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full border-[45px] border-[#9BCB3C]/15"
+        aria-hidden="true"
+      />
 
-          <h2
-            id={`${id}-title`}
-            className="mt-2 text-3xl font-extrabold tracking-tight text-[#173B2A] sm:text-4xl lg:text-5xl"
-          >
-            {title}
-          </h2>
+      <div
+        className="relative mx-auto flex h-[500px] w-full max-w-5xl items-center justify-center overflow-hidden"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onFocus={() => setPaused(true)}
+        onBlur={() => setPaused(false)}
+      >
+        <div className="absolute inset-0 [perspective:1400px]">
+          {members.map((member, index) => {
+            let offset = index - activeIndex
+            if (offset > total / 2) offset -= total
+            if (offset < -total / 2) offset += total
 
-          <p className="mx-auto mt-2 max-w-3xl text-sm leading-6 text-[#365746] sm:text-base">
-            {description}
-          </p>
-        </header>
-      <div className="relative overflow-hidden rounded-3xl border border-[#286447]/15 bg-gradient-to-br from-[#C5DCCB] via-[#D5E6D9] to-[#C5DCCB] px-4 py-2 sm:px-6 sm:py-3 lg:px-8 lg:py-4">
-        <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full border-[45px] border-[#286447]/[0.06]" />
+            const isCenter = offset === 0
+            if (Math.abs(offset) > 1) return null
 
-        
+            return (
+              <div
+                key={`${id}-member-${index}`}
+                // En celular solo se ve la tarjeta central, a casi todo el ancho.
+                aria-hidden={!isCenter}
+                className={`absolute left-1/2 top-1/2 h-[470px] w-[82%] sm:w-[46%] lg:w-[30%] ${
+                  isCenter ? '' : 'hidden sm:block'
+                }`}
+                style={{
+                  transform: `translateX(calc(-50% + ${offset * 105}%)) translateY(-50%) scale(${isCenter ? 1 : 0.84}) rotateY(${offset * -14}deg)`,
+                  opacity: isCenter ? 1 : 0.7,
+                  zIndex: isCenter ? 20 : 10,
+                  transition: 'transform 1100ms cubic-bezier(0.22, 1, 0.36, 1), opacity 900ms ease',
+                }}
+              >
+                <div className={`h-full rounded-3xl ${isCenter ? 'ring-2 ring-[#1E8B3E]' : 'pointer-events-none'}`}>
+                  <TeamCard member={member} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
 
-        {total > 0 && (
+        {total > 1 && (
           <>
-            <div
-              className="relative mx-auto flex h-[480px] w-full max-w-5xl items-center justify-center overflow-hidden sm:h-[500px]"
-              onMouseEnter={() => setPaused(true)}
-              onMouseLeave={() => setPaused(false)}
-              onFocus={() => setPaused(true)}
-              onBlur={() => setPaused(false)}
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Integrante anterior"
+              className="absolute left-0 top-1/2 z-30 size-11 -translate-y-1/2 rounded-full border-[#1E8B3E]/30 bg-white text-[#1E8B3E] shadow-lg hover:bg-[#1E8B3E] hover:text-white sm:left-2"
+              onClick={previous}
             >
-              <div className="absolute inset-0 [perspective:1400px]">
-                {allMembers.map((member, index) => {
-                  let offset = index - activeIndex
-
-                  if (offset > total / 2) offset -= total
-                  if (offset < -total / 2) offset += total
-
-                  const isCenter = offset === 0
-                  const isVisible = Math.abs(offset) <= 1
-
-                  if (!isVisible) return null
-
-                  return (
-                    <div
-                      key={`${id}-member-${index}`}
-                      // En celular solo se ve la tarjeta central, a casi todo el ancho.
-                      className={`absolute left-1/2 top-1/2 w-[82%] sm:w-[46%] lg:w-[29%] ${
-                        isCenter ? 'pointer-events-auto' : 'pointer-events-auto hidden sm:block'
-                      }`}
-                      style={{
-                        transform: `translateX(calc(-50% + ${offset * 105}%)) translateY(-50%) scale(${isCenter ? 1 : 0.82}) rotateY(${offset * -16}deg)`,
-                        opacity: isCenter ? 1 : 0.72,
-                        zIndex: isCenter ? 20 : 10,
-                        filter: isCenter ? 'none' : 'saturate(0.78)',
-                        transition: 'transform 1100ms cubic-bezier(0.22, 1, 0.36, 1), opacity 900ms ease, filter 900ms ease',
-                      }}
-                    >
-                      <div className={`overflow-hidden rounded-2xl ${
-                        isCenter
-                          ? 'ring-2 ring-[#286447] shadow-[0_25px_60px_rgba(23,59,42,0.25)]'
-                          : 'shadow-[0_14px_35px_rgba(23,59,42,0.15)]'
-                      }`}>
-                        <TeamCard member={member} />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Integrante anterior"
-                className="absolute left-0 top-1/2 z-30 size-10 -translate-y-1/2 rounded-full border-[#286447]/25 bg-[#F0F6EF] text-[#286447] shadow-lg hover:bg-[#286447] hover:text-white sm:left-2 sm:size-12"
-                onClick={previous}
-              >
-                <ArrowRight className="size-5 rotate-180" />
-              </Button>
-
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Siguiente integrante"
-                className="absolute right-0 top-1/2 z-30 size-10 -translate-y-1/2 rounded-full border-[#286447]/25 bg-[#F0F6EF] text-[#286447] shadow-lg hover:bg-[#286447] hover:text-white sm:right-2 sm:size-12"
-                onClick={next}
-              >
-                <ArrowRight className="size-5" />
-              </Button>
-            </div>
-
-            <div className="relative mt-5 flex items-center justify-center gap-3">
-              <span className="text-xs font-bold tabular-nums text-[#286447]">
-                {String(activeIndex + 1).padStart(2, '0')}
-              </span>
-
-              <div className="h-1.5 w-28 overflow-hidden rounded-full bg-[#286447]/15">
-                <div
-                  className="h-full rounded-full bg-[#286447] transition-all duration-700"
-                  style={{ width: `${((activeIndex + 1) / total) * 100}%` }}
-                />
-              </div>
-
-              <span className="text-xs font-semibold tabular-nums text-[#286447]/70">
-                {String(total).padStart(2, '0')}
-              </span>
-            </div>
+              <ArrowRight className="size-5 rotate-180" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Siguiente integrante"
+              className="absolute right-0 top-1/2 z-30 size-11 -translate-y-1/2 rounded-full border-[#1E8B3E]/30 bg-white text-[#1E8B3E] shadow-lg hover:bg-[#1E8B3E] hover:text-white sm:right-2"
+              onClick={next}
+            >
+              <ArrowRight className="size-5" />
+            </Button>
           </>
         )}
       </div>
-    </section>
+
+      {total > 1 && (
+        <div className="relative mb-2 flex items-center justify-center gap-3" aria-live="polite">
+          <span className="text-sm font-extrabold tabular-nums text-[#1E8B3E]">
+            {String(activeIndex + 1).padStart(2, '0')}
+          </span>
+          <div className="h-1.5 w-28 overflow-hidden rounded-full bg-[#1E8B3E]/15">
+            <div
+              className="h-full rounded-full bg-[#1E8B3E] transition-all duration-700"
+              style={{ width: `${((activeIndex + 1) / total) * 100}%` }}
+            />
+          </div>
+          <span className="text-sm font-bold tabular-nums text-[#1E8B3E]/70">{String(total).padStart(2, '0')}</span>
+        </div>
+      )}
+    </div>
   )
 }
+
 export function LandingPage() {
   const { theme, setTheme } = useTheme()
   const navigate = useNavigate()
   const goToLogin = () => navigate('/login')
   const [team, setTeam] = useState<PublicTeam>(EMPTY_TEAM)
   const [teamStatus, setTeamStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-
-  const stepIcons = [ClipboardList, Search, ShieldCheck, FileCheck]
 
   useEffect(() => {
     let cancelled = false
@@ -315,55 +298,45 @@ export function LandingPage() {
     }
   }, [])
 
-  const staffMembers = team.OADI.filter((member) => member.isVisible).map(toTeamMember)
-  const developerMembers = team.DEVELOPER.filter((member) => member.isVisible).map(toTeamMember)
-
   useEffect(() => {
     setTheme(theme)
   }, [theme, setTheme])
 
+  const staffGroups = STAFF_GROUPS.map((group) => ({ ...group, members: visibleMembers(team[group.profile]) })).filter(
+    (group) => group.members.length > 0,
+  )
+  const developerMembers = visibleMembers(team.DEVELOPER)
+
+  const navLinks = [
+    { href: '#quienes-somos', label: 'Quiénes somos' },
+    { href: '#como-funciona', label: 'Cómo funciona' },
+    ...(staffGroups.length > 0 ? [{ href: '#equipo', label: 'Equipo' }] : []),
+    { href: '#documentos', label: 'Documentos' },
+  ]
+
   return (
-    <div className="min-h-dvh bg-[#D5E6D9] font-sans text-[#183B2A]">
-      <header className="sticky top-0 z-30 border-b border-emerald-900/10 bg-[#E2EEE4]/95 shadow-sm backdrop-blur">
+    <div className="min-h-dvh bg-[#F3FAEE] font-landing text-[#0E4D2B] antialiased">
+      <header className="sticky top-0 z-40 border-b border-[#CFE6C3] bg-white/95 shadow-sm backdrop-blur">
         <div className="mx-auto flex w-full max-w-7xl items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <img
-              src="/icono-hrl.png"
-              alt="Hospital Regional de Loreto"
-              className="size-11 shrink-0 object-contain"
-            />
+            <img src="/icono-hrl.png" alt="Hospital Regional de Loreto" className="size-11 shrink-0 object-contain" />
             <div className="min-w-0">
-              <p className="truncate text-xs font-bold tracking-wide text-[#075C32] sm:text-sm">
-                HOSPITAL REGIONAL DE LORETO
-              </p>
-              <p className="text-[11px] font-medium text-slate-500">
-                OADI · Investigación
-              </p>
+              <p className="truncate text-sm font-extrabold tracking-wide text-[#0E4D2B]">HOSPITAL REGIONAL DE LORETO</p>
+              <p className="text-xs font-semibold text-[#1E8B3E]">OADI · Investigación</p>
             </div>
           </div>
 
-          <nav
-            className="ml-auto hidden items-center gap-7 text-sm font-semibold text-slate-600 lg:flex"
-            aria-label="Secciones"
-          >
-            <a className="transition-colors hover:text-[#286447]" href="#como-funciona">
-              Cómo funciona
-            </a>
-            {staffMembers.length > 0 && (
-              <a className="transition-colors hover:text-[#286447]" href="#equipo-oadi">
-                {STAFF_TITLE}
+          <nav className="ml-auto hidden items-center gap-6 text-[15px] font-bold text-[#3F5A48] lg:flex" aria-label="Secciones">
+            {navLinks.map((link) => (
+              <a key={link.href} className="transition-colors hover:text-[#1E8B3E]" href={link.href}>
+                {link.label}
               </a>
-            )}
-            {developerMembers.length > 0 && (
-              <a className="transition-colors hover:text-[#286447]" href="#desarrollo">
-                {DEVELOPERS_TITLE}
-              </a>
-            )}
+            ))}
           </nav>
 
           <Button
             size="sm"
-            className="rounded-full bg-[#286447] px-4 font-semibold text-white shadow-md shadow-emerald-900/15 hover:bg-[#174A35]"
+            className="ml-auto h-10 rounded-full bg-[#1E8B3E] px-5 text-sm font-bold text-white shadow-md shadow-[#1E8B3E]/25 hover:bg-[#166A2F] lg:ml-0"
             onClick={goToLogin}
           >
             <User className="mr-1 size-4" aria-hidden="true" />
@@ -373,258 +346,218 @@ export function LandingPage() {
       </header>
 
       <main className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-        <section
-          className="relative isolate overflow-hidden pt-0 pb-4 sm:py-12 lg:py-16"
-          aria-labelledby="landing-title"
-        >
-          <div className="absolute inset-0 -z-10 rounded-[2rem] bg-gradient-to-br from-[#C5DCCB] via-[#D5E6D9] to-[#C5DCCB]" />
-          <div className="pointer-events-none absolute -right-24 -top-28 -z-10 size-96 rounded-full border-[55px] border-white/[0.06]" />
-          <div className="pointer-events-none absolute -bottom-36 left-[35%] -z-10 size-80 rounded-full bg-[#E2EEE4]/[0.05] blur-2xl" />
+        {/* Portada */}
+        <section className="relative isolate mt-6 overflow-hidden rounded-[2rem] bg-white shadow-[0_10px_40px_rgba(14,77,43,0.08)]" aria-labelledby="landing-title">
+          <div className="pointer-events-none absolute -right-24 -top-28 -z-10 size-96 rounded-full bg-[#E3F2DA]" aria-hidden="true" />
+          <div className="pointer-events-none absolute -bottom-32 -left-20 -z-10 size-72 rounded-full bg-[#9BCB3C]/15" aria-hidden="true" />
 
-          <div className="grid items-center gap-10 px-6 py-4 sm:px-10 sm:py-10 lg:grid-cols-[1.1fr_0.9fr] lg:px-14 lg:py-14">
+          <div className="grid items-center gap-10 px-6 py-10 sm:px-10 lg:grid-cols-[1.1fr_0.9fr] lg:px-14 lg:py-14">
             <div className="flex flex-col items-start">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#C9D9CE] bg-[#C5DCCB] px-4 py-2 text-[10px] font-bold tracking-[0.18em] text-[#244B34] uppercase backdrop-blur">
-                <span className="size-2 rounded-full bg-[#B7E5C5]" />
+              <span className="inline-flex items-center gap-2 rounded-full bg-[#E3F2DA] px-4 py-1.5 text-xs font-extrabold tracking-[0.14em] text-[#1E8B3E] uppercase">
+                <span className="size-2 rounded-full bg-[#9BCB3C]" aria-hidden="true" />
                 {HERO.eyebrow}
               </span>
 
-              <h1
-                id="landing-title"
-                className="mt-6 max-w-2xl text-3xl leading-[1.12] font-bold tracking-tight text-[#244B34] sm:text-4xl lg:text-5xl"
-              >
+              <h1 id="landing-title" className="mt-6 max-w-2xl text-4xl leading-[1.1] font-black tracking-tight text-[#0E4D2B] sm:text-5xl">
                 {HERO.title}
               </h1>
 
-              <p className="mt-5 max-w-xl text-sm leading-7 text-[#52675A] sm:text-base">
-                {HERO.description}
-              </p>
+              <p className="mt-5 max-w-xl text-lg leading-8 text-[#3F5A48]">{HERO.description}</p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Button
                   onClick={goToLogin}
-                  className="h-12 rounded-full bg-[#E2EEE4] px-6 font-bold text-[#006333] shadow-lg hover:bg-emerald-50"
+                  className="h-12 rounded-full bg-[#1E8B3E] px-7 text-base font-bold text-white shadow-lg shadow-[#1E8B3E]/25 hover:bg-[#166A2F]"
                 >
-                  <User className="mr-2 size-4" />
+                  <User className="mr-2 size-4" aria-hidden="true" />
                   Iniciar sesión
-                  <ArrowRight className="ml-2 size-4" />
+                  <ArrowRight className="ml-2 size-4" aria-hidden="true" />
                 </Button>
-
                 <a
-                  className="inline-flex h-12 items-center gap-2 rounded-full border border-[#B8CDBD] px-6 text-sm font-semibold text-[#244B34] transition-colors hover:bg-[#C5DCCB]"
+                  className="inline-flex h-12 items-center gap-2 rounded-full border-2 border-[#9BCB3C] px-6 text-base font-bold text-[#0E4D2B] transition-colors hover:bg-[#E3F2DA]"
                   href="#como-funciona"
                 >
-                  Conocer el proceso
-                  <ArrowRight className="size-4" />
+                  Descubre cómo funciona
+                  <ArrowRight className="size-4" aria-hidden="true" />
                 </a>
-              </div>
-
-              <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-medium text-[#52675A]">
-                <span className="inline-flex items-center gap-2">
-                  <ShieldCheck className="size-4" />
-                  Seguimiento del protocolo
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <FileCheck className="size-4" />
-                  Constancia en PDF
-                </span>
               </div>
             </div>
 
             <div className="relative mx-auto w-full max-w-md">
-              <div className="absolute -inset-5 rounded-[2rem] bg-[#C5DCCB] blur-xl" />
-              <div className="relative overflow-hidden rounded-[1.7rem] border border-white/50 bg-[#E2EEE4] p-5 shadow-2xl sm:p-7">
-                <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-5">
-                  <div>
-                    <p className="text-[10px] font-bold tracking-[0.17em] text-[#286447] uppercase">
-                      Proceso de investigación
-                    </p>
-                    <h2 className="mt-1 text-xl font-bold text-[#173B2A]">
-                      Así avanza tu protocolo
-                    </h2>
-                  </div>
-                  <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#D5E6D9] text-[#286447]">
-                    <ClipboardList className="size-6" />
-                  </div>
-                </div>
-
-                <p className="mt-4 text-xs leading-relaxed text-slate-500">
-                  Cuatro etapas para acompañar tu investigación.
-                </p>
+              <div className="relative rounded-[1.7rem] border border-[#CFE6C3] bg-[#F3FAEE] p-6 sm:p-7">
+                <p className="text-xs font-extrabold tracking-[0.14em] text-[#1E8B3E] uppercase">Tu investigación en 4 pasos</p>
+                <h2 className="mt-1 text-2xl font-extrabold text-[#0E4D2B]">Así avanza tu protocolo</h2>
 
                 <ol className="mt-5 space-y-3">
-                  {PROCESS_STEPS.map((step, index) => {
-                    const StepIcon = stepIcons[index % stepIcons.length]
-                    return (
-                      <li
-                        key={step.title}
-                        className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-[#F8FBF9] p-3 transition-all hover:border-emerald-200 hover:bg-[#EFF4F0]"
-                      >
-                        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#E7F0E9] text-[#286447]">
-                          <StepIcon className="size-5" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[10px] font-bold tracking-wider text-[#286447] uppercase">
-                            Etapa {String(index + 1).padStart(2, '0')}
-                          </p>
-                          <p className="mt-0.5 text-sm font-bold text-[#244B34]">
-                            {step.title}
-                          </p>
-                        </div>
-                        <span className="text-xs font-bold text-slate-300">
-                          0{index + 1}
-                        </span>
-                      </li>
-                    )
-                  })}
+                  {PROCESS_STEPS.map((step, index) => (
+                    <li key={step.title} className="flex items-center gap-4 rounded-2xl border border-[#CFE6C3] bg-white p-3">
+                      <StepNumber value={index + 1} size="sm" />
+                      <p className="text-base font-bold text-[#0E4D2B]">{step.title}</p>
+                    </li>
+                  ))}
                 </ol>
-
-                <div className="mt-5 rounded-xl bg-[#EDF3EE] px-4 py-3">
-                  <p className="text-xs font-semibold text-[#17643A]">
-                    Tu investigación, acompañada en cada etapa.
-                  </p>
-                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <section
-          id="como-funciona"
-          className="scroll-mt-24 py-14 sm:py-20"
-          aria-labelledby="como-funciona-title"
-        >
-          <div className="mx-auto mb-10 max-w-2xl text-center">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#D5E6D9] px-4 py-2 text-[10px] font-bold tracking-[0.16em] text-[#286447] uppercase">
-              <span className="size-2 rounded-full bg-[#286447]" />
-              OADI · Hospital Regional de Loreto
-            </span>
+        {/* Quiénes somos */}
+        <section id="quienes-somos" className="scroll-mt-24 py-16 sm:py-20" aria-labelledby="quienes-somos-title">
+          <SectionHeading id="quienes-somos-title" eyebrow="OADI · Hospital Regional de Loreto" title={ABOUT_TITLE} description={ABOUT_DESCRIPTION} />
 
-            <h2
-              id="como-funciona-title"
-              className="mt-5 text-2xl font-bold tracking-tight text-[#173B2A] sm:text-3xl lg:text-4xl"
-            >
-              Cómo funciona
-            </h2>
-
-            <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">
-              Del registro a la constancia, cada etapa queda a la vista de quien investiga.
-              Conoce cómo se desarrolla el proceso de tu protocolo.
-            </p>
+          <div className="grid gap-5 md:grid-cols-2">
+            {ABOUT.map((entry) => (
+              <article key={entry.badge} className="flex flex-col rounded-3xl border border-[#CFE6C3] bg-white p-6 shadow-[0_5px_24px_rgba(14,77,43,0.06)] sm:p-7">
+                <div className="flex items-center gap-3">
+                  <span className="rounded-full bg-[#1E8B3E] px-3 py-1 text-xs font-extrabold tracking-wide text-white">{entry.badge}</span>
+                  <h3 className="text-xl font-extrabold leading-snug text-[#0E4D2B]">{entry.title}</h3>
+                </div>
+                {entry.paragraphs.map((paragraph) => (
+                  <p key={paragraph.slice(0, 32)} className="mt-4 text-base leading-7 text-[#3F5A48]">
+                    {paragraph}
+                  </p>
+                ))}
+              </article>
+            ))}
           </div>
+        </section>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        {/* Cómo funciona */}
+        <section id="como-funciona" className="scroll-mt-24 pb-16 sm:pb-20" aria-labelledby="como-funciona-title">
+          <SectionHeading id="como-funciona-title" eyebrow="Ventanilla virtual" title="Cómo funciona" description={PROCESS_DESCRIPTION} />
+
+          <ol className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
             {PROCESS_STEPS.map((step, index) => {
-              const StepIcon = stepIcons[index % stepIcons.length]
-              const colors = [
-                'bg-emerald-50 text-[#286447] border-emerald-100',
-                'bg-blue-50 text-[#1F66AD] border-blue-100',
-                'bg-amber-50 text-[#A87808] border-amber-100',
-                'bg-teal-50 text-[#087C70] border-teal-100',
-              ]
+              const StepIcon = STEP_ICONS[index % STEP_ICONS.length]
               return (
-                <article
+                <li
                   key={step.title}
-                  className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-[#E2EEE4] p-6 shadow-[0_5px_24px_rgba(20,70,40,0.04)] transition-all duration-300 hover:-translate-y-1 hover:border-emerald-200 hover:shadow-[0_16px_35px_rgba(20,70,40,0.10)]"
+                  className="group relative flex h-full flex-col rounded-3xl border border-[#CFE6C3] bg-white p-6 shadow-[0_5px_24px_rgba(14,77,43,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-[#9BCB3C] hover:shadow-[0_16px_35px_rgba(14,77,43,0.12)]"
                 >
                   <div className="flex items-center justify-between">
-                    <div className={`grid size-14 place-items-center rounded-2xl border ${colors[index % colors.length]}`}>
-                      <StepIcon className="size-7" />
+                    <StepNumber value={index + 1} />
+                    <div className="grid size-12 place-items-center rounded-2xl bg-[#E3F2DA] text-[#1E8B3E]">
+                      <StepIcon className="size-6" aria-hidden="true" />
                     </div>
-                    <span className="text-3xl font-black tracking-tight text-slate-100 transition-colors group-hover:text-emerald-100">
-                      0{index + 1}
-                    </span>
                   </div>
-
-                  <div className="mt-6 flex-1">
-                    <p className="text-[10px] font-bold tracking-[0.15em] text-[#286447] uppercase">
-                      Etapa {index + 1} de 4
-                    </p>
-                    <h3 className="mt-2 text-lg font-bold leading-snug text-[#173B2A]">
-                      {step.title}
-                    </h3>
-                    <p className="mt-3 text-sm leading-7 text-slate-600">
-                      {step.description}
-                    </p>
+                  <p className="mt-5 text-xs font-extrabold tracking-[0.12em] text-[#1E8B3E] uppercase">Etapa {index + 1} de 4</p>
+                  <h3 className="mt-1 text-xl font-extrabold leading-snug text-[#0E4D2B]">{step.title}</h3>
+                  <p className="mt-3 text-base leading-7 text-[#3F5A48]">{step.description}</p>
+                  <div className="mt-auto pt-6">
+                    <div className="h-1.5 w-12 rounded-full bg-[#9BCB3C] transition-all group-hover:w-full group-hover:bg-[#1E8B3E]" />
                   </div>
-
-                  <div className="mt-6 h-1 w-12 rounded-full bg-[#B8C9BC] transition-all group-hover:w-full group-hover:bg-[#286447]" />
-                </article>
+                </li>
               )
             })}
-          </div></section>
+          </ol>
+        </section>
 
         {teamStatus === 'loading' && (
-          <p className="py-6 text-center text-sm text-[#52675A]" role="status">
+          <p className="pb-10 text-center text-base text-[#3F5A48]" role="status">
             Cargando los equipos…
           </p>
         )}
         {teamStatus === 'error' && (
-          <p className="py-6 text-center text-sm text-[#52675A]" role="status">
+          <p className="pb-10 text-center text-base text-[#3F5A48]" role="status">
             No se pudo cargar el equipo. El resto de la página sigue disponible.
           </p>
         )}
-        {staffMembers.length > 0 && (
-          <TeamSection
-            id="equipo-oadi"
-            title={STAFF_TITLE}
-            description={STAFF_DESCRIPTION}
-            members={staffMembers}
-          />
+
+        {/* Equipo responsable: OADI, CIC y CIEI */}
+        {staffGroups.length > 0 && (
+          <section id="equipo" className="scroll-mt-24 pb-16 sm:pb-20" aria-labelledby="equipo-title">
+            <SectionHeading id="equipo-title" eyebrow="Hospital Regional de Loreto" title={STAFF_TITLE} description={STAFF_DESCRIPTION} />
+
+            <div className="space-y-14">
+              {staffGroups.map((group) => (
+                <div key={group.id} id={group.id} className="scroll-mt-24" role="group" aria-labelledby={`${group.id}-title`}>
+                  <div className="mb-5 flex flex-col gap-1 border-l-4 border-[#9BCB3C] pl-4">
+                    <h3 id={`${group.id}-title`} className="text-2xl font-extrabold text-[#0E4D2B]">
+                      {group.title}
+                    </h3>
+                    <p className="text-base text-[#3F5A48]">{group.description}</p>
+                  </div>
+                  <TeamCarousel id={group.id} members={group.members} />
+                </div>
+              ))}
+            </div>
+          </section>
         )}
+
+        {/* Documentos y constancias */}
+        <section id="documentos" className="scroll-mt-24 pb-16 sm:pb-20" aria-labelledby="documentos-title">
+          <SectionHeading id="documentos-title" eyebrow="Materiales descargables" title={DOCUMENTS_TITLE} description={DOCUMENTS_DESCRIPTION} />
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            {DOCUMENT_GROUPS.map((group) => (
+              <article key={group.title} className="rounded-3xl border border-[#CFE6C3] bg-white p-5 shadow-[0_5px_24px_rgba(14,77,43,0.06)] sm:p-6">
+                <h3 className="text-xl font-extrabold text-[#0E4D2B]">{group.title}</h3>
+                <ul className="mt-4 divide-y divide-[#E3F2DA]">
+                  {group.documents.map((document) => (
+                    <li key={document.file} className="flex items-start gap-3 py-3.5">
+                      <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-[#E3F2DA] text-[#1E8B3E]">
+                        <FileText className="size-5" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-base font-bold leading-snug text-[#0E4D2B]">{document.title}</p>
+                        <p className="mt-0.5 text-sm leading-6 text-[#3F5A48]">{document.reference}</p>
+                      </div>
+                      <a
+                        href={document.file}
+                        download
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#1E8B3E] px-3.5 py-2 text-sm font-bold text-white transition-colors hover:bg-[#166A2F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E8B3E]"
+                        aria-label={`Descargar ${document.title} (PDF)`}
+                      >
+                        <Download className="size-4" aria-hidden="true" />
+                        <span className="hidden sm:inline">PDF</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* Equipo de desarrollo */}
         {developerMembers.length > 0 && (
-          <TeamSection
-            id="desarrollo"
-            title={DEVELOPERS_TITLE}
-            description={DEVELOPERS_DESCRIPTION}
-            members={developerMembers}
-          />
+          <section id="desarrollo" className="scroll-mt-24 pb-16 sm:pb-20" aria-labelledby="desarrollo-title">
+            <SectionHeading id="desarrollo-title" eyebrow="Ventanilla virtual" title={DEVELOPERS_TITLE} description={DEVELOPERS_DESCRIPTION} />
+            <TeamCarousel id="desarrollo" members={developerMembers} />
+          </section>
         )}
       </main>
 
-      <footer className="mt-8 border-t border-emerald-900/10 bg-[#E2EEE4]">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-4 sm:px-6 md:flex-row md:items-center md:px-8">
+      <footer className="border-t border-[#CFE6C3] bg-[#0E4D2B] text-white">
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 md:flex-row md:items-center md:px-8">
           <div className="flex items-center gap-3">
-            <img
-              src="/icono-hrl.png"
-              alt="Hospital Regional de Loreto"
-              className="size-12 shrink-0 object-contain"
-            />
+            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white">
+              <img src="/icono-hrl.png" alt="Hospital Regional de Loreto" className="size-11 object-contain" />
+            </span>
             <div>
-              <p className="text-sm font-bold text-[#075C32]">
-                {SYSTEM_NAME}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Hospital Regional de Loreto “Santiago Felipe Arriola Iglesias”
-              </p>
+              <p className="text-base font-extrabold">{SYSTEM_NAME}</p>
+              <p className="mt-1 text-sm text-white/75">{HOSPITAL_NAME}</p>
             </div>
           </div>
 
           <div className="md:ml-auto md:text-right">
-            <p className="text-xs text-slate-500">
-              Consultas al CIEI
-            </p>
-            <a
-              className="mt-1 inline-block text-sm font-semibold text-[#286447] hover:underline"
-              href={`mailto:${CONTACT_EMAIL}`}
-            >
+            <p className="text-sm font-semibold text-[#C8E89A]">Contacto institucional · CIEI-HRL</p>
+            <a className="mt-1 inline-flex items-center gap-2 text-base font-bold text-white hover:underline" href={`mailto:${CONTACT_EMAIL}`}>
+              <Mail className="size-4" aria-hidden="true" />
               {CONTACT_EMAIL}
             </a>
           </div>
 
           <Button
             variant="outline"
-            size="sm"
-            className="rounded-full border-emerald-200 text-[#286447] hover:bg-emerald-50 md:ml-4"
+            className="h-11 rounded-full border-[#9BCB3C] bg-transparent px-5 font-bold text-white hover:bg-[#9BCB3C] hover:text-[#0E4D2B] md:ml-4"
             onClick={goToLogin}
           >
             Iniciar sesión
-            <ArrowRight className="ml-2 size-4" />
+            <ArrowRight className="ml-2 size-4" aria-hidden="true" />
           </Button>
         </div>
-
-        <div className="border-t border-slate-100 py-4 text-center text-[11px] text-slate-400">
-          Hospital Regional de Loreto · OADI
-        </div>
+        <div className="border-t border-white/10 py-4 text-center text-xs text-white/60">Hospital Regional de Loreto · OADI · Unidad de Investigación</div>
       </footer>
     </div>
   )
