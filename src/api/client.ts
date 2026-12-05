@@ -1,4 +1,4 @@
-import { ApiError, type ApiErrorBody } from '@/types/common'
+﻿import { ApiError, type ApiErrorBody } from '@/types/common'
 import { confirmOperation } from '@/lib/operation-confirmation'
 import { tokenStorage } from '@/api/token-storage'
 
@@ -34,7 +34,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
   const doFetch = () => {
     const finalHeaders = new Headers(headers)
-    finalHeaders.set('Content-Type', 'application/json')
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+    if (!isFormData) finalHeaders.set('Content-Type', 'application/json')
     if (auth) {
       const accessToken = tokenStorage.getAccessToken()
       if (accessToken) finalHeaders.set('Authorization', `Bearer ${accessToken}`)
@@ -42,7 +43,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     return fetch(`${API_URL}${path}`, {
       ...rest,
       headers: finalHeaders,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
     })
   }
 
