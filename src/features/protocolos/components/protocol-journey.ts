@@ -81,7 +81,7 @@ export function buildJourney(protocol: ResearcherProtocolDetail): Journey {
   if (concluded) {
     detail = 'Tu protocolo completó todas las etapas y cuenta con aprobación ética.'
   } else if (needsAction) {
-    detail = `El ${committee} revisó tu protocolo y pidió cambios. Revisa las observaciones y envía las correcciones por correo según las instrucciones indicadas a ciei@hrloreto.gob.pe.`
+    detail = `El ${committee} revisó tu protocolo y pidió cambios. Revisa las observaciones y envía las correcciones por correo según las instrucciones indicadas a ciei@hrloreto.gob.pe o cieihrloreto@gmail.com.`
   } else if (corrected) {
     detail = `Las observaciones ya fueron corregidas. El ${committee} volverá a evaluar tu protocolo.`
   } else {
@@ -98,4 +98,3 @@ export function buildJourney(protocol: ResearcherProtocolDetail): Journey {
 
   return { stages, currentIndex, needsAction, concluded, headline, detail, nextStep, goal: GOAL }
 }
-

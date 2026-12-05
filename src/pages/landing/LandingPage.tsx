@@ -64,8 +64,8 @@ function TeamCard({ member }: { member: TeamMember }) {
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="absolute -right-8 -top-8 size-36 rounded-full border-[20px] border-white/20" />
               <div className="absolute -bottom-12 -left-8 size-40 rounded-full bg-white/20" />
-              <Avatar size="lg" className="relative size-24 border-[5px] border-white shadow-xl sm:size-28">
-                <AvatarFallback className="bg-[#286447] text-2xl font-bold text-white">
+              <Avatar size="lg" className="relative size-24 rounded-full border-[5px] border-white shadow-xl sm:size-28">
+                <AvatarFallback className="rounded-full bg-[#286447] text-2xl font-bold text-white">
                   {initials}
                 </AvatarFallback>
               </Avatar>
@@ -134,20 +134,23 @@ function TeamSection({
   members: TeamMember[]
 }) {
   const [activeIndex, setActiveIndex] = useState(0)
+  // La rotación automática se detiene mientras el usuario mira o navega el carrusel.
+  const [paused, setPaused] = useState(false)
 
   const allMembers = members
 
   const total = allMembers.length
 
   useEffect(() => {
-    if (total <= 1) return
+    if (total <= 1 || paused) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const timer = window.setInterval(() => {
       setActiveIndex((current) => (current + 1) % total)
     }, 5000)
 
     return () => window.clearInterval(timer)
-  }, [total])
+  }, [total, paused])
 
   const previous = () => {
     setActiveIndex((current) => (current - 1 + total) % total)
@@ -187,7 +190,13 @@ function TeamSection({
 
         {total > 0 && (
           <>
-            <div className="relative mx-auto flex h-[520px] w-full max-w-5xl items-center justify-center overflow-visible sm:h-[550px]">
+            <div
+              className="relative mx-auto flex h-[480px] w-full max-w-5xl items-center justify-center overflow-hidden sm:h-[500px]"
+              onMouseEnter={() => setPaused(true)}
+              onMouseLeave={() => setPaused(false)}
+              onFocus={() => setPaused(true)}
+              onBlur={() => setPaused(false)}
+            >
               <div className="absolute inset-0 [perspective:1400px]">
                 {allMembers.map((member, index) => {
                   let offset = index - activeIndex
@@ -203,11 +212,12 @@ function TeamSection({
                   return (
                     <div
                       key={`${id}-member-${index}`}
-                      className={`absolute left-1/2 top-1/2 w-[29%] -translate-y-1/2 ${
-                        isVisible ? 'pointer-events-auto' : 'pointer-events-none'
+                      // En celular solo se ve la tarjeta central, a casi todo el ancho.
+                      className={`absolute left-1/2 top-1/2 w-[82%] sm:w-[46%] lg:w-[29%] ${
+                        isCenter ? 'pointer-events-auto' : 'pointer-events-auto hidden sm:block'
                       }`}
                       style={{
-                        transform: `translateX(calc(-50% + ${offset * 112}%)) translateY(calc(-50% + 205px)) scale(${isCenter ? 1 : 0.82}) rotateY(${offset * -16}deg)`,
+                        transform: `translateX(calc(-50% + ${offset * 105}%)) translateY(-50%) scale(${isCenter ? 1 : 0.82}) rotateY(${offset * -16}deg)`,
                         opacity: isCenter ? 1 : 0.72,
                         zIndex: isCenter ? 20 : 10,
                         filter: isCenter ? 'none' : 'saturate(0.78)',
@@ -570,64 +580,3 @@ export function LandingPage() {
     </div>
   )
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

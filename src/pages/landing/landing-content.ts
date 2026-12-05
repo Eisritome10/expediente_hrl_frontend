@@ -57,15 +57,11 @@ export const STAFF_DESCRIPTION = 'Profesionales a cargo de los procesos de inves
 
 export const STAFF: TeamMember[] = [
   { name: 'Dr(a). Nombre Apellido', role: 'Responsable de OADI', detail: 'CMP · por definir' },
-  { name: 'Dr(a). Nombre Apellido', role: 'Presidencia del CIEI', detail: 'CMP · por definir' },
+  { name: 'Dr(a). Nombre Apellido', role: 'Presidencia del CIC', detail: 'CMP · por definir' },
   { name: 'Dr(a). Nombre Apellido', role: 'Presidencia del CIEI', detail: 'CMP · por definir' },
   { name: 'Dr(a). Nombre Apellido', role: 'Secretaría técnica del CIEI', detail: 'CMP · por definir' },
-  ...Array.from({ length: 11 }, () => ({
-    name: '',
-    role: 'Equipo responsable OADI',
-    detail: 'Nombre, cargo y fotografía pendientes de confirmar',
-  })),
 ]
+
 export const DEVELOPERS_TITLE = 'Equipo de desarrollo'
 export const DEVELOPERS_DESCRIPTION = 'Las personas que construyeron y mantienen esta plataforma.'
 
@@ -78,11 +74,4 @@ export const DEVELOPERS: TeamMember[] = [
   { name: 'Colaborador(a) por definir', role: 'Colaboración en el desarrollo' },
 ]
 
-export const CONTACT_EMAIL = 'ciei@hrloreto.gob.pe'
-
-
-
-
-
-
-
+export const CONTACT_EMAIL = 'cieihrloreto@gmail.com'
