@@ -3,7 +3,7 @@
 
 export const SYSTEM_NAME = 'Ventanilla de expedientes de investigación'
 
-export const HOSPITAL_NAME = 'Hospital Regional de Loreto “Felipe Arriola Iglesias”'
+export const HOSPITAL_NAME = 'Hospital Regional de Loreto “Felipe Santiago Arriola Iglesias”'
 
 export const HERO = {
   eyebrow: 'Hospital Regional de Loreto · OADI',
@@ -130,7 +130,8 @@ export const STAFF_GROUPS: StaffGroup[] = [
 ]
 
 export const DEVELOPERS_TITLE = 'Equipo de desarrollo'
-export const DEVELOPERS_DESCRIPTION = 'Las personas que construyeron y mantienen esta plataforma.'
+export const DEVELOPERS_DESCRIPTION =
+  'Plataforma desarrollada por el grupo «Thunders», practicantes del Hospital Regional de Loreto.'
 
 export interface PublicDocument {
   title: string
