@@ -70,6 +70,12 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   return (await response.json()) as T
 }
 
+export function apiAssetUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path
+  const origin = API_URL.replace(/\/api\/v1\/?$/, '')
+  return `${origin}${path.startsWith('/') ? path : `/${path}`}`
+}
+
 export async function apiFetchBlob(path: string): Promise<Blob> {
   const doFetch = () => {
     const headers = new Headers()
