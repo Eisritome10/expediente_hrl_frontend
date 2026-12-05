@@ -1,4 +1,4 @@
-﻿import { ApiError, type ApiErrorBody } from '@/types/common'
+import { ApiError, type ApiErrorBody } from '@/types/common'
 import { confirmOperation } from '@/lib/operation-confirmation'
 import { tokenStorage } from '@/api/token-storage'
 

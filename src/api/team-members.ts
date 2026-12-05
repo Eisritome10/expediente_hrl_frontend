@@ -1,4 +1,4 @@
-﻿import { apiFetch, apiFetchBlob } from '@/api/client'
+import { apiFetch, apiFetchBlob } from '@/api/client'
 import type { CreateTeamMemberInput, TeamMember, UpdateTeamMemberInput } from '@/types/entities'
 
 function toFormData(payload: CreateTeamMemberInput | UpdateTeamMemberInput): FormData {

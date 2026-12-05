@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getTeamMemberPhotoBlob } from '@/api/team-members'
 import type { TeamMember } from '@/types/entities'
 

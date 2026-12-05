@@ -1,4 +1,4 @@
-﻿import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AppProviders } from '@/app/providers'
 import { AdminEntry } from '@/app/AdminEntry'
 import { RequireAuth } from '@/app/RequireAuth'

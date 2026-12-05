@@ -1,4 +1,4 @@
-﻿import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { notify } from '@/lib/notify'
 import { createTeamMember, deleteTeamMember, listTeamMembers, updateTeamMember } from '@/api/team-members'

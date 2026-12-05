@@ -1,4 +1,4 @@
-﻿import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { ApiError } from '@/types/common'
 
 export function getTeamMemberErrorMessage(error: unknown): string {

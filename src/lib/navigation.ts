@@ -1,4 +1,4 @@
-﻿import { LayoutDashboard, ArrowLeftRight, FileText, Award, Settings, Building2, UserRoundCog, Send, FlaskConical, Handshake, ListChecks, ChartNoAxesCombined, Users, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, ArrowLeftRight, FileText, Award, Settings, Building2, UserRoundCog, Send, FlaskConical, Handshake, ListChecks, ChartNoAxesCombined, Users, type LucideIcon } from 'lucide-react'
 import type { UserRole } from '@/types/auth'
 
 export type NavIcon = LucideIcon
@@ -10,24 +10,24 @@ export interface NavDestination {
   to: string
   icon: NavIcon
   group: NavGroupId | null
-  /** Palabras con las que tambiǸn se debe encontrar la secci��n en la bǧsqueda. */
+  /** Palabras con las que también se debe encontrar la sección en la búsqueda. */
   keywords?: string[]
-  /** Si se define, solo los roles indicados ven la secci��n. */
+  /** Si se define, solo los roles indicados ven la sección. */
   roles?: UserRole[]
 }
 
 export interface NavGroup {
   id: NavGroupId
   title: string
-  /** Los catǭlogos se editan poco: arrancan plegados para no competir con el trabajo diario. */
+  /** Los catálogos se editan poco: arrancan plegados para no competir con el trabajo diario. */
   collapsible: boolean
 }
 
-/** Fuente ǧnica del menǧ lateral, las migas de pan y la bǧsqueda global. */
+/** Fuente única del menú lateral, las migas de pan y la búsqueda global. */
 export const NAV_GROUPS: NavGroup[] = [
   { id: 'daily', title: 'Trabajo diario', collapsible: false },
   { id: 'people', title: 'Personas e instituciones', collapsible: false },
-  { id: 'catalogs', title: 'Catǭlogos', collapsible: true },
+  { id: 'catalogs', title: 'Catálogos', collapsible: true },
 ]
 
 export const NAV_HOME: NavDestination = { label: 'Inicio', to: '/', icon: LayoutDashboard, group: null, keywords: ['dashboard', 'resumen'] }
@@ -41,7 +41,7 @@ export const NAV_RESEARCHER_DESTINATIONS: NavDestination[] = [
   { label: 'Mis constancias', to: '/mis-constancias', icon: Award, group: null },
 ]
 
-/** Ajustes de la cuenta: no va en el menǧ lateral, se llega desde el menǧ de usuario y el header del investigador. */
+/** Ajustes de la cuenta: no va en el menú lateral, se llega desde el menú de usuario y el header del investigador. */
 export const NAV_SETTINGS: NavDestination = { label: 'Ajustes', to: '/ajustes', icon: Settings, group: null, keywords: ['cuenta', 'contrasena', 'correo', 'perfil'] }
 
 export const NAV_DESTINATIONS: NavDestination[] = [
@@ -92,7 +92,7 @@ export function usesListLayout(pathname: string): boolean {
 
 export interface Crumb {
   label: string
-  /** Sin `to`, la miga es solo contexto (por ejemplo el grupo del menǧ). */
+  /** Sin `to`, la miga es solo contexto (por ejemplo el grupo del menú). */
   to?: string
 }
 
