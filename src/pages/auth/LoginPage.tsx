@@ -3,6 +3,7 @@ import { AuthScreen } from '@/components/shared/AuthScreen'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { Button } from '@/components/ui/button'
+import { ArrowLeft } from 'lucide-react'
 import { Link, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -67,6 +68,12 @@ export function LoginPage() {
     <AuthScreen
       title="Iniciar sesión"
       description="Ingresa tus credenciales para continuar."
+      back={
+        <Link data-slot="login-back" to="/" className="inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+          <ArrowLeft className="size-3.5" aria-hidden="true" />
+          Volver a la ventanilla
+        </Link>
+      }
       footer={
         <Link data-slot="login-recovery" to="/recuperar-contrasena" className="text-xs font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
           ¿Olvidaste tu contraseña?

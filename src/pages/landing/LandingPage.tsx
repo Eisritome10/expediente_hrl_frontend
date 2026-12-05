@@ -139,7 +139,7 @@ function TeamCard({ member }: { member: TeamMember }) {
           <div className="absolute inset-0 z-20 overflow-y-auto bg-[#0E4D2B]/95 p-5 text-left text-white">
             <p className="text-base font-extrabold leading-snug">{member.name}</p>
             <p className="mt-1 text-sm font-bold text-[#C8E89A]">{member.role}</p>
-            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-white/90">{member.detail}</p>
+            <p className="mt-3 whitespace-pre-line text-justify text-sm leading-relaxed hyphens-auto text-white/90">{member.detail}</p>
           </div>
         )}
       </div>
@@ -435,7 +435,7 @@ export function LandingPage() {
                   <h3 className="text-xl font-extrabold leading-snug text-[#0E4D2B]">{entry.title}</h3>
                 </div>
                 {entry.paragraphs.map((paragraph) => (
-                  <p key={paragraph.slice(0, 32)} className="mt-4 text-base leading-7 text-[#3F5A48]">
+                  <p key={paragraph.slice(0, 32)} className="mt-4 text-justify text-base leading-7 hyphens-auto text-[#3F5A48]">
                     {paragraph}
                   </p>
                 ))}
@@ -464,7 +464,7 @@ export function LandingPage() {
                   </div>
                   <p className="mt-5 text-xs font-extrabold tracking-[0.12em] text-[#1E8B3E] uppercase">Etapa {index + 1} de 4</p>
                   <h3 className="mt-1 text-xl font-extrabold leading-snug text-[#0E4D2B]">{step.title}</h3>
-                  <p className="mt-3 text-base leading-7 text-[#3F5A48]">{step.description}</p>
+                  <p className="mt-3 text-justify text-base leading-7 hyphens-auto text-[#3F5A48]">{step.description}</p>
                   <div className="mt-auto pt-6">
                     <div className="h-1.5 w-12 rounded-full bg-[#9BCB3C] transition-all group-hover:w-full group-hover:bg-[#1E8B3E]" />
                   </div>
@@ -579,7 +579,7 @@ export function LandingPage() {
             <ArrowRight className="ml-2 size-4" aria-hidden="true" />
           </Button>
         </div>
-        <div className="border-t border-white/10 py-4 text-center text-xs text-white/60">Hospital Regional de Loreto · OADI · Unidad de Investigación</div>
+        <div className="border-t border-white/10 py-4 text-center text-xs text-white/60">Hospital Regional de Loreto · OADI · Unidad de Investigación · Desarrollado por el grupo Thunders, practicantes del hospital</div>
       </footer>
     </div>
   )
