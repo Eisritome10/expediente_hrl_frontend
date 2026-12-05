@@ -1,4 +1,4 @@
-import { LayoutDashboard, ArrowLeftRight, FileText, Award, Settings, Building2, UserRoundCog, Send, FlaskConical, Handshake, ListChecks, ChartNoAxesCombined, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, ArrowLeftRight, FileText, Award, Settings, Building2, UserRoundCog, Send, FlaskConical, Handshake, ListChecks, ChartNoAxesCombined, Users, type LucideIcon } from 'lucide-react'
 import type { UserRole } from '@/types/auth'
 
 export type NavIcon = LucideIcon
@@ -48,6 +48,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   { label: 'Protocolos', to: '/protocolos', icon: FileText, group: 'daily', keywords: ['expediente', 'dictamen', 'revision'] },
   { label: 'Instituciones', to: '/instituciones', icon: Building2, group: 'people', keywords: ['universidad', 'hospital', 'facultad', 'facultades'], roles: ['SUPERADMIN'] },
   { label: 'Usuarios', to: '/usuarios', icon: UserRoundCog, group: 'people', keywords: ['cuentas', 'roles', 'acceso'], roles: ['SUPERADMIN'] },
+  { label: 'Equipo público', to: '/equipo-publico', icon: Users, group: 'people', keywords: ['equipo', 'publico', 'foto', 'desarrolladores', 'oadi', 'web'], roles: ['SUPERADMIN'] },
   { label: 'Destinos', to: '/destinos', icon: Send, group: 'catalogs', roles: ['SUPERADMIN'] },
   { label: 'Modalidades', to: '/modalidades', icon: FlaskConical, group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'], roles: ['SUPERADMIN'] },
   { label: 'Convenios', to: '/convenios', icon: Handshake, group: 'catalogs', keywords: ['exoneracion'], roles: ['SUPERADMIN'] },
@@ -81,6 +82,7 @@ export function viewHasOwnSearch(pathname: string, search: string): boolean {
     '/tipos-revision',
     '/lineas-investigacion',
     '/usuarios',
+    '/equipo-publico',
   ].includes(pathname) || /^\/instituciones\/[^/]+\/editar$/.test(pathname)
 }
 

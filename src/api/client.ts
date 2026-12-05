@@ -34,7 +34,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
   const doFetch = () => {
     const finalHeaders = new Headers(headers)
-    finalHeaders.set('Content-Type', 'application/json')
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+    if (!isFormData) finalHeaders.set('Content-Type', 'application/json')
     if (auth) {
       const accessToken = tokenStorage.getAccessToken()
       if (accessToken) finalHeaders.set('Authorization', `Bearer ${accessToken}`)
@@ -42,7 +43,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     return fetch(`${API_URL}${path}`, {
       ...rest,
       headers: finalHeaders,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
     })
   }
 
@@ -67,6 +68,12 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+export function apiAssetUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path
+  const origin = API_URL.replace(/\/api\/v1\/?$/, '')
+  return `${origin}${path.startsWith('/') ? path : `/${path}`}`
 }
 
 export async function apiFetchBlob(path: string): Promise<Blob> {
