@@ -74,4 +74,4 @@ export const DEVELOPERS: TeamMember[] = [
   { name: 'Colaborador(a) por definir', role: 'Colaboración en el desarrollo' },
 ]
 
-export const CONTACT_EMAIL = 'cieihrloreto@gmail.com'
+export const CONTACT_EMAIL = 'ciei@hrloreto.gob.pe'

@@ -30,6 +30,7 @@ interface ObservationGroupReview<O extends GroupableObservation> extends ReviewE
 export function ObservationGroup<O extends GroupableObservation & MergeableObservation>({
   review,
   audience,
+  expedientNumber,
   items,
   resolved,
   defaultOpen,
@@ -41,6 +42,7 @@ export function ObservationGroup<O extends GroupableObservation & MergeableObser
   itemIdPrefix,
 }: {
   audience: ObservationAudience
+  expedientNumber?: string
   review: ObservationGroupReview<O>
   items: { observation: O; index: number }[]
   resolved: boolean
@@ -105,7 +107,7 @@ export function ObservationGroup<O extends GroupableObservation & MergeableObser
             <div id={`${itemId}-text`}><TruncatedText text={observation.baseText} className="max-w-prose text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]" /></div>
             {resolved && observation.resolvedAt && <p className="font-mono text-xs text-muted-foreground">Subsanada el {formatReviewDate(observation.resolvedAt)}</p>}
           </div>
-          <ObservationChangeSummary audience={audience} merged={observation} className="content-start rounded-none border border-border bg-background p-3 md:col-span-7" />
+          <ObservationChangeSummary audience={audience} expedientNumber={expedientNumber} merged={observation} className="content-start rounded-none border border-border bg-background p-3 md:col-span-7" />
         </div>
       })}
       {reports && <div className="grid min-w-0 gap-3">

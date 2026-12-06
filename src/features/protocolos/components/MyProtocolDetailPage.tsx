@@ -64,7 +64,7 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
         {hasHistory && <TabsTrigger value="corrections" className="min-h-11 whitespace-normal">Historial de correcciones</TabsTrigger>}
       </TabsList>
       {hasObservations && <TabsContent value="observations" className="min-w-0">
-        <ResearcherObservations protocolId={protocol.id} submissions={submissions.data ?? []} historyLoading={submissions.isPending} historyError={submissions.isError} onRetry={() => void submissions.refetch()} reviews={protocol.reviews} correctableIds={correctableIds} onCorrect={canSubmit ? (observationId) => navigate(`/mis-protocolos/${protocol.id}/subsanar?observacion=${observationId}`) : undefined} />
+        <ResearcherObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} submissions={submissions.data ?? []} historyLoading={submissions.isPending} historyError={submissions.isError} onRetry={() => void submissions.refetch()} reviews={protocol.reviews} correctableIds={correctableIds} onCorrect={canSubmit ? (observationId) => navigate(`/mis-protocolos/${protocol.id}/subsanar?observacion=${observationId}`) : undefined} />
       </TabsContent>}
       <TabsContent value="files" className="min-w-0">
         <section aria-labelledby="researcher-files-title" className="grid gap-4">

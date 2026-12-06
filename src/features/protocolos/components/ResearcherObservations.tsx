@@ -13,7 +13,7 @@ import { StatusBadge } from '@/components/shared/status-badge'
 import { Button } from '@/components/ui/button'
 import { Pencil } from 'lucide-react'
 
-export function ResearcherObservations({ protocolId, submissions, historyLoading, historyError, onRetry, reviews, onCorrect, correctableIds }: { protocolId: string; submissions: CorrectionSubmission[]; historyLoading: boolean; historyError: boolean; onRetry: () => void; reviews: ResearcherProtocolReview[]; onCorrect?: (id: string) => void; correctableIds?: ReadonlySet<string> }) {
+export function ResearcherObservations({ protocolId, expedientNumber, submissions, historyLoading, historyError, onRetry, reviews, onCorrect, correctableIds }: { protocolId: string; expedientNumber: string; submissions: CorrectionSubmission[]; historyLoading: boolean; historyError: boolean; onRetry: () => void; reviews: ResearcherProtocolReview[]; onCorrect?: (id: string) => void; correctableIds?: ReadonlySet<string> }) {
   const observations = reviews.filter((review) => review.outcome === 'OBSERVED').flatMap((review) => mergeObservationGroups(review.observations).map((observation, index) => ({ ...observation, key: `${review.id}-${observation.id ?? index}`, reviewId: review.id, committee: review.committee, createdAt: review.createdAt, author: review.reviewer?.fullName, editedAt: review.editedAt, editedByLabel: review.editedByLabel, editNote: review.editNote, editHistory: review.editHistory })))
   const firstObservations = firstObservationOfReview(observations)
   const open = observations.filter((observation) => !observation.resolvedAt)
@@ -35,7 +35,7 @@ export function ResearcherObservations({ protocolId, submissions, historyLoading
       <p className="m-0 text-xs font-semibold text-muted-foreground">Descripción</p>
       <TruncatedText text={observation.baseText} className="max-w-prose [overflow-wrap:anywhere]" />
       {firstObservations.has(observation) && <ReviewEditNote {...observation} />}
-      {!observation.resolvedAt && <ObservationChangeSummary audience="researcher" merged={observation} />}
+      {!observation.resolvedAt && <ObservationChangeSummary audience="researcher" expedientNumber={expedientNumber} merged={observation} />}
       <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Registrada por: {observation.author?.trim() || 'Usuario no disponible'}</p>
       {observation.resolvedAt && <p className="text-xs text-success-foreground">Resuelta el {formatReviewDate(observation.resolvedAt)}</p>}
       <details className="mt-1 min-w-0 border-t border-border pt-2"><summary className="cursor-pointer min-h-11 flex items-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">Historial de correcciones e informes</summary>

@@ -6,9 +6,9 @@ test('el investigador conserva las instrucciones y es la audiencia por defecto',
   const expected = {
     title: 'Qué debes cambiar',
     fields: 'Campos a completar:',
-    replaceDocuments: 'Archivos a corregir:',
-    addDocuments: 'Archivos a agregar:',
-    general: 'Observación general: responde con el detalle de la corrección',
+    replaceDocuments: 'Debes reemplazar:',
+    addDocuments: 'Debes agregar:',
+    general: 'Responde a la observación con una descripción',
   }
   assert.deepEqual(observationChangeLabels(), expected)
   assert.deepEqual(observationChangeLabels('researcher'), expected)
