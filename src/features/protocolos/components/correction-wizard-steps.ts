@@ -38,7 +38,7 @@ export function visibleCorrectionSteps(
   selected: readonly StepObservation[] = allCorrectable.length === 1 ? allCorrectable : [],
   scope: 'staff' | 'mine' = 'mine',
 ): CorrectionStepId[] {
-  const hasTarget = selected.length === 1
+  const hasTarget = selected.length > 0
   return CORRECTION_STEP_ORDER.filter((step) => (
     step === 'selection' ? !hasTarget : stepApplies(step, hasTarget ? selected : allCorrectable, scope)
   ))
@@ -52,7 +52,7 @@ export function nextStepLabel(step: CorrectionStepId): string {
 /** Entrada para calcular la validez de un paso. */
 interface CorrectionStepValidityInput {
   step: CorrectionStepId
-  /** Cantidad de observaciones elegidas. */
+  /** Cantidad de grupos de observaciones elegidos. */
   selectedCount: number
   /** Primer error de `validateProposedDraft` (o `null`). */
   dataError: string | null

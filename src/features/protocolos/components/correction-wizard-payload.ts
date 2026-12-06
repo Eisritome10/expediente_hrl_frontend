@@ -59,7 +59,7 @@ export function buildDraftPayload(input: BuildDraftPayloadInput): CorrectionDraf
   }
 
   return {
-    observationIds: input.observationIds.slice(0, 1),
+    observationIds: [...input.observationIds],
     detail: input.detail,
     proposedData,
     resolution: input.resolution,
@@ -70,7 +70,7 @@ export function buildDraftPayload(input: BuildDraftPayloadInput): CorrectionDraf
 
 /** Contexto para restaurar un borrador sobre las observaciones disponibles. */
 type RestoreDraftContext = {
-  observations: readonly Pick<WizardObservation, 'id' | 'editableFields'>[]
+  observations: readonly (Pick<WizardObservation, 'id' | 'editableFields'> & { groupId?: string | null; reviewId?: string })[]
   original: EditableValues
   scope?: 'staff' | 'mine'
 }
@@ -83,17 +83,7 @@ export function restoreDraftState(
   payload: CorrectionDraftPayload,
   ctx: RestoreDraftContext,
 ): WizardDraftState & { droppedCount: number } {
-  const observationsById = new Map<string, Pick<WizardObservation, 'id' | 'editableFields'>>()
-  for (const observation of ctx.observations) observationsById.set(observation.id, observation)
-
-  const observationIds: string[] = []
-  const seenIds = new Set<string>()
-  for (const id of payload.observationIds) {
-    if (!observationsById.has(id) || seenIds.has(id)) continue
-    seenIds.add(id)
-    observationIds.push(id)
-    break
-  }
+  const observationIds = applyUrlObservation(payload.observationIds, null, ctx.observations)
 
   const allowed = ctx.scope === 'staff' ? PROTOCOL_EDITABLE_FIELDS : []
   const allowedSet = new Set<ProtocolEditableField>(allowed)
@@ -120,7 +110,7 @@ export function restoreDraftState(
     values: normalizeClinicalHistoryDraft(values),
     step: payload.step,
     maxStep: payload.maxStep,
-    droppedCount: payload.observationIds.length - observationIds.length,
+    droppedCount: payload.observationIds.filter((id, index) => !observationIds.includes(id) || payload.observationIds.indexOf(id) !== index).length,
   }
 }
 
@@ -266,15 +256,20 @@ export function dataChangeRows(
   return rows
 }
 
-/** Resuelve un único objetivo: URL, borrador o única observación disponible. */
+/** Resuelve un único grupo corregible: URL, borrador/legacy o único grupo disponible. */
 export function applyUrlObservation(
   selectedIds: readonly string[],
   urlObservationId: string | null | undefined,
   available: readonly { id: string; groupId?: string | null; reviewId?: string }[],
 ): string[] {
-  const ids = new Set(available.map((observation) => observation.id))
-  if (urlObservationId && ids.has(urlObservationId)) return [urlObservationId]
-  const draftId = selectedIds.find((id) => ids.has(id))
-  if (draftId) return [draftId]
-  return available.length === 1 ? [available[0].id] : []
+  const target = available.find((observation) => observation.id === urlObservationId)
+    ?? selectedIds.map((id) => available.find((observation) => observation.id === id)).find((observation) => observation !== undefined)
+  const expand = (chosen: (typeof available)[number]) => available.filter((observation) =>
+    observation.id === chosen.id || (chosen.groupId != null
+      && observation.groupId === chosen.groupId && observation.reviewId === chosen.reviewId),
+  ).map((observation) => observation.id)
+  if (target) return expand(target)
+  if (available.length === 0) return []
+  const onlyGroup = expand(available[0])
+  return onlyGroup.length === available.length ? onlyGroup : []
 }

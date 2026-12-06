@@ -183,7 +183,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
     }) : documentsError
     validity[step] = !stepApplies(step, state.selected, scope) ? 'valid' : correctionStepValidity({
       step,
-      selectedCount: state.selectedIds.length,
+      selectedCount: groupWizardObservations(state.selected).length,
       dataError,
       filesInvalid: stepDocumentsError !== null || slots.unassigned.length > 0
         || ((step === 'replace' || step === 'summary') && staleTarget),

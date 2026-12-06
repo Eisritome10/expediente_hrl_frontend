@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyUrlObservation, restoreDraftState } from '../src/features/protocolos/components/correction-wizard-payload.ts'
+import { groupWizardObservations } from '../src/features/protocolos/components/correction-wizard-tasks.ts'
 import {
   CORRECTION_STEP_LABELS,
   CORRECTION_STEP_ORDER,
@@ -561,6 +562,23 @@ test('selection y summary rechazan una selección múltiple', () => {
   }
 })
 
+test('un grupo con reemplazo y agregado muestra ambos pasos y valida una sola selección de grupo', () => {
+  const observations = [
+    obs({ id: 'replace', groupId: 'g', reviewId: 'r', text: 'Corregir', document: DOCUMENT }),
+    obs({ id: 'add', groupId: 'g', reviewId: 'r', text: 'Corregir', requiresNewDocument: true }),
+  ]
+  const restored = restoreDraftState({ observationIds: ['replace'], detail: 'Corregido', proposedData: {},
+    resolution: null, step: 'documents', maxStep: 'summary' }, { observations, original: {} })
+  const selected = observations.filter((o) => restored.observationIds.includes(o.id))
+  assert.deepEqual(visibleCorrectionSteps(observations, selected), ['replace', 'add', 'summary'])
+  assert.deepEqual(visibleCorrectionSteps(observations, selected, 'staff'), ['data', 'replace', 'add', 'summary'])
+  assert.equal(clampStep(restored.step, visibleCorrectionSteps(observations, selected)), 'replace')
+  for (const step of ['selection', 'summary']) {
+    assert.equal(correctionStepValidity({ step, selectedCount: groupWizardObservations(selected).length,
+      dataError: null, filesInvalid: false, uncoveredTasks: 0, detail: restored.detail }), 'valid')
+  }
+})
+
 test('nextStepLabel indica el destino del avance', () => {
   assert.equal(nextStepLabel('data'), 'Continuar: Datos')
   assert.equal(nextStepLabel('replace'), 'Continuar: Reemplazar documentos')
@@ -604,9 +622,9 @@ test('restaura el paso documents del contrato en el primer paso de archivos apli
   assert.equal(clampStep('documents', ['add', 'summary']), 'add')
   assert.equal(clampStep('documents', ['data', 'summary']), 'summary')
 })
-test('resumen bloquea errores de datos y documentos aunque todas las ranuras est?n cubiertas', () => {
+test('resumen bloquea errores de datos y documentos aunque todas las ranuras están cubiertas', () => {
   const input = { step: 'summary', selectedCount: 1, dataError: null, filesInvalid: false, uncoveredTasks: 0, detail: 'Corregido' }
-  assert.equal(correctionStepValidity({ ...input, dataError: 'Falta t?tulo' }), 'invalid')
+  assert.equal(correctionStepValidity({ ...input, dataError: 'Falta título' }), 'invalid')
   assert.equal(correctionStepValidity({ ...input, filesInvalid: true }), 'invalid')
 })
 

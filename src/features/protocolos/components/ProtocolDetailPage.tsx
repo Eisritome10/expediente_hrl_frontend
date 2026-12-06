@@ -20,6 +20,8 @@ import { useAllProtocolReviews } from '@/features/protocolos/hooks/useProtocolRe
 import { useReviewDraftQuery } from '@/features/protocolos/hooks/useReviewDraft'
 import { canObserveProtocol, reviewCommitteeFor } from '@/features/protocolos/components/review-wizard-model'
 import { ProtocolSummaryHeader } from '@/features/protocolos/components/ProtocolSummaryHeader'
+import { ProtocolJourney } from './ProtocolJourney'
+import { staffJourneyProtocol } from './protocol-journey'
 import { EthicsAssessmentDialog } from '@/features/protocolos/components/EthicsAssessmentDialog'
 import { ProtocolReviewDialog } from '@/features/protocolos/components/ProtocolReviewDialog'
 import { ProtocolFilesCard } from '@/features/protocolos/components/ProtocolFilesCard'
@@ -195,6 +197,8 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
         currentCommittee={protocol.currentCommittee}
         stage={protocol.stage}
       />}
+
+      {protocol && <ProtocolJourney protocol={staffJourneyProtocol(protocol, reviewsData?.data ?? protocol.reviews ?? [])} audience="staff" />}
 
       {protocol && <ProtocolReviewReportsProvider key={protocol.id} protocolId={protocol.id} scope="staff" status={protocol.status} reviews={reviewsData?.data ?? []}>
         {(reports) => <PendingObservationPanel key={protocol.id} reviews={reviewsData?.data ?? []} corrections={protocol.corrections}

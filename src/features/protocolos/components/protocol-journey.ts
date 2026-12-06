@@ -1,6 +1,20 @@
 import { PROTOCOL_STAGE_CONFIG } from './protocol-status.ts'
 import { addDaysUtc, formatDateOnly, formatInstant } from '../../../lib/date-format.ts'
-import type { ProtocolStatus, ResearcherProtocolDetail } from '@/types/entities'
+import type { Committee, Protocol, ProtocolStatus, ResearcherProtocolDetail } from '../../../types/entities.ts'
+
+export type JourneyAudience = 'researcher' | 'staff'
+export type JourneyProtocol = Pick<ResearcherProtocolDetail, 'status' | 'stage' | 'receptionDate' | 'createdAt' | 'currentCommittee'> & {
+  reviews: readonly { outcome: string; createdAt: string; committee?: Committee }[]
+}
+
+/** El detalle de personal obtiene los dictámenes en una consulta independiente. */
+export function staffJourneyProtocol(
+  protocol: Pick<Protocol, 'status' | 'stage' | 'receptionDate' | 'createdAt' | 'currentCommittee' | 'reviews'>,
+  reviews = protocol.reviews ?? [],
+): JourneyProtocol {
+  return { status: protocol.status, stage: protocol.stage, receptionDate: protocol.receptionDate,
+    createdAt: protocol.createdAt, currentCommittee: protocol.currentCommittee, reviews }
+}
 
 export type JourneyStageId = 'registered' | 'clinical' | 'ethics' | 'concluded'
 export type JourneyStageState = 'done' | 'current' | 'upcoming'
@@ -51,19 +65,20 @@ const ETHICS = STAGE_TEXT.ethics.title
 const OBSERVED: ProtocolStatus[] = ['CIC_OBSERVED', 'CIEI_OBSERVED']
 const CORRECTED: ProtocolStatus[] = ['CIC_CORRECTED', 'CIEI_CORRECTED']
 
-function latestDate(reviews: ResearcherProtocolDetail['reviews'], outcome: 'APPROVED' | 'FINALIZED') {
-  const dates = reviews.filter((review) => review.outcome === outcome).map((review) => review.createdAt)
+function latestDate(reviews: JourneyProtocol['reviews'], outcome: 'APPROVED' | 'FINALIZED') {
+  const committee = outcome === 'APPROVED' ? 'CIC' : 'CIEI'
+  const dates = reviews.filter((review) => review.outcome === outcome && (!review.committee || review.committee === committee)).map((review) => review.createdAt)
   return dates.length > 0 ? dates.sort().at(-1)! : null
 }
 
 /** Traduce el estado y los dictámenes del protocolo a un recorrido en cuatro etapas: dónde está y dónde termina. */
-export function buildJourney(protocol: ResearcherProtocolDetail, isPrincipal: boolean = true): Journey {
+export function buildJourney(protocol: JourneyProtocol, isPrincipal: boolean = true, audience: JourneyAudience = 'researcher'): Journey {
   const { status, reviews } = protocol
   const clinicalApprovedAt = latestDate(reviews, 'APPROVED')
   const finalizedAt = latestDate(reviews, 'FINALIZED')
 
-  const concluded = status === 'FINALIZED'
-  const inEthics = concluded || status === 'CIEI_OBSERVED' || status === 'CIEI_CORRECTED' || clinicalApprovedAt !== null
+  const concluded = status === 'FINALIZED' || protocol.stage === 'FINALIZED'
+  const inEthics = concluded || protocol.currentCommittee === 'CIEI' || status === 'CIEI_OBSERVED' || status === 'CIEI_CORRECTED' || clinicalApprovedAt !== null
   const currentIndex = concluded ? 3 : inEthics ? 2 : 1
   const needsAction = OBSERVED.includes(status)
   const corrected = CORRECTED.includes(status)
@@ -98,6 +113,16 @@ export function buildJourney(protocol: ResearcherProtocolDetail, isPrincipal: bo
     detail = `Las observaciones ya fueron corregidas. El ${committee} volverá a evaluar tu protocolo.`
   } else {
     detail = `El ${committee} está evaluando tu protocolo. No necesitas hacer nada por ahora.`
+  }
+
+  if (audience === 'staff') {
+    detail = concluded
+      ? 'El protocolo completó todas las etapas y cuenta con aprobación ética.'
+      : needsAction
+        ? `El ${committee} pidió cambios. Las observaciones están pendientes de subsanación.`
+        : corrected
+          ? `Las observaciones ya fueron corregidas. El ${committee} volverá a evaluar el protocolo.`
+          : `El ${committee} está evaluando el protocolo.`
   }
 
   const nextStep = concluded

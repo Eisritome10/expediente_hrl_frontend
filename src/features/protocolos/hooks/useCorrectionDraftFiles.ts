@@ -27,7 +27,7 @@ export function useCorrectionDraftFiles({ protocolId, scope, files, currentFiles
   }, [busy])
 
   const uploadToSlot = async (file: File, item: CorrectionDraftItemInput): Promise<string | null> => {
-    if (lock.current) return 'Espera a que termine la operaci?n actual.'
+    if (lock.current) return 'Espera a que termine la operación actual.'
     const error = validateCorrectionEntries({
       entries: [...draftFilesToEntries(files), { file, item: item.action === 'REPLACE'
         ? { action: 'REPLACE', targetFileId: item.targetFileId ?? '' }
@@ -48,7 +48,7 @@ export function useCorrectionDraftFiles({ protocolId, scope, files, currentFiles
     }
   }
   const removeFile = async (fileId: string): Promise<string | null> => {
-    if (lock.current) return 'Espera a que termine la operaci?n actual.'
+    if (lock.current) return 'Espera a que termine la operación actual.'
     lock.current = true
     setBusy(true)
     try {

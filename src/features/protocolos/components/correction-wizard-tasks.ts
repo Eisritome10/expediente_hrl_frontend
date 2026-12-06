@@ -232,7 +232,7 @@ export function wizardDocumentSlots<T extends { id: string; action: 'REPLACE' | 
   const add = groups.flatMap((group) => group.addDocuments.map((name, index) => ({
     key: `${group.id}-add-${index}`, action: 'ADD' as const, name, file: null as T | null,
   })))
-  // Asigna primero los nombres expl?citos, despu?s los pedidos gen?ricos.
+  // Asigna primero los nombres explícitos, después los pedidos genéricos.
   for (const slot of [...add.filter((slot) => slot.name !== 'Documento nuevo'), ...add.filter((slot) => slot.name === 'Documento nuevo')]) {
     const file = files.find((item) => !used.has(item.id) && item.action === 'ADD'
       && (slot.name === 'Documento nuevo' || normalizeDocumentName(item.documentName ?? '') === normalizeDocumentName(slot.name)))

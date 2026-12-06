@@ -108,7 +108,7 @@ test('buildDraftPayload copia observationIds sin compartir la referencia', () =>
     maxStep: 'selection',
   })
 
-  assert.deepEqual(result.observationIds, ['o1'])
+  assert.deepEqual(result.observationIds, ['o1', 'o2'])
   assert.notEqual(result.observationIds, observationIds)
 })
 
@@ -583,13 +583,37 @@ test('dataChangeRows respeta fields y omite cambios de campos no habilitados', (
   assert.deepEqual(dataChangeRows(ORIGINAL, { ...ORIGINAL, title: 'NUEVO' }, []), [])
 })
 
-test('el objetivo por URL reemplaza el borrador sin expandir el grupo ni mutar la selección', () => {
+test('el objetivo por URL reemplaza el borrador y expande el grupo sin mutar la selección', () => {
   const selected = ['o1', 'o3']
   const available = [
     { id: 'o1', groupId: 'g1' }, { id: 'o2', groupId: 'g1' }, { id: 'o3' },
   ]
-  assert.deepEqual(applyUrlObservation(selected, 'o2', available), ['o2'])
+  assert.deepEqual(applyUrlObservation(selected, 'o2', available), ['o1', 'o2'])
   assert.deepEqual(selected, ['o1', 'o3'])
+})
+
+test('URL, borrador y legacy recuperan todas las hijas solo del mismo grupo y dictamen', () => {
+  const observations = [
+    obs({ id: 'replace', groupId: 'g', reviewId: 'r', document: { fileId: 'f1' } }),
+    obs({ id: 'add', groupId: 'g', reviewId: 'r', requiresNewDocument: true }),
+    obs({ id: 'other-review', groupId: 'g', reviewId: 'r2' }),
+    obs({ id: 'ungrouped', groupId: null, reviewId: 'r' }),
+  ]
+  for (const id of ['replace', 'add']) {
+    assert.deepEqual(applyUrlObservation([], id, observations), ['replace', 'add'])
+    assert.deepEqual(applyUrlObservation([id], null, observations), ['replace', 'add'])
+    for (const scope of ['staff', 'mine']) {
+      const restored = restoreDraftState(payload({ observationIds: [id] }), { observations, original: ORIGINAL, scope })
+      assert.deepEqual(restored.observationIds, ['replace', 'add'])
+      assert.equal(restored.droppedCount, 0)
+      const saved = buildDraftPayload({ ...restored, original: ORIGINAL, fields: [] })
+      assert.deepEqual(saved.observationIds, ['replace', 'add'])
+      assert.deepEqual(restoreDraftState(saved, { observations, original: ORIGINAL, scope }).observationIds, ['replace', 'add'])
+    }
+  }
+  assert.deepEqual(applyUrlObservation([], 'ungrouped', observations), ['ungrouped'])
+  assert.deepEqual(applyUrlObservation([], 'other-review', observations), ['other-review'])
+  assert.deepEqual(applyUrlObservation([], null, observations.slice(0, 2)), ['replace', 'add'])
 })
 
 test('sin URL válida usa el primer ID disponible del borrador antiguo', () => {

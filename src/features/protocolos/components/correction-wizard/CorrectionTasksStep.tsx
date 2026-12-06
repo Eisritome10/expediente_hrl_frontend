@@ -26,7 +26,7 @@ export function CorrectionTasksStep({ observations, selectedIds, onChange, dropp
   disabled?: boolean
 }) {
   const baseId = useId()
-  const groups = observations.flatMap((observation) => groupWizardObservations([observation]))
+  const groups = groupWizardObservations(observations)
   return <div className="grid min-w-0 gap-3">
     {droppedCount > 0 && <Alert variant="default">
       <AlertDescription>{droppedLabel(droppedCount)}</AlertDescription>
@@ -34,14 +34,14 @@ export function CorrectionTasksStep({ observations, selectedIds, onChange, dropp
     <fieldset className="grid min-w-0 gap-3">
       <legend className="mb-1 text-sm font-semibold">Observación que vas a corregir</legend>
       <p className="m-0 text-sm text-muted-foreground">Elige una observación para esta subsanación.</p>
-      <RadioGroup value={selectedIds[0] ?? ''} onValueChange={(id) => onChange([id])} disabled={disabled}>
+      <RadioGroup value={groups.find((group) => group.memberIds.some((id) => selectedIds.includes(id)))?.id ?? ''} onValueChange={(id) => onChange(groups.find((group) => group.id === id)?.memberIds ?? [])} disabled={disabled}>
         {observations.length === 0
           ? <p className="m-0 text-sm text-muted-foreground">No hay observaciones pendientes para subsanar.</p>
           : groups.map((observation, index) => {
             const radioId = `${baseId}-${index}`
             const textId = `${radioId}-text`
             const tasksId = `${radioId}-tasks`
-            const isSelected = selectedIds[0] === observation.id
+            const isSelected = observation.memberIds.some((id) => selectedIds.includes(id))
             return <label
               key={observation.id}
               htmlFor={radioId}
@@ -83,6 +83,6 @@ export function CorrectionTasksStep({ observations, selectedIds, onChange, dropp
           })}
       </RadioGroup>
     </fieldset>
-    <p role="status" className="m-0 text-sm font-medium">{selectedIds.length === 1 ? '1 observación elegida.' : 'Aún no elegiste ninguna observación.'}</p>
+    <p role="status" className="m-0 text-sm font-medium">{selectedIds.length > 0 ? '1 observación elegida.' : 'Aún no elegiste ninguna observación.'}</p>
   </div>
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildJourney, formatJourneyStageDate } from '../src/features/protocolos/components/protocol-journey.ts'
+import { buildJourney, formatJourneyStageDate, staffJourneyProtocol } from '../src/features/protocolos/components/protocol-journey.ts'
 
 const protocol = (overrides = {}) => ({
   status: 'CIEI_OBSERVED',
@@ -8,6 +8,56 @@ const protocol = (overrides = {}) => ({
   receptionDate: '2026-01-01T00:00:00.000Z',
   reviews: [{ outcome: 'APPROVED', createdAt: '2026-02-01T00:00:00.000Z' }],
   ...overrides,
+})
+
+test('el adaptador de staff conserva etapas y fechas del investigador para OADI y comités', () => {
+  for (const [status, stage, currentCommittee] of [
+    ['CREATED', 'CREATED', 'CIC'], ['CIC_OBSERVED', 'OBSERVED', 'CIC'],
+    ['CIC_CORRECTED', 'CLEAR', 'CIC'], ['CREATED', 'CLEAR', 'CIEI'],
+    ['CIEI_OBSERVED', 'OBSERVED', 'CIEI'], ['CIEI_CORRECTED', 'CLEAR', 'CIEI'],
+    ['FINALIZED', 'FINALIZED', null],
+  ]) {
+    const detail = protocol({ status, stage, currentCommittee, createdAt: '2026-01-01T18:00:00Z', reviews: [] })
+    const reviews = currentCommittee === 'CIC' ? [] : [
+      { committee: 'CIC', outcome: 'APPROVED', createdAt: '2026-02-01T18:00:00Z' },
+      ...(status === 'FINALIZED' ? [{ committee: 'CIEI', outcome: 'FINALIZED', createdAt: '2026-03-01T18:00:00Z' }] : []),
+    ]
+    const adapted = staffJourneyProtocol(detail, reviews)
+    const staff = buildJourney(adapted, true, 'staff')
+    const researcher = buildJourney({ ...detail, reviews })
+    assert.deepEqual(staff.stages, researcher.stages)
+    assert.equal(staff.currentIndex, researcher.currentIndex)
+    assert.equal(staff.headline, researcher.headline)
+    assert.equal(staff.needsAction, researcher.needsAction)
+    assert.equal(staff.concluded, researcher.concluded)
+    assert.doesNotMatch(staff.detail, /tu protocolo|No necesitas|puede enviar/)
+    assert.equal(staff.stages[1].completedAt, currentCommittee === 'CIC' ? null : reviews[0].createdAt)
+    assert.equal(staff.stages[3].completedAt, status === 'FINALIZED' ? reviews[1].createdAt : null)
+  }
+})
+
+test('staff deriva CIEI del comité actual aun sin dictámenes cargados y no inventa fechas', () => {
+  const detail = protocol({ status: 'CREATED', stage: 'CLEAR', currentCommittee: 'CIEI', reviews: undefined })
+  const journey = buildJourney(staffJourneyProtocol(detail), true, 'staff')
+  assert.equal(journey.currentIndex, 2)
+  assert.equal(journey.stages[1].state, 'done')
+  assert.equal(journey.stages[1].completedAt, null)
+  assert.equal(formatJourneyStageDate(journey.stages[0]), '01 ene. 2026')
+})
+
+test('staff usa dictámenes embebidos y filtra fechas por comité y resultado', () => {
+  const reviews = [
+    { committee: 'CIC', outcome: 'APPROVED', createdAt: '2026-02-01T18:00:00Z' },
+    { committee: 'CIC', outcome: 'APPROVED', createdAt: '2026-02-02T18:00:00Z' },
+    { committee: 'CIEI', outcome: 'APPROVED', createdAt: '2026-02-03T18:00:00Z' },
+    { committee: 'CIEI', outcome: 'FINALIZED', createdAt: '2026-03-01T18:00:00Z' },
+    { committee: 'CIC', outcome: 'FINALIZED', createdAt: '2026-03-02T18:00:00Z' },
+  ]
+  const adapted = staffJourneyProtocol(protocol({ status: 'FINALIZED', stage: 'FINALIZED', currentCommittee: null, reviews }))
+  const journey = buildJourney(adapted, true, 'staff')
+  assert.equal(journey.stages[1].completedAt, reviews[1].createdAt)
+  assert.equal(journey.stages[2].completedAt, reviews[3].createdAt)
+  assert.equal(journey.stages[3].completedAt, reviews[3].createdAt)
 })
 
 test('registro y revisión muestran el 05 de diciembre en Lima sin invertir los días del recorrido', () => {

@@ -39,10 +39,10 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
   return <div className="min-w-0 space-y-5">
     <p className="text-sm text-muted-foreground">{mode === 'replace'
       ? 'Carga un archivo corregido para cada documento original solicitado.'
-      : 'Carga un archivo por cada documento solicitado. El nombre identifica el documento que se agregar?.'}</p>
+      : 'Carga un archivo por cada documento solicitado. El nombre identifica el documento que se agregará.'}</p>
     <p className="text-sm text-muted-foreground">JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB por archivo y 100 MB en total.</p>
     <p role="status" aria-live="polite">{loaded} de {visible.length} documentos {mode === 'replace' ? 'reemplazados' : 'agregados'}</p>
-    {slots.replace.length + slots.add.length > CORRECTION_MAX_FILES && <p role="alert">Los documentos solicitados superan el m?ximo de {CORRECTION_MAX_FILES} archivos por subsanaci?n.</p>}
+    {slots.replace.length + slots.add.length > CORRECTION_MAX_FILES && <p role="alert">Los documentos solicitados superan el máximo de {CORRECTION_MAX_FILES} archivos por subsanación.</p>}
     {visible.map((slot) => {
       const original = slot.action === 'REPLACE' ? currentFiles.find((file) => file.id === slot.document.fileId) : undefined
       const blocked = slot.action === 'REPLACE' && (slot.document.superseded || !original?.current)
@@ -60,24 +60,24 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
           <span className="text-sm">{file ? 'Cargado' : 'Pendiente'}</span>
         </div>
         {slot.action === 'REPLACE' && <div className="space-y-1">
-          <p className="text-sm">Original: {slot.document.name} ? v{slot.document.version}</p>
+          <p className="text-sm">Original: {slot.document.name} · v{slot.document.version}</p>
           {original && <FileViewButton label="Ver documento" name={original.originalName} load={() => downloadProtocolFile(protocolId, original.id, scope)} />}
         </div>}
-        {blocked && <p role="alert" className="text-sm text-danger-foreground">El documento original ya no est? vigente. No se puede reemplazar; solicita revisar la observaci?n.</p>}
+        {blocked && <p role="alert" className="text-sm text-danger-foreground">El documento original ya no está vigente. No se puede reemplazar; solicita revisar la observación.</p>}
         {slot.action === 'ADD' && slot.name === 'Documento nuevo' && <label className="grid gap-2 text-sm">
           Nombre del documento
           <Input className="min-h-11" value={documentName} disabled={inactive || file !== null} onChange={(event) => setNames((current) => ({ ...current, [slot.key]: event.target.value }))} />
         </label>}
         {file && <div className="space-y-2">
           <p className="text-sm [overflow-wrap:anywhere]">{file.originalName}</p>
-          <p className="text-xs text-muted-foreground">{fileTypeLabel(file.originalName)} ? {formatFileSize(file.sizeBytes)}</p>
+          <p className="text-xs text-muted-foreground">{fileTypeLabel(file.originalName)} · {formatFileSize(file.sizeBytes)}</p>
           <div className="flex flex-wrap gap-2">
             <FileViewButton label="Ver documento" name={file.originalName} load={docs.loadFile(file)} />
             <Button type="button" variant="ghost" className="min-h-11 text-danger-foreground" disabled={inactive} onClick={() => setRemoving({ key: slot.key, file })}>Quitar</Button>
           </div>
           <p className="text-xs text-muted-foreground">Para cambiarlo, quita este archivo y carga su reemplazo.</p>
         </div>}
-        <FileDropZone slot="attachment" multiple={false} remainingSlots={1}
+        {!file && <FileDropZone slot="attachment" multiple={false} remainingSlots={1}
           disabled={inactive || blocked || file !== null || files.length >= CORRECTION_MAX_FILES}
           label={`Cargar ${name}`} prompt={slot.action === 'REPLACE' ? 'Arrastra el archivo que lo reemplaza o haz clic' : 'Arrastra el documento solicitado o haz clic'}
           description="Un solo archivo por documento." limitMessage="Solo puedes cargar un archivo en esta ranura."
@@ -92,16 +92,16 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
                 setErrors((current) => ({ ...current, [slot.key]: error }))
                 setUploadingKey(null)
               })
-          }} />
+          }} />}
         <div aria-live="polite">
-          {uploadingKey === slot.key && <p className="text-sm">Subiendo archivo?</p>}
+          {uploadingKey === slot.key && <p className="text-sm">Subiendo archivo…</p>}
           {slotError && <p role="alert" className="text-sm text-danger-foreground">{slotError}</p>}
         </div>
       </section>
     })}
     {slots.unassigned.length > 0 && <section className="space-y-2">
       <h3 className="font-semibold">Archivos del borrador anterior</h3>
-      <p role="alert" className="text-sm">Estos archivos no corresponden a las ranuras solicitadas. Qu?talos y carga los documentos en su ranura antes de continuar.</p>
+      <p role="alert" className="text-sm">Estos archivos no corresponden a las ranuras solicitadas. Quítalos y carga los documentos en su ranura antes de continuar.</p>
       {slots.unassigned.map((file) => <div key={file.id} className="space-y-2">
         <p className="text-sm [overflow-wrap:anywhere]">{file.originalName}</p>
         <FileViewButton label="Ver documento" name={file.originalName} load={docs.loadFile(file)} />
@@ -110,7 +110,7 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
       </div>)}
     </section>}
     {removing && <ConfirmDialog open onClose={() => setRemoving(null)} title="Quitar archivo" confirmLabel="Quitar"
-      description={`Se quitar? ?${removing.file.originalName}? del borrador.`}
+      description={`Se quitará «${removing.file.originalName}» del borrador.`}
       onConfirm={() => {
         const target = removing
         setRemoving(null)

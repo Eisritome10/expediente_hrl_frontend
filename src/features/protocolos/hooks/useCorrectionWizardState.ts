@@ -188,7 +188,7 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
       const selectedIds = applyUrlObservation(restored.observationIds, urlObservationId, source.observations)
       nextState = {
         hydrated: true,
-        restoredDroppedCount: Math.max(0, data.payload.observationIds.length - targetIds.length),
+        restoredDroppedCount: data.payload.observationIds.filter((id) => !targetIds.includes(id)).length,
         selectedIds,
         detail: restored.detail,
         resolution: restored.resolution,
@@ -320,8 +320,8 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
 
   const setSelectedIds = useCallback((ids: string[]) => {
     selectionEditedRef.current = true
-    setState((current) => ({ ...current, selectedIds: ids.filter((id) => observationsById.has(id)).slice(0, 1) }))
-  }, [observationsById])
+    setState((current) => ({ ...current, selectedIds: ids.length > 0 ? applyUrlObservation(ids, null, source.observations) : [] }))
+  }, [source.observations])
 
   const setDetail = useCallback((value: string) => {
     setState((current) => ({ ...current, detail: value }))

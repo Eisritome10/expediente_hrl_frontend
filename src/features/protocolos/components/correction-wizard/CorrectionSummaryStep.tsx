@@ -126,7 +126,7 @@ export function CorrectionSummaryStep({
         ? <p className="text-sm text-muted-foreground">Sin cambios.</p>
         : <ul className="grid min-w-0 list-none gap-2 p-0">
           {orderedFiles.filter((file) => file.action === action).map((file) => <li key={file.id} className="grid min-w-0 gap-1 bg-muted p-3">
-            <span className="text-sm font-semibold [overflow-wrap:anywhere]">{draftFileTitle(file, currentFiles)}{action === 'REPLACE' ? ` ? ${file.originalName}` : ''}</span>
+            <span className="text-sm font-semibold [overflow-wrap:anywhere]">{draftFileTitle(file, currentFiles)}{action === 'REPLACE' ? ` → ${file.originalName}` : ''}</span>
             {action === 'ADD' && <span className="text-sm [overflow-wrap:anywhere]">{file.originalName}</span>}
             {staleIds.has(file.id) && <span className="text-sm text-danger-foreground">Documento no vigente</span>}
             <span className="text-xs text-muted-foreground">{formatFileSize(file.sizeBytes)}</span>

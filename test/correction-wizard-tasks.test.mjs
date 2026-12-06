@@ -356,7 +356,7 @@ test('las ranuras coinciden con los documentos agrupados y conservan el original
   assert.ok([...slots.replace, ...slots.add].every((slot) => slot.file === null))
 })
 
-test('cada archivo ocupa una sola ranura y los nombres expl?citos tienen prioridad', () => {
+test('cada archivo ocupa una sola ranura y los nombres explícitos tienen prioridad', () => {
   const groups = [{ id: 'g', replaceDocuments: [{ fileId: 'f1', name: 'Protocolo', version: 1, superseded: false }], addDocuments: ['Documento nuevo', 'Ficha'] }]
   const files = [
     { id: 'a1', action: 'ADD', targetFileId: null, documentName: ' ficha ' },
@@ -372,10 +372,34 @@ test('cada archivo ocupa una sola ranura y los nombres expl?citos tienen priorid
   assert.equal(slots.add.length, 2)
 })
 
-test('un archivo legado con nombre distinto no cubre un pedido expl?cito', () => {
+test('un archivo legado con nombre distinto no cubre un pedido explícito', () => {
   const slots = wizardDocumentSlots([{ id: 'g', replaceDocuments: [], addDocuments: ['Ficha'] }], [
     { id: 'a1', action: 'ADD', targetFileId: null, documentName: 'Otro' },
   ])
   assert.equal(slots.add[0].file, null)
   assert.equal(slots.unassigned.length, 1)
+})
+
+test('el grupo mixto conserva las dos hijas, sus tareas y las ranuras de ambos documentos', () => {
+  const observations = [
+    { ...obs(), id: 'replace', groupId: 'g', reviewId: 'r', text: 'Corregir', document: DOCUMENT },
+    { ...obs(), id: 'add', groupId: 'g', reviewId: 'r', text: 'Corregir\n\nDOCUMENTO A AGREGAR: CONSENTIMIENTO INFORMADO', requiresNewDocument: true },
+  ]
+  const groups = groupWizardObservations(observations)
+  assert.equal(groups.length, 1)
+  assert.deepEqual(groups[0].memberIds, ['replace', 'add'])
+  assert.deepEqual(wizardChangeSections(groups[0]).map((section) => section.kind), ['REPLACE', 'ADD'])
+  const files = [
+    { id: 'replacement', action: 'REPLACE', targetFileId: DOCUMENT.fileId, documentName: null },
+    { id: 'new', action: 'ADD', targetFileId: null, documentName: 'CONSENTIMIENTO INFORMADO' },
+  ]
+  const slots = wizardDocumentSlots(groups, files)
+  assert.equal(slots.replace[0].file.id, 'replacement')
+  assert.equal(slots.add[0].file.id, 'new')
+  assert.deepEqual(slots.unassigned, [])
+  const single = groupWizardObservations(observations.slice(0, 1))
+  assert.deepEqual(single[0].memberIds, ['replace'])
+  assert.equal(wizardDocumentSlots(single, []).replace.length, 1)
+  assert.equal(wizardDocumentSlots(single, []).add.length, 0)
+  assert.equal(groupWizardObservations([...observations, { ...observations[0], id: 'other', reviewId: 'r2' }]).length, 2)
 })

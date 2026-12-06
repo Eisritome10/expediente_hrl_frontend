@@ -2,23 +2,22 @@ import { PROTOCOL_STAGE_CONFIG } from './protocol-status'
 import { Check, Info, TriangleAlert } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { cn } from '@/lib/utils'
-import { buildJourney, formatJourneyStageDate, type JourneyStage } from '@/features/protocolos/components/protocol-journey'
-import type { ResearcherProtocolDetail } from '@/types/entities'
+import { buildJourney, formatJourneyStageDate, type JourneyStage, type JourneyProtocol, type JourneyAudience } from '@/features/protocolos/components/protocol-journey'
 
 /** Recorrido del protocolo en cuatro etapas: lo ya completado, dónde está ahora y dónde termina. */
-export function ProtocolJourney({ protocol, isPrincipal }: { protocol: ResearcherProtocolDetail; isPrincipal?: boolean }) {
-  const journey = buildJourney(protocol, isPrincipal)
+export function ProtocolJourney({ protocol, isPrincipal, audience = 'researcher' }: { protocol: JourneyProtocol; isPrincipal?: boolean; audience?: JourneyAudience }) {
+  const journey = buildJourney(protocol, isPrincipal, audience)
   const stepNumber = journey.currentIndex + 1
   return (
     <section aria-labelledby="journey-title" className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="journey-title" className="m-0 text-sm font-semibold">Estado de tu protocolo</h2>
+        <h2 id="journey-title" className="m-0 text-sm font-semibold">{audience === 'staff' ? 'Estado del protocolo' : 'Estado de tu protocolo'}</h2>
         <span data-slot="journey-meta" className="font-mono text-xs tabular-nums text-muted-foreground">
           {journey.concluded ? 'Las 4 etapas completadas' : `Etapa ${stepNumber} de ${journey.stages.length}`}
         </span>
       </div>
       <div className="grid gap-4">
-        <ol data-slot="journey-stages" aria-label="Seguimiento de tu protocolo" className="m-0 grid list-none grid-cols-2 gap-2 p-0 md:grid-cols-4">
+        <ol data-slot="journey-stages" aria-label={audience === 'staff' ? 'Seguimiento del protocolo' : 'Seguimiento de tu protocolo'} className="m-0 grid list-none grid-cols-2 gap-2 p-0 md:grid-cols-4">
           {journey.stages.map((stage, index) => {
             const attention = journey.needsAction && stage.state === 'current'
             return (
