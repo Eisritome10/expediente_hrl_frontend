@@ -1,3 +1,4 @@
+import { effectiveObservationStatus } from './protocol-observation-state.ts'
 import type { SessionUser, UserRole } from '../../../types/auth.ts'
 import type { ProtocolReview, ProtocolStatus, UpdateProtocolReviewInput } from '../../../types/entities.ts'
 import { GENERAL_LINK, linkFromObservation, linksEqual, linkToUpdateFields, type ObservationLink } from './observation-document-link.ts'
@@ -36,7 +37,7 @@ export type ReviewObservationUpdate = {
  */
 export function canEditReview(scope: 'staff' | 'mine', status: ProtocolStatus, user: SessionUser | null, review: EditableReview): boolean {
   if (scope !== 'staff' || status === 'FINALIZED' || !user || review.outcome !== 'OBSERVED') return false
-  if (!review.observations.some((observation) => observation.resolvedAt === null && observation.id !== null)) return false
+  if (!review.observations.some((observation) => effectiveObservationStatus(observation) === 'CREATED' && observation.id !== null)) return false
   const roles = [user.role, ...(user.roles ?? [])].filter((role): role is UserRole => role !== null)
   return roles.includes('SUPERADMIN') || roles.includes('ADMIN') || roles.includes(review.committee)
 }
@@ -45,7 +46,7 @@ export function canEditReview(scope: 'staff' | 'mine', status: ProtocolStatus, u
 export function pendingObservations(review: EditableReview): Required<EditableObservation>[] {
   const pending: Required<EditableObservation>[] = []
   for (const observation of review.observations) {
-    if (observation.resolvedAt === null && observation.id !== null) {
+    if (effectiveObservationStatus(observation) === 'CREATED' && observation.id !== null) {
       pending.push({
         id: observation.id,
         typeId: observation.type?.id ?? '',
@@ -59,7 +60,7 @@ export function pendingObservations(review: EditableReview): Required<EditableOb
 }
 
 export function pendingObservationGroups(review: EditableReview): EditableObservationGroup[] {
-  const pending = review.observations.filter((observation) => observation.resolvedAt === null && observation.id !== null)
+  const pending = review.observations.filter((observation) => effectiveObservationStatus(observation) === 'CREATED' && observation.id !== null)
   return mergeObservationGroups(pending).map((group) => {
     const first = group.members[0]
     const grouped = group.memberIds.length > 1

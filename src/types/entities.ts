@@ -369,6 +369,7 @@ export interface SubmissionFile {
 }
 
 export interface CorrectionSubmission {
+  kind: 'CORRECTION' | 'DISCHARGE'
   id: string
   origin: 'RESEARCHER' | 'STAFF'
   detail: string
@@ -411,7 +412,11 @@ export interface ObservationDocument {
 }
 
 /** Una observación de un dictamen. `type` es null en dictámenes anteriores a la clasificación por tipo. */
+export type ObservationStatus = 'CREATED' | 'PENDING_VERIFICATION' | 'IN_DISCHARGE' | 'REJECTED' | 'CORRECTED'
+
 export interface ProtocolReviewObservation {
+  status: ObservationStatus
+  reviewComment?: string | null
   id: string | null
   /** Agrupa las hijas que el comité escribió como una. */
   groupId?: string | null

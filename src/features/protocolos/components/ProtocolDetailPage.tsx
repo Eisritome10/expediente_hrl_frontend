@@ -30,7 +30,11 @@ import { ProtocolHistoryCard } from '@/features/protocolos/components/ProtocolHi
 import { CorrectionSubmissionsList } from '@/features/protocolos/components/CorrectionSubmissionsList'
 import { canRegisterCorrection, registrationObservations } from './protocol-correction-submissions'
 import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
-import { PendingObservationPanel } from '@/features/protocolos/components/PendingObservationPanel'
+import { ProtocolObservations } from './ProtocolObservations'
+import { ProtocolDetailTabs } from './ProtocolDetailTabs'
+import { ObservationReports } from './ObservationReports'
+import { ProtocolReviewTimeline } from './ProtocolReviewTimeline'
+import { initialProtocolTab, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
 import { readCorrectionDraft } from '@/features/protocolos/components/protocol-correction-draft'
 import { ApiError } from '@/types/common'
 
@@ -91,6 +95,10 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
 
   const [reviewAction, setReviewAction] = useState<'approve' | null>(null)
   const [ethicsDialogOpen, setEthicsDialogOpen] = useState(false)
+  const targetObservation = new URLSearchParams(location.search).get('observacion')
+  const [selectedTab, selectTab] = useState<{ target: string | null; value: string } | null>(null)
+  const tab = selectedTab?.target === targetObservation ? selectedTab.value : null
+  const setTab = (value: string) => selectTab({ target: targetObservation, value })
   const [dataOpen, setDataOpen] = useState(true)
   const dataContentId = useId()
   const autoOpenedFor = useRef<string | null>(null)
@@ -200,14 +208,6 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
 
       {protocol && <ProtocolJourney protocol={staffJourneyProtocol(protocol, reviewsData?.data ?? protocol.reviews ?? [])} audience="staff" />}
 
-      {protocol && <ProtocolReviewReportsProvider key={protocol.id} protocolId={protocol.id} scope="staff" status={protocol.status} reviews={reviewsData?.data ?? []}>
-        {(reports) => <PendingObservationPanel key={protocol.id} reviews={reviewsData?.data ?? []} corrections={protocol.corrections}
-          status={protocol.status} currentCommittee={protocol.currentCommittee ?? null} loading={loadingReviews} error={reviewsError}
-          emptyHistory="Aún no hay observaciones. La primera la registra el CIC."
-          onRegisterCorrection={canRegister ? () => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/subsanar`) : undefined}
-          reports={reports} />}
-      </ProtocolReviewReportsProvider>}
-
       {isError && (
         <Alert variant="destructive"><AlertDescription>No se pudo cargar el protocolo. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
       )}
@@ -224,10 +224,16 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
 
       {protocol && (
         <>
+          <ProtocolDetailTabs value={tab ?? initialProtocolTab(protocol.status, targetObservation)} onChange={setTab}
+            count={partitionObservations(protocolObservationItems(reviewsData?.data ?? [])).active.length}
+            observations={loadingReviews ? <p role="status">Cargando observaciones…</p> : reviewsError ? <Alert variant="destructive"><AlertDescription>No se pudieron cargar las observaciones.</AlertDescription></Alert> : <ProtocolReviewReportsProvider protocolId={protocol.id} scope="staff" status={protocol.status} reviews={reviewsData?.data ?? []}>
+              {reports => <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []} staff reports={reports} canRegister={canRegister} registrableIds={correctableObservationIds} onCorrect={observationId => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/subsanar?observacion=${encodeURIComponent(observationId)}`)} />}
+            </ProtocolReviewReportsProvider>}
+            information={<>
           <Card>
             <CardHeader>
               <h2 data-slot="card-title" className="section-heading m-0">
-                <Button type="button" variant="ghost" className="h-auto min-h-8 w-full justify-between whitespace-normal px-2 text-left font-semibold" aria-expanded={dataOpen} aria-controls={dataContentId} onClick={() => setDataOpen((value) => !value)}>
+                <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-between whitespace-normal px-2 text-left font-semibold" aria-expanded={dataOpen} aria-controls={dataContentId} onClick={() => setDataOpen((value) => !value)}>
                   <span className="flex min-w-0 flex-wrap items-center gap-2">Datos del protocolo</span>
                   <span className="flex shrink-0 items-center gap-2 text-xs"><span>{dataOpen ? 'Ocultar' : 'Mostrar'}</span><ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 transition-transform motion-reduce:transition-none', dataOpen && 'rotate-180')} /></span>
                 </Button>
@@ -263,7 +269,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                           variant="secondary"
                           onClick={handleDownloadCertificate}
                           size="sm"
-                          className="h-auto min-h-8 max-w-full whitespace-normal text-left"
+                          className="h-auto min-h-11 max-w-full whitespace-normal text-left"
                         >
                           <Download aria-hidden="true" />
                           Descargar constancia en PDF
@@ -367,9 +373,15 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
           </Card>
 
           <ProtocolFilesCard key={protocol.id} protocolId={protocol.id} scope="staff" attachedDocuments={protocol.attachedDocuments} status={protocol.status} canUpload={canManage && !isFinalized} />
-          <ProtocolHistoryCard title="Subsanaciones">
+          </>}
+          history={<>
+          <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []} staff history />
+          <ProtocolReviewTimeline reviews={reviewsData?.data ?? []} corrections={protocol.corrections} resolvedGroups={[]} />
+          <ObservationReports protocolId={protocol.id} reviewIds={(reviewsData?.data ?? []).map(review => review.id)} scope="staff" />
+          <ProtocolHistoryCard title="Historial de subsanaciones y descargos">
             <CorrectionSubmissionsList key={protocol.id} protocolId={protocol.id} scope="staff" reviews={reviewsData?.data} protocolStatus={protocol.status} submissions={submissions.data} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} />
           </ProtocolHistoryCard>
+          </>} />
 
           {ethicsDialogOpen && canAssessEthics && <EthicsAssessmentDialog protocol={protocol} onClose={() => setEthicsDialogOpen(false)} />}
 

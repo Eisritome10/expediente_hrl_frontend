@@ -1,3 +1,4 @@
+import { effectiveObservationStatus } from '../protocol-observation-state.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -46,7 +47,7 @@ export function ReviewEditWizard({ source, review }: { source: ReviewWizardSourc
   const changed = changedObservationGroups(initial.observations, observations)
   const dirty = reviewEditHasChanges(initial.observations, observations, file) || editNote !== ''
   const drafts = observations.map((observation) => editObservationDraft(observation, review))
-  const resolved = review.observations.filter((observation) => observation.resolvedAt !== null)
+  const resolved = review.observations.filter((observation) => effectiveObservationStatus(observation) !== 'CREATED')
   const resolvedGroups = mergeObservationGroups(resolved)
   const patch = (id: string, changes: Partial<EditableObservationGroup>) => setObservations((current) => current.map((item) => item.id === id ? { ...item, ...changes, id: item.id } : item))
   const typeName = (id: string) => types.data?.find((type) => type.id === id)?.name ?? review.observations.find((item) => item.type?.id === id)?.type?.name ?? 'Sin tipo'
@@ -125,7 +126,7 @@ export function ReviewEditWizard({ source, review }: { source: ReviewWizardSourc
         {step === 'observations' && <>
           <ReviewObservationsStep committee={review.committee} observations={drafts} observationTypes={types.data ?? []} expandedCount={observations.reduce((count, item) => count + item.memberIds.length, 0)} showErrors={showErrors} onUpdate={(key, changes) => patch(key, { ...(changes.typeId !== undefined ? { typeId: changes.typeId } : {}), ...(changes.text !== undefined ? { text: changes.text } : {}) })} />
           {resolved.length > 0 && <section aria-label="Observaciones subsanadas" className="space-y-3">
-            <p>{resolved.length} observaciones ya subsanadas no se pueden editar.</p>
+            <p>{resolved.length} observaciones en revisión o corregidas se muestran solo para consulta.</p>
             {resolvedGroups.map((item, index) => <div key={item.id ?? index} className="space-y-2 bg-muted p-3"><p className="font-semibold">{item.type?.name ?? 'General'}</p><p className="whitespace-pre-wrap">{item.baseText}</p><ObservationChangeSummary audience="staff" merged={item} /></div>)}
           </section>}
         </>}

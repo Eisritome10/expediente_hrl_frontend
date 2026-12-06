@@ -62,8 +62,9 @@ export function CorrectionSubmissionsList({ protocolId, scope, submissions = [],
   const visible = numbered.filter(({ submission }) => !observationId || submission.observations.some(o => o.id === observationId))
   const currentSubmission = assessment && submissions.find(s => s.id === assessment.submissionId)
   const currentReviewable = currentSubmission ? reviewableObservations(scope, currentSubmission, protocolStatus, roles) : []
-  const currentScope = assessmentScope(currentReviewable, reviews)
-  const pendingRequiredIds = assessmentScope(currentSubmission?.observations.filter(o => o.status === 'IN_REVIEW') ?? [], reviews).required
+  const isDischarge = currentSubmission?.kind === 'DISCHARGE'
+  const currentScope = isDischarge ? { required: currentReviewable.map(o => o.id), optional: [] } : assessmentScope(currentReviewable, reviews)
+  const pendingRequiredIds = isDischarge ? currentSubmission!.observations.filter(o => o.status === 'IN_REVIEW').map(o => o.id) : assessmentScope(currentSubmission?.observations.filter(o => o.status === 'IN_REVIEW') ?? [], reviews).required
   const assessmentChanged = assessment !== null && (
     currentReviewable.length !== assessment.observations.length
     || assessment.observations.some(o => !currentReviewable.some(current => current.id === o.id)))
@@ -92,18 +93,18 @@ export function CorrectionSubmissionsList({ protocolId, scope, submissions = [],
         const contingencyNote = submissionContingencyNote(submission)
         return <article key={submission.id} className="grid min-w-0 gap-3 border-l-2 border-border bg-muted p-4 text-sm [overflow-wrap:anywhere]">
       <div className="grid gap-1">
-        <h4 className="font-semibold">Envío {number}</h4>
+        <h4 className="font-semibold">{submission.kind === 'DISCHARGE' ? 'Descargo' : 'Subsanación'} · Envío {number}</h4>
         <p>{correctionSubmissionOriginLabels[submission.origin]}</p>
         <p>Registrado por: {submission.submittedBy?.fullName?.trim() || 'Remitente no disponible'}</p>
         <time dateTime={submission.createdAt} className="font-mono text-xs">{formatInstant(submission.createdAt, 'datetime')}</time>
         <p>Incluye {submission.observations.length} {submission.observations.length === 1 ? 'observación' : 'observaciones'}</p>
       </div>
       <p className="whitespace-pre-wrap">{submission.detail}</p>
-      {contingencyNote && <p className="text-xs text-muted-foreground">{contingencyNote}</p>}
-      {submission.files.length === 0
+      {submission.kind !== 'DISCHARGE' && contingencyNote && <p className="text-xs text-muted-foreground">{contingencyNote}</p>}
+      {submission.kind === 'DISCHARGE' ? null : submission.files.length === 0
         ? (submission.dataChanges?.length ? null : <p className="text-muted-foreground">Sin archivos ni datos propuestos</p>)
         : <SubmissionFilesReview protocolId={protocolId} scope={scope} files={submission.files} />}
-      <SubmissionDataChanges submission={submission} />
+      {submission.kind !== 'DISCHARGE' && <SubmissionDataChanges submission={submission} />}
       {submission.observations.some(observation => observation.status === 'REJECTED') && <p className="text-xs text-muted-foreground">{REJECTION_VOCABULARY.notApplied}</p>}
       {reviewable.length >= 1 && <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full justify-self-start whitespace-normal" onClick={() => setAssessment({ submissionId: submission.id, observations: reviewable })}>Evaluar envío</Button>}
       <div className="grid min-w-0 gap-3">
@@ -132,10 +133,11 @@ function AssessmentDialog({ protocolId, submissionId, observations, split, pendi
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState('')
   const sending = useRef(false)
+  const isDischarge = submission?.kind === 'DISCHARGE'
   const notice = acceptanceNotice(files)
   async function submit() {
     if (sending.current || busy || unavailable || !complete || chosenIds.length === 0) return
-    const message = !decision ? 'Selecciona el resultado de la revisión.' : !detail.trim() ? 'Describe el resultado de la revisión.' : file ? validateProtocolFile(file, 'attachment') : null
+    const message = !decision ? 'Selecciona el resultado de la revisión.' : !detail.trim() ? (decision === 'REJECTED' ? 'Escribe un comentario para rechazar el envío.' : 'Describe el resultado de la revisión.') : file ? validateProtocolFile(file, 'attachment') : null
     if (message || !decision) { setError(message ?? 'Selecciona el resultado.'); return }
     sending.current = true
     setError('')
@@ -149,7 +151,7 @@ function AssessmentDialog({ protocolId, submissionId, observations, split, pendi
     finally { sending.current = false }
   }
   return <FormDialog title="Evaluar envío" description="Se aplicará una sola decisión, comentario e informe a las observaciones seleccionadas." onClose={onClose} dismissible={!busy} size="lg" footer={<div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" className="min-h-11" disabled={busy} onClick={onClose}>Cancelar</Button><Button type="submit" form={id} className="h-auto min-h-11 whitespace-normal" loading={busy} disabled={busy || unavailable || !complete || chosenIds.length === 0}>Guardar revisión</Button></div>}>
-    <form id={id} className="grid gap-5" onSubmit={e => { e.preventDefault(); void submit() }}>
+    <form id={id} noValidate className="grid gap-5" onSubmit={e => { e.preventDefault(); void submit() }}>
       {error && <FormAlert>{error}</FormAlert>}
       {unavailable && !busy && <FormAlert>No se puede confirmar que estas observaciones sigan disponibles para evaluar. Revisa el historial actualizado y, si cambió su estado, cierra la ventana y vuelve a seleccionar las observaciones.</FormAlert>}
       <section className="grid min-w-0 gap-3" aria-label="Observaciones que se evaluarán">
@@ -168,13 +170,14 @@ function AssessmentDialog({ protocolId, submissionId, observations, split, pendi
           <span>{observation.committee} · {observation.text}{requiredIds.has(observation.id) ? ' (requerida)' : ' (informativa, opcional)'}</span>
         </label>)}
       </section>
-      <Alert className="bg-info-soft text-info-foreground"><AlertDescription>Al aceptar se promueven los archivos y se aplican los datos del envío; si rechazas, no se aplica nada y el investigador deberá volver a subsanar.</AlertDescription></Alert>
-      <section className="grid min-w-0 gap-3" aria-label="Archivos del intento">
+      <Alert className="bg-info-soft text-info-foreground"><AlertDescription>{isDischarge ? 'Al aceptar el descargo, la observación queda corregida sin aplicar archivos ni datos. Si rechazas, indica el motivo para que el investigador pueda responder.' : 'Al aceptar se promueven los archivos y se aplican los datos del envío; si rechazas, no se aplica nada y el investigador deberá volver a subsanar.'}</AlertDescription></Alert>
+      {isDischarge && <section className="grid gap-2" aria-label="Descargo"><h4 className="font-semibold">Detalle del descargo</h4><p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{submission.detail}</p></section>}
+      {!isDischarge && <section className="grid min-w-0 gap-3" aria-label="Archivos del intento">
         <h4 className="font-semibold">Archivos del intento</h4>
         <SubmissionFilesReview protocolId={protocolId} scope={scope} files={files} />
         {notice && <Alert className="bg-info-soft text-info-foreground"><AlertDescription>{notice}</AlertDescription></Alert>}
-      </section>
-      {submission?.dataChanges?.length ? <section className="grid min-w-0 gap-3" aria-label="Datos propuestos"><h4 className="font-semibold">Datos propuestos</h4><SubmissionDataChanges submission={submission} /><Alert className="bg-info-soft text-info-foreground"><AlertDescription>Al aceptar, estos datos reemplazarán los vigentes del protocolo.</AlertDescription></Alert></section> : null}
+      </section>}
+      {!isDischarge && submission?.dataChanges?.length ? <section className="grid min-w-0 gap-3" aria-label="Datos propuestos"><h4 className="font-semibold">Datos propuestos</h4><SubmissionDataChanges submission={submission} /><Alert className="bg-info-soft text-info-foreground"><AlertDescription>Al aceptar, estos datos reemplazarán los vigentes del protocolo.</AlertDescription></Alert></section> : null}
       <fieldset className="grid gap-3" disabled={busy}><legend className="mb-2 font-semibold">Resultado</legend>
         <label className="flex min-h-11 items-center gap-3"><input type="radio" name={`${id}-decision`} checked={decision === 'ACCEPTED'} onChange={() => setDecision('ACCEPTED')} />{REJECTION_VOCABULARY.acceptDecision}</label>
         <label className="flex min-h-11 items-center gap-3"><input type="radio" name={`${id}-decision`} checked={decision === 'REJECTED'} onChange={() => setDecision('REJECTED')} />{REJECTION_VOCABULARY.rejectDecision}</label>

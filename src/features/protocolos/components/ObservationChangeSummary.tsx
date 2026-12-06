@@ -6,10 +6,11 @@ import type { MergeableObservation, MergedObservation } from './observation-merg
 import { observationChangeLabels, observationChangeLines, type ObservationAudience } from './observation-change-labels.ts'
 import { observationCorrectionEmail } from './observation-correction-email.ts'
 
-export function ObservationChangeSummary({ merged, className, audience = 'researcher', expedientNumber }: {
+export function ObservationChangeSummary({ merged, className, showEmail = true, audience = 'researcher', expedientNumber }: {
   merged: Pick<MergedObservation<MergeableObservation>, 'mergedEditableFields' | 'replaceDocuments' | 'addDocuments'>
   audience?: ObservationAudience
   expedientNumber?: string
+  showEmail?: boolean
   className?: string
 }) {
   const labels = observationChangeLabels(audience)
@@ -27,7 +28,7 @@ export function ObservationChangeSummary({ merged, className, audience = 'resear
         </li>
       })}
     </ul>
-    {audience === 'researcher' && <div className="grid min-w-0 gap-2 pt-2 text-sm [overflow-wrap:anywhere]">
+    {audience === 'researcher' && showEmail && <div className="grid min-w-0 gap-2 pt-2 text-sm [overflow-wrap:anywhere]">
       <div className="flex items-center gap-2">
         <h5 className="font-semibold">También puedes subsanar por correo</h5>
         <Dialog>

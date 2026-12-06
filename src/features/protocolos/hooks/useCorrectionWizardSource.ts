@@ -1,3 +1,4 @@
+import { canRespondToObservation } from '../components/protocol-observation-state.ts'
 import { useAuth } from '@/hooks/useAuth'
 import { useAllProtocolReviews } from './useProtocolReviews'
 import { useMyProtocol, useProtocol } from './useProtocols'
@@ -99,7 +100,7 @@ export function useCorrectionWizardSource(
     const correctableIds = new Set<string>()
     for (const review of pending) {
       for (const observation of review.observations) {
-        if (observation.id !== null && observationStatus(observation.id, observation.resolvedAt, submissions) !== 'IN_REVIEW') {
+        if (observation.id !== null && canRespondToObservation(observation) && observationStatus(observation.id, observation.resolvedAt, submissions) !== 'IN_REVIEW') {
           correctableIds.add(observation.id)
         }
       }

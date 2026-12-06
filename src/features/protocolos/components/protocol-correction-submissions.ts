@@ -1,3 +1,4 @@
+import { canRespondToObservation } from './protocol-observation-state.ts'
 import type { CorrectionSubmission, ProtocolFile, ProtocolStatus, ProtocolReviewObservation, SubmissionObservation } from '../../../types/entities.ts'
 import type { ProtocolFilesScope } from '../../../api/protocol-files.ts'
 import type { UserRole } from '../../../types/auth.ts'
@@ -11,7 +12,7 @@ export function registrationObservations<T extends { committee: string; outcome:
   const committee = protocolStatus === 'CIC_OBSERVED' ? 'CIC' : protocolStatus === 'CIEI_OBSERVED' ? 'CIEI' : null
   const pending = reviews.filter(review => committee !== null && review.committee === committee && review.outcome === 'OBSERVED')
     .flatMap(review => review.observations.filter(observation => !observation.resolvedAt))
-  const registrable = pending.flatMap(observation => observation.id && observationStatus(observation.id, observation.resolvedAt, submissions) !== 'IN_REVIEW'
+  const registrable = pending.flatMap(observation => observation.id && canRespondToObservation(observation) && observationStatus(observation.id, observation.resolvedAt, submissions) !== 'IN_REVIEW'
     ? [{ ...observation, id: observation.id }] : [])
   return { pending, registrable }
 }

@@ -1,15 +1,16 @@
+import { ProtocolDetailTabs } from './ProtocolDetailTabs'
+import { ProtocolObservations } from './ProtocolObservations'
+import { ObservationReports } from './ObservationReports'
+import { initialProtocolTab, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
 import { useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Download } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageActions } from '@/components/shared/page-header'
 import { useDownloadMyCertificate } from '@/features/protocolos/hooks/useDownloadMyCertificate'
 import { useMyProtocol } from '@/features/protocolos/hooks/useProtocols'
-import { observationStatus } from './observation-status'
-import { ResearcherObservations } from './ResearcherObservations'
 import { ProtocolJourney } from './ProtocolJourney'
 import { ApiError } from '@/types/common'
 import type { ResearcherProtocolDetail } from '@/types/entities'
@@ -18,8 +19,6 @@ import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolF
 import { useCorrectionDraftQuery } from '@/features/protocolos/hooks/useCorrectionDraft'
 import { ResearcherProtocolFiles } from './ResearcherProtocolFiles'
 import { CorrectionSubmissionsList } from './CorrectionSubmissionsList'
-import { pendingReviews } from './pending-reviews'
-import { pendingObservations } from '@/features/protocolos/utils/pending-observations'
 
 export function MyProtocolDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -42,42 +41,41 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
   const navigate = useNavigate()
   const download = useDownloadMyCertificate()
   const submissions = useProtocolSubmissions(protocol.id, 'mine')
-  const pending = pendingReviews(protocol.status, protocol.reviews)
   const isPrincipal = Boolean(user?.profileId && user.profileId === protocol.principalInvestigator.id)
-  const canSubmit = isPrincipal && pending.some((review) => review.observations.some((observation) => observation.id))
   const draft = useCorrectionDraftQuery(protocol.id, 'mine', { touch: false })
-  const correctableIds = new Set(submissions.isSuccess ? pending.flatMap((review) => review.observations.flatMap((observation) => observation.id && observationStatus(observation.id, observation.resolvedAt, submissions.data) !== 'IN_REVIEW' ? [observation.id] : [])) : [])
-  const [tab, setTab] = useState(protocol.stage === 'OBSERVED' ? 'observations' : 'files')
-  const { count, hasObservations } = pendingObservations(protocol.reviews)
-  const hasHistory = hasObservations && (Boolean(submissions.data?.length) || submissions.isError)
-  const activeTab = tab === 'observations' && !hasObservations || tab === 'corrections' && !hasHistory ? 'files' : tab
+  const [params] = useSearchParams()
+  const target = params.get('observacion')
+  const [selectedTab, selectTab] = useState({ target, value: initialProtocolTab(protocol.status, target) })
+  const tab = selectedTab.target === target ? selectedTab.value : initialProtocolTab(protocol.status, target)
+  const setTab = (value: string) => selectTab({ target, value })
+  const count = partitionObservations(protocolObservationItems(protocol.reviews)).active.length
+  const canSubmit = isPrincipal && count > 0
+  const observationProps = { protocolId: protocol.id, expedientNumber: protocol.expedientNumber, submissions: submissions.data ?? [], reviews: protocol.reviews }
   return <>
     <header className="min-w-0 border-b border-border pb-5">
       <h2 className="text-xl font-semibold leading-snug [overflow-wrap:anywhere]">Protocolo <span className="font-mono tabular-nums">N° {protocol.expedientNumber}</span></h2>
     </header>
     <ProtocolJourney protocol={protocol} isPrincipal={isPrincipal} />
     {canSubmit && draft.data?.exists && <Alert><AlertDescription><p>Tienes un borrador de subsanación guardado.</p><Button variant="outline" onClick={() => navigate(`/mis-protocolos/${protocol.id}/subsanar`)}>Continuar borrador de subsanación</Button></AlertDescription></Alert>}
-    <Tabs value={activeTab} onValueChange={setTab} className="min-w-0 gap-5">
-      <TabsList aria-label="Consultar mi protocolo" className="flex w-full flex-wrap gap-1 group-data-[orientation=horizontal]/tabs:h-auto">
-        <TabsTrigger value="files" className="min-h-11">Archivos</TabsTrigger>
-        {hasObservations && <TabsTrigger value="observations" className="min-h-11 min-w-0 px-2">Observaciones{count > 0 && <span className="ml-1 font-mono text-xs tabular-nums">({count})</span>}</TabsTrigger>}
-        {hasHistory && <TabsTrigger value="corrections" className="min-h-11 whitespace-normal">Historial de correcciones</TabsTrigger>}
-      </TabsList>
-      {hasObservations && <TabsContent value="observations" className="min-w-0">
-        <ResearcherObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} submissions={submissions.data ?? []} historyLoading={submissions.isPending} historyError={submissions.isError} onRetry={() => void submissions.refetch()} reviews={protocol.reviews} correctableIds={correctableIds} onCorrect={canSubmit ? (observationId) => navigate(`/mis-protocolos/${protocol.id}/subsanar?observacion=${observationId}`) : undefined} />
-      </TabsContent>}
-      <TabsContent value="files" className="min-w-0">
+    <ProtocolDetailTabs value={tab} onChange={setTab} count={count}
+      information={<>
+        <section aria-label="Datos del protocolo" className="grid gap-3"><h3 className="font-semibold">Datos del protocolo</h3>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            {Object.entries({ 'Título': protocol.title, 'Diseño del estudio': protocol.editableValues.studyDesign, 'Lugar de ejecución': protocol.editableValues.executionLocation, 'Línea HRL': protocol.editableValues.hrlResearchLine.name, 'Línea Meta 2030': protocol.editableValues.meta2030ResearchLine.name, 'Investigador principal': `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}` }).map(([label, value]) => <div key={label}><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{value || '—'}</dd></div>)}
+          </dl>
+        </section>
         <section aria-labelledby="researcher-files-title" className="grid gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3"><h3 id="researcher-files-title" className="font-semibold">Archivos del protocolo</h3>{protocol.status === 'FINALIZED' && <Button variant="outline" onClick={() => download(protocol)}><Download aria-hidden="true" />Descargar constancia CIEI</Button>}</div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><h3 id="researcher-files-title" className="font-semibold">Archivos del protocolo</h3>{protocol.status === 'FINALIZED' && <Button variant="outline" className="min-h-11" onClick={() => download(protocol)}><Download aria-hidden="true" />Descargar constancia CIEI</Button>}</div>
           <ResearcherProtocolFiles protocolId={protocol.id} attachedDocuments={protocol.attachedDocuments} />
         </section>
-      </TabsContent>
-      {hasHistory && <TabsContent value="corrections" className="min-w-0">
-        <section aria-labelledby="researcher-correction-title" className="grid gap-4">
-          <h3 id="researcher-correction-title" className="font-semibold">Historial de correcciones</h3>
-          <CorrectionSubmissionsList protocolId={protocol.id} scope="mine" submissions={submissions.data} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} emptyMessage="Aún no se han enviado correcciones." />
+      </>}
+      observations={<ProtocolObservations {...observationProps} onCorrect={isPrincipal ? observationId => navigate(`/mis-protocolos/${protocol.id}/subsanar?observacion=${encodeURIComponent(observationId)}`) : undefined} />}
+      history={<>
+        <ProtocolObservations {...observationProps} history />
+        <ObservationReports protocolId={protocol.id} reviewIds={protocol.reviews.map(review => review.id)} />
+        <section aria-label="Historial de respuestas" className="grid gap-4"><h3 className="font-semibold">Historial de subsanaciones y descargos</h3>
+          <CorrectionSubmissionsList protocolId={protocol.id} scope="mine" submissions={submissions.data} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} />
         </section>
-      </TabsContent>}
-    </Tabs>
+      </>} />
   </>
 }

@@ -12,6 +12,7 @@ export interface SubmitCorrectionInput {
 }
 
 export interface RegisterCorrectionInput {
+  kind?: 'CORRECTION' | 'DISCHARGE'
   detail: string
   observationIds: string[]
   resolution: 'IN_REVIEW' | 'ACCEPTED'
@@ -19,8 +20,9 @@ export interface RegisterCorrectionInput {
   proposedData?: Record<string, string | boolean>
 }
 
-export function registerCorrection(protocolId: string, { detail, observationIds, resolution, entries, proposedData }: RegisterCorrectionInput) {
-  const body = buildCorrectionFormData({ detail, observationIds, resolution, entries, proposedData })
+export function registerCorrection(protocolId: string, { kind = 'CORRECTION', detail, observationIds, resolution, entries, proposedData }: RegisterCorrectionInput) {
+  const body = buildCorrectionFormData({ detail, observationIds, resolution, entries: kind === 'DISCHARGE' ? [] : entries, proposedData: kind === 'DISCHARGE' ? undefined : proposedData })
+  body.set('kind', kind)
   return apiFetch<CorrectionSubmission>(`${filesPath(protocolId, 'staff')}/submissions`, { method: 'POST', body, skipConfirm: true })
 }
 
@@ -106,4 +108,8 @@ export function assessCorrection(id: string, { submissionId, observationId, deci
   body.append('detail', detail)
   if (file) body.append('file', file)
   return apiFetch<CorrectionSubmission>(`${filesPath(id, 'staff')}/submissions/${submissionId}/observations/${observationId}/assessment`, { method: 'PUT', body, skipConfirm: true })
+}
+
+export function submitDischarge(protocolId: string, observationId: string, detail: string) {
+  return apiFetch<CorrectionSubmission>(`/protocols/mine/${protocolId}/observations/${observationId}/discharge`, { method: 'POST', body: { detail }, skipConfirm: true })
 }
