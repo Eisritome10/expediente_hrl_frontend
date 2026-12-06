@@ -771,3 +771,30 @@ export interface AppNotification {
   read: boolean
   createdAt: string
 }
+
+export type TeamMemberProfile = 'OADI' | 'CIC' | 'CIEI' | 'DEVELOPER'
+
+export interface TeamMember {
+  id: string
+  name: string
+  position: string
+  profile: TeamMemberProfile
+  detail: string | null
+  photoUrl: string | null
+  isVisible: boolean
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateTeamMemberInput {
+  name: string
+  position: string
+  profile: TeamMemberProfile
+  detail?: string | null
+  sortOrder?: number
+  isVisible?: boolean
+  photo?: File | null
+}
+
+export type UpdateTeamMemberInput = Partial<CreateTeamMemberInput>

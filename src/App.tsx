@@ -27,6 +27,7 @@ import { MyProtocolDetailPage } from '@/features/protocolos/components/MyProtoco
 import { CorrectionWizardPage } from '@/features/protocolos/components/correction-wizard/CorrectionWizardPage'
 import { ReviewWizardPage } from '@/features/protocolos/components/review-wizard/ReviewWizardPage'
 import { UsersListPage } from '@/pages/users/UsersListPage'
+import { TeamMembersListPage } from '@/pages/team-members/TeamMembersListPage'
 import { ResearchLinesListPage } from '@/pages/research-lines/ResearchLinesListPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { ObservationTypesPage } from '@/pages/observation-types/ObservationTypesPage'
@@ -83,6 +84,14 @@ export function App() {
             <Route path="/documentos-solicitables" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><RequestableDocumentsListPage /></RequireAuth>} />
             <Route path="/tipos-revision" element={<RequireAuth roles={['SUPERADMIN']}><ReviewTypesListPage /></RequireAuth>} />
             <Route path="/lineas-investigacion" element={<RequireAuth roles={['SUPERADMIN']}><ResearchLinesListPage /></RequireAuth>} />
+            <Route
+              path="/equipo-publico"
+              element={
+                <RequireAuth roles={['SUPERADMIN']}>
+                  <TeamMembersListPage />
+                </RequireAuth>
+              }
+            />
             <Route
               path="/usuarios"
               element={
