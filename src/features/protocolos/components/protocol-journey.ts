@@ -1,4 +1,5 @@
 import { PROTOCOL_STAGE_CONFIG } from './protocol-status.ts'
+import { addDaysUtc, formatDateOnly, formatInstant } from '../../../lib/date-format.ts'
 import type { ProtocolStatus, ResearcherProtocolDetail } from '@/types/entities'
 
 export type JourneyStageId = 'registered' | 'clinical' | 'ethics' | 'concluded'
@@ -11,6 +12,14 @@ export interface JourneyStage {
   state: JourneyStageState
   /** Fecha en que se completó la etapa (ISO), si ya ocurrió. */
   completedAt: string | null
+  completedAtKind: 'instant' | 'date'
+}
+
+/** Respeta la naturaleza de la fecha, incluso cuando un instante cae a medianoche UTC. */
+export function formatJourneyStageDate(stage: JourneyStage): string {
+  return stage.completedAtKind === 'instant'
+    ? formatInstant(stage.completedAt ?? '')
+    : formatDateOnly(stage.completedAt ?? '')
 }
 
 export interface Journey {
@@ -48,7 +57,7 @@ function latestDate(reviews: ResearcherProtocolDetail['reviews'], outcome: 'APPR
 }
 
 /** Traduce el estado y los dictámenes del protocolo a un recorrido en cuatro etapas: dónde está y dónde termina. */
-export function buildJourney(protocol: ResearcherProtocolDetail): Journey {
+export function buildJourney(protocol: ResearcherProtocolDetail, isPrincipal: boolean = true): Journey {
   const { status, reviews } = protocol
   const clinicalApprovedAt = latestDate(reviews, 'APPROVED')
   const finalizedAt = latestDate(reviews, 'FINALIZED')
@@ -60,7 +69,7 @@ export function buildJourney(protocol: ResearcherProtocolDetail): Journey {
   const corrected = CORRECTED.includes(status)
 
   const completedAt: Record<JourneyStageId, string | null> = {
-    registered: protocol.receptionDate,
+    registered: protocol.createdAt || addDaysUtc(protocol.receptionDate, 0),
     clinical: inEthics ? clinicalApprovedAt : null,
     ethics: concluded ? finalizedAt : null,
     concluded: concluded ? finalizedAt : null,
@@ -72,6 +81,7 @@ export function buildJourney(protocol: ResearcherProtocolDetail): Journey {
     ...STAGE_TEXT[id],
     state: concluded || index < currentIndex ? 'done' : index === currentIndex ? 'current' : 'upcoming',
     completedAt: completedAt[id],
+    completedAtKind: id === 'registered' && !protocol.createdAt ? 'date' : 'instant',
   }))
 
   const committee = inEthics ? ETHICS : CLINICAL
@@ -81,7 +91,9 @@ export function buildJourney(protocol: ResearcherProtocolDetail): Journey {
   if (concluded) {
     detail = 'Tu protocolo completó todas las etapas y cuenta con aprobación ética.'
   } else if (needsAction) {
-    detail = `El ${committee} pidió cambios. Revisa las observaciones en la pestaña «Observaciones»; el investigador principal puede enviar el documento corregido de las que estén pendientes de corrección.`
+    detail = isPrincipal
+      ? `El ${committee} pidió cambios. Revisa las observaciones en la pestaña «Observaciones»; el investigador principal puede enviar el documento corregido de las que estén pendientes de corrección.`
+      : `El ${committee} pidió cambios. Revisa las observaciones en la pestaña «Observaciones». Solo el investigador principal puede enviar la subsanación.`
   } else if (corrected) {
     detail = `Las observaciones ya fueron corregidas. El ${committee} volverá a evaluar tu protocolo.`
   } else {

@@ -1,4 +1,22 @@
 import { editableFieldsLabel } from './protocol-editable-fields.ts'
+import { mergeObservationGroups, type MergeableObservation } from './observation-merge.ts'
+
+/** Selecciona la primera observación de cada dictamen, conservando el orden y las referencias recibidas. */
+export function firstObservationOfReview<T extends { reviewId: string }>(items: readonly T[]): Set<T> {
+  const seen = new Set<string>()
+  const first = new Set<T>()
+  for (const item of items) {
+    if (seen.has(item.reviewId)) continue
+    seen.add(item.reviewId)
+    first.add(item)
+  }
+  return first
+}
+
+/** Cuenta los grupos de observaciones dentro de un único dictamen. */
+export function countObservationGroups(observations: readonly MergeableObservation[]): number {
+  return mergeObservationGroups(observations).length
+}
 
 /** Forma mínima de una observación para agruparla por dictamen. */
 export interface GroupableObservation {

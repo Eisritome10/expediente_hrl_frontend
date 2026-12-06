@@ -14,6 +14,7 @@ import {
   editableValuesFromResearcher,
   formatDataValue,
   isEditableField,
+  normalizeClinicalHistoryDraft,
   suggestedEditableFields,
   unionEditableFields,
   validateProposedDraft,
@@ -196,6 +197,40 @@ test('editableValuesFromProtocol usa la forma del Protocol del frontend', () => 
   }))
 })
 
+test('normalizeClinicalHistoryDraft corrige dependencias sin mutar el borrador', () => {
+  const draft = Object.freeze(values({ usesClinicalHistory: false }))
+  const normalized = normalizeClinicalHistoryDraft(draft)
+  assert.deepEqual(normalized, { ...draft, requiresClinicalHistoryReview: false, goodPracticesCertificate: false })
+  assert.notEqual(normalized, draft)
+  assert.equal(draft.requiresClinicalHistoryReview, true)
+  assert.equal(draft.goodPracticesCertificate, true)
+  assert.equal(validateProposedDraft(normalized, CANONICAL), null)
+  assert.deepEqual(normalizeClinicalHistoryDraft(normalized), normalized)
+})
+
+test('normalizeClinicalHistoryDraft conserva el contenido de borradores coherentes', () => {
+  for (const draft of [values(), values({ usesClinicalHistory: false, requiresClinicalHistoryReview: false, goodPracticesCertificate: false })]) {
+    const normalized = normalizeClinicalHistoryDraft(Object.freeze(draft))
+    assert.deepEqual(normalized, draft)
+    assert.notEqual(normalized, draft)
+  }
+})
+
+test('changeDraftValue normaliza dependencias al modificar cualquier campo', () => {
+  const draft = values({ usesClinicalHistory: false })
+  const next = changeDraftValue(draft, 'title', 'NUEVO TÍTULO')
+  assert.equal(next.title, 'NUEVO TÍTULO')
+  assert.equal(next.requiresClinicalHistoryReview, false)
+  assert.equal(next.goodPracticesCertificate, false)
+  assert.equal(validateProposedDraft(next, CANONICAL), null)
+})
+
+test('buildProposedData no propone diferencias al normalizar dependencias ya vigentes en false', () => {
+  const original = values({ usesClinicalHistory: false, requiresClinicalHistoryReview: false, goodPracticesCertificate: false })
+  const draft = normalizeClinicalHistoryDraft({ ...original, requiresClinicalHistoryReview: true, goodPracticesCertificate: true })
+  assert.equal(buildProposedData(original, draft, CANONICAL), undefined)
+})
+
 test('changeDraftValue apaga revisión y certificado al desactivar historias clínicas', () => {
   const original = values()
   const next = changeDraftValue(original, 'usesClinicalHistory', false)
@@ -289,6 +324,37 @@ test('validateProposedDraft devuelve null con un borrador válido y respeta los 
     validateProposedDraft(values({ title: '', studyDesign: '' }), ['title', 'studyDesign']),
     'Título del proyecto es obligatorio.',
   )
+})
+
+for (const includesClinicalHistory of [true, false]) {
+  for (const field of ['goodPracticesCertificate', 'requiresClinicalHistoryReview']) {
+    test(`valida ${field} con usos de HC ${includesClinicalHistory ? 'incluido' : 'ausente'} en el snapshot`, () => {
+      const fields = includesClinicalHistory ? ['usesClinicalHistory', field] : [field]
+      const original = values({
+        usesClinicalHistory: false,
+        requiresClinicalHistoryReview: false,
+        goodPracticesCertificate: false,
+      })
+      assert.equal(validateProposedDraft(original, fields), null)
+      assert.equal(buildProposedData(original, { ...original }, fields), undefined)
+
+      const draft = { ...original, [field]: true }
+      assert.equal(
+        validateProposedDraft(draft, fields),
+        'Si el protocolo no usa historias clínicas, no puede requerir su revisión ni el certificado de buenas prácticas.',
+      )
+      assert.equal(validateProposedDraft({ ...draft, usesClinicalHistory: true }, fields), null)
+      assert.deepEqual(buildProposedData(original, draft, fields), { [field]: true })
+      assert.deepEqual(changeDraftValue(original, field, true), original)
+    })
+  }
+}
+
+test('la cascada de historias clínicas no envía dependencias sin cambios', () => {
+  const original = values({ requiresClinicalHistoryReview: false, goodPracticesCertificate: false })
+  const draft = changeDraftValue(original, 'usesClinicalHistory', false)
+  assert.equal(validateProposedDraft(draft, ETHICS), null)
+  assert.deepEqual(buildProposedData(original, draft, ETHICS), { usesClinicalHistory: false })
 })
 
 test('formatDataValue muestra Sí/No y el guion para valores ausentes', () => {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatInstant } from '../../lib/date-format.ts'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -20,7 +21,6 @@ import {
 import type { AuditAction, AuditLog, AuditResourceType } from '@/types/entities'
 
 const PAGE_SIZE = 15
-const dateFormatter = new Intl.DateTimeFormat('es-PE', { dateStyle: 'short', timeStyle: 'medium' })
 const FILTERABLE_AUDIT_ACTIONS: AuditAction[] = ['CREATE', 'UPDATE', 'DELETE']
 
 export function AuditLogsListPage() {
@@ -47,7 +47,7 @@ export function AuditLogsListPage() {
 
   const columns: ColumnDef<AuditLog>[] = [
     { accessorKey: 'createdAt', meta: { label: 'Fecha' }, cell: ({ row: { original: log } }) => (
-      <span data-slot="audit-date" className="font-mono text-xs tabular-nums">{dateFormatter.format(new Date(log.createdAt))}</span>
+      <span data-slot="audit-date" className="font-mono text-xs tabular-nums">{formatInstant(log.createdAt, 'datetime')}</span>
     ) },
     { accessorKey: 'actorName', meta: { label: 'Usuario' }, cell: ({ row: { original: log } }) => (
       <div data-slot="audit-actor" className="flex flex-col items-start gap-1">

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
 import { FileVisual } from '@/components/shared/FileVisual'
+import { formatInstant } from '@/lib/date-format'
 import { ProtocolFileDialog } from './ProtocolFileDialog'
 import { formatFileSize } from './protocol-file-rules'
 import type { ProtocolFile, ProtocolStatus } from '@/types/entities'
@@ -28,7 +29,7 @@ export function ProtocolFileTile({ protocolId, scope, file, status, title }: {
           {title && <span className="block text-xs text-muted-foreground">{title}</span>}
           <span className="block break-all text-sm font-medium">{file.originalName}</span>
           <span className="block text-xs text-muted-foreground">
-            {formatFileSize(file.sizeBytes)} · {new Date(file.createdAt).toLocaleDateString('es-PE')}
+            {formatFileSize(file.sizeBytes)} · {formatInstant(file.createdAt, 'date')}
             {file.committee ? ` · ${file.committee}` : ''}
           </span>
         </span>

@@ -27,12 +27,14 @@ import {
 } from '../components/correction-wizard-steps'
 import {
   changeDraftValue,
+  normalizeClinicalHistoryDraft,
   unionEditableFields,
   type EditableValue,
   type EditableValues,
   type ProtocolEditableField,
 } from '../components/protocol-editable-fields'
 import type { WizardObservation } from '../components/correction-wizard-tasks'
+import { correctionDraftValues, type ProtocolCorrectionDraft } from '../components/protocol-correction-draft'
 
 const AUTOSAVE_DELAY_MS = 800
 
@@ -87,10 +89,11 @@ function laterStep(a: CorrectionStepId, b: CorrectionStepId): CorrectionStepId {
   return CORRECTION_STEP_ORDER.indexOf(a) >= CORRECTION_STEP_ORDER.indexOf(b) ? a : b
 }
 
-export function useCorrectionWizardState({ source, scope, urlObservationId }: {
+export function useCorrectionWizardState({ source, scope, urlObservationId, legacyDraft }: {
   source: WizardSource
   scope: ProtocolFilesScope
   urlObservationId?: string | null
+  legacyDraft?: ProtocolCorrectionDraft
 }): CorrectionWizardState {
   const draftQuery = useCorrectionDraftQuery(source.protocolId, scope, { touch: true })
   const { savePayload, discard } = useCorrectionDraftMutations(source.protocolId, scope)
@@ -101,13 +104,14 @@ export function useCorrectionWizardState({ source, scope, urlObservationId }: {
     selectedIds: [],
     detail: '',
     resolution: null,
-    values: source.values,
+    values: normalizeClinicalHistoryDraft(source.values),
     step: 'selection',
     maxStep: 'selection',
   }))
   const [savedAt, setSavedAt] = useState<Date | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
 
+  const selectionEditedRef = useRef(false)
   const hydratedRef = useRef(false)
   const discardedRef = useRef(false)
   const lastSavedPayloadRef = useRef<CorrectionDraftPayload | null>(null)
@@ -129,7 +133,7 @@ export function useCorrectionWizardState({ source, scope, urlObservationId }: {
     () => state.selectedIds.map((id) => observationsById.get(id)).filter(isWizardObservation),
     [state.selectedIds, observationsById],
   )
-  const visibleSteps = useMemo(() => visibleCorrectionSteps(selected), [selected])
+  const visibleSteps = useMemo(() => visibleCorrectionSteps(source.observations), [source.observations])
   const dataFields = useMemo(
     () => unionEditableFields(selected.map((observation) => observation.editableFields)),
     [selected],
@@ -176,10 +180,6 @@ export function useCorrectionWizardState({ source, scope, urlObservationId }: {
         original: source.values,
       })
       const selectedIds = applyUrlObservation(restored.observationIds, urlObservationId, source.observations)
-      const restoredObservations = selectedIds
-        .map((id) => observationsById.get(id))
-        .filter(isWizardObservation)
-      const visible = visibleCorrectionSteps(restoredObservations)
       nextState = {
         hydrated: true,
         restoredDroppedCount: restored.droppedCount,
@@ -187,48 +187,57 @@ export function useCorrectionWizardState({ source, scope, urlObservationId }: {
         detail: restored.detail,
         resolution: restored.resolution,
         values: restored.values,
-        step: clampStep(restored.step, visible),
-        maxStep: clampStep(restored.maxStep, visible),
+        step: clampStep(restored.step, visibleSteps),
+        maxStep: clampStep(restored.maxStep, visibleSteps),
       }
       persisted = data.payload
     } else {
       const selectedIds = applyUrlObservation([], urlObservationId, source.observations)
-      const initialObservations = selectedIds
-        .map((id) => observationsById.get(id))
-        .filter(isWizardObservation)
-      const visible = visibleCorrectionSteps(initialObservations)
       nextState = {
         hydrated: true,
         restoredDroppedCount: 0,
         selectedIds,
         detail: '',
         resolution: null,
-        values: source.values,
-        step: clampStep('selection', visible),
-        maxStep: clampStep('selection', visible),
+        values: normalizeClinicalHistoryDraft(source.values),
+        step: clampStep('selection', visibleSteps),
+        maxStep: clampStep('selection', visibleSteps),
       }
     }
 
-    setState(nextState)
+    const baselineState = nextState
+    if (scope === 'staff' && legacyDraft) {
+      nextState = {
+        ...nextState,
+        selectedIds: applyUrlObservation(nextState.selectedIds, legacyDraft.observationId, source.observations),
+        values: normalizeClinicalHistoryDraft(correctionDraftValues(legacyDraft, nextState.values)),
+        detail: legacyDraft.values.correctionComment,
+        step: 'selection',
+      }
+    }
+    setState((current) => ({
+      ...nextState,
+      selectedIds: selectionEditedRef.current ? current.selectedIds : nextState.selectedIds,
+    }))
     lastSavedPayloadRef.current = persisted
     initialPayloadRef.current = persisted === null
       ? buildDraftPayload({
-        observationIds: nextState.selectedIds,
-        detail: nextState.detail,
-        resolution: nextState.resolution,
-        values: nextState.values,
+        observationIds: baselineState.selectedIds,
+        detail: baselineState.detail,
+        resolution: baselineState.resolution,
+        values: baselineState.values,
         original: source.values,
         fields: unionEditableFields(
-          nextState.selectedIds
+          baselineState.selectedIds
             .map((id) => observationsById.get(id))
             .filter(isWizardObservation)
             .map((observation) => observation.editableFields),
         ),
-        step: nextState.step,
-        maxStep: nextState.maxStep,
+        step: baselineState.step,
+        maxStep: baselineState.maxStep,
       })
       : null
-  }, [isSuccess, isError, data, source.observations, source.values, urlObservationId, observationsById])
+  }, [isSuccess, isError, data, source.observations, source.values, urlObservationId, observationsById, scope, legacyDraft, visibleSteps])
 
   const cancelTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -305,22 +314,10 @@ export function useCorrectionWizardState({ source, scope, urlObservationId }: {
     }
   }, [cancelTimer])
 
-  const visibleForIds = useCallback((ids: readonly string[]): CorrectionStepId[] => (
-    visibleCorrectionSteps(ids.map((id) => observationsById.get(id)).filter(isWizardObservation))
-  ), [observationsById])
-
   const setSelectedIds = useCallback((ids: string[]) => {
-    setState((current) => {
-      const nextSelectedIds = [...ids]
-      const visible = visibleForIds(nextSelectedIds)
-      return {
-        ...current,
-        selectedIds: nextSelectedIds,
-        step: clampStep(current.step, visible),
-        maxStep: clampStep(current.maxStep, visible),
-      }
-    })
-  }, [visibleForIds])
+    selectionEditedRef.current = true
+    setState((current) => ({ ...current, selectedIds: [...ids] }))
+  }, [])
 
   const setDetail = useCallback((value: string) => {
     setState((current) => ({ ...current, detail: value }))
@@ -336,29 +333,29 @@ export function useCorrectionWizardState({ source, scope, urlObservationId }: {
 
   const goTo = useCallback((step: CorrectionStepId) => {
     setState((current) => {
-      const visible = visibleForIds(current.selectedIds)
+      const visible = visibleSteps
       const next = clampStep(step, visible)
       return { ...current, step: next, maxStep: laterStep(current.maxStep, next) }
     })
-  }, [visibleForIds])
+  }, [visibleSteps])
 
   const goNext = useCallback(() => {
     setState((current) => {
-      const visible = visibleForIds(current.selectedIds)
+      const visible = visibleSteps
       const next = nextStep(clampStep(current.step, visible), visible)
       if (next === null) return current
       return { ...current, step: next, maxStep: laterStep(current.maxStep, next) }
     })
-  }, [visibleForIds])
+  }, [visibleSteps])
 
   const goPrev = useCallback(() => {
     setState((current) => {
-      const visible = visibleForIds(current.selectedIds)
+      const visible = visibleSteps
       const next = prevStep(clampStep(current.step, visible), visible)
       if (next === null) return current
       return { ...current, step: next }
     })
-  }, [visibleForIds])
+  }, [visibleSteps])
 
   const onKeyDown = useCallback((event: ReactKeyboardEvent | KeyboardEvent) => {
     const shortcut = correctionShortcut(event)

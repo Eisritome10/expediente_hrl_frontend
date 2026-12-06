@@ -4,6 +4,10 @@ import {
   ATTACHED_DOCUMENTS_MAX,
   CORRECTION_FILE_MAX_BYTES,
   CORRECTION_MAX_FILES,
+  CORRECTION_TOTAL_MAX_BYTES,
+  fitsInOneSubmission,
+  acceptFor,
+  resolveCurrentTarget,
   buildCorrectionFormData,
   buildCorrectionItems,
   correctionErrorMessage,
@@ -21,9 +25,64 @@ import {
   PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE,
   PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE,
   PROTOCOL_FILE_TOO_LARGE_MESSAGE,
+  validateProtocolFile,
 } from '../src/features/protocolos/components/protocol-file-rules.ts'
 
 const entry = (name, size, item) => ({ file: { name, size }, item })
+
+test('acceptFor limita el reemplazo de PROTOCOL y valida TXT al elegir ese destino', () => {
+  const item = { action: 'REPLACE', target: { kind: 'PROTOCOL' } }
+  assert.equal(acceptFor(item), '.pdf,.docx')
+  assert.equal(acceptFor(item).split(',').includes('.txt'), false)
+  assert.equal(validateProtocolFile({ name: 'correccion.txt', size: 1 }, 'protocol'), PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE)
+  for (const name of ['correccion.PDF', 'correccion.docx']) {
+    assert.equal(validateProtocolFile({ name, size: 1 }, 'protocol'), null)
+  }
+})
+
+test('acceptFor conserva todos los tipos para altas, adjuntos e informes', () => {
+  const all = '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
+  assert.equal(acceptFor({ action: 'ADD' }), all)
+  assert.equal(acceptFor({ action: 'ADD', target: { kind: 'PROTOCOL' } }), all)
+  for (const kind of ['ATTACHMENT', 'REVIEW_REPORT', 'CORRECTION_REPORT']) {
+    assert.equal(acceptFor({ action: 'REPLACE', target: { kind } }), all)
+  }
+  assert.equal(acceptFor({ action: 'REPLACE', target: null }), all)
+})
+
+test('resolveCurrentTarget devuelve la versión vigente del documento observado en v1', () => {
+  const v1 = { id: 'v1', documentId: 'documento', kind: 'PROTOCOL', current: false, replacedAt: '2026-12-01' }
+  const v2 = { ...v1, id: 'v2', current: true, replacedAt: null }
+  const observation = { document: { fileId: v1.id, documentId: v1.documentId } }
+  assert.equal(resolveCurrentTarget(observation.document.documentId, [v1, v2]), v2)
+  assert.equal(resolveCurrentTarget(observation.document.documentId, [v2, v1]), v2)
+  assert.equal(resolveCurrentTarget('documento', [v1]), null)
+  assert.equal(resolveCurrentTarget('otro', [v1, v2]), null)
+})
+
+test('resolveCurrentTarget excluye informes, documentos retirados y reemplazados; no cruza ids nulos', () => {
+  const base = { documentId: 'documento', kind: 'ATTACHMENT', current: true, replacedAt: null }
+  assert.equal(resolveCurrentTarget('documento', [base]), base)
+  assert.equal(resolveCurrentTarget('documento', [{ ...base, current: false }]), null)
+  assert.equal(resolveCurrentTarget('documento', [{ ...base, replacedAt: '2026-12-01' }]), null)
+  assert.equal(resolveCurrentTarget('documento', [{ ...base, kind: 'REVIEW_REPORT' }]), null)
+  assert.equal(resolveCurrentTarget(null, [{ ...base, documentId: null }]), null)
+  assert.equal(resolveCurrentTarget(undefined, []), null)
+})
+
+test('correctionErrorMessage explica pedidos y evaluaciones incompletos', () => {
+  assert.equal(correctionErrorMessage('CORRECTION_SUBMISSION_INCOMPLETE'), 'La subsanación está incompleta: falta adjuntar los documentos que pidió el comité. Revisa cada observación y sube lo solicitado.')
+  assert.equal(correctionErrorMessage('CORRECTION_SUBMISSION_ASSESSMENT_INCOMPLETE'), 'La evaluación está incompleta: debes decidir todas las observaciones con pedido de este envío antes de registrar la evaluación.')
+})
+
+test('fitsInOneSubmission acepta hasta 11 archivos y 100 MB inclusive', () => {
+  assert.equal(fitsInOneSubmission(0), true)
+  assert.equal(fitsInOneSubmission(11), true)
+  assert.equal(fitsInOneSubmission(12), false)
+  assert.equal(fitsInOneSubmission(11, CORRECTION_TOTAL_MAX_BYTES), true)
+  assert.equal(fitsInOneSubmission(1, CORRECTION_TOTAL_MAX_BYTES + 1), false)
+  assert.equal(fitsInOneSubmission(12, CORRECTION_TOTAL_MAX_BYTES + 1), false)
+})
 
 test('buildCorrectionItems conserva el orden y recorta solo el nombre de los ADD', () => {
   const items = buildCorrectionItems([

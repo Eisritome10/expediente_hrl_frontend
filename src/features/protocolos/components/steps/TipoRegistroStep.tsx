@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@/lib/date-format'
 import { useEffect, useRef, useState } from 'react'
 import { useFormContext } from 'react-hook-form'
 import { TriangleAlert } from 'lucide-react'
@@ -87,7 +88,7 @@ export function TipoRegistroStep() {
                   </p>
                   <div data-slot="certificate-validity" className="flex flex-wrap items-center gap-2">
                     <span data-slot="certificate-expiration" className="text-xs text-muted-foreground">
-                      Vigencia hasta <span data-slot="certificate-expiration-date" className="font-mono tabular-nums">{selectedCertificate.expiresAt.slice(0, 10)}</span>
+                      Vigencia hasta <span data-slot="certificate-expiration-date" className="font-mono tabular-nums">{formatDateOnly(selectedCertificate.expiresAt)}</span>
                     </span>
                     <Badge className={cn(selectedCertificateExpired ? 'bg-danger-soft text-danger-foreground' : 'bg-success-soft text-success-foreground')}>
                       {selectedCertificateExpired ? 'Constancia vencida' : 'Constancia vigente'}

@@ -15,6 +15,7 @@ import { InstitutionsListPage } from '@/pages/institutions/InstitutionsListPage'
 import { DestinationsListPage } from '@/pages/destinations/DestinationsListPage'
 import { ModalitiesListPage } from '@/pages/modalities/ModalitiesListPage'
 import { AgreementsListPage } from '@/pages/agreements/AgreementsListPage'
+import { RequestableDocumentsListPage } from '@/pages/requestable-documents/RequestableDocumentsListPage'
 import { ReviewTypesListPage } from '@/pages/review-types/ReviewTypesListPage'
 import { ProtocolsListPage } from '@/features/protocolos/components/ProtocolsListPage'
 import { ProtocolWizardPage } from '@/features/protocolos/components/ProtocolWizardPage'
@@ -24,6 +25,7 @@ import { MyProtocolsPage } from '@/features/protocolos/components/MyProtocolsPag
 import { MyCertificatesPage } from '@/features/protocolos/components/MyCertificatesPage'
 import { MyProtocolDetailPage } from '@/features/protocolos/components/MyProtocolDetailPage'
 import { CorrectionWizardPage } from '@/features/protocolos/components/correction-wizard/CorrectionWizardPage'
+import { ReviewWizardPage } from '@/features/protocolos/components/review-wizard/ReviewWizardPage'
 import { UsersListPage } from '@/pages/users/UsersListPage'
 import { ResearchLinesListPage } from '@/pages/research-lines/ResearchLinesListPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
@@ -64,6 +66,8 @@ export function App() {
           <Route path="/mis-protocolos/:id/subsanar" element={<RequireAuth requirePerson><CorrectionWizardPage scope="mine" /></RequireAuth>} />
           <Route path="/protocolos/:id/subsanar" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><CorrectionWizardPage scope="staff" /></RequireAuth>} />
           <Route path="/comite/:id/subsanar" element={<RequireAuth roles={['CIC', 'CIEI']}><CorrectionWizardPage scope="staff" committee /></RequireAuth>} />
+          <Route path="/protocolos/:id/observar" element={<RequireAuth roles={['SUPERADMIN']}><ReviewWizardPage /></RequireAuth>} />
+          <Route path="/comite/:id/observar" element={<RequireAuth roles={['CIC', 'CIEI']}><ReviewWizardPage committee /></RequireAuth>} />
 
           <Route element={<AdminEntry />}>
             <Route path="/" element={<DashboardPage />} />
@@ -76,6 +80,7 @@ export function App() {
             <Route path="/modalidades" element={<RequireAuth roles={['SUPERADMIN']}><ModalitiesListPage /></RequireAuth>} />
             <Route path="/convenios" element={<RequireAuth roles={['SUPERADMIN']}><AgreementsListPage /></RequireAuth>} />
             <Route path="/tipos-observacion" element={<RequireAuth roles={['SUPERADMIN']}><ObservationTypesPage /></RequireAuth>} />
+            <Route path="/documentos-solicitables" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><RequestableDocumentsListPage /></RequireAuth>} />
             <Route path="/tipos-revision" element={<RequireAuth roles={['SUPERADMIN']}><ReviewTypesListPage /></RequireAuth>} />
             <Route path="/lineas-investigacion" element={<RequireAuth roles={['SUPERADMIN']}><ResearchLinesListPage /></RequireAuth>} />
             <Route

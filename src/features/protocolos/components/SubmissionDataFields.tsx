@@ -36,7 +36,7 @@ export function SubmissionDataFields({
   if (fields.length === 0) return null
 
   // Sin uso de historias clínicas no tiene sentido exigir su revisión ni el certificado.
-  const clinicalHistoryOff = fields.includes('usesClinicalHistory') && draft.usesClinicalHistory === false
+  const clinicalHistoryOff = draft.usesClinicalHistory === false
 
   function fieldDisabled(field: ProtocolEditableField): boolean {
     if (disabled) return true
@@ -66,14 +66,19 @@ export function SubmissionDataFields({
 
   function renderBooleanControl(field: ProtocolEditableField) {
     const controlId = `${idPrefix}-${field}`
+    const requiresClinicalHistory = clinicalHistoryOff
+      && (field === 'requiresClinicalHistoryReview' || field === 'goodPracticesCertificate')
+    const help = requiresClinicalHistory
+      ? 'Requiere que el protocolo use historias clínicas.'
+      : field === 'requiresClinicalHistoryReview' ? REVIEW_NOTICE : null
     return <div className="grid min-w-0 gap-1.5">
       <div className="flex min-h-8 items-center gap-2">
-        <Switch id={controlId} checked={draft[field] === true} disabled={fieldDisabled(field)}
+        <Switch id={controlId} checked={!requiresClinicalHistory && draft[field] === true} disabled={fieldDisabled(field)}
+          aria-describedby={help ? `${controlId}-help` : undefined}
           onCheckedChange={(checked) => onChange(field, checked)} />
         <Label htmlFor={controlId}>{EDITABLE_FIELD_LABELS[field]}</Label>
       </div>
-      {field === 'requiresClinicalHistoryReview'
-        && <p className="text-sm text-muted-foreground">{REVIEW_NOTICE}</p>}
+      {help && <p id={`${controlId}-help`} className="text-sm text-muted-foreground">{help}</p>}
     </div>
   }
 

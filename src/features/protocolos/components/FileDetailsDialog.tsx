@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FileVisual } from '@/components/shared/FileVisual'
 import { FormDialog } from '@/components/shared/FormDialog'
+import { formatInstant } from '@/lib/date-format'
 import { buildRenameBody, formatFileSize, splitFileName, validateFileBaseName } from './protocol-file-rules'
 import type { ProtocolFile } from '@/types/entities'
 
@@ -103,9 +104,9 @@ export function FileDetailsDialog({ file, editable, saving, deleting, downloadin
             <dt className="text-muted-foreground">Tamaño</dt>
             <dd>{formatFileSize(file.sizeBytes)}</dd>
             <dt className="text-muted-foreground">Creado</dt>
-            <dd>{new Date(file.createdAt).toLocaleString('es-PE')}</dd>
+            <dd>{formatInstant(file.createdAt, 'datetime')}</dd>
             <dt className="text-muted-foreground">Modificado</dt>
-            <dd>{new Date(file.updatedAt).toLocaleString('es-PE')}</dd>
+            <dd>{formatInstant(file.updatedAt, 'datetime')}</dd>
             {uploadedByName !== null && (
               <>
                 <dt className="text-muted-foreground">Subido por</dt>

@@ -24,23 +24,25 @@ function isCorrectionStepId(value: string): value is CorrectionStepId {
   return (CORRECTION_STEP_ORDER as readonly string[]).includes(value)
 }
 
-// Fuente: spec subsanacion-wizard, apartado Diseño > Visibilidad: selection y summary
-// siempre; data si la unión de editableFields no está vacía; documents si alguna
-// observación elegida tiene document/requiresNewDocument o es general.
-/** Pasos visibles según las observaciones elegidas, en el orden canónico. */
-export function visibleCorrectionSteps(
-  selected: readonly Pick<WizardObservation, 'editableFields' | 'requiresNewDocument' | 'document'>[],
-): CorrectionStepId[] {
-  const hasData = unionEditableFields(selected.map((o) => o.editableFields)).length > 0
-  const hasDocuments = selected.some(
-    (o) => o.document !== null || o.requiresNewDocument || isGeneralObservation(o),
-  )
+type StepObservation = Pick<WizardObservation, 'editableFields' | 'requiresNewDocument' | 'document'>
 
-  return CORRECTION_STEP_ORDER.filter((step) => {
-    if (step === 'selection' || step === 'summary') return true
-    if (step === 'data') return hasData
-    return hasDocuments
-  })
+/** Indica si el paso tiene tareas para las observaciones seleccionadas. */
+export function stepApplies(step: CorrectionStepId, selection: readonly StepObservation[]): boolean {
+  if (step === 'data') return unionEditableFields(selection.map((o) => o.editableFields)).length > 0
+  if (step === 'documents') {
+    return selection.some((o) => o.document !== null || o.requiresNewDocument || isGeneralObservation(o))
+  }
+  return true
+}
+
+/** Pasos del protocolo completo, independientes de la selección del usuario. */
+export function visibleCorrectionSteps(allCorrectable: readonly StepObservation[]): CorrectionStepId[] {
+  return CORRECTION_STEP_ORDER.filter((step) => stepApplies(step, allCorrectable))
+}
+
+/** Etiqueta de avance con el paso de destino. */
+export function nextStepLabel(step: CorrectionStepId): string {
+  return `Continuar: ${step === 'summary' ? 'Resumen' : CORRECTION_STEP_LABELS[step]}`
 }
 
 /** Entrada para calcular la validez de un paso. */

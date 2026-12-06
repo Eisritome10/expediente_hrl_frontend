@@ -1,9 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { documentNameFromFile, viewableMimeType, PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE } from '../src/features/protocolos/components/protocol-file-rules.ts'
-import { validateProtocolFile, PROTOCOL_FILE_MAX_BYTES, PROTOCOL_FILE_TOO_LARGE_MESSAGE, PROTOCOL_FILE_EMPTY_MESSAGE, PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE, groupProtocolFiles, matchProtocolAttachments, normalizeDocumentName, canUploadReviewReport } from '../src/features/protocolos/components/protocol-file-rules.ts'
+import { validateProtocolFile, PROTOCOL_FILE_MAX_BYTES, PROTOCOL_FILE_TOO_LARGE_MESSAGE, PROTOCOL_FILE_EMPTY_MESSAGE, PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE, groupProtocolFiles, matchProtocolAttachments, normalizeDocumentName } from '../src/features/protocolos/components/protocol-file-rules.ts'
 import { viewerKind, splitFileName, validateFileBaseName, isDuplicateDocumentName, formatFileSize, canManageProtocolFiles, PROTOCOL_FILE_NAME_EMPTY_MESSAGE, PROTOCOL_FILE_NAME_TOO_LONG_MESSAGE, PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE, buildRenameBody, deleteLabelFor, fileRowActions, docxContainerClassName, filterDroppedFiles, PROTOCOL_FILE_LIMIT_MESSAGE } from '../src/features/protocolos/components/protocol-file-rules.ts'
-import { fileTypeLabel } from '../src/features/protocolos/components/protocol-file-rules.ts'
+import { describeAcceptedTypes, fileTypeLabel, isVigenteFile } from '../src/features/protocolos/components/protocol-file-rules.ts'
+
+test('describeAcceptedTypes explica los formatos de cada destino', () => {
+  assert.equal(describeAcceptedTypes('protocol'), 'PDF o DOCX')
+  assert.equal(describeAcceptedTypes('attachment'), 'JPG, PNG, WebP, PDF, DOCX o TXT')
+  assert.equal(describeAcceptedTypes('report'), 'JPG, PNG, WebP, PDF, DOCX o TXT')
+})
+
+test('isVigenteFile solo acepta protocolos y adjuntos actuales sin reemplazo', () => {
+  for (const kind of ['PROTOCOL', 'ATTACHMENT', 'CORRECTION_SUBMISSION', 'REVIEW_REPORT', 'CORRECTION_REPORT']) {
+    for (const current of [true, false, undefined]) {
+      for (const replacedAt of [null, undefined, '2026-12-05T12:00:00.000Z']) {
+        const file = { kind }
+        if (current !== undefined) file.current = current
+        if (replacedAt !== undefined) file.replacedAt = replacedAt
+        const expected = ['PROTOCOL', 'ATTACHMENT'].includes(kind)
+          && current !== false && replacedAt == null
+        assert.equal(isVigenteFile(file), expected, JSON.stringify({ kind, current, replacedAt }))
+      }
+    }
+  }
+})
 
 test('adjuntos aceptan todos los formatos permitidos sin distinguir mayúsculas', () => {
   for (const name of ['protocolo.pdf', 'protocolo.docx', 'PROTOCOLO.PDF', 'protocolo.DoCx', 'foto.JPG', 'foto.jpeg', 'foto.png', 'foto.webp', 'respuesta.txt']) {
@@ -98,33 +119,6 @@ test('empareja adjuntos vigentes con trim y mayúsculas, sin duplicar nombres', 
   assert.deepEqual(matchProtocolAttachments([' Consentimiento ', 'CONSENTIMIENTO', 'Otro', ' '], [old, file, report]), [
     { documentName: 'Consentimiento', file }, { documentName: 'Otro', file: undefined },
   ])
-})
-
-const user = { id: 'autor', role: 'CIC' }
-const review = { id: 'review', reviewer: { id: 'autor' }, outcome: 'OBSERVED', observations: [{ id: 'o1', resolvedAt: null }, { id: 'o2', resolvedAt: '2026-01-01' }] }
-const allowed = (overrides = {}) => canUploadReviewReport(overrides.scope ?? 'staff', overrides.status ?? 'CIC_OBSERVED', overrides.user === undefined ? user : overrides.user, overrides.review ?? review, overrides.submissions ?? [])
-
-test('informe permitido al autor de comité y al superadministrador', () => {
-  assert.equal(allowed(), true)
-  assert.equal(allowed({ user: { id: 'otro', role: 'SUPERADMIN' } }), true)
-  assert.equal(allowed({ user: { id: 'otro', role: 'ADMIN', roles: ['SUPERADMIN'] } }), true)
-  assert.equal(allowed({ user: { id: 'autor', role: null, roles: ['CIC'] } }), true)
-})
-
-test('informe denegado según alcance, identidad, rol, resultado y estado', () => {
-  for (const overrides of [
-    { scope: 'mine' }, { status: 'FINALIZED' }, { user: null },
-    { user: { id: 'autor', role: 'ADMIN' } }, { user: { id: 'autor', role: 'INVESTIGADOR' } },
-    { user: { id: 'otro', role: 'CIC' } },
-    { review: { ...review, reviewer: undefined, outcome: 'APPROVED' } },
-    { review: { ...review, observations: [{ id: 'o1', resolvedAt: '2026-01-01' }] } },
-    { review: { id: 'mine', outcome: 'OBSERVED', observations: review.observations } },
-  ]) assert.equal(allowed(overrides), false)
-})
-
-test('cualquier subsanación relacionada bloquea el informe, incluso de observaciones resueltas', () => {
-  for (const id of ['o1', 'o2']) assert.equal(allowed({ submissions: [{ observations: [{ id }] }] }), false)
-  assert.equal(allowed({ submissions: [{ observations: [{ id: 'otra' }] }] }), true)
 })
 
 test('viewerKind detecta el visor por extensión sin distinguir mayúsculas', () => {

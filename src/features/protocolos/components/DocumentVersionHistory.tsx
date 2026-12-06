@@ -2,6 +2,7 @@ import { Download } from 'lucide-react'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { formatInstant } from '@/lib/date-format'
 import { useProtocolFileDownload } from '../hooks/useProtocolFileDownload'
 import { FilePreviewButton } from './FilePreviewButton'
 import { groupVersionsByDocument, hasHistory } from './document-version-history'
@@ -24,7 +25,7 @@ export function DocumentVersionHistory({ protocolId, scope, files }: {
         {group.versions.map((entry) => <li key={entry.file.id} className="flex min-w-0 flex-wrap items-center gap-2 bg-muted p-3 text-sm">
           <span className="font-mono text-xs">v{entry.version}</span>
           <Badge className={entry.isCurrent ? 'bg-success-soft text-success-foreground' : 'bg-muted text-muted-foreground'}>{entry.label}</Badge>
-          <time dateTime={entry.date} className="font-mono text-xs text-muted-foreground">{new Date(entry.date).toLocaleDateString('es-PE')}</time>
+          <time dateTime={entry.date} className="font-mono text-xs text-muted-foreground">{formatInstant(entry.date, 'date')}</time>
           {entry.uploadedByName && <span className="min-w-0 break-words text-xs text-muted-foreground">Subido por {entry.uploadedByName}</span>}
           <span className="min-w-0 flex-1" />
           <FilePreviewButton protocolId={protocolId} scope={scope} file={entry.file} variant="info" />

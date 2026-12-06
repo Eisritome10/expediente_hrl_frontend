@@ -8,6 +8,7 @@ import type { CorrectionSubmission, ProtocolFile, ProtocolStatus } from '@/types
 import { canMarkCorrected, canRegisterCorrection, registrationObservations } from '../components/protocol-correction-submissions'
 import { observationStatus } from '../components/observation-status'
 import { pendingReviews } from '../components/pending-reviews'
+import { resolveCurrentTarget } from '../components/correction-submission-files'
 import { wizardObservationsFromReviews, type WizardObservation } from '../components/correction-wizard-tasks'
 import {
   editableValuesFromProtocol,
@@ -33,6 +34,25 @@ export type WizardSource = {
 export type WizardSourceResult =
   | { status: 'loading' | 'error' | 'not-found' | 'not-available' }
   | { status: 'ready'; source: WizardSource }
+
+function withCurrentTargets(observations: WizardObservation[], files: readonly ProtocolFile[]): WizardObservation[] {
+  return observations.map((observation) => {
+    const document = observation.document
+    if (!document) return observation
+    const target = resolveCurrentTarget(document.documentId, files)
+    if (!target) return observation
+    return {
+      ...observation,
+      document: {
+        ...document,
+        fileId: target.id,
+        documentName: target.documentName,
+        version: target.version,
+        superseded: false,
+      },
+    }
+  })
+}
 
 export function useCorrectionWizardSource(
   scope: ProtocolFilesScope,
@@ -91,7 +111,7 @@ export function useCorrectionWizardSource(
         protocolId: protocol.id,
         expedientNumber: protocol.expedientNumber,
         status: protocol.status,
-        observations: wizardObservationsFromReviews(pending, correctableIds),
+        observations: withCurrentTargets(wizardObservationsFromReviews(pending, correctableIds), currentFiles),
         values: editableValuesFromResearcher(protocol.editableValues),
         currentFiles,
         attachedDocuments,
@@ -118,7 +138,7 @@ export function useCorrectionWizardSource(
       protocolId: protocol.id,
       expedientNumber: protocol.expedientNumber,
       status: protocol.status,
-      observations: wizardObservationsFromReviews(reviews, new Set(registrable.map((observation) => observation.id))),
+      observations: withCurrentTargets(wizardObservationsFromReviews(reviews, new Set(registrable.map((observation) => observation.id))), currentFiles),
       values: editableValuesFromProtocol(protocol),
       currentFiles,
       attachedDocuments,

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { assessCorrection, type AssessCorrectionInput, addAttachmentFile, deleteProtocolFile, listProtocolFiles, listSubmissions, renameProtocolFile, uploadProtocolFile, uploadAttachmentFile, uploadReviewReport, submitCorrection, type ProtocolFileDeleteResult, type ProtocolFilesScope, type SubmitCorrectionInput } from '@/api/protocol-files'
+import { assessCorrection, type AssessCorrectionInput, addAttachmentFile, deleteProtocolFile, listProtocolFiles, listSubmissions, renameProtocolFile, uploadProtocolFile, uploadAttachmentFile, submitCorrection, type ProtocolFileDeleteResult, type ProtocolFilesScope, type SubmitCorrectionInput } from '@/api/protocol-files'
 import { registerCorrection, assessCorrectionGroup, type RegisterCorrectionInput, type AssessCorrectionGroupInput } from '@/api/protocol-files'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { notify } from '@/lib/notify'
@@ -63,10 +63,6 @@ export function useDeleteProtocolFile(protocolId: string) {
     (fileId: string) => deleteProtocolFile(protocolId, fileId),
     (result: ProtocolFileDeleteResult) => result.outcome === 'DELETED' ? 'Archivo eliminado' : 'Archivo archivado en el historial',
   )
-}
-
-export function useUploadReviewReport(protocolId: string, errorMessage?: (error: unknown) => string) {
-  return useFileMutation(protocolId, ({ reviewId, file }: { reviewId: string; file: File }) => uploadReviewReport(protocolId, reviewId, file), 'Informe de observación guardado', errorMessage)
 }
 
 export function useSubmitCorrection(protocolId: string) {

@@ -1,6 +1,6 @@
-import type { CorrectionSubmission, ProtocolFile, ProtocolStatus, ProtocolReviewObservation, SubmissionObservation } from '@/types/entities'
-import type { ProtocolFilesScope } from '@/api/protocol-files'
-import type { UserRole } from '@/types/auth'
+import type { CorrectionSubmission, ProtocolFile, ProtocolStatus, ProtocolReviewObservation, SubmissionObservation } from '../../../types/entities.ts'
+import type { ProtocolFilesScope } from '../../../api/protocol-files.ts'
+import type { UserRole } from '../../../types/auth.ts'
 import { observationStatus } from './observation-status.ts'
 
 export function registrationObservations<T extends { committee: string; outcome: string; observations: ProtocolReviewObservation[] }>(
@@ -63,6 +63,11 @@ export function canRegisterCorrection(
 ) {
   return canMarkCorrected(protocolStatus, roles)
     || ((protocolStatus === 'CIC_OBSERVED' || protocolStatus === 'CIEI_OBSERVED') && roles.includes('ADMIN'))
+}
+
+export function allowedRegisterResolutions(roles: readonly (UserRole | null | undefined)[]): ('IN_REVIEW' | 'ACCEPTED')[] {
+  if (roles.includes('SUPERADMIN') || roles.includes('CIC') || roles.includes('CIEI')) return ['IN_REVIEW', 'ACCEPTED']
+  return roles.includes('ADMIN') ? ['IN_REVIEW'] : []
 }
 
 export function reviewableObservations(

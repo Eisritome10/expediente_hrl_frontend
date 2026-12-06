@@ -1,5 +1,5 @@
-import type { SessionUser } from '@/types/auth'
-import type { CorrectionSubmission, ProtocolFile, ProtocolReview, ProtocolStatus, ResearcherProtocolReview } from '@/types/entities'
+import type { SessionUser } from '../../../types/auth.ts'
+import type { ProtocolFile, ProtocolStatus } from '../../../types/entities.ts'
 
 export const PROTOCOL_FILE_MAX_BYTES = 20 * 1024 * 1024
 export const PROTOCOL_FILE_TOO_LARGE_MESSAGE = 'El archivo supera el máximo permitido de 20 MB.'
@@ -170,6 +170,10 @@ export function validateProtocolFile(file: { name: string; size: number }, slot:
   return null
 }
 
+export function describeAcceptedTypes(target: 'protocol' | 'attachment' | 'report'): string {
+  return target === 'protocol' ? 'PDF o DOCX' : 'JPG, PNG, WebP, PDF, DOCX o TXT'
+}
+
 export function viewableMimeType(name: string): string | null {
   const extension = /\.([^.]+)$/.exec(name)?.[1].toLowerCase()
   switch (extension) {
@@ -195,6 +199,12 @@ export function documentNameFromFile(name: string, existing: readonly string[]):
   return candidate
 }
 
+export function isVigenteFile(file: ProtocolFile): boolean {
+  return (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT')
+    && (file.current === true || file.current === undefined)
+    && file.replacedAt == null
+}
+
 export function groupProtocolFiles(files: readonly ProtocolFile[]) {
   return { current: files.filter((file) => file.current), previous: files.filter((file) => !file.current) }
 }
@@ -213,20 +223,4 @@ export function matchProtocolAttachments(names: readonly string[], files: readon
     documentName,
     file: files.find((file) => file.current && file.kind === 'ATTACHMENT' && normalizeDocumentName(file.documentName ?? '') === key),
   }))
-}
-
-export function canUploadReviewReport(
-  scope: 'staff' | 'mine',
-  status: ProtocolStatus,
-  user: SessionUser | null,
-  review: ProtocolReview | ResearcherProtocolReview,
-  submissions: readonly CorrectionSubmission[],
-): boolean {
-  if (scope !== 'staff' || status === 'FINALIZED' || !user || review.outcome !== 'OBSERVED') return false
-  const roles = [user.role, ...(user.roles ?? [])]
-  const superAdmin = roles.includes('SUPERADMIN')
-  if (!superAdmin && (!roles.some((role) => role === 'CIC' || role === 'CIEI') || !review.reviewer || !('id' in review.reviewer) || review.reviewer.id !== user.id)) return false
-  if (!review.observations.some((observation) => observation.resolvedAt === null)) return false
-  const ids = new Set(review.observations.map((observation) => observation.id).filter((id) => id !== null))
-  return !submissions.some((submission) => submission.observations.some((observation) => ids.has(observation.id)))
 }

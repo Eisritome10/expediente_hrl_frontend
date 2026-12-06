@@ -12,6 +12,7 @@ import { canManageProtocolFiles, deleteLabelFor, fileRowActions, formatFileSize,
 import { useProtocolFileDownload } from '@/features/protocolos/hooks/useProtocolFileDownload'
 import { useDeleteProtocolFile } from '@/features/protocolos/hooks/useProtocolFiles'
 import { useAuth } from '@/hooks/useAuth'
+import { formatReviewDate } from './protocol-review-labels'
 import type { ProtocolFile, ProtocolStatus } from '@/types/entities'
 
 /** Fila de archivo con acciones explícitas para el protocolo vigente y sus adjuntos. */
@@ -41,6 +42,7 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
   const deleteLabel = deleteLabelFor(file.removal)
   const actions = fileRowActions({ editable, viewable, removal: file.removal })
   const canEditReview = Boolean(onEditReview) && file.kind === 'REVIEW_REPORT'
+  const isReviewReport = file.kind === 'REVIEW_REPORT'
   const downloadingFile = downloading === file.id
 
   function openEdit() {
@@ -67,25 +69,25 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
 
   return (
     <>
-      <div className="flex w-full min-w-0 flex-col gap-3 bg-muted p-3 sm:flex-row sm:items-center">
+      <div className="flex w-full min-w-0 flex-col gap-3 rounded-none border border-border bg-muted p-3 md:flex-row md:items-center">
         <button
           type="button"
           className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          aria-label={`Abrir archivo ${file.originalName}`}
-          onClick={() => setOpen(true)}
+          aria-label={`${isReviewReport ? 'Ver' : 'Abrir archivo'} ${file.originalName}`}
+          onClick={() => isReviewReport ? setViewing(true) : setOpen(true)}
         >
           <FileVisual name={file.originalName} />
           <span className="min-w-0 flex-1">
-            {title && <span className="block text-xs text-muted-foreground">{title}</span>}
-            <span className="block break-words text-sm font-medium">{file.originalName}</span>
+            {(title || isReviewReport) && <span className="block text-xs text-muted-foreground">{title ?? 'Informe del comité'}</span>}
+            <span className="block text-sm font-medium [overflow-wrap:anywhere]">{file.originalName}</span>
             <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground sm:text-xs">
               {showVersion && file.version > 1 && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT') && <Badge className="bg-background text-muted-foreground">v{file.version}</Badge>}
-              <span className="break-words">{formatFileSize(file.sizeBytes)} · {new Date(file.createdAt).toLocaleDateString('es-PE')}{file.committee ? ` · ${file.committee}` : ''}</span>
+              <span className="[overflow-wrap:anywhere]">{formatFileSize(file.sizeBytes)} · {formatReviewDate(file.createdAt)}{file.committee ? ` · ${file.committee}` : ''}</span>
             </span>
           </span>
         </button>
         {(actions.length > 0 || canEditReview) && <>
-          <div className="w-full sm:hidden">
+          <div className={isReviewReport ? 'hidden' : 'w-full sm:hidden'}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button ref={triggerRef} type="button" variant="default" className="min-h-11 w-full justify-center" aria-label={`Opciones de ${file.originalName}`}>
@@ -118,11 +120,18 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <div className="hidden sm:flex sm:flex-wrap gap-2">
-            {canEditReview && <Button type="button" variant="warning" className="min-h-11" aria-label={`Editar dictamen ${file.committee ?? ''}`} onClick={onEditReview}><Pencil aria-hidden="true" />Editar</Button>}
+          <div className={isReviewReport ? 'flex w-full min-w-0 gap-2 md:w-auto md:shrink-0' : 'hidden gap-2 sm:flex sm:flex-wrap'}>
+            {canEditReview && <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" className="min-h-11 min-w-11 shrink-0" size="icon" aria-label="Más acciones del informe"><EllipsisVertical aria-hidden="true" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem className="min-h-11" onSelect={onEditReview}><Pencil aria-hidden="true" />Editar</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>}
             {actions.includes('edit') && <Button type="button" variant="warning" className="min-h-11" aria-label={`Editar ${file.originalName}`} onClick={openEdit}><Pencil aria-hidden="true" />Editar</Button>}
-            {actions.includes('view') && <Button type="button" variant="info" className="min-h-11" aria-label={`Ver ${file.originalName}`} onClick={openView}><Eye aria-hidden="true" />Ver</Button>}
-            {actions.includes('download') && <Button type="button" variant="default" className="min-h-11" aria-label={`Descargar ${file.originalName}`} disabled={downloadingFile} onClick={() => void download(file)}><Download aria-hidden="true" />{downloadingFile ? 'Descargando…' : 'Descargar'}</Button>}
+            {actions.includes('view') && <Button type="button" variant={isReviewReport ? 'outline' : 'info'} className={isReviewReport ? 'min-h-11 flex-1 md:flex-none' : 'min-h-11'} aria-label={`Ver ${file.originalName}`} onClick={openView}><Eye aria-hidden="true" />Ver</Button>}
+            {actions.includes('download') && <Button type="button" variant={isReviewReport ? 'outline' : 'default'} className={isReviewReport ? 'min-h-11 flex-1 md:flex-none' : 'min-h-11'} aria-label={`Descargar ${file.originalName}`} disabled={downloadingFile} onClick={() => void download(file)}><Download aria-hidden="true" />{downloadingFile ? 'Descargando…' : 'Descargar'}</Button>}
             {actions.includes('delete') && deleteLabel !== null && <Button type="button" variant="destructive" className="min-h-11" aria-label={`Eliminar ${file.originalName}`} onClick={requestDelete}><Trash2 aria-hidden="true" />Eliminar</Button>}
           </div>
         </>}
@@ -136,7 +145,7 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
           onClose={() => setOpen(false)}
         />
       )}
-      {viewing && <FileViewerDialog name={file.originalName} load={load} onClose={() => setViewing(false)} />}
+      {viewing && <FileViewerDialog name={file.originalName} title={isReviewReport ? 'Informe del comité' : undefined} file={isReviewReport ? file : undefined} showUploadedBy={scope === 'staff'} load={load} onClose={() => setViewing(false)} />}
       <ConfirmDialog
         open={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}

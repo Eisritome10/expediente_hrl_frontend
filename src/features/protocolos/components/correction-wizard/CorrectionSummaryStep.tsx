@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { FilePlus, MessageSquare, Pencil, RefreshCw } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
@@ -6,8 +7,15 @@ import { cn } from '@/lib/utils'
 import type { CorrectionDraftFile } from '@/types/entities'
 import { COMMITTEE_COLOR_CLASSES } from '../committee-colors'
 import { draftFileTitle, type DataChangeRow, type UncoveredTask } from '../correction-wizard-payload'
-import type { WizardObservation } from '../correction-wizard-tasks'
+import { groupWizardObservations, wizardChangeSections, type ChangeSection, type WizardObservation } from '../correction-wizard-tasks'
 import { formatFileSize } from '../protocol-file-rules'
+
+const TASK_ICONS: Record<ChangeSection['kind'], typeof Pencil> = {
+  FIELDS: Pencil,
+  REPLACE: RefreshCw,
+  ADD: FilePlus,
+  GENERAL: MessageSquare,
+}
 
 export function CorrectionSummaryStep({
   observations,
@@ -53,7 +61,7 @@ export function CorrectionSummaryStep({
     <div className="grid min-w-0 gap-2">
       <h2 className="m-0 font-semibold">Observaciones elegidas</h2>
       <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
-        {observations.map((observation) => <li key={observation.id} className="grid min-w-0 gap-1 bg-muted p-3">
+        {groupWizardObservations(observations).map((observation) => <li key={observation.id} className="grid min-w-0 gap-2 border border-border bg-muted p-3">
           <span className="flex min-w-0 flex-wrap items-center gap-2">
             <span className={cn(COMMITTEE_COLOR_CLASSES[observation.committee as keyof typeof COMMITTEE_COLOR_CLASSES] ?? '', 'px-2 py-1 font-mono text-xs')}>
               {observation.committee}
@@ -61,6 +69,21 @@ export function CorrectionSummaryStep({
             <span className="bg-background px-2 py-1 text-xs font-semibold">{observation.typeName ?? 'General'}</span>
           </span>
           <p className="m-0 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{observation.text}</p>
+          <div className="grid min-w-0 gap-2">
+            <p className="m-0 text-xs font-semibold">Qué vas a corregir</p>
+            {wizardChangeSections(observation).map((section) => {
+              const Icon = TASK_ICONS[section.kind]
+              return <div key={section.kind} className="grid min-w-0 gap-1">
+                <p className="m-0 text-xs font-semibold">{section.title}</p>
+                <ul className="m-0 grid list-none gap-1 p-0">
+                  {section.items.map((item, itemIndex) => <li key={`${section.kind}-${itemIndex}`} className="flex min-w-0 items-start gap-2 text-xs">
+                    <Icon aria-hidden="true" className="size-4 shrink-0" />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{item}</span>
+                  </li>)}
+                </ul>
+              </div>
+            })}
+          </div>
         </li>)}
       </ul>
     </div>

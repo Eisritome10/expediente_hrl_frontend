@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { todayInLima } from '../../../lib/date-format.ts'
 import { NUMERO_EXPEDIENTE_PATTERN, comprobanteError } from '@/lib/comprobante'
 import type { Protocol } from '@/types/entities'
 
@@ -249,7 +250,7 @@ export const protocolStepFields: Record<ProtocolStepKey, (keyof ProtocolFormValu
 
 export const protocolFormDefaultValues: ProtocolFormValues = {
   expedientNumber: '',
-  receptionDate: new Date().toISOString().slice(0, 10),
+  receptionDate: todayInLima(),
   title: '',
   executionLocation: 'HOSPITAL REGIONAL DE LORETO',
   isInstitutional: true,
@@ -336,7 +337,7 @@ export function withProtocolFormNormalization<T extends Record<string, unknown>,
 export function createProtocolFormDefaultValues(): ProtocolFormValues {
   return {
     ...protocolFormDefaultValues,
-    receptionDate: new Date().toISOString().slice(0, 10),
+    receptionDate: todayInLima(),
     coinvestigatorIds: [],
     advisorIds: [],
     destinationIds: [],
@@ -349,7 +350,7 @@ export function createProtocolFormDefaultValues(): ProtocolFormValues {
  * El N° de expediente queda vacío (lo asigna la OADI al recibir la enmienda) y las fechas son de hoy.
  */
 export function protocolToAmendmentFormValues(protocol: Protocol): ProtocolFormValues {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInLima()
   return {
     expedientNumber: '',
     receptionDate: today,

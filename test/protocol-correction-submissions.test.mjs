@@ -1,6 +1,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filterCorrectionSubmissions, sortCorrectionSubmissions, reviewReportAction, isReviewDialogLocked, reportForReviewAction, effectiveCorrectionObservationId, canReviewCorrectionSubmission } from '../src/features/protocolos/components/protocol-correction-submissions.ts'
+import { canMarkCorrected } from '../src/features/protocolos/components/protocol-correction-submissions.ts'
+import { filterCorrectionSubmissions, sortCorrectionSubmissions, reviewReportAction, isReviewDialogLocked, reportForReviewAction, effectiveCorrectionObservationId, canReviewCorrectionSubmission, canRegisterCorrection, allowedRegisterResolutions } from '../src/features/protocolos/components/protocol-correction-submissions.ts'
+
+for (const { roles, committeeReview, register, resolutions } of [
+  { roles: ['SUPERADMIN'], committeeReview: ['CIC', 'CIEI'], register: ['CIC', 'CIEI'], resolutions: ['IN_REVIEW', 'ACCEPTED'] },
+  { roles: ['ADMIN'], committeeReview: [], register: ['CIC', 'CIEI'], resolutions: ['IN_REVIEW'] },
+  { roles: ['CIC'], committeeReview: ['CIC'], register: ['CIC'], resolutions: ['IN_REVIEW', 'ACCEPTED'] },
+  { roles: ['CIEI'], committeeReview: ['CIEI'], register: ['CIEI'], resolutions: ['IN_REVIEW', 'ACCEPTED'] },
+  { roles: ['INVESTIGADOR'], committeeReview: [], register: [], resolutions: [] },
+  { roles: ['OTRO'], committeeReview: [], register: [], resolutions: [] },
+  { roles: [], committeeReview: [], register: [], resolutions: [] },
+  { roles: [null, undefined], committeeReview: [], register: [], resolutions: [] },
+  { roles: ['ADMIN', 'CIC'], committeeReview: ['CIC'], register: ['CIC', 'CIEI'], resolutions: ['IN_REVIEW', 'ACCEPTED'] },
+  { roles: ['ADMIN', 'CIEI'], committeeReview: ['CIEI'], register: ['CIC', 'CIEI'], resolutions: ['IN_REVIEW', 'ACCEPTED'] },
+  { roles: ['ADMIN', 'SUPERADMIN'], committeeReview: ['CIC', 'CIEI'], register: ['CIC', 'CIEI'], resolutions: ['IN_REVIEW', 'ACCEPTED'] },
+]) {
+  test(`tabla de evaluar y registrar por rol: ${roles.join(',') || 'sin rol'}`, () => {
+    const frozenRoles = Object.freeze([...roles])
+    assert.deepEqual(allowedRegisterResolutions(frozenRoles), resolutions)
+    for (const committee of ['CIC', 'CIEI']) {
+      const status = `${committee}_OBSERVED`
+      const observation = { committee, status: 'IN_REVIEW', resolvedAt: null }
+      const canReview = committeeReview.includes(committee)
+      assert.equal(canMarkCorrected(status, frozenRoles), canReview)
+      assert.equal(canReviewCorrectionSubmission('staff', observation, status, frozenRoles), canReview)
+      assert.equal(canRegisterCorrection(status, frozenRoles), register.includes(committee))
+      assert.equal(canRegisterCorrection(status, frozenRoles) && allowedRegisterResolutions(frozenRoles).includes('IN_REVIEW'), register.includes(committee))
+      assert.equal(canRegisterCorrection(status, frozenRoles) && canMarkCorrected(status, frozenRoles) && allowedRegisterResolutions(frozenRoles).includes('ACCEPTED'), canReview)
+    }
+    for (const status of [undefined, 'CREATED', 'CIC_CORRECTED', 'CIEI_CORRECTED', 'FINALIZED']) {
+      assert.equal(canMarkCorrected(status, frozenRoles), false)
+      assert.equal(canRegisterCorrection(status, frozenRoles), false)
+    }
+  })
+}
 
 test('el cierre solo se bloquea mientras hay un envío en curso con informe', () => {
   const report = new File(['informe'], 'informe.pdf')

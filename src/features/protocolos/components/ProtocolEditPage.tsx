@@ -130,7 +130,7 @@ function ProtocolEditForm({
 
   const onValid = (validatedValues: ProtocolCorrectionFormValues) => {
     const values = { ...validatedValues, correctionComment: comment }
-    navigate(protocolDetailPath(protocol.id, committee), {
+    navigate(`${protocolDetailPath(protocol.id, committee)}/subsanar${draft?.observationId ? `?observacion=${draft.observationId}` : ''}`, {
       replace: true,
       state: { correctionDraft: { values, observationId: draft?.observationId } },
     })
@@ -165,7 +165,7 @@ function ProtocolEditForm({
 
   const cancel = () => {
     if (draft) {
-      navigate(protocolDetailPath(protocol.id, committee), { replace: true, state: { correctionDraft: draft } })
+      navigate(`${protocolDetailPath(protocol.id, committee)}/subsanar${draft.observationId ? `?observacion=${draft.observationId}` : ''}`, { replace: true, state: { correctionDraft: draft } })
       return
     }
     navigate(protocolDetailPath(protocol.id, committee), { replace: true })
@@ -225,7 +225,7 @@ function ProtocolEditForm({
             </div>
             <Alert role="status" className="bg-info-soft text-info-foreground">
               <AlertDescription className="text-inherit">
-                Los cambios aún no se envían: al usar «Guardar y volver» quedan preparados y los envías desde «Subsanar observación», junto con tu comentario.
+                Los cambios aún no se envían: «Guardar y volver» abre el asistente de subsanación con tu comentario y los datos habilitados por las observaciones. Solo esos campos se pueden enviar desde el asistente.
               </AlertDescription>
             </Alert>
 

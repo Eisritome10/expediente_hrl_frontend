@@ -4,7 +4,10 @@ import {
   buildReviewUpdateRequestBody,
   canEditReview,
   changedObservations,
+  changedObservationGroups,
   pendingObservations,
+  pendingObservationGroups,
+  validateEditNote,
 } from '../src/features/protocolos/components/protocol-review-edit.ts'
 
 function user(overrides = {}) {
@@ -24,9 +27,117 @@ function review(overrides = {}) {
   }
 }
 
+function groupedReview() {
+  return review({ observations: [
+    { id: 'o1', groupId: 'g1', resolvedAt: null, type: { id: 't1' }, text: 'Corregir', editableFields: ['title'] },
+    { id: 'o2', groupId: 'g1', resolvedAt: null, type: { id: 't2' }, text: 'Corregir\n\nDOCUMENTO A AGREGAR: CONSENTIMIENTO', requiresNewDocument: true },
+    { id: 'o3', groupId: 'g1', resolvedAt: null, type: null, text: 'Corregir\n\nDOCUMENTO A AGREGAR: ANEXO', requiresNewDocument: true },
+  ] })
+}
+
+test('pendingObservationGroups fusiona tres hijas con texto base y conserva sus datos originales', () => {
+  const source = groupedReview()
+  assert.deepEqual(pendingObservationGroups(source), [{
+    id: 'o1', typeId: 't1', text: 'Corregir',
+    link: { mode: 'GENERAL', fileId: '' }, editableFields: ['title'],
+    memberIds: ['o1', 'o2', 'o3'],
+    members: source.observations.map(({ id, text }) => ({ id, text })), grouped: true,
+  }])
+})
+
+test('pendingObservationGroups conserva sueltas, incluidos vínculos, campos y sufijos', () => {
+  const source = review({ observations: [
+    { id: 'o1', resolvedAt: null, type: null, text: '  Corregir  ', editableFields: ['title'], document: { fileId: 'f1', documentName: 'Protocolo', version: 1 } },
+    { id: 'o2', groupId: 'g2', resolvedAt: null, type: { id: 't1' }, text: 'Corregir\n\nDOCUMENTO A AGREGAR: ANEXO', requiresNewDocument: true },
+  ] })
+  assert.deepEqual(pendingObservationGroups(source), pendingObservations(source).map((observation) => ({
+    ...observation, memberIds: [observation.id], members: [{ id: observation.id, text: observation.text }], grouped: false,
+  })))
+})
+
+test('pendingObservationGroups mezcla sueltas y grupos en orden y excluye resueltas e id null', () => {
+  const children = groupedReview().observations
+  const source = review({ observations: [
+    { id: 'loose', resolvedAt: null, type: null, text: 'Suelta' },
+    children[0],
+    { id: 'resolved', groupId: 'g1', resolvedAt: '2026-12-01', type: null, text: 'Resuelta' },
+    { id: null, groupId: 'g1', resolvedAt: null, type: null, text: 'Sin id' },
+    { id: 'other', resolvedAt: null, type: null, text: 'Otra' },
+    ...children.slice(1),
+    { id: 'resolved-only', groupId: 'g2', resolvedAt: '2026-12-01', type: null, text: 'Resuelta' },
+  ] })
+  const pending = pendingObservationGroups(source)
+  assert.deepEqual(pending.map(({ memberIds, grouped, text }) => ({ memberIds, grouped, text })), [
+    { memberIds: ['loose'], grouped: false, text: 'Suelta' },
+    { memberIds: ['o1', 'o2', 'o3'], grouped: true, text: 'Corregir' },
+    { memberIds: ['other'], grouped: false, text: 'Otra' },
+  ])
+})
+
+test('changedObservationGroups ignora cambios de espacios, vínculos y campos en grupos', () => {
+  const initial = pendingObservationGroups(groupedReview())
+  assert.deepEqual(changedObservationGroups(initial, structuredClone(initial)), [])
+  assert.deepEqual(changedObservationGroups(initial, initial.map((group) => ({
+    ...group, text: '  Corregir  ', link: { mode: 'EXISTING', fileId: 'f2' }, editableFields: ['studyDesign'],
+  }))), [])
+})
+
+test('changedObservationGroups cambia el tipo por hija conservando sufijos y omitiendo vínculos y campos', () => {
+  const source = groupedReview()
+  const initial = pendingObservationGroups(source)
+  const current = initial.map((group) => ({ ...group, typeId: 'nuevo', link: { mode: 'NEW', fileId: '' }, editableFields: [] }))
+  assert.deepEqual(changedObservationGroups(initial, current), source.observations.map(({ id, text }) => ({
+    id, typeId: 'nuevo', text,
+  })))
+})
+
+test('changedObservationGroups cambia el texto base y toma los sufijos de las hijas originales', () => {
+  const initial = pendingObservationGroups(groupedReview())
+  const current = initial.map((group) => ({ ...group, text: '  Nueva descripción  ', members: [] }))
+  assert.deepEqual(changedObservationGroups(initial, current), [
+    { id: 'o1', typeId: 't1', text: 'Nueva descripción' },
+    { id: 'o2', typeId: 't1', text: 'Nueva descripción\n\nDOCUMENTO A AGREGAR: CONSENTIMIENTO' },
+    { id: 'o3', typeId: 't1', text: 'Nueva descripción\n\nDOCUMENTO A AGREGAR: ANEXO' },
+  ])
+})
+
+test('changedObservationGroups mantiene el diff de vínculos y campos para sueltas en una mezcla', () => {
+  const source = groupedReview()
+  source.observations.splice(1, 0, { id: 'loose', resolvedAt: null, type: null, text: 'Suelta' })
+  const initial = pendingObservationGroups(source)
+  const current = initial.map((group) => group.grouped ? group : {
+    ...group, link: { mode: 'EXISTING', fileId: 'f1' }, editableFields: ['title'],
+  })
+  assert.deepEqual(changedObservationGroups(initial, current), [
+    { id: 'loose', typeId: '', text: 'Suelta', fileId: 'f1', requiresNewDocument: false, editableFields: ['title'] },
+  ])
+})
+
 test('canEditReview permite a SUPERADMIN y ADMIN en staff', () => {
   assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: 'SUPERADMIN' }), review()), true)
   assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: 'ADMIN', roles: [] }), review()), true)
+})
+
+test('canEditReview permite editar sin informe con observaciones resueltas y pendientes', () => {
+  const source = review({ report: null, observations: [
+    { id: 'resolved', resolvedAt: '2026-12-01', type: null, text: 'Resuelta' },
+    { id: 'pending', resolvedAt: null, type: null, text: 'Pendiente' },
+  ] })
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user(), source), true)
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user({ role: 'ADMIN' }), source), true)
+  assert.equal(canEditReview('staff', 'CIEI_OBSERVED', user({ role: 'CIEI' }), review({ committee: 'CIEI' })), true)
+  assert.equal(canEditReview('staff', 'CIC_OBSERVED', user(), review({ observations: [] })), false)
+})
+
+test('validateEditNote exige un motivo de 1 a 500 caracteres tras trim', () => {
+  for (const note of ['', '   ', '\n\t', undefined, null]) {
+    assert.equal(validateEditNote(note), 'Indica el motivo del cambio.')
+  }
+  assert.equal(validateEditNote('a'), null)
+  assert.equal(validateEditNote('  a  '), null)
+  assert.equal(validateEditNote('a'.repeat(500)), null)
+  assert.equal(validateEditNote(`  ${'a'.repeat(500)}  `), null)
+  assert.equal(validateEditNote('a'.repeat(501)), 'El motivo no puede superar los 500 caracteres.')
 })
 
 test('canEditReview permite al comité autor por role y por roles', () => {
@@ -209,26 +320,38 @@ test('changedObservations sin observación original trata editableFields definid
 })
 
 test('buildReviewUpdateRequestBody sin archivo devuelve el mismo payload', () => {
-  const payload = { observations: [{ id: 'o1', typeId: 't1', text: 'Corregir' }] }
+  const payload = { observations: [{ id: 'o1', typeId: 't1', text: 'Corregir' }], editNote: 'Aclarar la solicitud.' }
   const body = buildReviewUpdateRequestBody(payload, null)
   assert.equal(body, payload)
   assert.equal(body instanceof FormData, false)
+  assert.equal(body.editNote, payload.editNote)
 })
 
 test('buildReviewUpdateRequestBody con archivo arma FormData sin committee ni outcome', () => {
   const file = new File(['informe'], 'informe.pdf', { type: 'application/pdf' })
   const observations = [{ id: 'o1', typeId: 't1', text: 'Corregir' }]
-  const body = buildReviewUpdateRequestBody({ observations }, file)
+  const body = buildReviewUpdateRequestBody({ observations, editNote: 'Aclarar la solicitud.' }, file)
   assert.equal(body instanceof FormData, true)
   assert.deepEqual(JSON.parse(body.get('observations')), observations)
   assert.equal(body.get('file'), file)
   assert.equal(body.get('committee'), null)
   assert.equal(body.get('outcome'), null)
+  assert.equal(body.get('editNote'), 'Aclarar la solicitud.')
+})
+
+test('buildReviewUpdateRequestBody conserva el motivo en JSON y multipart, incluso al reemplazar solo el informe', () => {
+  const payload = { observations: [], editNote: 'Se aclara la solicitud del comité.' }
+  assert.equal(buildReviewUpdateRequestBody(payload, null), payload)
+  const file = new File(['informe'], 'informe.pdf')
+  const body = buildReviewUpdateRequestBody(payload, file)
+  assert.equal(body.get('editNote'), payload.editNote)
+  assert.equal(body.get('observations'), '[]')
+  assert.equal(body.get('file'), file)
 })
 
 test('buildReviewUpdateRequestBody serializa observaciones vacías como arreglo vacío', () => {
   const file = new File(['informe'], 'informe.pdf')
-  const body = buildReviewUpdateRequestBody({ observations: [] }, file)
+  const body = buildReviewUpdateRequestBody({ observations: [], editNote: 'Actualizar informe.' }, file)
   assert.equal(body.get('observations'), '[]')
   assert.deepEqual(JSON.parse(body.get('observations')), [])
 })

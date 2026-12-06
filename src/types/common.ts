@@ -1,3 +1,5 @@
+import { translateApiDetail } from '../lib/api-error-text.ts'
+
 export interface PaginationMeta {
   page: number
   limit: number
@@ -31,8 +33,10 @@ export class ApiError extends Error {
   body: ApiErrorBody | undefined
 
   constructor(status: number, body: ApiErrorBody | undefined) {
-    const fields = body?.errors?.flatMap((e) => e.messages).join('. ')
-    super(fields || body?.detail || body?.title || `Error ${status}`)
+    const fields = body?.errors?.flatMap((e) => e.messages.map((message) => translateApiDetail(status, message, body?.code))).join('. ')
+    const detail = body?.detail && translateApiDetail(status, body.detail, body.code)
+    const title = body?.title && translateApiDetail(status, body.title, body.code)
+    super(fields || detail || title || translateApiDetail(status, undefined, body?.code) || `Error ${status}`)
     this.status = status
     this.body = body
   }

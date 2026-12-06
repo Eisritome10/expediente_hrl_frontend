@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { restoreDraftState } from '../src/features/protocolos/components/correction-wizard-payload.ts'
 import {
   CORRECTION_STEP_LABELS,
   CORRECTION_STEP_ORDER,
@@ -8,6 +9,8 @@ import {
   correctionStepValidity,
   correctionStepperStates,
   nextStep,
+  nextStepLabel,
+  stepApplies,
   prevStep,
   stepForErrorCode,
   visibleCorrectionSteps,
@@ -30,7 +33,7 @@ function obs(overrides = {}) {
   return { editableFields: [], requiresNewDocument: false, document: null, ...overrides }
 }
 
-test('visibleCorrectionSteps sin selección devuelve selection y summary', () => {
+test('visibleCorrectionSteps sin observaciones corregibles devuelve selection y summary', () => {
   assert.deepEqual(visibleCorrectionSteps([]), ['selection', 'summary'])
 })
 
@@ -536,4 +539,52 @@ test('CORRECTION_STEP_LABELS expone las etiquetas visibles', () => {
     documents: 'Documentos',
     summary: 'Resumen y envío',
   })
+})
+
+
+test('los pasos y su numeracion permanecen al seleccionar y quitar observaciones', () => {
+  const allCorrectable = [obs({ editableFields: ['title'] }), obs({ document: DOCUMENT })]
+  const visible = visibleCorrectionSteps(allCorrectable)
+  for (const selection of [[], [allCorrectable[0]], allCorrectable, [allCorrectable[1]], []]) {
+    assert.deepEqual(visibleCorrectionSteps(allCorrectable), ['selection', 'data', 'documents', 'summary'])
+    assert.equal(visible.length, 4)
+    assert.equal(visible.indexOf(clampStep('documents', visible)) + 1, 3)
+    assert.equal(stepApplies('data', selection), selection.includes(allCorrectable[0]))
+    assert.equal(stepApplies('documents', selection), selection.includes(allCorrectable[1]))
+  }
+})
+
+test('un paso sin tareas permite continuar al siguiente paso estable', () => {
+  const allCorrectable = [obs({ editableFields: ['title'] }), obs({ document: DOCUMENT })]
+  const visible = visibleCorrectionSteps(allCorrectable)
+  assert.equal(stepApplies('data', [allCorrectable[1]]), false)
+  assert.equal(nextStep('data', visible), 'documents')
+  assert.equal(stepApplies('documents', [allCorrectable[0]]), false)
+  assert.equal(nextStep('documents', visible), 'summary')
+  assert.equal(stepApplies('selection', []), true)
+  assert.equal(stepApplies('summary', []), true)
+  assert.equal(stepApplies('documents', [obs()]), true)
+  assert.equal(stepApplies('data', [obs({ editableFields: ['desconocido'] })]), false)
+})
+
+test('nextStepLabel indica el destino del avance', () => {
+  assert.equal(nextStepLabel('data'), 'Continuar: Datos')
+  assert.equal(nextStepLabel('documents'), 'Continuar: Documentos')
+  assert.equal(nextStepLabel('summary'), 'Continuar: Resumen')
+})
+
+test('reabrir un borrador con seleccion parcial conserva Paso k de N y el avance maximo', () => {
+  const observations = [obs({ id: 'data', editableFields: ['title'] }), obs({ id: 'file', document: DOCUMENT })]
+  const visible = visibleCorrectionSteps(observations)
+  for (const step of visible) {
+    const restored = restoreDraftState({
+      observationIds: ['file'], detail: 'Corregido', proposedData: {}, resolution: null,
+      step, maxStep: 'summary',
+    }, { observations, original: {} })
+    const reopenedVisible = visibleCorrectionSteps(observations)
+    assert.equal(`Paso ${reopenedVisible.indexOf(clampStep(restored.step, reopenedVisible)) + 1} de ${reopenedVisible.length}`,
+      `Paso ${visible.indexOf(step) + 1} de 4`)
+    assert.equal(clampStep(restored.maxStep, reopenedVisible), 'summary')
+    assert.deepEqual(restored.observationIds, ['file'])
+  }
 })

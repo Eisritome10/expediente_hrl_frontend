@@ -174,6 +174,23 @@ export interface CreateReviewTypeInput {
 
 export type UpdateReviewTypeInput = Partial<CreateReviewTypeInput>
 
+export interface RequestableDocument {
+  id: string
+  name: string
+  active: boolean
+  order: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateRequestableDocumentInput {
+  name: string
+  active?: boolean
+  order?: number
+}
+
+export type UpdateRequestableDocumentInput = Partial<CreateRequestableDocumentInput>
+
 export type ProtocolStatus =
   | 'CREATED'
   | 'CIC_OBSERVED'
@@ -242,6 +259,41 @@ export interface PromoteProtocolDraftResult {
 }
 
 export type CorrectionDraftStep = 'selection' | 'data' | 'documents' | 'summary'
+
+export type ReviewDraftStep = 'observations' | 'requests' | 'report' | 'summary'
+
+export interface ReviewDraftObservation {
+  key: string
+  typeId: string
+  text: string
+  modifyDocuments: boolean
+  fileIds: string[]
+  addDocuments: boolean
+  requestedDocuments: string[]
+  enableFields: boolean
+  editableFields: string[]
+}
+
+export interface ReviewDraftPayload {
+  observations: ReviewDraftObservation[]
+  step: ReviewDraftStep
+  maxStep: ReviewDraftStep
+}
+
+export interface ReviewDraftReport {
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  updatedAt: string
+}
+
+export interface ReviewDraft {
+  exists: boolean
+  payload: ReviewDraftPayload
+  report: ReviewDraftReport | null
+  updatedAt: string | null
+  expiresAt: string | null
+}
 
 export interface CorrectionDraftPayload {
   observationIds: string[]
@@ -356,6 +408,8 @@ export interface ObservationDocument {
 /** Una observación de un dictamen. `type` es null en dictámenes anteriores a la clasificación por tipo. */
 export interface ProtocolReviewObservation {
   id: string | null
+  /** Agrupa las hijas que el comité escribió como una. */
+  groupId?: string | null
   resolvedAt: string | null
   type: ObservationType | null
   text: string
@@ -389,6 +443,12 @@ export interface ProtocolReviewReviewer {
   fullName: string
 }
 
+export interface ReviewEditHistoryEntry {
+  editedAt: string
+  editedByLabel: string
+  note: string
+}
+
 export interface ProtocolReview {
   id: string
   protocolId: string
@@ -398,17 +458,22 @@ export interface ProtocolReview {
   observations: ProtocolReviewObservation[]
   createdAt: string
   updatedAt: string
+  editedAt: string | null
+  editedByLabel: string | null
+  editNote: string | null
+  editHistory?: ReviewEditHistoryEntry[]
 }
 
 export interface CreateProtocolReviewInput {
   committee: Committee
   outcome: ReviewOutcome
-  observations?: { typeId?: string; text: string; fileId?: string; requiresNewDocument?: boolean; editableFields?: string[] }[]
+  observations?: { typeId?: string; text: string; fileId?: string; requiresNewDocument?: boolean; editableFields?: string[]; groupId?: string }[]
   riskLevel?: RiskLevel
   reviewTypeId?: string
 }
 
 export interface UpdateProtocolReviewInput {
+  editNote: string
   observations: { id: string; typeId: string; text: string; fileId?: string | null; requiresNewDocument?: boolean; editableFields?: string[] }[]
 }
 
@@ -559,6 +624,7 @@ export type UpdateProtocolInput = {
 }
 
 export interface ProtocolListFilters {
+  includeReviewed?: boolean
   search?: string
   expedientNumber?: string
   principalInvestigatorId?: string
@@ -596,6 +662,10 @@ export interface MyProtocolSummary extends ProtocolSummary {
 
 /** Dictamen del investigador: nombre del revisor, sin datos de acceso ni montos. */
 export interface ResearcherProtocolReview {
+  editedAt: string | null
+  editedByLabel: string | null
+  editNote: string | null
+  editHistory?: ReviewEditHistoryEntry[]
   reviewer?: { fullName: string } | null
   id: string
   committee: Committee
@@ -679,7 +749,7 @@ export interface ListAuditLogsParams {
   dateTo?: string
 }
 
-export type NotificationType = 'CERTIFICATE_EXPIRING'
+export type NotificationType = 'CERTIFICATE_EXPIRING' | 'CORRECTION_SUBMITTED'
 
 export interface AppNotification {
   id: string

@@ -2,13 +2,12 @@ import { PROTOCOL_STAGE_CONFIG } from './protocol-status'
 import { Check, Info, TriangleAlert } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { cn } from '@/lib/utils'
-import { buildJourney, type JourneyStage } from '@/features/protocolos/components/protocol-journey'
-import { formatReviewDate } from '@/features/protocolos/components/protocol-review-labels'
+import { buildJourney, formatJourneyStageDate, type JourneyStage } from '@/features/protocolos/components/protocol-journey'
 import type { ResearcherProtocolDetail } from '@/types/entities'
 
 /** Recorrido del protocolo en cuatro etapas: lo ya completado, dónde está ahora y dónde termina. */
-export function ProtocolJourney({ protocol }: { protocol: ResearcherProtocolDetail }) {
-  const journey = buildJourney(protocol)
+export function ProtocolJourney({ protocol, isPrincipal }: { protocol: ResearcherProtocolDetail; isPrincipal?: boolean }) {
+  const journey = buildJourney(protocol, isPrincipal)
   const stepNumber = journey.currentIndex + 1
   return (
     <section aria-labelledby="journey-title" className="grid min-w-0 gap-4">
@@ -67,6 +66,6 @@ export function ProtocolJourney({ protocol }: { protocol: ResearcherProtocolDeta
 
 function stageStatusLabel(stage: JourneyStage, attention: boolean) {
   return stage.state === 'done'
-    ? stage.completedAt ? `Completado · ${formatReviewDate(stage.completedAt)}` : 'Completado'
+    ? stage.completedAt ? `Completado · ${formatJourneyStageDate(stage)}` : 'Completado'
     : stage.state === 'current' ? attention ? PROTOCOL_STAGE_CONFIG.OBSERVED.label : 'En curso' : 'Pendiente'
 }

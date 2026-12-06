@@ -5,13 +5,14 @@ import { useCorrectionDraftFiles } from '@/features/protocolos/hooks/useCorrecti
 import { useFileDragActive } from '@/features/protocolos/hooks/useFileDragActive'
 import type { CorrectionDraftFile } from '@/types/entities'
 import { AttachmentFilePicker } from '../AttachmentFilePicker'
-import { FileDropZone } from '../FileDropZone'
 import {
   replaceableDocuments,
+  observationDocumentHints,
   type CorrectionCurrentFileLike,
   type ObservationWithDocument,
 } from '../correction-entry-drafts'
-import { CORRECTION_MAX_FILES, type CorrectionReservations } from '../correction-submission-files'
+import { CORRECTION_MAX_FILES, fitsInOneSubmission, type CorrectionReservations } from '../correction-submission-files'
+import { proposedDocumentName, requiredFileCount } from '../correction-wizard-tasks'
 import { draftFileTitle } from '../correction-wizard-payload'
 import { CorrectionFileDialog } from './CorrectionFileDialog'
 
@@ -24,7 +25,7 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
   currentFiles: readonly CorrectionCurrentFileLike[]
   reservations: CorrectionReservations
   attachedDocuments: readonly string[]
-  observations: readonly ObservationWithDocument[]
+  observations: readonly (ObservationWithDocument & { text?: string })[]
   requiresFiles: boolean
   disabled?: boolean
   onBusyChange: (busy: boolean) => void
@@ -55,12 +56,16 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
     : replaceableDocuments(currentFiles, reservations, reviewing.targetFileId ? [reviewing.targetFileId] : [])
       .filter((document) => !otherReplaceTargets.has(document.id))
   const existingNames = [...attachedDocuments, ...reservations.documentNames, ...otherAddNames]
+  const requiredCount = requiredFileCount(observationDocumentHints(observations, currentFiles))
 
   return <div className="min-w-0 space-y-6">
     {dragging && <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-black/35 motion-safe:transition-opacity" />}
     <p role="note" className="bg-info-soft p-3 text-sm text-info-foreground">
       Máximo 20 MB por archivo y 100 MB en total; se conservan hasta 30 días sin actividad.
     </p>
+    {!fitsInOneSubmission(requiredCount) && <p role="status" className="bg-warning-soft p-3 text-sm text-warning-foreground">
+      Lo seleccionado requiere {requiredCount} archivos; el máximo por envío es {CORRECTION_MAX_FILES}. Envía en varias rondas.
+    </p>}
     {docs.uploading && <p role="status" className="text-sm text-muted-foreground">
       Subiendo «{docs.uploading.name}»… ({docs.uploading.current} de {docs.uploading.total})
     </p>}
@@ -76,11 +81,6 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
     {docs.documentsError !== null && (files.length > 0 || requiresFiles) && <p role="alert" className="text-sm text-danger-foreground">
       {docs.documentsError}
     </p>}
-    <FileDropZone slot="attachment" multiple remainingSlots={Math.max(0, CORRECTION_MAX_FILES - files.length)}
-      disabled={disabled || docs.busy || files.length >= CORRECTION_MAX_FILES} pageDragging={dragging}
-      label="Agregar archivos a la subsanación"
-      description="JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB."
-      onFiles={docs.enqueue} />
     <AttachmentFilePicker<CorrectionDraftFile>
       files={[...files].sort((a, b) => a.order - b.order).map((file) => ({
         file,
@@ -89,7 +89,7 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
           : draftFileTitle(file, currentFiles),
       }))}
       max={CORRECTION_MAX_FILES} disabled={disabled || docs.busy} pageDragging={dragging}
-      busy={docs.busy} description="Cada archivo reemplaza un documento vigente o agrega uno nuevo."
+      busy={docs.busy} description="JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB. Cada archivo reemplaza un documento vigente o agrega uno nuevo."
       onFiles={docs.enqueue} onOpen={docs.startEdit} onRemove={(file) => setRemoving(file)} />
     {removing !== null && <ConfirmDialog open onClose={() => setRemoving(null)}
       onConfirm={() => {
@@ -102,6 +102,7 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
     {reviewing !== null && <CorrectionFileDialog
       key={`${reviewing.id}:${reviewing.action}:${reviewing.targetFileId ?? ''}:${reviewing.documentName ?? ''}`}
       file={reviewing} replaceable={replaceable} existingNames={existingNames}
+      proposedName={docs.reviewProgress ? proposedDocumentName(observations, existingNames, reviewing.documentName) : null}
       saving={docs.saving} error={docs.dialogError} progress={docs.reviewProgress}
       load={docs.loadFile(reviewing)}
       onSubmit={(item) => void docs.confirmEdit(item)}

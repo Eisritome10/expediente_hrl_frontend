@@ -1,9 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  countWizardGroups,
+  groupWizardObservations,
   isGeneralObservation,
   observationTasks,
+  proposedDocumentName,
+  requestedDocumentName,
+  requiredFileCount,
   summarizeTasks,
+  toggleAll,
+  wizardChangeSections,
   wizardObservationsFromReviews,
 } from '../src/features/protocolos/components/correction-wizard-tasks.ts'
 
@@ -15,6 +22,43 @@ const DOCUMENT = {
   version: 1,
   superseded: false,
 }
+
+test('requiredFileCount cuenta solo reemplazos y altas, incluso cuando supera 11', () => {
+  assert.equal(requiredFileCount([]), 0)
+  assert.equal(requiredFileCount(observationTasks(obs())), 0)
+  assert.equal(requiredFileCount(observationTasks(obs({ editableFields: ['title'] }))), 0)
+  const tasks = observationTasks(obs({ document: DOCUMENT, requiresNewDocument: true }))
+  assert.equal(requiredFileCount(tasks), 2)
+  assert.equal(requiredFileCount(Array.from({ length: 6 }, () => tasks).flat()), 12)
+  assert.equal(requiredFileCount([
+    { kind: 'REPLACE', targetFileId: 'f1' },
+    { kind: 'REPLACE', targetFileId: 'f1' },
+    { kind: 'REPLACE', targetFileId: 'f2' },
+    { kind: 'ADD' }, { kind: 'ADD' },
+  ]), 4)
+})
+
+test('el nombre propuesto y la tarea usan el pedido del comité, sin inventar nombres', () => {
+  const request = obs({ requiresNewDocument: true, text: 'Adjuntar\n\nDOCUMENTO A AGREGAR: Consentimiento informado  ' })
+  assert.equal(requestedDocumentName(request), 'Consentimiento informado')
+  assert.deepEqual(observationTasks(request), [{ kind: 'ADD', label: 'Agregar «Consentimiento informado»' }])
+  assert.equal(proposedDocumentName([request], []), 'Consentimiento informado')
+  assert.equal(requestedDocumentName(obs({ text: request.text })), null)
+  for (const text of [undefined, 'Sin nombre', 'Texto\n\nDOCUMENTO A AGREGAR:   ']) {
+    assert.equal(requestedDocumentName({ requiresNewDocument: true, text }), null)
+    assert.equal(proposedDocumentName([{ requiresNewDocument: true, text }], []), null)
+  }
+})
+
+test('el nombre propuesto omite pedidos ocupados y conserva el pedido ya elegido', () => {
+  const requests = ['Consentimiento', 'Ficha', 'Cuestionario'].map((name) => ({
+    requiresNewDocument: true, text: `Corregir\n\nDOCUMENTO A AGREGAR: ${name}`,
+  }))
+  assert.equal(proposedDocumentName(requests, [' consentimiento ']), 'Ficha')
+  assert.equal(proposedDocumentName(requests, [], ' cuestionario '), 'Cuestionario')
+  assert.equal(proposedDocumentName(requests, ['Consentimiento', 'FICHA', 'Cuestionario']), null)
+  assert.equal(proposedDocumentName([], []), null)
+})
 
 function obs(overrides = {}) {
   return { editableFields: [], requiresNewDocument: false, document: null, ...overrides }
@@ -59,7 +103,7 @@ test('wizardObservationsFromReviews mapea committee, reviewId, typeName y copia 
       id: 'r1',
       committee: 'CIC',
       observations: [
-        obs({ id: 'o1', text: 'Uno', resolvedAt: null, type: { name: 'Formato' }, editableFields }),
+        obs({ id: 'o1', groupId: 'g1', text: 'Uno', resolvedAt: null, type: { name: 'Formato' }, editableFields }),
       ],
     },
     {
@@ -74,6 +118,7 @@ test('wizardObservationsFromReviews mapea committee, reviewId, typeName y copia 
   assert.deepEqual(result, [
     {
       id: 'o1',
+      groupId: 'g1',
       text: 'Uno',
       committee: 'CIC',
       reviewId: 'r1',
@@ -84,6 +129,7 @@ test('wizardObservationsFromReviews mapea committee, reviewId, typeName y copia 
     },
     {
       id: 'o2',
+      groupId: null,
       text: 'Dos',
       committee: 'CEI',
       reviewId: 'r2',
@@ -94,6 +140,86 @@ test('wizardObservationsFromReviews mapea committee, reviewId, typeName y copia 
     },
   ])
   assert.notEqual(result[0].editableFields, editableFields)
+})
+
+function wizardObs(overrides = {}) {
+  return obs({ id: 'o1', groupId: null, reviewId: 'r1', committee: 'CIC', typeName: 'Formato', text: 'Corregir', ...overrides })
+}
+
+test('groupWizardObservations fusiona tres hijas con campos, reemplazo y documento nuevo', () => {
+  const observations = [
+    wizardObs({ groupId: 'g1', editableFields: ['studyDesign', 'title', 'desconocido'] }),
+    wizardObs({ id: 'o2', groupId: 'g1', document: DOCUMENT, editableFields: ['title'] }),
+    wizardObs({ id: 'o3', groupId: 'g1', requiresNewDocument: true, text: 'Corregir\n\nDOCUMENTO A AGREGAR: Anexo' }),
+  ]
+  const before = structuredClone(observations)
+
+  assert.deepEqual(groupWizardObservations(observations), [{
+    id: 'o1', memberIds: ['o1', 'o2', 'o3'], observations,
+    committee: 'CIC', reviewId: 'r1', typeName: 'Formato', text: 'Corregir',
+    editableFields: ['title', 'studyDesign'],
+    replaceDocuments: [{ fileId: 'f1', name: 'Consentimiento', version: 1, superseded: false }],
+    addDocuments: ['Anexo'], general: false,
+  }])
+  assert.deepEqual(observations, before)
+  assert.equal(countWizardGroups(observations), 1)
+})
+
+test('groupWizardObservations separa hijas sin groupId y respeta dictámenes y orden global', () => {
+  const observations = [
+    wizardObs({ groupId: 'g1' }),
+    wizardObs({ id: 'o2', groupId: 'g1', reviewId: 'r2', committee: 'CIEI' }),
+    wizardObs({ id: 'o3' }),
+    wizardObs({ id: 'o4', groupId: 'g1' }),
+    wizardObs({ id: 'o5' }),
+  ]
+  const groups = groupWizardObservations(observations)
+
+  assert.deepEqual(groups.map((group) => group.memberIds), [['o1', 'o4'], ['o2'], ['o3'], ['o5']])
+  assert.deepEqual(groups.map((group) => [group.reviewId, group.committee]), [
+    ['r1', 'CIC'], ['r2', 'CIEI'], ['r1', 'CIC'], ['r1', 'CIC'],
+  ])
+  assert.equal(countWizardGroups(observations), 4)
+  assert.equal(countWizardGroups([]), 0)
+  assert.deepEqual(groupWizardObservations([]), [])
+})
+
+test('groupWizardObservations es general solo si ninguna hija pide campos ni documentos', () => {
+  const general = wizardObs({ groupId: 'g1', editableFields: ['desconocido'] })
+  assert.equal(groupWizardObservations([general, wizardObs({ id: 'o2', groupId: 'g1' })])[0].general, true)
+  for (const request of [{ editableFields: ['title'] }, { document: DOCUMENT }, { requiresNewDocument: true }]) {
+    assert.equal(groupWizardObservations([general, wizardObs({ id: 'o2', groupId: 'g1', ...request })])[0].general, false)
+  }
+})
+
+test('wizardChangeSections usa orden fijo, etiquetas individuales canónicas y versiones', () => {
+  assert.deepEqual(wizardChangeSections({
+    editableFields: ['studyDesign', 'desconocido', 'title', 'title'],
+    replaceDocuments: [{ fileId: 'f1', name: 'Consentimiento', version: 2, superseded: false }],
+    addDocuments: ['Anexo', 'Ficha'], general: false,
+  }), [
+    { kind: 'FIELDS', title: 'Campos a completar', items: ['Título del proyecto', 'Diseño del estudio'] },
+    { kind: 'REPLACE', title: 'Archivos a corregir', items: ['Consentimiento (v2)'] },
+    { kind: 'ADD', title: 'Archivos a agregar', items: ['Anexo', 'Ficha'] },
+  ])
+})
+
+test('wizardChangeSections omite secciones vacías y ofrece respuesta general sin pedidos', () => {
+  const empty = { editableFields: [], replaceDocuments: [], addDocuments: [], general: true }
+  assert.deepEqual(wizardChangeSections(empty), [
+    { kind: 'GENERAL', title: 'Observación general', items: ['Observación general: responde con el detalle de la corrección.'] },
+  ])
+  const requests = [
+    { editableFields: ['title'] },
+    { replaceDocuments: [{ name: 'Protocolo', version: 1 }] },
+    { addDocuments: ['Anexo'] },
+  ]
+  requests.forEach((request, index) => {
+    const sections = wizardChangeSections({ ...empty, ...request, general: false })
+    assert.equal(sections.length, 1)
+    assert.equal(sections[0].kind, ['FIELDS', 'REPLACE', 'ADD'][index])
+    assert.ok(sections[0].items.length > 0)
+  })
 })
 
 test('wizardObservationsFromReviews preserva el orden de dictámenes y observaciones', () => {
@@ -183,7 +309,7 @@ test('observationTasks combina DATA, REPLACE y ADD en ese orden', () => {
 
 test('observationTasks GENERAL es la única tarea cuando no hay nada que corregir', () => {
   assert.deepEqual(observationTasks(obs()), [
-    { kind: 'GENERAL', label: 'Responder con el detalle de la corrección' },
+    { kind: 'GENERAL', label: 'Observación general: responde con el detalle de la corrección.' },
   ])
 })
 
@@ -213,4 +339,24 @@ test('summarizeTasks cuenta cada tipo y total es la suma', () => {
     general: 1,
     total: 6,
   })
+})
+
+test('toggleAll selecciona todas al primer clic desde cero o una seleccion parcial', () => {
+  const allIds = ['o1', 'o2', 'o3']
+  for (const selectedIds of [[], ['o2']]) {
+    const before = [...selectedIds]
+    const result = toggleAll(allIds, selectedIds)
+    assert.deepEqual(result, ['o1', 'o2', 'o3'])
+    assert.notEqual(result, allIds)
+    assert.deepEqual(selectedIds, before)
+    assert.deepEqual(allIds, ['o1', 'o2', 'o3'])
+    assert.deepEqual(toggleAll(allIds, result), [])
+  }
+})
+
+test('toggleAll quita todas aunque los ids seleccionados esten en otro orden', () => {
+  assert.deepEqual(toggleAll(['o1', 'o2'], ['o2', 'o1']), [])
+  assert.deepEqual(toggleAll([], []), [])
+  assert.deepEqual(toggleAll(['o1', 'o2'], ['obsoleta']), ['o1', 'o2'])
+  assert.deepEqual(toggleAll(['o1', 'o2'], ['o1', 'o2', 'obsoleta']), [])
 })

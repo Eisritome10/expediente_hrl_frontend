@@ -15,9 +15,9 @@ import {
   EDITABLE_FIELD_LABELS,
   PROTOCOL_EDITABLE_FIELDS,
   buildProposedData,
-  changeDraftValue,
   formatDataValue,
   isEditableField,
+  normalizeClinicalHistoryDraft,
   unionEditableFields,
 } from './protocol-editable-fields.ts'
 import type {
@@ -110,14 +110,14 @@ export function restoreDraftState(
       : typeof value === 'string'
     if (!compatible) continue
 
-    values = changeDraftValue(values, field, value)
+    values = { ...values, [field]: value }
   }
 
   return {
     observationIds,
     detail: payload.detail,
     resolution: payload.resolution,
-    values,
+    values: normalizeClinicalHistoryDraft(values),
     step: payload.step,
     maxStep: payload.maxStep,
     droppedCount: payload.observationIds.length - observationIds.length,
@@ -266,16 +266,27 @@ export function dataChangeRows(
   return rows
 }
 
-/** Agrega al final la observación indicada por la URL si existe y aún no está elegida. */
+/** Completa la selección con las hijas del grupo indicado por la URL, en orden disponible. */
 export function applyUrlObservation(
   selectedIds: readonly string[],
   urlObservationId: string | null | undefined,
-  available: readonly { id: string }[],
+  available: readonly { id: string; groupId?: string | null; reviewId?: string }[],
 ): string[] {
   const next = [...selectedIds]
   if (urlObservationId === null || urlObservationId === undefined) return next
-  if (next.includes(urlObservationId)) return next
-  if (!available.some((observation) => observation.id === urlObservationId)) return next
-  next.push(urlObservationId)
+  const target = available.find((observation) => observation.id === urlObservationId)
+  if (!target) return next
+  const selected = new Set(next)
+  for (const observation of available) {
+    const matches = target.groupId == null
+      ? observation.id === target.id
+      : observation.groupId === target.groupId
+        && (target.reviewId === undefined || observation.reviewId === undefined
+          || observation.reviewId === target.reviewId)
+    if (matches && !selected.has(observation.id)) {
+      next.push(observation.id)
+      selected.add(observation.id)
+    }
+  }
   return next
 }

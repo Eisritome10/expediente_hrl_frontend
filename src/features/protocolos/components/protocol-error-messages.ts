@@ -6,6 +6,16 @@ export function getProtocolErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 413 && !error.body?.code) return PROTOCOL_FILE_TOO_LARGE_MESSAGE
     switch (error.body?.code) {
+      case 'REQUESTABLE_DOCUMENT_NOT_FOUND':
+        return 'El documento solicitable ya no existe. Actualiza la lista e intenta nuevamente.'
+      case 'REQUESTABLE_DOCUMENT_NAME_ALREADY_EXISTS':
+        return 'Ya existe un documento solicitable registrado con ese nombre.'
+      case 'REVIEW_DRAFT_FORBIDDEN':
+        return 'Solo un miembro del comité correspondiente o un superadministrador puede gestionar este borrador de observación.'
+      case 'REVIEW_DRAFT_REPORT_NOT_FOUND':
+        return 'El borrador no tiene un informe adjunto. Vuelve a subirlo si deseas incluirlo.'
+      case 'REVIEW_DRAFT_REPORT_MISSING':
+        return 'El informe del borrador ya no está disponible. Vuelve a subirlo antes de enviar las observaciones.'
       case 'PROTOCOL_FILE_UPLOAD_FORBIDDEN':
         return 'Solo un administrador puede cargar documentos del protocolo.'
       case 'CORRECTION_ASSESSMENT_FORBIDDEN':
@@ -122,6 +132,10 @@ export function getProtocolErrorMessage(error: unknown): string {
         return 'Alguno de los campos habilitados en las observaciones no es válido. Revisa la selección e intenta nuevamente.'
       case 'PROTOCOL_DIRECT_CORRECTION_FORBIDDEN':
         return 'Como investigador no puedes corregir los datos del protocolo directamente. Envía una subsanación con los campos que el comité habilitó.'
+      case 'CORRECTION_SUBMISSION_INCOMPLETE':
+        return correctionErrorMessage(error.body.code) as string
+      case 'CORRECTION_SUBMISSION_ASSESSMENT_INCOMPLETE':
+        return correctionErrorMessage(error.body.code) as string
       case 'CORRECTION_SUBMISSION_FILES_INVALID':
         return correctionErrorMessage(error.body.code) as string
       case 'CORRECTION_SUBMISSION_DOCUMENT_BUSY':

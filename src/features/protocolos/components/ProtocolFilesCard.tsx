@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FileDropZone } from '@/features/protocolos/components/FileDropZone'
+import { SingleFileSlot } from '@/features/protocolos/components/SingleFileSlot'
 import { DocumentVersionHistory } from '@/features/protocolos/components/DocumentVersionHistory'
 import { documentNameUpperCase } from '@/features/protocolos/components/document-name'
 import { groupVersionsByDocument, hasHistory } from '@/features/protocolos/components/document-version-history'
@@ -13,7 +14,7 @@ import { reviewReportTitle } from '@/features/protocolos/components/protocol-rev
 import { ProtocolFileRow } from '@/features/protocolos/components/ProtocolFileRow'
 import { ProtocolFileTile } from '@/features/protocolos/components/ProtocolFileTile'
 import { ProtocolHistoryCard } from '@/features/protocolos/components/ProtocolHistoryCard'
-import { formatFileSize, groupProtocolFiles, isDuplicateDocumentName, matchProtocolAttachments, splitFileName, validateFileBaseName } from '@/features/protocolos/components/protocol-file-rules'
+import { formatFileSize, groupProtocolFiles, isDuplicateDocumentName, isVigenteFile, matchProtocolAttachments, splitFileName, validateFileBaseName } from '@/features/protocolos/components/protocol-file-rules'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { useAddAttachmentFile, useProtocolFiles, useUploadProtocolFile } from '@/features/protocolos/hooks/useProtocolFiles'
 import type { ProtocolFile, ProtocolStatus } from '@/types/entities'
@@ -82,7 +83,8 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
   const [queue, setQueue] = useState<AttachmentDraft[]>([])
   const [savingAttachments, setSavingAttachments] = useState(false)
   const editable = canUpload && scope === 'staff' && status !== 'FINALIZED'
-  const { current, previous } = groupProtocolFiles(filesQuery.data ?? [])
+  const { previous } = groupProtocolFiles(filesQuery.data ?? [])
+  const current = (filesQuery.data ?? []).filter(isVigenteFile)
   const historyGroups = groupVersionsByDocument(filesQuery.data ?? [], scope).filter(hasHistory)
   const legacyPrevious = previous.filter((file) => !((file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT') && file.documentId))
   const attachments = matchProtocolAttachments(attachedDocuments, current)
@@ -161,15 +163,12 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
             <h3 className="font-semibold">Protocolo vigente</h3>
             {protocol ? <ProtocolFileRow protocolId={protocolId} scope={scope} file={protocol} status={status} title="Protocolo" /> : <p className="text-sm text-muted-foreground">Sin archivo del protocolo.</p>}
             {editable && !protocol && <div className="space-y-2">
-              <FileDropZone slot="protocol" multiple={false} remainingSlots={1} label="Adjuntar protocolo" disabled={protocolUpload.isPending} onFiles={(files) => {
-                const [file] = files
-                if (file) setPendingProtocol(file)
-              }} />
+              <SingleFileSlot slot="protocol" label="Adjuntar protocolo" description="PDF o DOCX, hasta 20 MB."
+                value={pendingProtocol ? { kind: 'local', file: pendingProtocol } : null}
+                disabled={protocolUpload.isPending} onFiles={([file]) => {
+                  if (file) setPendingProtocol(file)
+                }} onRemove={() => setPendingProtocol(null)} removeText="Quitar" />
               {pendingProtocol && <div className="space-y-2">
-                <div className="flex min-w-0 flex-wrap items-center gap-3 bg-muted p-3">
-                  <FileVisual name={pendingProtocol.name} />
-                  <p className="min-w-0 flex-1 break-words text-sm font-medium">{pendingProtocol.name}</p>
-                </div>
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                   <Button type="button" className="min-h-11 w-full sm:w-auto" disabled={protocolUpload.isPending} onClick={() => void saveProtocol()}>{protocolUpload.isPending ? 'Guardando…' : 'Guardar cambios'}</Button>
                   <Button type="button" variant="ghost" className="min-h-11 w-full sm:w-auto" disabled={protocolUpload.isPending} onClick={() => setPendingProtocol(null)}>Cancelar</Button>

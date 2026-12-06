@@ -25,6 +25,7 @@ export function listProtocols(params: { page?: number; limit?: number } & Protoc
   if (params.receptionDateTo) query.set('receptionDateTo', params.receptionDateTo)
   if (params.committee) query.set('committee', params.committee)
   if (params.stage) query.set('stage', params.stage)
+  if (params.includeReviewed === true) query.set('includeReviewed', 'true')
   const qs = query.toString()
   return apiFetch<Paginated<Protocol>>(`/protocols${qs ? `?${qs}` : ''}`)
 }

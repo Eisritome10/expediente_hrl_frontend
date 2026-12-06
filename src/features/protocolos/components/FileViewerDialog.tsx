@@ -3,7 +3,9 @@ import { Download, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
-import { docxContainerClassName, viewableMimeType, viewerKind } from './protocol-file-rules'
+import { docxContainerClassName, formatFileSize, viewableMimeType, viewerKind } from './protocol-file-rules'
+import type { ProtocolFile } from '@/types/entities'
+import { formatReportDateTime } from './protocol-review-labels'
 import { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, formatZoom, zoomIn, zoomOut } from './viewer-zoom'
 
 const SAFE_DOCX_LINK_PREFIXES = ['http://', 'https://', 'mailto:', '#']
@@ -18,7 +20,14 @@ function resetDocxContainer(container: HTMLDivElement | null) {
 }
 
 /** Visor modal único para imágenes, PDF, texto y DOCX con descarga del blob cargado. */
-export function FileViewerDialog({ name, load, onClose }: { name: string; load: () => Promise<Blob>; onClose: () => void }) {
+export function FileViewerDialog({ name, title = 'Vista de archivo', file, showUploadedBy = false, load, onClose }: {
+  name: string
+  title?: string
+  file?: ProtocolFile
+  showUploadedBy?: boolean
+  load: () => Promise<Blob>
+  onClose: () => void
+}) {
   const kind = viewerKind(name)
   const [blob, setBlob] = useState<Blob | null>(null)
   const [url, setUrl] = useState<string | null>(null)
@@ -153,12 +162,21 @@ export function FileViewerDialog({ name, load, onClose }: { name: string; load: 
     </Button>
   )
 
-  return <FormDialog size="xl" title="Vista de archivo" description={name} onClose={onClose}
+  return <FormDialog size="xl" title={title} description={<span className="[overflow-wrap:anywhere]">{name}</span>} onClose={onClose}
     footer={<>
+      <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>Cerrar</Button>
       {downloadButton}
-      <Button type="button" className="min-h-11" onClick={onClose}>Cerrar</Button>
     </>}>
     <div className="grid min-w-0 gap-3" onKeyDown={handleZoomKeyDown}>
+      {file && <details className="min-w-0 rounded-none border border-border bg-muted px-3 py-2 text-xs">
+        <summary className="min-h-11 cursor-pointer content-center font-medium">Metadatos · {formatFileSize(file.sizeBytes)}</summary>
+        <dl className="grid min-w-0 gap-2 pb-2 sm:grid-cols-2 [&_dd]:[overflow-wrap:anywhere]">
+          <div><dt className="text-muted-foreground">Tamaño</dt><dd>{formatFileSize(file.sizeBytes)}</dd></div>
+          <div><dt className="text-muted-foreground">Creado</dt><dd>{formatReportDateTime(file.createdAt)}</dd></div>
+          <div><dt className="text-muted-foreground">Modificado</dt><dd>{formatReportDateTime(file.updatedAt)}</dd></div>
+          {showUploadedBy && file.uploadedBy?.fullName && <div><dt className="text-muted-foreground">Subido por</dt><dd>{file.uploadedBy.fullName}</dd></div>}
+        </dl>
+      </details>}
       {loading && <p role="status">Cargando archivo…</p>}
       {error && <FormAlert>No se pudo cargar el archivo. Puedes cerrar y volver a intentarlo.</FormAlert>}
       {kind !== null && !error && <div role="toolbar" aria-label="Controles de zoom"
@@ -193,10 +211,9 @@ export function FileViewerDialog({ name, load, onClose }: { name: string; load: 
           </div>
         </div>}
         <p className="text-xs text-muted-foreground">Si el PDF no se muestra en tu navegador, descárgalo con el botón Descargar.</p>
-        {downloadButton}
       </div>}
       {!error && kind === 'text' && text !== null && <div className="max-h-[75vh] overflow-auto sm:max-h-[70vh]">
-        <pre style={{ fontSize: `${(12 * zoom) / 100}px` }} className="whitespace-pre-wrap break-words bg-muted p-3 font-mono">{text}</pre>
+        <pre style={{ fontSize: `${(12 * zoom) / 100}px` }} className="whitespace-pre-wrap [overflow-wrap:anywhere] bg-muted p-3 font-mono">{text}</pre>
       </div>}
       {/*
         Contenedor DOCX: conserva su identidad y nunca pasa a display:none

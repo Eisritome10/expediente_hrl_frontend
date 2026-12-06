@@ -1,4 +1,4 @@
-import type { CorrectionSubmission, ProtocolFile, SubmissionFile } from '@/types/entities'
+import type { CorrectionSubmission, ProtocolFile, SubmissionFile } from '../../../types/entities.ts'
 import {
   PROTOCOL_FILE_EMPTY_MESSAGE,
   PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE,
@@ -12,6 +12,11 @@ export const CORRECTION_MAX_FILES = 11
 export const CORRECTION_FILE_MAX_BYTES = 20 * 1024 * 1024
 export const CORRECTION_TOTAL_MAX_BYTES = 100 * 1024 * 1024
 export const ATTACHED_DOCUMENTS_MAX = 10
+
+/** Anticipa si el pedido cabe; el tamaño solo se conoce al elegir los archivos. */
+export function fitsInOneSubmission(fileCount: number, totalBytes = 0): boolean {
+  return fileCount <= CORRECTION_MAX_FILES && totalBytes <= CORRECTION_TOTAL_MAX_BYTES
+}
 
 export type CorrectionItem =
   | { action: 'REPLACE'; targetFileId: string }
@@ -28,6 +33,24 @@ export type CorrectionReservations = {
 }
 
 export type CorrectionCurrentFile = Pick<ProtocolFile, 'id' | 'kind' | 'documentName' | 'current'>
+
+/** El destino se resuelve antes de elegir los tipos admitidos del ítem. */
+export function acceptFor(item: { action: 'REPLACE' | 'ADD'; target?: Pick<ProtocolFile, 'kind'> | null }): string {
+  return item.action === 'REPLACE' && item.target?.kind === 'PROTOCOL'
+    ? '.pdf,.docx'
+    : '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
+}
+
+/** Busca por identidad del documento, independientemente de la versión observada. */
+export function resolveCurrentTarget<T extends Pick<ProtocolFile, 'documentId' | 'kind' | 'replacedAt' | 'current'>>(
+  documentId: string | null | undefined,
+  files: readonly T[],
+): T | null {
+  if (documentId == null) return null
+  return files.find((file) => file.documentId === documentId
+    && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT')
+    && file.current !== false && file.replacedAt == null) ?? null
+}
 
 const REPLACE_MESSAGES = {
   stale: 'El documento a reemplazar ya no está vigente. Actualiza la página.',
@@ -200,6 +223,10 @@ export function submissionContingencyNote(
 
 export function correctionErrorMessage(code: string | undefined): string | null {
   switch (code) {
+    case 'CORRECTION_SUBMISSION_INCOMPLETE':
+      return 'La subsanación está incompleta: falta adjuntar los documentos que pidió el comité. Revisa cada observación y sube lo solicitado.'
+    case 'CORRECTION_SUBMISSION_ASSESSMENT_INCOMPLETE':
+      return 'La evaluación está incompleta: debes decidir todas las observaciones con pedido de este envío antes de registrar la evaluación.'
     case 'CORRECTION_SUBMISSION_FILES_INVALID':
       return 'Los archivos de la subsanación no son válidos. Revisa que cada archivo tenga su acción y que no excedan los límites.'
     case 'CORRECTION_SUBMISSION_DOCUMENT_BUSY':

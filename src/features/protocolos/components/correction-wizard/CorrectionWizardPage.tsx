@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { FocusLayout } from '@/components/layout/FocusLayout'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -11,6 +11,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
 import { notify } from '@/lib/notify'
 import { ApiError } from '@/types/common'
+import { useAuth } from '@/hooks/useAuth'
+import { allowedRegisterResolutions } from '../protocol-correction-submissions'
 import { AutosaveBadge } from '@/features/protocolos/components/AutosaveBadge'
 import { useCorrectionWizardSource, type WizardSource, type WizardSourceResult } from '@/features/protocolos/hooks/useCorrectionWizardSource'
 import { useCorrectionDraftMutations } from '@/features/protocolos/hooks/useCorrectionDraft'
@@ -23,6 +25,8 @@ import {
   correctionStepValidity,
   correctionStepperStates,
   nextStep,
+  nextStepLabel,
+  stepApplies,
   prevStep,
   stepForErrorCode,
   type CorrectionStepId,
@@ -37,11 +41,13 @@ import {
 import { pendingReservations, requiresCorrectionFiles, validateCorrectionEntries } from '@/features/protocolos/components/correction-submission-files'
 import { buildProposedData, validateProposedDraft } from '@/features/protocolos/components/protocol-editable-fields'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
+import { countWizardGroups } from '@/features/protocolos/components/correction-wizard-tasks'
 import { CorrectionTasksStep } from '@/features/protocolos/components/correction-wizard/CorrectionTasksStep'
 import { CorrectionDataStep } from '@/features/protocolos/components/correction-wizard/CorrectionDataStep'
 import { CorrectionDocumentsStep } from '@/features/protocolos/components/correction-wizard/CorrectionDocumentsStep'
 import { CorrectionSummaryStep } from '@/features/protocolos/components/correction-wizard/CorrectionSummaryStep'
 import { CorrectionWizardExitDialog } from '@/features/protocolos/components/correction-wizard/CorrectionWizardExitDialog'
+import { readCorrectionDraft } from '@/features/protocolos/components/protocol-correction-draft'
 
 type WizardStatus = Exclude<WizardSourceResult['status'], 'ready'>
 
@@ -108,7 +114,17 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   urlObservationId?: string | null
 }) {
   const navigate = useNavigate()
-  const state = useCorrectionWizardState({ source, scope, urlObservationId })
+  const location = useLocation()
+  const { user } = useAuth()
+  const roles = [...(user?.roles ?? []), ...(user?.role ? [user.role] : [])]
+  const canAccept = source.canAccept && allowedRegisterResolutions(roles).includes('ACCEPTED')
+  const [legacyDraft] = useState(() => scope === 'staff' ? readCorrectionDraft(location.state) : undefined)
+  const state = useCorrectionWizardState({ source, scope, urlObservationId, legacyDraft })
+  useEffect(() => {
+    if (legacyDraft && state.savedAt) {
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+    }
+  }, [legacyDraft, state.savedAt, location.pathname, location.search, navigate])
   const { submit } = useCorrectionDraftMutations(source.protocolId, scope)
   const submitLock = useRef(false)
   const [submitting, setSubmitting] = useState(false)
@@ -140,7 +156,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   })
   const dataError = validateProposedDraft(state.values, state.dataFields)
   const effectiveResolution = scope === 'staff'
-    ? (state.resolution === 'ACCEPTED' && !source.canAccept ? 'IN_REVIEW' : state.resolution ?? 'IN_REVIEW')
+    ? (state.resolution === 'ACCEPTED' && !canAccept ? 'IN_REVIEW' : state.resolution ?? 'IN_REVIEW')
     : null
 
   const validity: Record<CorrectionStepId, StepValidity> = {
@@ -150,7 +166,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
     summary: 'valid',
   }
   for (const step of state.visibleSteps) {
-    validity[step] = correctionStepValidity({
+    validity[step] = !stepApplies(step, state.selected) ? 'valid' : correctionStepValidity({
       step,
       selectedCount: state.selectedIds.length,
       dataError,
@@ -167,6 +183,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   }, [serverErrorStep, state.step])
 
   const current = clampStep(state.step, state.visibleSteps)
+  const applies = stepApplies(current, state.selected)
   const index = state.visibleSteps.indexOf(current)
   const total = state.visibleSteps.length
   const maxIndex = state.visibleSteps.indexOf(clampStep(state.maxStep, state.visibleSteps))
@@ -239,7 +256,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
         return
       }
     }
-    if (!state.visibleSteps.includes('documents') && (documentsError !== null || staleIds.length > 0)) {
+    if (!stepApplies('documents', state.selected) && (documentsError !== null || staleIds.length > 0)) {
       setFormError(stepErrorMessage('documents'))
       state.goTo('summary')
       return
@@ -367,14 +384,14 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
       footer={
         <div data-slot="correction-wizard-actions" className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 sm:gap-3">
           <Button type="button" variant="outline" onClick={handlePrev} disabled={busy || prev === null}
-            className="min-h-11 bg-warning text-committee-ciei-foreground hover:bg-warning hover:text-committee-ciei-foreground hover:opacity-90">
+            className="min-h-11">
             <ChevronLeft aria-hidden="true" />
             Anterior
           </Button>
           {!isLast && next !== null && (
             <Button type="button" onClick={handleNext} disabled={busy || next === null || validity[current] === 'invalid'}
               className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal text-center">
-              <span>Continuar<span className="hidden sm:inline">: {CORRECTION_STEP_LABELS[next]}</span></span>
+              <span>{nextStepLabel(next)}</span>
               <ChevronRight aria-hidden="true" />
             </Button>
           )}
@@ -403,12 +420,15 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
               </Alert>
             )}
             <section aria-labelledby="correction-step-title" className="space-y-3">
-              <p role="status" className="font-mono text-xs tabular-nums text-muted-foreground">Paso {index + 1} de {total}</p>
+              <p role="status" className="sr-only">Paso {index + 1} de {total}</p>
               <h2 id="correction-step-title" ref={headingRef} tabIndex={-1}
                 className="text-section font-semibold focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
                 {CORRECTION_STEP_LABELS[current]}
               </h2>
+              {scope === 'staff' && current === 'selection' && <p className="text-xs text-muted-foreground">Registras una corrección recibida del investigador por correo u otro medio.</p>}
+              {legacyDraft && current === 'selection' && <p className="text-xs text-muted-foreground">Se recuperaron el comentario y los datos compatibles de la edición. Revisa las observaciones: solo se enviarán sus campos habilitados.</p>}
               <div ref={panelRef}>
+                {!applies && <p className="m-0 text-sm text-muted-foreground">No aplica a lo seleccionado</p>}
                 {current === 'selection' && <CorrectionTasksStep
                   observations={source.observations}
                   selectedIds={state.selectedIds}
@@ -416,7 +436,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                   droppedCount={state.restoredDroppedCount}
                   disabled={busy}
                 />}
-                {current === 'data' && <CorrectionDataStep
+                {current === 'data' && applies && <CorrectionDataStep
                   fields={state.dataFields}
                   draft={state.values}
                   onChange={state.changeValue}
@@ -425,7 +445,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                   lineError={lineOptions.isError}
                   disabled={busy}
                 />}
-                {current === 'documents' && <CorrectionDocumentsStep
+                {current === 'documents' && applies && <CorrectionDocumentsStep
                   protocolId={source.protocolId}
                   scope={scope}
                   files={draftFiles}
@@ -447,7 +467,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                   uncovered={uncovered}
                   staleFileIds={staleIds}
                   scope={scope === 'mine' ? 'researcher' : 'staff'}
-                  canAccept={source.canAccept}
+                  canAccept={canAccept}
                   resolution={effectiveResolution}
                   onResolutionChange={state.setResolution}
                   disabled={busy}
@@ -472,8 +492,8 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
           {scope === 'mine' ? (
             <>
               <p>
-                ¿Confirmas enviar la subsanación de {state.selectedIds.length}{' '}
-                {state.selectedIds.length === 1 ? 'observación' : 'observaciones'}?
+                ¿Confirmas enviar la subsanación de {countWizardGroups(state.selected)}{' '}
+                {countWizardGroups(state.selected) === 1 ? 'observación' : 'observaciones'}?
               </p>
               <p>Quedarán En revisión del comité y no podrás editar este envío.</p>
             </>

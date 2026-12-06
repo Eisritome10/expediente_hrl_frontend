@@ -12,6 +12,7 @@ import {
   uncoveredDocumentTasks,
 } from '../src/features/protocolos/components/correction-wizard-payload.ts'
 import { validateCorrectionEntries } from '../src/features/protocolos/components/correction-submission-files.ts'
+import { validateProposedDraft } from '../src/features/protocolos/components/protocol-editable-fields.ts'
 
 const ORIGINAL = {
   title: 'TITULO',
@@ -210,6 +211,50 @@ test('restoreDraftState apaga en cascada revisión de HC y certificado al apagar
   assert.equal(restored.values.usesClinicalHistory, false)
   assert.equal(restored.values.requiresClinicalHistoryReview, false)
   assert.equal(restored.values.goodPracticesCertificate, false)
+})
+
+test('restoreDraftState normaliza el borrador del servidor sin proponer diferencias inexistentes', () => {
+  const original = Object.freeze({
+    ...ORIGINAL,
+    usesClinicalHistory: false,
+    requiresClinicalHistoryReview: false,
+    goodPracticesCertificate: false,
+  })
+  const saved = payload({
+    observationIds: ['o1'],
+    proposedData: { usesClinicalHistory: false, requiresClinicalHistoryReview: true, goodPracticesCertificate: true },
+  })
+  const restored = restoreDraftState(saved, {
+    observations: [obs({ editableFields: ALL_FIELDS })],
+    original,
+  })
+  assert.deepEqual(restored.values, original)
+  assert.equal(saved.proposedData.goodPracticesCertificate, true)
+  assert.equal(saved.proposedData.requiresClinicalHistoryReview, true)
+  assert.equal(validateProposedDraft(restored.values, ALL_FIELDS), null)
+  assert.deepEqual(buildDraftPayload({ ...restored, original, fields: ALL_FIELDS }).proposedData, {})
+  assert.deepEqual(dataChangeRows(original, restored.values, ALL_FIELDS), [])
+})
+
+test('restoreDraftState normaliza valores vigentes inconsistentes incluso sin propuestas', () => {
+  const original = Object.freeze({ ...ORIGINAL, usesClinicalHistory: false })
+  const restored = restoreDraftState(payload(), { observations: [], original })
+  assert.deepEqual(restored.values, { ...original, requiresClinicalHistoryReview: false, goodPracticesCertificate: false })
+  assert.equal(original.requiresClinicalHistoryReview, true)
+  assert.equal(original.goodPracticesCertificate, true)
+  assert.equal(validateProposedDraft(restored.values, ALL_FIELDS), null)
+})
+
+test('restoreDraftState conserva dependencias propuestas cuando el borrador usa historias clínicas', () => {
+  const restored = restoreDraftState(payload({
+    observationIds: ['o1'],
+    proposedData: { usesClinicalHistory: true, requiresClinicalHistoryReview: true, goodPracticesCertificate: true },
+  }), {
+    observations: [obs({ editableFields: ALL_FIELDS })],
+    original: { ...ORIGINAL, usesClinicalHistory: false, requiresClinicalHistoryReview: false, goodPracticesCertificate: false },
+  })
+  assert.deepEqual(restored.values, ORIGINAL)
+  assert.equal(validateProposedDraft(restored.values, ALL_FIELDS), null)
 })
 
 test('restoreDraftState conserva detail, resolution, step y maxStep', () => {
@@ -563,4 +608,36 @@ test('applyUrlObservation ignora ids inexistentes, null y undefined', () => {
   assert.deepEqual(applyUrlObservation(selected, 'o9', available), ['o1'])
   assert.deepEqual(applyUrlObservation(selected, null, available), ['o1'])
   assert.deepEqual(applyUrlObservation(selected, undefined, available), ['o1'])
+})
+
+test('applyUrlObservation expande todas las hijas en orden disponible y conserva la selección', () => {
+  const available = [
+    { id: 'o1', groupId: 'g1', reviewId: 'r1' },
+    { id: 'otro', groupId: 'g2', reviewId: 'r1' },
+    { id: 'o2', groupId: 'g1', reviewId: 'r1' },
+    { id: 'o3', groupId: 'g1', reviewId: 'r1' },
+    { id: 'otro-dictamen', groupId: 'g1', reviewId: 'r2' },
+  ]
+  const selected = ['otro']
+  assert.deepEqual(applyUrlObservation(selected, 'o2', available), ['otro', 'o1', 'o2', 'o3'])
+  assert.deepEqual(selected, ['otro'])
+  assert.deepEqual(applyUrlObservation(['o2'], 'o2', available), ['o2', 'o1', 'o3'])
+  assert.deepEqual(applyUrlObservation(['o3', 'o1', 'o2'], 'o2', available), ['o3', 'o1', 'o2'])
+  assert.deepEqual(applyUrlObservation(selected, 'inexistente', available), ['otro'])
+})
+
+test('applyUrlObservation compara reviewId solo cuando ambos items lo tienen', () => {
+  const available = [
+    { id: 'o1', groupId: 'g1', reviewId: 'r1' },
+    { id: 'o2', groupId: 'g1' },
+    { id: 'o3', groupId: 'g1', reviewId: 'r2' },
+  ]
+  assert.deepEqual(applyUrlObservation([], 'o1', available), ['o1', 'o2'])
+  assert.deepEqual(applyUrlObservation([], 'o2', available), ['o1', 'o2', 'o3'])
+})
+
+test('applyUrlObservation mantiene separadas las observaciones con groupId null o ausente', () => {
+  const available = [{ id: 'o1', groupId: null }, { id: 'o2' }, { id: 'o3', groupId: null }]
+  assert.deepEqual(applyUrlObservation([], 'o1', available), ['o1'])
+  assert.deepEqual(applyUrlObservation([], 'o2', available), ['o2'])
 })

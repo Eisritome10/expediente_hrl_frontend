@@ -55,7 +55,7 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
     <header className="min-w-0 border-b border-border pb-5">
       <h2 className="text-xl font-semibold leading-snug [overflow-wrap:anywhere]">Protocolo <span className="font-mono tabular-nums">N° {protocol.expedientNumber}</span></h2>
     </header>
-    <ProtocolJourney protocol={protocol} />
+    <ProtocolJourney protocol={protocol} isPrincipal={isPrincipal} />
     {canSubmit && draft.data?.exists && <Alert><AlertDescription><p>Tienes un borrador de subsanación guardado.</p><Button variant="outline" onClick={() => navigate(`/mis-protocolos/${protocol.id}/subsanar`)}>Continuar borrador de subsanación</Button></AlertDescription></Alert>}
     <Tabs value={activeTab} onValueChange={setTab} className="min-w-0 gap-5">
       <TabsList aria-label="Consultar mi protocolo" className="flex w-full flex-wrap gap-1 group-data-[orientation=horizontal]/tabs:h-auto">

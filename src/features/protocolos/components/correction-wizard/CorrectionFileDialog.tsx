@@ -9,17 +9,18 @@ import type { CorrectionDraftFile, CorrectionDraftItemInput } from '@/types/enti
 import type { ReplaceableDocument } from '../correction-entry-drafts'
 import { FileViewerDialog } from '../FileViewerDialog'
 import { documentNameUpperCase } from '../document-name'
-import { fileTypeLabel, formatFileSize, isDuplicateDocumentName, splitFileName, validateFileBaseName, viewerKind } from '../protocol-file-rules'
+import { describeAcceptedTypes, fileTypeLabel, formatFileSize, isDuplicateDocumentName, splitFileName, validateFileBaseName, validateProtocolFile, viewerKind } from '../protocol-file-rules'
 
 const DUPLICATE_DOCUMENT_NAME_MESSAGE = 'Ya existe un documento con ese nombre.'
 const SELECT_CLASS = 'h-auto min-h-11 w-full min-w-0 bg-muted px-3 py-2 text-sm outline-none transition-colors focus:outline-solid focus:outline-2 focus:outline-ring focus:outline-offset-[-2px] disabled:cursor-not-allowed disabled:opacity-50'
 
 /** Modal de un archivo de la subsanación: define si reemplaza un documento o agrega uno nuevo. */
-export function CorrectionFileDialog({ file, replaceable, existingNames, saving, error,
+export function CorrectionFileDialog({ file, replaceable, existingNames, proposedName, saving, error,
   progress, load, onSubmit, onCancel, onRemove }: {
   file: CorrectionDraftFile
   replaceable: readonly ReplaceableDocument[]
   existingNames: readonly string[]
+  proposedName?: string | null
   saving: boolean
   error: string | null
   progress?: { current: number; total: number }
@@ -31,7 +32,7 @@ export function CorrectionFileDialog({ file, replaceable, existingNames, saving,
   const { extension } = splitFileName(file.originalName)
   const [action, setAction] = useState<'REPLACE' | 'ADD'>(file.action)
   const [targetFileId, setTargetFileId] = useState(file.targetFileId ?? '')
-  const [name, setName] = useState(documentNameUpperCase(file.documentName ?? ''))
+  const [name, setName] = useState(documentNameUpperCase(proposedName ?? file.documentName ?? ''))
   const [hasEdited, setHasEdited] = useState(false)
   const [targetTouched, setTargetTouched] = useState(false)
   const [viewing, setViewing] = useState(false)
@@ -55,7 +56,10 @@ export function CorrectionFileDialog({ file, replaceable, existingNames, saving,
     ? DUPLICATE_DOCUMENT_NAME_MESSAGE
     : null)
   const showAddError = hasEdited && addValidationError !== null
-  const valid = action === 'REPLACE' ? targetFileId !== '' : addValidationError === null
+  const target = replaceable.find((document) => document.id === targetFileId)
+  const fileTarget = action === 'REPLACE' && target?.kind === 'PROTOCOL' ? 'protocol' : 'attachment'
+  const fileError = validateProtocolFile({ name: file.originalName, size: file.sizeBytes }, fileTarget)
+  const valid = fileError === null && (action === 'REPLACE' ? target !== undefined : addValidationError === null)
   const unchanged = action === file.action && (action === 'REPLACE'
     ? targetFileId === (file.targetFileId ?? '')
     : trimmedName === documentNameUpperCase((file.documentName ?? '').trim()))
@@ -172,6 +176,8 @@ export function CorrectionFileDialog({ file, replaceable, existingNames, saving,
               )}
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">{describeAcceptedTypes(fileTarget)}, hasta 20 MB.</p>
+          {fileError !== null && <FormAlert>{fileError}</FormAlert>}
           <div className="flex flex-col gap-3 bg-muted p-3 sm:flex-row sm:items-center sm:justify-between">
             <dl className="grid min-w-0 flex-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
               <dt className="text-muted-foreground">Tipo de archivo</dt>

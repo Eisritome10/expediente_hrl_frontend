@@ -2,6 +2,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import type { ResearchLineOptions } from '@/types/entities'
 import { SubmissionDataFields } from '../SubmissionDataFields'
+import { validateProposedDraft } from '../protocol-editable-fields'
 import type {
   EditableValue,
   EditableValues,
@@ -22,7 +23,12 @@ export function CorrectionDataStep({ fields, draft, onChange, lineOptions, lineL
     return <p className="m-0 text-sm text-muted-foreground">Las observaciones elegidas no piden cambiar datos del protocolo.</p>
   }
 
+  const dataError = validateProposedDraft(draft, fields)
+
   return <div className="grid min-w-0 gap-4">
+    {dataError && <Alert variant="destructive">
+      <AlertDescription>{dataError}</AlertDescription>
+    </Alert>}
     {lineError && <Alert variant="destructive">
       <AlertDescription>
         <p className="m-0">No se pudieron cargar las líneas de investigación.</p>

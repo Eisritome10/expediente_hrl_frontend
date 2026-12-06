@@ -75,12 +75,6 @@ export async function deleteProtocolFile(id: string, fileId: string): Promise<Pr
   return { outcome: response.mode, fileId }
 }
 
-export function uploadReviewReport(id: string, reviewId: string, file: File) {
-  const body = new FormData()
-  body.append('file', file)
-  return apiFetch<ProtocolFile>(`${filesPath(id, 'staff')}/reviews/${reviewId}/report`, { method: 'PUT', body, skipConfirm: true })
-}
-
 export function submitCorrection(id: string, { detail, observationIds, entries, proposedData }: SubmitCorrectionInput) {
   const body = buildCorrectionFormData({ detail, observationIds, entries, proposedData })
   return apiFetch<CorrectionSubmission>(`/protocols/mine/${id}/submissions`, { method: 'POST', body, skipConfirm: true })

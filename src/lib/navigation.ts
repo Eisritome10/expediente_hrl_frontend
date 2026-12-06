@@ -52,6 +52,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   { label: 'Modalidades', to: '/modalidades', icon: FlaskConical, group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'], roles: ['SUPERADMIN'] },
   { label: 'Convenios', to: '/convenios', icon: Handshake, group: 'catalogs', keywords: ['exoneracion'], roles: ['SUPERADMIN'] },
   { label: 'Tipos de observación', to: '/tipos-observacion', icon: ListChecks, group: 'catalogs', roles: ['SUPERADMIN'] },
+  { label: 'Documentos solicitables', to: '/documentos-solicitables', icon: FileText, group: 'catalogs', keywords: ['consentimiento', 'documento', 'observacion'], roles: ['SUPERADMIN', 'ADMIN'] },
   { label: 'Tipos de revisión', to: '/tipos-revision', icon: Award, group: 'catalogs', keywords: ['revision', 'completa', 'expedita'], roles: ['SUPERADMIN'] },
   { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: ChartNoAxesCombined, group: 'catalogs', keywords: ['meta 2030', 'hrl'], roles: ['SUPERADMIN'] },
 ]
@@ -79,6 +80,7 @@ export function viewHasOwnSearch(pathname: string, search: string): boolean {
     '/convenios',
     '/tipos-observacion',
     '/tipos-revision',
+    '/documentos-solicitables',
     '/lineas-investigacion',
     '/usuarios',
   ].includes(pathname) || /^\/instituciones\/[^/]+\/editar$/.test(pathname)

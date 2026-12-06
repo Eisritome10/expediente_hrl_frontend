@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { discardProtocolDraftFiles } from '@/api/protocol-drafts'
+import { formatInstant } from '@/lib/date-format'
 import { protocolDraftProgress, removeProtocolDraft, type ProtocolDraftEntry, type ProtocolDraftList } from '@/features/protocolos/components/protocol-wizard-draft'
 import { PROTOCOL_WIZARD_STEPS } from '@/features/protocolos/components/protocol-wizard-steps'
 
@@ -26,7 +27,7 @@ export function ProtocolDraftsView({ userId, result, loading, refresh }: {
     { id: 'title', meta: { label: 'Título' }, cell: ({ row: { original: { draft } } }) => draft.values.title.trim() || 'Sin título' },
     { id: 'step', meta: { label: 'Paso' }, cell: ({ row: { original: { draft } } }) =>
       PROTOCOL_WIZARD_STEPS[protocolDraftProgress(draft.stepIndex, draft.maxStepReached).stepIndex].label },
-    { id: 'savedAt', meta: { label: 'Guardado', mono: true }, cell: ({ row: { original: { draft } } }) => new Date(draft.savedAt).toLocaleString('es-PE') },
+    { id: 'savedAt', meta: { label: 'Guardado', mono: true }, cell: ({ row: { original: { draft } } }) => formatInstant(draft.savedAt, 'datetime') },
     { id: 'actions', meta: { label: 'Acciones' }, cell: ({ row: { original: { draftId } } }) => <DataTableRowActions label="Acciones del borrador" actions={[
       { label: 'Continuar', onSelect: () => navigate(continuePath(draftId)) },
       { label: 'Descartar', destructive: true, onSelect: () => requestDiscard(draftId) },

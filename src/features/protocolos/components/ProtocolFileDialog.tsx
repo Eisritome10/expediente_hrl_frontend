@@ -1,3 +1,6 @@
+import { useCallback } from 'react'
+import { downloadProtocolFile } from '@/api/protocol-files'
+import { FileViewerDialog } from './FileViewerDialog'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
 import { FileDetailsDialog } from './FileDetailsDialog'
 import { FilePreviewButton } from './FilePreviewButton'
@@ -15,6 +18,7 @@ export function ProtocolFileDialog({ protocolId, scope, file, status, onClose }:
   status: ProtocolStatus
   onClose: () => void
 }) {
+  const load = useCallback(() => downloadProtocolFile(protocolId, file.id, scope), [protocolId, file.id, scope])
   const { user } = useAuth()
   const renameMutation = useRenameProtocolFile(protocolId)
   const deleteMutation = useDeleteProtocolFile(protocolId)
@@ -25,6 +29,8 @@ export function ProtocolFileDialog({ protocolId, scope, file, status, onClose }:
     && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT')
   const deleteLabel = deleteLabelFor(file.removal)
   const uploadedByName = file.uploadedBy?.fullName ?? null
+
+  if (file.kind === 'REVIEW_REPORT') return <FileViewerDialog name={file.originalName} title="Informe del comité" file={file} showUploadedBy={scope === 'staff'} load={load} onClose={onClose} />
 
   return (
     <FileDetailsDialog

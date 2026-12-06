@@ -205,21 +205,20 @@ export function editableValuesFromResearcher(values: ResearcherEditableValues): 
   }
 }
 
-/**
- * Borrador inmutable con el nuevo valor. Apagar «Uso de historias clínicas» apaga también
- * la revisión de HC y el certificado de buenas prácticas del borrador, igual que en la UI.
- */
+/** Copia coherente del borrador sin modificar los valores recibidos. */
+export function normalizeClinicalHistoryDraft(values: EditableValues): EditableValues {
+  return values.usesClinicalHistory === false
+    ? { ...values, requiresClinicalHistoryReview: false, goodPracticesCertificate: false }
+    : { ...values }
+}
+
+/** Borrador inmutable con el nuevo valor y sus dependencias de historias clínicas coherentes. */
 export function changeDraftValue(
   draft: EditableValues,
   field: ProtocolEditableField,
   value: EditableValue,
 ): EditableValues {
-  const next: EditableValues = { ...draft, [field]: value }
-  if (field === 'usesClinicalHistory' && value === false) {
-    next.requiresClinicalHistoryReview = false
-    next.goodPracticesCertificate = false
-  }
-  return next
+  return normalizeClinicalHistoryDraft({ ...draft, [field]: value })
 }
 
 function normalizeTextValue(value: EditableValue): EditableValue {
@@ -257,6 +256,11 @@ export function buildProposedData(
 
 /** Primer error de validación del borrador entre los campos permitidos (o `null`). */
 export function validateProposedDraft(draft: EditableValues, fields: readonly string[]): string | null {
+  if (draft.usesClinicalHistory === false
+    && (draft.requiresClinicalHistoryReview === true || draft.goodPracticesCertificate === true)) {
+    return 'Si el protocolo no usa historias clínicas, no puede requerir su revisión ni el certificado de buenas prácticas.'
+  }
+
   for (const field of unionEditableFields([fields])) {
     const label = EDITABLE_FIELD_LABELS[field]
     const value = draft[field]

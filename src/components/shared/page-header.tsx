@@ -29,7 +29,7 @@ export function PageBreadcrumbs({ breadcrumbs }: { breadcrumbs: Crumb[] }) {
               {index > 0 && <BreadcrumbSeparator />}
               <BreadcrumbItem className="min-w-0 shrink">
                 {index === breadcrumbs.length - 1 ? <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
-                  : crumb.to ? <BreadcrumbLink asChild><Link to={crumb.to} className="truncate">{crumb.label}</Link></BreadcrumbLink>
+                  : crumb.to ? <BreadcrumbLink asChild><Link to={crumb.to} className="inline-flex min-h-11 min-w-11 max-w-full items-center"><span className="truncate">{crumb.label}</span></Link></BreadcrumbLink>
                     : <span data-slot="breadcrumb-context" className="truncate">{crumb.label}</span>}
               </BreadcrumbItem>
             </Fragment>

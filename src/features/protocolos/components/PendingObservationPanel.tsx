@@ -8,20 +8,11 @@ import { pendingReviews } from './pending-reviews'
 import { ProtocolHistoryCard } from './ProtocolHistoryCard'
 import { ProtocolReviewTimeline, type TimelineReview, type TimelineCorrection } from './ProtocolReviewTimeline'
 import { ObservationGroup } from './ObservationGroup'
-import { groupObservationsByReview } from './observation-groups'
+import { countObservationGroups, groupObservationsByReview } from './observation-groups'
 import type { ReviewReportsContext } from './ProtocolReviewReportsCard'
 import type { Committee, ProtocolReviewObservation, ProtocolStatus } from '@/types/entities'
 
-/** Forma mínima compartida con el modal de subsanación. */
-export interface PendingObservation {
-  observationId?: string | null
-  committee: Committee
-  observations: ProtocolReviewObservation[]
-  createdAt: string
-  reviewer?: { fullName?: string; username?: string } | null
-}
-
-export function PendingObservationPanel({ reviews, corrections, status, currentCommittee, loading = false, error = false, emptyHistory, onCorrect, onRegisterCorrection, reports }: {
+export function PendingObservationPanel({ reviews, corrections, status, currentCommittee, loading = false, error = false, emptyHistory, onCorrect, onRegisterCorrection, correctableObservationIds, reports }: {
   reviews: TimelineReview[]
   corrections: TimelineCorrection[]
   status: ProtocolStatus
@@ -31,13 +22,16 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
   emptyHistory: string
   onCorrect?: (observationId: string) => void
   onRegisterCorrection?: () => void
+  correctableObservationIds?: ReadonlySet<string>
   reports?: ReviewReportsContext
 }) {
   const titleId = useId()
   const [chosenTab, setChosenTab] = useState<string | null>(null)
   const correctableReviewIds = new Set(pendingReviews(status, reviews).map((review) => review.id))
   const pendingGroups = groupObservationsByReview(reviews.filter((review) => review.outcome === 'OBSERVED'), 'pending')
-  const pendingCount = pendingGroups.reduce((total, group) => total + group.observations.length, 0)
+  const pendingCount = pendingGroups.reduce((total, group) => total + countObservationGroups(group.observations.map((item) => item.observation)), 0)
+  const resolvedCount = reviews.filter((review) => review.outcome === 'OBSERVED').reduce((total, review) =>
+    total + countObservationGroups(review.observations.filter((observation) => observation.resolvedAt !== null)), 0)
   const resolved = reviews.filter((review) => review.outcome === 'OBSERVED').flatMap((review) =>
     review.observations.flatMap((observation, index) => observation.resolvedAt ? [{ review, observation, index }] : []),
   ).sort((a, b) => new Date(b.observation.resolvedAt!).getTime() - new Date(a.observation.resolvedAt!).getTime())
@@ -57,7 +51,7 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
     || new Set(pendingGroups.map((group) => group.review.committee)).size > 1
   const unavailable = error && reviews.length === 0
   const summary = loading || unavailable ? undefined
-    : `${pendingCount} ${pendingCount === 1 ? 'pendiente' : 'pendientes'} · ${resolved.length} ${resolved.length === 1 ? 'resuelta' : 'resueltas'}`
+    : `${pendingCount} ${pendingCount === 1 ? 'pendiente' : 'pendientes'} · ${resolvedCount} ${resolvedCount === 1 ? 'resuelta' : 'resueltas'}`
   const timeline = <ProtocolReviewTimeline reviews={reviews} corrections={corrections} resolvedGroups={Array.from(groups.values())} />
 
   return <ProtocolHistoryCard title="Observaciones" summary={summary}>
@@ -71,12 +65,16 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
               <TabsTrigger value="resolved" className="h-8 flex-none px-3 text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:font-semibold dark:data-[state=active]:bg-background dark:data-[state=active]:text-foreground">Resueltas</TabsTrigger>
               <TabsTrigger value="history" className="h-8 flex-none px-3 text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:font-semibold dark:data-[state=active]:bg-background dark:data-[state=active]:text-foreground">Todo el historial</TabsTrigger>
             </TabsList>
-            {onRegisterCorrection && !loading && !error && <Button type="button" className="w-full sm:w-auto" onClick={onRegisterCorrection}>Registrar subsanación</Button>}
+            {onRegisterCorrection && !loading && !error && <div className="flex min-w-0 flex-col gap-2 sm:items-end">
+              <Button type="button" variant="outline" className="h-auto min-h-11 w-full whitespace-normal sm:w-auto" aria-label="Registrar subsanación recibida" aria-describedby={`${titleId}-register-help`} onClick={onRegisterCorrection}>Registrar subsanación recibida</Button>
+              <p id={`${titleId}-register-help`} className="m-0 text-xs text-muted-foreground">Registra la subsanación que el investigador entregó por otro medio.</p>
+            </div>}
           </div>
           <TabsContent value="pending" forceMount className="min-w-0 data-[state=inactive]:hidden">
             {pendingCount === 0 ? <p className="bg-muted p-4 text-sm text-muted-foreground">No hay observaciones pendientes.</p> : <ul className="m-0 grid list-none gap-3 p-0">
               {pendingGroups.map((group) => <li key={group.review.id}>
                 <ObservationGroup
+                  audience="staff"
                   review={group.review}
                   items={group.observations}
                   resolved={false}
@@ -84,6 +82,7 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
                   showCommittee={showPendingCommittee}
                   reports={reports}
                   canCorrect={correctableReviewIds.has(group.review.id)}
+                  correctableObservationIds={correctableObservationIds}
                   onCorrect={onCorrect}
                   itemIdPrefix={titleId}
                 />
@@ -103,6 +102,7 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
                 }
                 return <li key={key} className="grid min-w-0 gap-3">
                   {Array.from(byReview.values(), ({ review, items }) => <ObservationGroup
+                    audience="staff"
                     key={review.id}
                     review={review}
                     items={items}
