@@ -1,5 +1,4 @@
 import type { WizardObservation } from './correction-wizard-tasks.ts'
-import { unionEditableFields } from './protocol-editable-fields.ts'
 
 /** Identificadores de los pasos del asistente de corrección. */
 export type CorrectionStepId = 'selection' | 'data' | 'replace' | 'add' | 'summary'
@@ -26,8 +25,8 @@ function isCorrectionStepId(value: string): value is CorrectionStepId {
 type StepObservation = Pick<WizardObservation, 'editableFields' | 'requiresNewDocument' | 'document'>
 
 /** Indica si el paso tiene tareas para las observaciones seleccionadas. */
-export function stepApplies(step: CorrectionStepId, selection: readonly StepObservation[]): boolean {
-  if (step === 'data') return unionEditableFields(selection.map((o) => o.editableFields)).length > 0
+export function stepApplies(step: CorrectionStepId, selection: readonly StepObservation[], scope: 'staff' | 'mine' = 'mine'): boolean {
+  if (step === 'data') return scope === 'staff'
   if (step === 'replace') return selection.some((o) => o.document !== null)
   if (step === 'add') return selection.some((o) => o.requiresNewDocument)
   return true
@@ -37,10 +36,11 @@ export function stepApplies(step: CorrectionStepId, selection: readonly StepObse
 export function visibleCorrectionSteps(
   allCorrectable: readonly StepObservation[],
   selected: readonly StepObservation[] = allCorrectable.length === 1 ? allCorrectable : [],
+  scope: 'staff' | 'mine' = 'mine',
 ): CorrectionStepId[] {
   const hasTarget = selected.length === 1
   return CORRECTION_STEP_ORDER.filter((step) => (
-    step === 'selection' ? !hasTarget : stepApplies(step, hasTarget ? selected : allCorrectable)
+    step === 'selection' ? !hasTarget : stepApplies(step, hasTarget ? selected : allCorrectable, scope)
   ))
 }
 

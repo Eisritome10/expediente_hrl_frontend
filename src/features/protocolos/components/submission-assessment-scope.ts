@@ -9,7 +9,7 @@ export function splitAssessmentScope(observations: readonly {
   const required: string[] = []
   const optional: string[] = []
   for (const observation of observations) {
-    const hasRequest = Boolean(observation.document?.fileId || observation.requiresNewDocument || observation.editableFields?.length)
+    const hasRequest = Boolean(observation.document?.fileId || observation.requiresNewDocument)
     ;(hasRequest ? required : optional).push(observation.id)
   }
   return { required, optional }

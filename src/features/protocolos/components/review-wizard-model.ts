@@ -1,6 +1,5 @@
 import type { Committee, CreateProtocolReviewInput, ProtocolStatus, ReviewDraftObservation, ReviewOutcome } from '../../../types/entities.ts'
 import type { UserRole } from '../../../types/auth.ts'
-import { EDITABLE_FIELD_LABELS, unionEditableFields } from './protocol-editable-fields.ts'
 
 export const REVIEW_TEXT_MAX_LENGTH = 1700
 export const REVIEW_MAX_OBSERVATIONS = 20
@@ -53,7 +52,7 @@ export function removeRequestedName(list: readonly string[], index: number): Req
   return { list: list.filter((_, position) => position !== index), error: null }
 }
 
-export type ObservationIssue = 'TYPE' | 'TEXT' | 'DOCUMENTS' | 'REQUESTED' | 'FIELDS'
+export type ObservationIssue = 'TYPE' | 'TEXT' | 'DOCUMENTS' | 'REQUESTED'
 
 export function observationIssues(obs: ReviewDraftObservation): ObservationIssue[] {
   const issues: ObservationIssue[] = []
@@ -61,7 +60,6 @@ export function observationIssues(obs: ReviewDraftObservation): ObservationIssue
   if (!obs.text.trim() || obs.text.trim().length > REVIEW_TEXT_MAX_LENGTH) issues.push('TEXT')
   if (obs.modifyDocuments && obs.fileIds.length === 0) issues.push('DOCUMENTS')
   if (obs.addDocuments && obs.requestedDocuments.length === 0) issues.push('REQUESTED')
-  if (obs.enableFields && unionEditableFields([obs.editableFields]).length === 0) issues.push('FIELDS')
   return issues
 }
 
@@ -70,7 +68,7 @@ export function basicIssues(obs: ReviewDraftObservation): ObservationIssue[] {
 }
 
 export function requestIssues(obs: ReviewDraftObservation): ObservationIssue[] {
-  return observationIssues(obs).filter((issue) => issue === 'DOCUMENTS' || issue === 'REQUESTED' || issue === 'FIELDS')
+  return observationIssues(obs).filter((issue) => issue === 'DOCUMENTS' || issue === 'REQUESTED')
 }
 
 export function observationIssueMessage(issue: ObservationIssue): string {
@@ -79,7 +77,6 @@ export function observationIssueMessage(issue: ObservationIssue): string {
     TEXT: `Escribe la observación (máximo ${REVIEW_TEXT_MAX_LENGTH} caracteres).`,
     DOCUMENTS: 'Selecciona al menos un documento a modificar.',
     REQUESTED: 'Agrega al menos un documento solicitado.',
-    FIELDS: 'Selecciona al menos un campo editable.',
   }
   return messages[issue]
 }
@@ -102,8 +99,6 @@ export function expandObservation(obs: ReviewDraftObservation, groupId: string =
     }
   }
   if (children.length === 0) children.push({ ...base })
-  const editableFields = obs.enableFields ? unionEditableFields([obs.editableFields]) : []
-  if (editableFields.length > 0) children[0].editableFields = editableFields
   return children
 }
 
@@ -151,9 +146,6 @@ export function observationSummaryLines(obs: ReviewDraftObservation, { documentL
   }
   if (obs.addDocuments) {
     for (const name of obs.requestedDocuments) lines.push(`Documento a agregar: ${normalizeRequestedName(name)}`)
-  }
-  if (obs.enableFields) {
-    for (const field of unionEditableFields([obs.editableFields])) lines.push(`Campo editable: ${EDITABLE_FIELD_LABELS[field]}`)
   }
   return lines
 }

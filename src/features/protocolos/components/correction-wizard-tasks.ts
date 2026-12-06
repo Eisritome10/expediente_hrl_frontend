@@ -1,7 +1,6 @@
 import type { ObservationDocument } from '../../../types/entities.ts'
 import { mergeObservationGroups, splitAddDocumentText, type ReplaceDocument } from './observation-merge.ts'
 import { normalizeDocumentName } from './protocol-file-rules.ts'
-import { EDITABLE_FIELD_LABELS, editableFieldsLabel, unionEditableFields } from './protocol-editable-fields.ts'
 
 /** Observación lista para mostrarse como tarea en el asistente de corrección. */
 export type WizardObservation = {
@@ -50,7 +49,7 @@ export function wizardObservationsFromReviews(
         committee: review.committee,
         reviewId: review.id,
         typeName: observation.type?.name ?? null,
-        editableFields: [...(observation.editableFields ?? [])],
+        editableFields: [],
         requiresNewDocument: observation.requiresNewDocument,
         document: observation.document,
       })
@@ -98,11 +97,10 @@ export function groupWizardObservations(observations: readonly WizardObservation
       reviewId: group.reviewId,
       typeName: group.typeName,
       text: group.baseText,
-      editableFields: group.mergedEditableFields,
+      editableFields: [],
       replaceDocuments: group.replaceDocuments,
       addDocuments: group.addDocuments,
-      general: group.mergedEditableFields.length === 0
-        && group.replaceDocuments.length === 0
+      general: group.replaceDocuments.length === 0
         && group.addDocuments.length === 0,
     }))
 }
@@ -117,13 +115,6 @@ export function wizardChangeSections(
   group: Pick<WizardTaskGroup, 'editableFields' | 'replaceDocuments' | 'addDocuments' | 'general'>,
 ): ChangeSection[] {
   const sections: ChangeSection[] = []
-  const fields = unionEditableFields([group.editableFields])
-  if (fields.length > 0) {
-    sections.push({
-      kind: 'FIELDS', title: 'Campos a completar',
-      items: fields.map((field) => EDITABLE_FIELD_LABELS[field]),
-    })
-  }
   if (group.replaceDocuments.length > 0) {
     sections.push({
       kind: 'REPLACE', title: 'Archivos a corregir',
@@ -147,8 +138,7 @@ export function countWizardGroups(observations: readonly WizardObservation[]): n
 export function isGeneralObservation(
   o: Pick<WizardObservation, 'editableFields' | 'requiresNewDocument' | 'document'>,
 ): boolean {
-  return unionEditableFields([o.editableFields]).length === 0
-    && !o.document
+  return !o.document
     && !o.requiresNewDocument
 }
 
@@ -197,9 +187,6 @@ export function observationTasks(
   o: Pick<WizardObservation, 'editableFields' | 'requiresNewDocument' | 'document'> & { text?: string },
 ): ObservationTask[] {
   const tasks: ObservationTask[] = []
-  if (unionEditableFields([o.editableFields]).length > 0) {
-    tasks.push({ kind: 'DATA', label: `Editar: ${editableFieldsLabel(o.editableFields)}` })
-  }
   if (o.document) {
     tasks.push({ kind: 'REPLACE', label: `Reemplazar «${o.document.documentName ?? 'Protocolo'}»` })
   }
@@ -220,8 +207,7 @@ export function summarizeTasks(
   const counts = { data: 0, replace: 0, add: 0, general: 0 }
   for (const observation of observations) {
     for (const task of observationTasks(observation)) {
-      if (task.kind === 'DATA') counts.data += 1
-      else if (task.kind === 'REPLACE') counts.replace += 1
+      if (task.kind === 'REPLACE') counts.replace += 1
       else if (task.kind === 'ADD') counts.add += 1
       else counts.general += 1
     }

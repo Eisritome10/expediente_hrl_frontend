@@ -13,7 +13,7 @@ function obs(overrides = {}) {
 
 test('orden, etiquetas, navegación y extremos', () => {
   assert.deepEqual(REVIEW_STEP_ORDER, ['observations', 'requests', 'report', 'summary'])
-  assert.deepEqual(REVIEW_STEP_LABELS, { observations: 'Observaciones', requests: 'Documentos y campos', report: 'Informe', summary: 'Resumen y envío' })
+  assert.deepEqual(REVIEW_STEP_LABELS, { observations: 'Observaciones', requests: 'Documentos', report: 'Informe', summary: 'Resumen y envío' })
   for (const [index, step] of REVIEW_STEP_ORDER.entries()) {
     assert.equal(clampReviewStep(step), step)
     assert.equal(nextReviewStep(step), REVIEW_STEP_ORDER[index + 1] ?? null)
@@ -33,7 +33,7 @@ test('validez separa tipo y texto de documentos y campos en todas las observacio
     assert.equal(reviewStepValidity({ step: 'requests', observations }), 'valid')
     assert.equal(reviewStepValidity({ step: 'summary', observations }), 'invalid')
   }
-  for (const patch of [{ modifyDocuments: true }, { addDocuments: true }, { enableFields: true }, { enableFields: true, editableFields: ['unknown'] }]) {
+  for (const patch of [{ modifyDocuments: true }, { addDocuments: true }]) {
     const observations = [obs(), obs(patch)]
     assert.equal(reviewStepValidity({ step: 'observations', observations }), 'valid')
     assert.equal(reviewStepValidity({ step: 'requests', observations }), 'invalid')

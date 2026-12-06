@@ -39,7 +39,7 @@ test('pendingObservationGroups fusiona tres hijas con texto base y conserva sus 
   const source = groupedReview()
   assert.deepEqual(pendingObservationGroups(source), [{
     id: 'o1', typeId: 't1', text: 'Corregir',
-    link: { mode: 'GENERAL', fileId: '' }, editableFields: ['title'],
+    link: { mode: 'GENERAL', fileId: '' }, editableFields: [],
     memberIds: ['o1', 'o2', 'o3'],
     members: source.observations.map(({ id, text }) => ({ id, text })), grouped: true,
   }])
@@ -101,7 +101,7 @@ test('changedObservationGroups cambia el texto base y toma los sufijos de las hi
   ])
 })
 
-test('changedObservationGroups mantiene el diff de vínculos y campos para sueltas en una mezcla', () => {
+test('changedObservationGroups mantiene el diff de vínculos y omite campos para sueltas en una mezcla', () => {
   const source = groupedReview()
   source.observations.splice(1, 0, { id: 'loose', resolvedAt: null, type: null, text: 'Suelta' })
   const initial = pendingObservationGroups(source)
@@ -109,7 +109,7 @@ test('changedObservationGroups mantiene el diff de vínculos y campos para suelt
     ...group, link: { mode: 'EXISTING', fileId: 'f1' }, editableFields: ['title'],
   })
   assert.deepEqual(changedObservationGroups(initial, current), [
-    { id: 'loose', typeId: '', text: 'Suelta', fileId: 'f1', requiresNewDocument: false, editableFields: ['title'] },
+    { id: 'loose', typeId: '', text: 'Suelta', fileId: 'f1', requiresNewDocument: false },
   ])
 })
 
@@ -208,7 +208,7 @@ test('pendingObservations precarga el vínculo desde document o requiresNewDocum
   ])
 })
 
-test('pendingObservations precarga editableFields y usa [] cuando falta', () => {
+test('pendingObservations ignora editableFields antiguos', () => {
   const pending = pendingObservations(
     review({
       observations: [
@@ -218,7 +218,7 @@ test('pendingObservations precarga editableFields y usa [] cuando falta', () => 
     }),
   )
   assert.deepEqual(pending.map((observation) => observation.editableFields), [
-    ['title', 'informedConsent'],
+    [],
     [],
   ])
 })
@@ -276,12 +276,6 @@ test('changedObservations detecta solo cambio de vínculo existente', () => {
   ])
 })
 
-test('changedObservations detecta solo cambio de editableFields e incluye el arreglo', () => {
-  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: [] }]
-  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title', 'studyDesign'] }]), [
-    { id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title', 'studyDesign'] },
-  ])
-})
 
 test('changedObservations compara editableFields como conjuntos: orden y duplicados no cuentan', () => {
   const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title', 'studyDesign'] }]
@@ -289,12 +283,6 @@ test('changedObservations compara editableFields como conjuntos: orden y duplica
   assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title', 'title', 'studyDesign'] }]), [])
 })
 
-test('changedObservations trata vaciar editableFields como cambio válido y envía []', () => {
-  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title'] }]
-  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: [] }]), [
-    { id: 'o1', typeId: 't1', text: 'Corregir', editableFields: [] },
-  ])
-})
 
 test('changedObservations no incluye editableFields cuando no cambió', () => {
   const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title'] }]
@@ -310,9 +298,9 @@ test('changedObservations considera undefined y [] el mismo conjunto vacío', ()
   assert.deepEqual(changedObservations(withEmpty, [{ id: 'o1', typeId: 't1', text: 'Corregir' }]), [])
 })
 
-test('changedObservations sin observación original trata editableFields definido como cambio', () => {
+test('changedObservations sin observación original omite editableFields', () => {
   assert.deepEqual(changedObservations([], [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title'] }]), [
-    { id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title'] },
+    { id: 'o1', typeId: 't1', text: 'Corregir' },
   ])
   assert.deepEqual(changedObservations([], [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: [] }]), [
     { id: 'o1', typeId: 't1', text: 'Corregir' },
@@ -354,4 +342,79 @@ test('buildReviewUpdateRequestBody serializa observaciones vacías como arreglo 
   const body = buildReviewUpdateRequestBody({ observations: [], editNote: 'Actualizar informe.' }, file)
   assert.equal(body.get('observations'), '[]')
   assert.deepEqual(JSON.parse(body.get('observations')), [])
+})
+
+import { initialReviewEditModel, editObservationDraft, reviewEditHasChanges, reviewEditStepError } from '../src/features/protocolos/components/review-wizard-edit-model.ts'
+
+test('modelo del wizard de edición conserva grupos pendientes e ids sin compartir listas', () => {
+  const source = groupedReview()
+  source.observations.push({ id: 'resolved', resolvedAt: '2026-01-01', text: 'Resuelto' })
+  const model = initialReviewEditModel(source)
+  assert.deepEqual(model.observations, pendingObservationGroups(source))
+  assert.equal(model.editNote, '')
+  assert.equal(model.observations.length, 1)
+  assert.deepEqual(model.observations[0].memberIds, ['o1', 'o2', 'o3'])
+  model.observations[0].editableFields.push('studyDesign')
+  assert.deepEqual(source.observations[0].editableFields, ['title'])
+})
+
+test('precarga documentos del grupo e ignora campos antiguos sin generar ids nuevos', () => {
+  const source = groupedReview()
+  source.observations[0].document = { fileId: 'old-file', documentName: 'Protocolo', version: 1 }
+  source.observations[2].editableFields = ['studyDesign']
+  const model = initialReviewEditModel(source)
+  const draft = editObservationDraft(model.observations[0], source)
+  assert.equal(draft.key, 'o1')
+  assert.equal(draft.text, 'Corregir')
+  assert.deepEqual(draft.fileIds, ['old-file'])
+  assert.deepEqual(draft.requestedDocuments, ['CONSENTIMIENTO', 'ANEXO'])
+  assert.deepEqual(draft.editableFields, [])
+  assert.equal(reviewEditHasChanges(model.observations, structuredClone(model.observations), null), false)
+})
+
+test('cambios del wizard distinguen texto, vínculo e informe e ignoran campos antiguos', () => {
+  const initial = initialReviewEditModel(review()).observations
+  const current = structuredClone(initial)
+  current[0].text = '  Corregir  '
+  assert.equal(reviewEditHasChanges(initial, current, null), false)
+  current[0].editableFields = ['title']
+  assert.equal(reviewEditHasChanges(initial, current, null), false)
+  assert.equal(reviewEditHasChanges(initial, initial, { name: 'informe.pdf' }), true)
+  current[0].editableFields = []
+  current[0].link = { mode: 'NEW', fileId: '' }
+  assert.equal(reviewEditHasChanges(initial, current, null), true)
+})
+
+test('validez de pasos en edición: existentes, vínculo requerido y motivo obligatorio', () => {
+  const observations = initialReviewEditModel(review()).observations
+  assert.equal(reviewEditStepError('observations', observations, ''), null)
+  assert.equal(reviewEditStepError('requests', observations, ''), null)
+  assert.equal(reviewEditStepError('report', observations, ''), null)
+  assert.equal(reviewEditStepError('summary', observations, ''), 'Indica el motivo del cambio.')
+  assert.equal(reviewEditStepError('summary', observations, 'x'.repeat(501)), 'El motivo no puede superar los 500 caracteres.')
+  assert.equal(reviewEditStepError('summary', observations, 'Corrección'), null)
+  observations[0].link = { mode: 'EXISTING', fileId: '' }
+  assert.equal(reviewEditStepError('requests', observations, ''), 'Selecciona el documento relacionado.')
+  observations[0].typeId = ''
+  assert.equal(reviewEditStepError('observations', observations, ''), 'Selecciona el tipo de observación.')
+  assert.equal(reviewEditStepError('observations', [], ''), 'No hay observaciones pendientes.')
+})
+
+test('grupos emitidos solo validan sus campos editables y conservan sufijos al PATCH', () => {
+  const source = groupedReview()
+  const initial = initialReviewEditModel(source).observations
+  const current = structuredClone(initial)
+  current[0].text = 'Texto nuevo'
+  assert.equal(reviewEditStepError('summary', current, 'Aclaración'), null)
+  const changes = changedObservationGroups(initial, current)
+  assert.deepEqual(changes.map((item) => item.id), ['o1', 'o2', 'o3'])
+  assert.equal(changes[1].text, 'Texto nuevo\n\nDOCUMENTO A AGREGAR: CONSENTIMIENTO')
+})
+
+test('los campos antiguos no son cambios guardables ni se reenvian al editar el dictamen', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', editableFields: ['title'] }]
+  assert.deepEqual(changedObservations(initial, [{ ...initial[0], editableFields: ['studyDesign'] }]), [])
+  const updates = changedObservations(initial, [{ ...initial[0], text: 'Corregir documento', editableFields: ['studyDesign'] }])
+  assert.equal(updates.length, 1)
+  assert.equal('editableFields' in updates[0], false)
 })

@@ -161,7 +161,8 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   }
   const staleTarget = slots.replace.some((slot) => slot.document.superseded
     || !source.currentFiles.some((file) => file.id === slot.document.fileId && file.current))
-  const dataError = validateProposedDraft(state.values, state.dataFields)
+  const changedData = buildProposedData(source.values, state.values, state.dataFields)
+  const dataError = changedData ? validateProposedDraft(state.values, Object.keys(changedData)) : null
   const effectiveResolution = scope === 'staff'
     ? (state.resolution === 'ACCEPTED' && !canAccept ? 'IN_REVIEW' : state.resolution ?? 'IN_REVIEW')
     : null
@@ -180,7 +181,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
       entries: draftFilesToEntries(stepFiles), requiresFiles: false,
       currentFiles: source.currentFiles, attachedDocuments: source.attachedDocuments, reservations,
     }) : documentsError
-    validity[step] = !stepApplies(step, state.selected) ? 'valid' : correctionStepValidity({
+    validity[step] = !stepApplies(step, state.selected, scope) ? 'valid' : correctionStepValidity({
       step,
       selectedCount: state.selectedIds.length,
       dataError,
@@ -199,7 +200,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   }, [serverErrorStep, state.step])
 
   const current = clampStep(state.step, state.visibleSteps)
-  const applies = stepApplies(current, state.selected)
+  const applies = stepApplies(current, state.selected, scope)
   const index = state.visibleSteps.indexOf(current)
   const total = state.visibleSteps.length
   const maxIndex = state.visibleSteps.indexOf(clampStep(state.maxStep, state.visibleSteps))
@@ -446,7 +447,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                 {CORRECTION_STEP_LABELS[current]}
               </h2>
               {scope === 'staff' && current === 'selection' && <p className="text-xs text-muted-foreground">Registras una corrección recibida del investigador por correo u otro medio.</p>}
-              {legacyDraft && current === 'selection' && <p className="text-xs text-muted-foreground">Se recuperaron el comentario y los datos compatibles de la edición. Revisa la observación: solo se enviarán sus campos habilitados.</p>}
+              {legacyDraft && current === 'selection' && <p className="text-xs text-muted-foreground">Se recuperaron el comentario y los datos compatibles de la edición. Revisa los cambios de datos en el paso Datos.</p>}
               <div ref={panelRef}>
                 {!applies && <p className="m-0 text-sm text-muted-foreground">No aplica a lo seleccionado</p>}
                 {current === 'selection' && <CorrectionTasksStep
@@ -458,6 +459,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                 />}
                 {current === 'data' && applies && <CorrectionDataStep
                   fields={state.dataFields}
+                  original={source.values}
                   draft={state.values}
                   onChange={state.changeValue}
                   lineOptions={lineOptions.options}

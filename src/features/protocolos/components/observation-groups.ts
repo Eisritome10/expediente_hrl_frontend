@@ -1,4 +1,3 @@
-import { editableFieldsLabel } from './protocol-editable-fields.ts'
 import { mergeObservationGroups, type MergeableObservation } from './observation-merge.ts'
 
 /** Selecciona la primera observación de cada dictamen, conservando el orden y las referencias recibidas. */
@@ -77,8 +76,7 @@ export function observationCountLabel(count: number): string {
 
 /** Etiquetas de los campos habilitados de una observación, o null si no hay ninguno válido. */
 export function observationEditableFieldsLabel(
-  observation: { editableFields?: readonly string[] | null },
+  _observation: { editableFields?: readonly string[] | null },
 ): string | null {
-  const label = editableFieldsLabel(observation.editableFields ?? [])
-  return label.length > 0 ? label : null
+  return null
 }

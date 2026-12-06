@@ -225,7 +225,7 @@ function ProtocolEditForm({
             </div>
             <Alert role="status" className="bg-info-soft text-info-foreground">
               <AlertDescription className="text-inherit">
-                Los cambios aún no se envían: «Guardar y volver» abre el asistente de subsanación con tu comentario y los datos habilitados por las observaciones. Solo esos campos se pueden enviar desde el asistente.
+                Los cambios aún no se envían: «Guardar y volver» abre el asistente de subsanación con tu comentario y los datos del protocolo. Revisa los cambios en el paso Datos; solo se envían los campos modificados.
               </AlertDescription>
             </Alert>
 

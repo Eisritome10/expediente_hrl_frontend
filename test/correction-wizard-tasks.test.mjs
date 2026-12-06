@@ -96,7 +96,7 @@ test('wizardObservationsFromReviews filtra por correctableIds y descarta id null
   assert.deepEqual(result.map((observation) => observation.id), ['o1', 'o4', 'o5'])
 })
 
-test('wizardObservationsFromReviews mapea committee, reviewId, typeName y copia editableFields', () => {
+test('wizardObservationsFromReviews mapea committee, reviewId, typeName e ignora editableFields', () => {
   const editableFields = ['title']
   const reviews = [
     {
@@ -123,7 +123,7 @@ test('wizardObservationsFromReviews mapea committee, reviewId, typeName y copia 
       committee: 'CIC',
       reviewId: 'r1',
       typeName: 'Formato',
-      editableFields: ['title'],
+      editableFields: [],
       requiresNewDocument: false,
       document: null,
     },
@@ -157,7 +157,7 @@ test('groupWizardObservations fusiona tres hijas con campos, reemplazo y documen
   assert.deepEqual(groupWizardObservations(observations), [{
     id: 'o1', memberIds: ['o1', 'o2', 'o3'], observations,
     committee: 'CIC', reviewId: 'r1', typeName: 'Formato', text: 'Corregir',
-    editableFields: ['title', 'studyDesign'],
+    editableFields: [],
     replaceDocuments: [{ fileId: 'f1', name: 'Consentimiento', version: 1, superseded: false }],
     addDocuments: ['Anexo'], general: false,
   }])
@@ -184,10 +184,10 @@ test('groupWizardObservations separa hijas sin groupId y respeta dictámenes y o
   assert.deepEqual(groupWizardObservations([]), [])
 })
 
-test('groupWizardObservations es general solo si ninguna hija pide campos ni documentos', () => {
+test('groupWizardObservations es general si ninguna hija pide documentos', () => {
   const general = wizardObs({ groupId: 'g1', editableFields: ['desconocido'] })
   assert.equal(groupWizardObservations([general, wizardObs({ id: 'o2', groupId: 'g1' })])[0].general, true)
-  for (const request of [{ editableFields: ['title'] }, { document: DOCUMENT }, { requiresNewDocument: true }]) {
+  for (const request of [{ document: DOCUMENT }, { requiresNewDocument: true }]) {
     assert.equal(groupWizardObservations([general, wizardObs({ id: 'o2', groupId: 'g1', ...request })])[0].general, false)
   }
 })
@@ -198,7 +198,6 @@ test('wizardChangeSections usa orden fijo, etiquetas individuales canónicas y v
     replaceDocuments: [{ fileId: 'f1', name: 'Consentimiento', version: 2, superseded: false }],
     addDocuments: ['Anexo', 'Ficha'], general: false,
   }), [
-    { kind: 'FIELDS', title: 'Campos a completar', items: ['Título del proyecto', 'Diseño del estudio'] },
     { kind: 'REPLACE', title: 'Archivos a corregir', items: ['Consentimiento (v2)'] },
     { kind: 'ADD', title: 'Archivos a agregar', items: ['Anexo', 'Ficha'] },
   ])
@@ -217,7 +216,7 @@ test('wizardChangeSections omite secciones vacías y ofrece respuesta general si
   requests.forEach((request, index) => {
     const sections = wizardChangeSections({ ...empty, ...request, general: false })
     assert.equal(sections.length, 1)
-    assert.equal(sections[0].kind, ['FIELDS', 'REPLACE', 'ADD'][index])
+    assert.equal(sections[0].kind, ['GENERAL', 'REPLACE', 'ADD'][index])
     assert.ok(sections[0].items.length > 0)
   })
 })
@@ -255,8 +254,8 @@ test('isGeneralObservation es true sin campos, documento ni requiresNewDocument'
   assert.equal(isGeneralObservation(obs()), true)
 })
 
-test('isGeneralObservation es false con campos válidos', () => {
-  assert.equal(isGeneralObservation(obs({ editableFields: ['title'] })), false)
+test('isGeneralObservation ignora campos antiguos', () => {
+  assert.equal(isGeneralObservation(obs({ editableFields: ['title'] })), true)
 })
 
 test('isGeneralObservation es false con document', () => {
@@ -271,9 +270,9 @@ test('isGeneralObservation es true si editableFields solo contiene claves descon
   assert.equal(isGeneralObservation(obs({ editableFields: ['desconocido'] })), true)
 })
 
-test('observationTasks DATA usa las etiquetas canónicas de title y studyDesign', () => {
+test('observationTasks ignora title y studyDesign antiguos', () => {
   assert.deepEqual(observationTasks(obs({ editableFields: ['title', 'studyDesign'] })), [
-    { kind: 'DATA', label: 'Editar: Título del proyecto, Diseño del estudio' },
+    { kind: 'GENERAL', label: 'Observación general: responde con el detalle de la corrección.' },
   ])
 })
 
@@ -296,11 +295,10 @@ test('observationTasks ADD agrega un documento nuevo', () => {
   ])
 })
 
-test('observationTasks combina DATA, REPLACE y ADD en ese orden', () => {
+test('observationTasks combina REPLACE y ADD e ignora DATA', () => {
   assert.deepEqual(
     observationTasks(obs({ editableFields: ['title'], document: DOCUMENT, requiresNewDocument: true })),
     [
-      { kind: 'DATA', label: 'Editar: Título del proyecto' },
       { kind: 'REPLACE', label: 'Reemplazar «Consentimiento»' },
       { kind: 'ADD', label: 'Agregar un documento nuevo' },
     ],
@@ -333,11 +331,11 @@ test('summarizeTasks cuenta cada tipo y total es la suma', () => {
   ]
 
   assert.deepEqual(summarizeTasks(observations), {
-    data: 2,
+    data: 0,
     replace: 2,
     add: 1,
-    general: 1,
-    total: 6,
+    general: 2,
+    total: 5,
   })
 })
 

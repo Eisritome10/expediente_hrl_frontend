@@ -12,6 +12,7 @@ import {
   nextStepLabel,
   prevStep,
   stepForErrorCode,
+  stepApplies,
   visibleCorrectionSteps,
 } from '../src/features/protocolos/components/correction-wizard-steps.ts'
 
@@ -36,9 +37,8 @@ test('visibleCorrectionSteps sin observaciones corregibles devuelve selection y 
   assert.deepEqual(visibleCorrectionSteps([]), ['selection', 'summary'])
 })
 
-test('visibleCorrectionSteps con solo datos incluye data', () => {
+test('visibleCorrectionSteps ignora pedidos antiguos de datos en mine', () => {
   assert.deepEqual(visibleCorrectionSteps([obs({ editableFields: ['title'] })]), [
-    'data',
     'summary',
   ])
 })
@@ -61,10 +61,10 @@ test('visibleCorrectionSteps con observación general incluye replace', () => {
   assert.deepEqual(visibleCorrectionSteps([obs()]), ['summary'])
 })
 
-test('visibleCorrectionSteps con datos y documento devuelve los cuatro pasos en orden', () => {
+test('visibleCorrectionSteps con campos antiguos y documento muestra solo reemplazo y resumen', () => {
   assert.deepEqual(
     visibleCorrectionSteps([obs({ editableFields: ['title'], document: DOCUMENT })]),
-    ['data', 'replace', 'summary'],
+    ['replace', 'summary'],
   )
 })
 
@@ -543,15 +543,15 @@ test('objetivo por URL oculta selection y muestra solo los pasos aplicables', ()
   const observations = [obs({ id: 'data', editableFields: ['title'] }), obs({ id: 'file', document: DOCUMENT })]
   const ids = applyUrlObservation([], 'data', observations)
   const visible = visibleCorrectionSteps(observations, observations.filter((o) => ids.includes(o.id)))
-  assert.deepEqual(visible, ['data', 'summary'])
-  assert.equal(clampStep('selection', visible), 'data')
-  assert.equal(prevStep('data', visible), null)
+  assert.deepEqual(visible, ['summary'])
+  assert.equal(clampStep('selection', visible), 'summary')
+  assert.equal(prevStep('summary', visible), null)
 })
 
 test('sin objetivo y con varias corregibles mantiene selection', () => {
   const observations = [obs({ id: 'data', editableFields: ['title'] }), obs({ id: 'file', document: DOCUMENT })]
   assert.deepEqual(applyUrlObservation([], null, observations), [])
-  assert.deepEqual(visibleCorrectionSteps(observations, []), ['selection', 'data', 'replace', 'summary'])
+  assert.deepEqual(visibleCorrectionSteps(observations, []), ['selection', 'replace', 'summary'])
   assert.deepEqual(visibleCorrectionSteps(observations, [observations[1]]), ['replace', 'summary'])
 })
 
@@ -585,7 +585,7 @@ for (const data of [false, true]) {
       test(`pasos aplicables: datos=${data}, reemplazo=${replace}, agregado=${add}`, () => {
         const observation = obs({ editableFields: data ? ['title'] : [], document: replace ? DOCUMENT : null, requiresNewDocument: add })
         assert.deepEqual(visibleCorrectionSteps([observation]), [
-          ...(data ? ['data'] : []), ...(replace ? ['replace'] : []), ...(add ? ['add'] : []), 'summary',
+          ...(replace ? ['replace'] : []), ...(add ? ['add'] : []), 'summary',
         ])
       })
     }
@@ -609,3 +609,20 @@ test('resumen bloquea errores de datos y documentos aunque todas las ranuras est
   assert.equal(correctionStepValidity({ ...input, dataError: 'Falta t?tulo' }), 'invalid')
   assert.equal(correctionStepValidity({ ...input, filesInvalid: true }), 'invalid')
 })
+
+for (const scope of ['staff', 'mine']) {
+  for (const legacyFields of [[], ['title', 'studyDesign']]) {
+    for (const document of [null, DOCUMENT]) {
+      test(`Datos depende solo del scope ${scope}, campos antiguos=${legacyFields.length}, documento=${!!document}`, () => {
+        const observation = obs({ editableFields: legacyFields, document })
+        assert.equal(stepApplies('data', [observation], scope), scope === 'staff')
+        const steps = visibleCorrectionSteps([observation], [observation], scope)
+        assert.equal(steps.includes('data'), scope === 'staff')
+        assert.equal(steps.includes('replace'), document !== null)
+        assert.equal(steps.includes('selection'), false)
+        assert.equal(steps.at(-1), 'summary')
+        assert.equal(visibleCorrectionSteps([], [], scope).includes('data'), scope === 'staff')
+      })
+    }
+  }
+}

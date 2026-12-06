@@ -130,7 +130,7 @@ test('buildDraftPayload propaga detail, resolution, step y maxStep', () => {
   assert.equal(result.maxStep, 'summary')
 })
 
-test('restoreDraftState reproduce los values de ida y vuelta para campos habilitados', () => {
+test('restoreDraftState reproduce los valores de staff de ida y vuelta', () => {
   const values = { ...ORIGINAL, title: 'NUEVO TITULO', informedConsent: true }
   const built = buildDraftPayload({
     observationIds: ['o1'],
@@ -145,7 +145,7 @@ test('restoreDraftState reproduce los values de ida y vuelta para campos habilit
 
   const restored = restoreDraftState(built, {
     observations: [obs({ id: 'o1', editableFields: ['title', 'informedConsent'] })],
-    original: ORIGINAL,
+    original: ORIGINAL, scope: 'staff',
   })
 
   assert.equal(restored.droppedCount, 0)
@@ -165,7 +165,7 @@ test('restoreDraftState descarta observaciones no disponibles y duplicadas con d
         obs({ id: 'o1', editableFields: ['title'] }),
         obs({ id: 'o3', editableFields: ['studyDesign'] }),
       ],
-      original: ORIGINAL,
+      original: ORIGINAL, scope: 'staff',
     },
   )
 
@@ -173,7 +173,7 @@ test('restoreDraftState descarta observaciones no disponibles y duplicadas con d
   assert.equal(restored.droppedCount, 3)
 })
 
-test('restoreDraftState ignora campos no permitidos, claves desconocidas y tipos incompatibles', () => {
+test('restoreDraftState de staff acepta toda la lista blanca e ignora claves y tipos incompatibles', () => {
   const restored = restoreDraftState(
     payload({
       observationIds: ['o1'],
@@ -186,12 +186,12 @@ test('restoreDraftState ignora campos no permitidos, claves desconocidas y tipos
     }),
     {
       observations: [obs({ id: 'o1', editableFields: ['title', 'informedConsent'] })],
-      original: ORIGINAL,
+      original: ORIGINAL, scope: 'staff',
     },
   )
 
   assert.equal(restored.values.title, 'NUEVO')
-  assert.equal(restored.values.studyDesign, ORIGINAL.studyDesign)
+  assert.equal(restored.values.studyDesign, 'OTRO')
   assert.equal(restored.values.informedConsent, ORIGINAL.informedConsent)
   assert.equal(restored.values.desconocido, undefined)
 })
@@ -204,7 +204,7 @@ test('restoreDraftState apaga en cascada revisión de HC y certificado al apagar
     }),
     {
       observations: [obs({ id: 'o1', editableFields: ['usesClinicalHistory'] })],
-      original: ORIGINAL,
+      original: ORIGINAL, scope: 'staff',
     },
   )
 
@@ -226,7 +226,7 @@ test('restoreDraftState normaliza el borrador del servidor sin proponer diferenc
   })
   const restored = restoreDraftState(saved, {
     observations: [obs({ editableFields: ALL_FIELDS })],
-    original,
+    original, scope: 'staff',
   })
   assert.deepEqual(restored.values, original)
   assert.equal(saved.proposedData.goodPracticesCertificate, true)
@@ -252,6 +252,7 @@ test('restoreDraftState conserva dependencias propuestas cuando el borrador usa 
   }), {
     observations: [obs({ editableFields: ALL_FIELDS })],
     original: { ...ORIGINAL, usesClinicalHistory: false, requiresClinicalHistoryReview: false, goodPracticesCertificate: false },
+    scope: 'staff',
   })
   assert.deepEqual(restored.values, ORIGINAL)
   assert.equal(validateProposedDraft(restored.values, ALL_FIELDS), null)
@@ -268,7 +269,7 @@ test('restoreDraftState conserva detail, resolution, step y maxStep', () => {
     }),
     {
       observations: [obs({ id: 'o1', editableFields: ['title'] })],
-      original: ORIGINAL,
+      original: ORIGINAL, scope: 'staff',
     },
   )
 
@@ -605,13 +606,13 @@ test('sin objetivo usa la única corregible; con varias requiere selección úni
   assert.deepEqual(applyUrlObservation([], null, []), [])
 })
 
-test('restaurar un borrador múltiple conserva solo los datos de la primera observación', () => {
+test('staff restaura datos de la lista blanca y conserva una sola observación', () => {
   const restored = restoreDraftState(payload({
     observationIds: ['o1', 'o2'], proposedData: { title: 'Nuevo', studyDesign: 'Otro' },
-  }), { observations: [obs({ id: 'o1', editableFields: ['title'] }), obs({ id: 'o2', editableFields: ['studyDesign'] })], original: ORIGINAL })
+  }), { observations: [obs({ id: 'o1', editableFields: ['title'] }), obs({ id: 'o2', editableFields: ['studyDesign'] })], original: ORIGINAL, scope: 'staff' })
   assert.deepEqual(restored.observationIds, ['o1'])
   assert.equal(restored.values.title, 'Nuevo')
-  assert.equal(restored.values.studyDesign, ORIGINAL.studyDesign)
+  assert.equal(restored.values.studyDesign, 'Otro')
 })
 
 test('los pasos replace y add conservan el contrato documents del borrador', () => {
@@ -622,4 +623,34 @@ test('los pasos replace y add conservan el contrato documents del borrador', () 
     assert.equal(result.maxStep, 'documents')
     assert.deepEqual(result.proposedData, {})
   }
+})
+
+test('staff restaura todos los campos aunque la observacion no habilite ninguno; mine los ignora', () => {
+  const saved = payload({ observationIds: ['o1'], proposedData: {
+    title: 'NUEVO', studyDesign: 'NUEVO DISENO', executionLocation: 'NUEVO LUGAR',
+    hrlResearchLineId: 'l2', meta2030ResearchLineId: 'm2', informedConsent: true,
+    usesClinicalHistory: false, requiresClinicalHistoryReview: false, goodPracticesCertificate: false,
+  } })
+  for (const editableFields of [[], ALL_FIELDS]) {
+    const context = { observations: [obs({ editableFields })], original: ORIGINAL }
+    const staff = restoreDraftState(saved, { ...context, scope: 'staff' })
+    assert.deepEqual(staff.values, { ...ORIGINAL, ...saved.proposedData })
+    assert.deepEqual(restoreDraftState(saved, { ...context, scope: 'mine' }).values, ORIGINAL)
+    const input = { ...staff, original: ORIGINAL, fields: ALL_FIELDS }
+    assert.deepEqual(buildDraftPayload(input).proposedData, saved.proposedData)
+    assert.deepEqual(buildDraftPayload({ ...input, fields: [] }).proposedData, {})
+  }
+})
+
+test('Datos es opcional y solo valida cambios, incluso con valores originales incompletos', () => {
+  const original = { ...ORIGINAL, studyDesign: '' }
+  assert.equal(buildDraftPayload({ observationIds: ['o1'], detail: '', resolution: null,
+    values: original, original, fields: ALL_FIELDS, step: 'data', maxStep: 'data' }).proposedData.title, undefined)
+  assert.deepEqual(dataChangeRows(original, original, ALL_FIELDS), [])
+  const changed = { ...original, title: 'TITULO NUEVO' }
+  const proposed = buildDraftPayload({ observationIds: ['o1'], detail: '', resolution: null,
+    values: changed, original, fields: ALL_FIELDS, step: 'data', maxStep: 'data' }).proposedData
+  assert.deepEqual(proposed, { title: 'TITULO NUEVO' })
+  assert.equal(validateProposedDraft(changed, Object.keys(proposed)), null)
+  assert.ok(validateProposedDraft({ ...changed, title: '' }, ['title']))
 })

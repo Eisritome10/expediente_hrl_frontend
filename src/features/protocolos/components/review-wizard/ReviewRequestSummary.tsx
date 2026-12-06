@@ -1,7 +1,6 @@
 import { useId, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { EDITABLE_FIELD_LABELS, unionEditableFields } from '@/features/protocolos/components/protocol-editable-fields'
 import { cn } from '@/lib/utils'
 import type { ReviewDraftObservation } from '@/types/entities'
 
@@ -19,8 +18,6 @@ export function ReviewRequestSummary({ observation, typeName, documents, onEditO
     { title: 'Documentos a modificar', names: observation.modifyDocuments
       ? documents.filter((document) => observation.fileIds.includes(document.id)).map((document) => document.label) : [] },
     { title: 'Documentos nuevos', names: observation.addDocuments ? observation.requestedDocuments.filter((name) => name.trim()) : [] },
-    { title: 'Campos habilitados', names: observation.enableFields
-      ? unionEditableFields([observation.editableFields]).map((field) => EDITABLE_FIELD_LABELS[field]) : [] },
   ]
   const count = sections.reduce((total, section) => total + section.names.length, 0)
   const countLabel = `${count} ${count === 1 ? 'solicitud' : 'solicitudes'}`

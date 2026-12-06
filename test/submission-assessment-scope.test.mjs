@@ -12,7 +12,7 @@ test('clasifica cada tipo de pedido y las informativas conservando el orden', ()
     { id: 'mixto', document: { fileId: 'file-2' }, requiresNewDocument: true, editableFields: ['title'] },
   ]
   assert.deepEqual(splitAssessmentScope(observations), {
-    required: ['documento', 'nuevo', 'campos', 'mixto'], optional: ['info', 'vacio'],
+    required: ['documento', 'nuevo', 'mixto'], optional: ['info', 'campos', 'vacio'],
   })
   assert.deepEqual(splitAssessmentScope([]), { required: [], optional: [] })
   assert.deepEqual(splitAssessmentScope([{ id: 'info' }]), { required: [], optional: ['info'] })

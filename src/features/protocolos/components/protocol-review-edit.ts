@@ -51,7 +51,7 @@ export function pendingObservations(review: EditableReview): Required<EditableOb
         typeId: observation.type?.id ?? '',
         text: observation.text,
         link: linkFromObservation(observation),
-        editableFields: [...(observation.editableFields ?? [])],
+        editableFields: [],
       })
     }
   }
@@ -68,7 +68,7 @@ export function pendingObservationGroups(review: EditableReview): EditableObserv
       typeId: first.type?.id ?? '',
       text: grouped ? group.baseText : first.text,
       link: linkFromObservation(first),
-      editableFields: [...(first.editableFields ?? [])],
+      editableFields: [],
       members: group.members.flatMap((member) => member.id === null ? [] : [{ id: member.id, text: member.text }]),
       memberIds: group.memberIds,
       grouped,
@@ -80,17 +80,6 @@ export function pendingObservationGroups(review: EditableReview): EditableObserv
 function linkChanged(initial: ObservationLink | undefined, current: ObservationLink | undefined): boolean {
   if (initial === undefined && current === undefined) return false
   return !linksEqual(initial ?? GENERAL_LINK, current ?? GENERAL_LINK)
-}
-
-/** Compara los campos habilitados como conjuntos: el orden y los duplicados no cuentan. */
-function editableFieldsChanged(initial: string[] | undefined, current: string[] | undefined): boolean {
-  const initialSet = new Set(initial ?? [])
-  const currentSet = new Set(current ?? [])
-  if (initialSet.size !== currentSet.size) return true
-  for (const field of currentSet) {
-    if (!initialSet.has(field)) return true
-  }
-  return false
 }
 
 /**
@@ -109,15 +98,13 @@ export function changedObservations(
     const linkDidChange = linkChanged(original?.link, observation.link)
     const typeDidChange = !original || original.typeId !== observation.typeId
     const textDidChange = !original || original.text.trim() !== observation.text.trim()
-    const fieldsDidChange = editableFieldsChanged(original?.editableFields, observation.editableFields)
-    if (!typeDidChange && !textDidChange && !linkDidChange && !fieldsDidChange) continue
+    if (!typeDidChange && !textDidChange && !linkDidChange) continue
     const next: ReviewObservationUpdate = {
       id: observation.id,
       typeId: observation.typeId,
       text: observation.text.trim(),
     }
     if (linkDidChange) Object.assign(next, linkToUpdateFields(observation.link ?? GENERAL_LINK))
-    if (fieldsDidChange) next.editableFields = [...(observation.editableFields ?? [])]
     changed.push(next)
   }
   return changed

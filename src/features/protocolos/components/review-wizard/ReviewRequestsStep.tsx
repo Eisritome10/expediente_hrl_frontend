@@ -1,9 +1,7 @@
 import { useId } from 'react'
-import { FilePlus, RefreshCw, SlidersHorizontal } from 'lucide-react'
+import { FilePlus, RefreshCw } from 'lucide-react'
 import { MultiCombobox } from '@/components/shared/MultiCombobox'
 import { Label } from '@/components/ui/label'
-import { EditableFieldsSelect } from '@/features/protocolos/components/EditableFieldsSelect'
-import { unionEditableFields } from '@/features/protocolos/components/protocol-editable-fields'
 import { REQUESTED_DOCUMENTS_MAX, requestIssues } from '@/features/protocolos/components/review-wizard-model'
 import { RequestedDocumentsEditor } from './RequestedDocumentsEditor'
 import { ReviewRequestCard } from './ReviewRequestCard'
@@ -34,7 +32,6 @@ export function ReviewRequestsStep({ observations, observationTypes, documents, 
   const issues = showErrors ? requestIssues(observation) : []
   const documentsCount = documents.filter((document) => observation.fileIds.includes(document.id)).length
   const requestedCount = observation.requestedDocuments.length
-  const fieldsCount = unionEditableFields([observation.editableFields]).length
   const update = (patch: Partial<Omit<ReviewDraftObservation, 'key'>>) => onUpdate(observation.key, patch)
 
   return <div className="grid min-w-0 gap-4">
@@ -67,15 +64,6 @@ export function ReviewRequestsStep({ observations, observationTypes, documents, 
           <p aria-live="polite" aria-atomic="true" className="m-0 font-mono text-xs tabular-nums text-muted-foreground">
             {requestedCount} de {REQUESTED_DOCUMENTS_MAX}
           </p>
-        </ReviewRequestCard>
-        <ReviewRequestCard icon={SlidersHorizontal} title="Habilitar campos editables"
-          description="Elige los datos del protocolo que el investigador podrá corregir"
-          checked={observation.enableFields} onCheckedChange={(enableFields) => update({ enableFields })}
-          summary={countLabel(fieldsCount, 'campo habilitado', 'campos habilitados')}
-          error={issues.includes('FIELDS') ? 'Habilita al menos un campo' : undefined}
-          hasStoredContent={observation.editableFields.length > 0}>
-          <EditableFieldsSelect id={`${id}-editable-fields`} value={observation.editableFields}
-            onChange={(editableFields) => update({ editableFields })} typeName={typeName} />
         </ReviewRequestCard>
       </div>
     </div>

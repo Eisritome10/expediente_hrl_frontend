@@ -179,7 +179,7 @@ test('observationEditableFieldsLabel devuelve null sin campos', () => {
 test('observationEditableFieldsLabel usa el orden canónico', () => {
   assert.equal(
     observationEditableFieldsLabel({ editableFields: ['title', 'informedConsent'] }),
-    'Título del proyecto, Consentimiento informado',
+    null,
   )
 })
 

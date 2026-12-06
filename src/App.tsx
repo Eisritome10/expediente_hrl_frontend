@@ -66,7 +66,7 @@ export function App() {
           <Route path="/mis-protocolos/:id/subsanar" element={<RequireAuth requirePerson><CorrectionWizardPage scope="mine" /></RequireAuth>} />
           <Route path="/protocolos/:id/subsanar" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><CorrectionWizardPage scope="staff" /></RequireAuth>} />
           <Route path="/comite/:id/subsanar" element={<RequireAuth roles={['CIC', 'CIEI']}><CorrectionWizardPage scope="staff" committee /></RequireAuth>} />
-          <Route path="/protocolos/:id/observar" element={<RequireAuth roles={['SUPERADMIN']}><ReviewWizardPage /></RequireAuth>} />
+          <Route path="/protocolos/:id/observar" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><ReviewWizardPage /></RequireAuth>} />
           <Route path="/comite/:id/observar" element={<RequireAuth roles={['CIC', 'CIEI']}><ReviewWizardPage committee /></RequireAuth>} />
 
           <Route element={<AdminEntry />}>

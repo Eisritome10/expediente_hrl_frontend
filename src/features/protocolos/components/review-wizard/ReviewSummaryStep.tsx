@@ -22,7 +22,7 @@ export function ReviewSummaryStep({ observations, observationTypes, documents, r
         <Button type="button" variant="outline" className="min-h-11" aria-label="Editar observación"
           onClick={() => onEdit('observations')}>Editar</Button>
         <Button type="button" variant="outline" className="min-h-11"
-          onClick={() => onEdit('requests')}>Editar documentos y campos</Button>
+          onClick={() => onEdit('requests')}>Editar documentos</Button>
       </header>
       {observations.length === 0 ? <p className="m-0 text-sm text-muted-foreground">No completaste la observación.</p>
         : <ol className="m-0 grid min-w-0 list-none gap-3 p-0">

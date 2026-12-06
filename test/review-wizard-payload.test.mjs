@@ -13,7 +13,7 @@ function payload() {
 test('construcción conserva datos incluso con toggles apagados y copia todas las listas', () => {
   const source = payload()
   const built = buildReviewDraftPayload(source)
-  assert.deepEqual(built, source)
+  assert.deepEqual(built, { ...source, observations: source.observations.map((obs) => ({ ...obs, enableFields: false, editableFields: [] })) })
   assert.notEqual(built.observations, source.observations)
   assert.notEqual(built.observations[0], source.observations[0])
   for (const field of ['fileIds', 'requestedDocuments', 'editableFields']) {
@@ -37,7 +37,7 @@ test('igualdad compara todo el estado persistido sin depender del orden de propi
   for (const field of ['step', 'maxStep']) {
     assert.equal(reviewPayloadsEqual(source, { ...source, [field]: 'observations' }), false)
   }
-  for (const [field, value] of Object.entries({ key: 'other', typeId: 't2', text: 'Otro', modifyDocuments: true, addDocuments: true, enableFields: true, fileIds: ['f2'], requestedDocuments: ['OTRO'], editableFields: ['studyDesign'] })) {
+  for (const [field, value] of Object.entries({ key: 'other', typeId: 't2', text: 'Otro', modifyDocuments: true, addDocuments: true, fileIds: ['f2'], requestedDocuments: ['OTRO'] })) {
     const changed = structuredClone(source)
     changed.observations[0][field] = value
     assert.equal(reviewPayloadsEqual(source, changed), false, field)
@@ -52,7 +52,7 @@ test('restauración descarta archivos obsoletos y tipo desconocido, sin mutar el
   const snapshot = structuredClone(source)
   const restored = restoreReviewDraft(source, { typeIds: ['t2'], fileIds: ['f1'] })
   assert.equal(restored.dropped, true)
-  assert.deepEqual(restored.observations[0], { ...source.observations[0], typeId: '', fileIds: ['f1'] })
+  assert.deepEqual(restored.observations[0], { ...source.observations[0], typeId: '', fileIds: ['f1'], enableFields: false, editableFields: [] })
   assert.equal(restored.step, 'report')
   assert.equal(restored.maxStep, 'summary')
   assert.deepEqual(source, snapshot)
@@ -66,7 +66,7 @@ test('restauración de borrador antiguo conserva solo la primera observación si
   const snapshot = structuredClone(source)
   const restored = restoreReviewDraft(source, { typeIds: ['t1'], fileIds: ['f1', 'old'] })
   assert.equal(restored.observations.length, 1)
-  assert.deepEqual(restored.observations[0], snapshot.observations[0])
+  assert.deepEqual(restored.observations[0], { ...snapshot.observations[0], enableFields: false, editableFields: [] })
   assert.equal(restored.dropped, true)
   assert.equal(restored.step, source.step)
   assert.equal(restored.maxStep, source.maxStep)
@@ -98,4 +98,18 @@ test('lista vacía restaura una observación vacía con clave estable y sin desc
   assert.deepEqual(restored.observations[0], newReviewObservation(restored.observations[0].key))
   assert.equal(restored.dropped, false)
   assert.deepEqual(restoreReviewDraft(empty, { typeIds: null, fileIds: [] }), restored)
+})
+
+test('descarta la habilitacion antigua de campos al guardar y restaurar un dictamen', () => {
+  const source = payload()
+  source.observations[0].enableFields = true
+  source.observations[0].editableFields = ['title', 'studyDesign']
+  const built = buildReviewDraftPayload(source)
+  const restored = restoreReviewDraft(source, { typeIds: ['t1'], fileIds: ['f1', 'old'] })
+  for (const result of [built, restored]) {
+    assert.equal(result.observations[0].enableFields, false)
+    assert.deepEqual(result.observations[0].editableFields, [])
+  }
+  assert.equal(source.observations[0].enableFields, true)
+  assert.deepEqual(source.observations[0].editableFields, ['title', 'studyDesign'])
 })

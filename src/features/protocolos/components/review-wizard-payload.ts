@@ -7,7 +7,7 @@ function copyObservation(obs: ReviewDraftObservation): ReviewDraftObservation {
     key: obs.key, typeId: obs.typeId, text: obs.text,
     modifyDocuments: obs.modifyDocuments, fileIds: [...obs.fileIds],
     addDocuments: obs.addDocuments, requestedDocuments: [...obs.requestedDocuments],
-    enableFields: obs.enableFields, editableFields: [...obs.editableFields],
+    enableFields: false, editableFields: [],
   }
 }
 

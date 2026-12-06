@@ -19,7 +19,6 @@ import {
   formatDataValue,
   isEditableField,
   normalizeClinicalHistoryDraft,
-  unionEditableFields,
 } from './protocol-editable-fields.ts'
 import type {
   EditableValues,
@@ -73,6 +72,7 @@ export function buildDraftPayload(input: BuildDraftPayloadInput): CorrectionDraf
 type RestoreDraftContext = {
   observations: readonly Pick<WizardObservation, 'id' | 'editableFields'>[]
   original: EditableValues
+  scope?: 'staff' | 'mine'
 }
 
 /**
@@ -95,9 +95,7 @@ export function restoreDraftState(
     break
   }
 
-  const keptObservations = observationIds.map((id) => observationsById.get(id))
-    .filter((observation): observation is Pick<WizardObservation, 'id' | 'editableFields'> => observation !== undefined)
-  const allowed = unionEditableFields(keptObservations.map((observation) => observation.editableFields))
+  const allowed = ctx.scope === 'staff' ? PROTOCOL_EDITABLE_FIELDS : []
   const allowedSet = new Set<ProtocolEditableField>(allowed)
 
   let values: EditableValues = ctx.original

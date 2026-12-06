@@ -28,7 +28,7 @@ import {
 import {
   changeDraftValue,
   normalizeClinicalHistoryDraft,
-  unionEditableFields,
+  PROTOCOL_EDITABLE_FIELDS,
   type EditableValue,
   type EditableValues,
   type ProtocolEditableField,
@@ -133,10 +133,10 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
     () => state.selectedIds.map((id) => observationsById.get(id)).filter(isWizardObservation),
     [state.selectedIds, observationsById],
   )
-  const visibleSteps = useMemo(() => visibleCorrectionSteps(source.observations, selected), [source.observations, selected])
+  const visibleSteps = useMemo(() => visibleCorrectionSteps(source.observations, selected, scope), [source.observations, selected, scope])
   const dataFields = useMemo(
-    () => unionEditableFields(selected.map((observation) => observation.editableFields)),
-    [selected],
+    () => scope === 'staff' ? [...PROTOCOL_EDITABLE_FIELDS] : [],
+    [scope],
   )
 
   const payload = useMemo<CorrectionDraftPayload>(() => buildDraftPayload({
@@ -183,6 +183,7 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
       const restored = restoreDraftState({ ...data.payload, observationIds: targetIds }, {
         observations: source.observations,
         original: source.values,
+        scope,
       })
       const selectedIds = applyUrlObservation(restored.observationIds, urlObservationId, source.observations)
       nextState = {
@@ -220,7 +221,7 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
       }
     }
     const hydratedSteps = visibleCorrectionSteps(source.observations,
-      nextState.selectedIds.map((id) => observationsById.get(id)).filter(isWizardObservation))
+      nextState.selectedIds.map((id) => observationsById.get(id)).filter(isWizardObservation), scope)
     nextState.step = clampStep(nextState.step, hydratedSteps)
     nextState.maxStep = clampStep(nextState.maxStep, hydratedSteps)
     setState((current) => ({
@@ -235,17 +236,12 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
         resolution: baselineState.resolution,
         values: baselineState.values,
         original: source.values,
-        fields: unionEditableFields(
-          baselineState.selectedIds
-            .map((id) => observationsById.get(id))
-            .filter(isWizardObservation)
-            .map((observation) => observation.editableFields),
-        ),
+        fields: dataFields,
         step: baselineState.step,
         maxStep: baselineState.maxStep,
       })
       : null
-  }, [isSuccess, isError, data, source.observations, source.values, urlObservationId, observationsById, scope, legacyDraft, visibleSteps])
+  }, [isSuccess, isError, data, source.observations, source.values, urlObservationId, observationsById, scope, legacyDraft, visibleSteps, dataFields])
 
   const cancelTimer = useCallback(() => {
     if (timerRef.current !== null) {

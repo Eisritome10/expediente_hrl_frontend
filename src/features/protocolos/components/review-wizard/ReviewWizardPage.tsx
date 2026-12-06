@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { FocusLayout } from '@/components/layout/FocusLayout'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -29,30 +29,36 @@ import { ReviewRequestsStep } from '@/features/protocolos/components/review-wiza
 import { ReviewReportStep } from '@/features/protocolos/components/review-wizard/ReviewReportStep'
 import { ReviewSummaryStep } from '@/features/protocolos/components/review-wizard/ReviewSummaryStep'
 import { ReviewWizardExitDialog } from '@/features/protocolos/components/review-wizard/ReviewWizardExitDialog'
+import { ReviewEditWizard } from './ReviewEditWizard'
 
 export function ReviewWizardPage({ committee = false }: { committee?: boolean }) {
   const { id } = useParams<{ id: string }>()
-  const result = useReviewWizardSource(id, committee)
-  const backTo = committee ? '/comite/protocolos' : '/protocolos'
+  const [search] = useSearchParams()
+  const editReviewId = search.get('editar')
+  const result = useReviewWizardSource(id, committee, editReviewId)
+  const backTo = editReviewId !== null ? `${committee ? '/comite' : '/protocolos'}/${id}` : committee ? '/comite/protocolos' : '/protocolos'
 
-  if (result.status !== 'ready') return <WizardStatusScreen status={result.status} backTo={backTo} />
+  if (result.status !== 'ready') return <WizardStatusScreen status={result.status} backTo={backTo} editing={editReviewId !== null} />
+  if (result.source.review) return <ReviewEditWizard key={result.source.review.id} source={result.source} review={result.source.review} />
   return <ReviewWizard key={`${result.source.protocolId}:${result.source.committee}`} source={result.source} backTo={backTo} />
 }
 
-function WizardStatusScreen({ status, backTo }: {
+function WizardStatusScreen({ status, backTo, editing }: {
+  editing: boolean
   status: Exclude<ReviewWizardSourceResult['status'], 'ready'>
   backTo: string
 }) {
   const navigate = useNavigate()
-  return <FocusLayout breadcrumbs={[{ label: 'Protocolos', to: backTo }, { label: 'Observar' }]}
+  return <FocusLayout breadcrumbs={[{ label: 'Protocolos', to: backTo }, { label: editing ? 'Editar dictamen' : 'Observar' }]}
     onNavigateCrumb={(to) => navigate(to)} onExit={() => navigate(backTo)}>
     <div data-slot="review-wizard-status" className="space-y-4">
       {status === 'loading' ? <Skeleton role="status" className="h-40 w-full"><span className="sr-only">Cargando…</span></Skeleton> : <>
         {status === 'error' && <Alert variant="destructive">
-          <AlertTitle>No se pudo cargar la observación</AlertTitle>
+          <AlertTitle>{editing ? 'No se pudo cargar el dictamen' : 'No se pudo cargar la observación'}</AlertTitle>
           <AlertDescription>Intenta nuevamente en unos minutos.</AlertDescription>
         </Alert>}
         {status === 'not-found' && <Alert variant="destructive"><AlertTitle>Protocolo no encontrado</AlertTitle></Alert>}
+        {status === 'not-editable' && <Alert><AlertTitle>No se puede editar este dictamen</AlertTitle><AlertDescription>El dictamen no existe, no tiene observaciones pendientes o no tienes permiso para editarlo.</AlertDescription></Alert>}
         {status === 'not-available' && <Alert>
           <AlertTitle>Observación no disponible</AlertTitle>
           <AlertDescription>Este protocolo no admite observaciones en este momento o no tienes permiso para registrarlas.</AlertDescription>

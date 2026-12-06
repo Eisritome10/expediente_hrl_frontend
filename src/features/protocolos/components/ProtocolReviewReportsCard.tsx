@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
-import { ProtocolReviewEditDialog } from '@/features/protocolos/components/ProtocolReviewEditDialog'
 import { canEditReview, type EditableReview } from '@/features/protocolos/components/protocol-review-edit'
 import { groupProtocolFiles } from '@/features/protocolos/components/protocol-file-rules'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
@@ -30,7 +30,7 @@ export function protocolFileTitle(file: ProtocolFile): string | undefined {
 
 /**
  * Proveedor de datos por render-prop: entrega los informes vigentes por dictamen,
- * el estado de edición y el `ProtocolReviewEditDialog` compartido.
+ * la navegación al wizard de dictamen en modo edición.
  */
 export function ProtocolReviewReportsProvider({ protocolId, scope, status, reviews = [], children }: {
   protocolId: string
@@ -41,11 +41,11 @@ export function ProtocolReviewReportsProvider({ protocolId, scope, status, revie
 }) {
   const filesQuery = useProtocolFiles(protocolId, scope)
   const { user } = useAuth()
-  const [editingReviewId, setEditingReviewId] = useState<string | null>(null)
+  const navigate = useNavigate()
+  const location = useLocation()
   const { current } = groupProtocolFiles(filesQuery.data ?? [])
   const reports = current.filter((file) => file.kind === 'REVIEW_REPORT')
   const editableReviews = (reviews as EditableReview[]).filter((review) => canEditReview(scope, status, user, review))
-  const editing = editableReviews.find((review) => review.id === editingReviewId)
 
   const context: ReviewReportsContext = {
     protocolId,
@@ -57,11 +57,12 @@ export function ProtocolReviewReportsProvider({ protocolId, scope, status, revie
     refetch: () => void filesQuery.refetch(),
     reportFor: (reviewId) => reports.find((file) => file.reviewId === reviewId),
     canEdit: (reviewId) => editableReviews.some((review) => review.id === reviewId),
-    edit: (reviewId) => setEditingReviewId(reviewId),
+    edit: (reviewId) => {
+      if (editableReviews.some((review) => review.id === reviewId)) navigate(`${location.pathname.startsWith('/comite/') ? '/comite' : '/protocolos'}/${protocolId}/observar?editar=${encodeURIComponent(reviewId)}`)
+    },
   }
 
   return <>
     {children(context)}
-    {editing && <ProtocolReviewEditDialog protocolId={protocolId} review={editing} report={reports.find((file) => file.reviewId === editing.id) ?? null} onClose={() => setEditingReviewId(null)} />}
   </>
 }

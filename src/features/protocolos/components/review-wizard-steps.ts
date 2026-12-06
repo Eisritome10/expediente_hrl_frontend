@@ -7,7 +7,7 @@ export type ReviewStepId = ReviewDraftStep
 
 export const REVIEW_STEP_ORDER: readonly ReviewStepId[] = ['observations', 'requests', 'report', 'summary']
 export const REVIEW_STEP_LABELS: Record<ReviewStepId, string> = {
-  observations: 'Observaciones', requests: 'Documentos y campos', report: 'Informe', summary: 'Resumen y envío',
+  observations: 'Observaciones', requests: 'Documentos', report: 'Informe', summary: 'Resumen y envío',
 }
 
 /** Con observations valida cada paso; observationsError conserva la firma anterior.

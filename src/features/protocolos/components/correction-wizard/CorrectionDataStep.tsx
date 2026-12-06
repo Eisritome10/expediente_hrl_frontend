@@ -2,16 +2,17 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import type { ResearchLineOptions } from '@/types/entities'
 import { SubmissionDataFields } from '../SubmissionDataFields'
-import { validateProposedDraft } from '../protocol-editable-fields'
+import { buildProposedData, validateProposedDraft } from '../protocol-editable-fields'
 import type {
   EditableValue,
   EditableValues,
   ProtocolEditableField,
 } from '../protocol-editable-fields'
 
-export function CorrectionDataStep({ fields, draft, onChange, lineOptions, lineLoading = false, lineError = false, onRetryLines, disabled = false }: {
+export function CorrectionDataStep({ fields, draft, original, onChange, lineOptions, lineLoading = false, lineError = false, onRetryLines, disabled = false }: {
   fields: readonly ProtocolEditableField[]
   draft: EditableValues
+  original: EditableValues
   onChange: (field: ProtocolEditableField, value: EditableValue) => void
   lineOptions: ResearchLineOptions | undefined
   lineLoading?: boolean
@@ -20,10 +21,11 @@ export function CorrectionDataStep({ fields, draft, onChange, lineOptions, lineL
   disabled?: boolean
 }) {
   if (fields.length === 0) {
-    return <p className="m-0 text-sm text-muted-foreground">Las observaciones elegidas no piden cambiar datos del protocolo.</p>
+    return <p className="m-0 text-sm text-muted-foreground">No hay datos del protocolo disponibles para editar.</p>
   }
 
-  const dataError = validateProposedDraft(draft, fields)
+  const proposed = buildProposedData(original, draft, fields)
+  const dataError = proposed ? validateProposedDraft(draft, Object.keys(proposed)) : null
 
   return <div className="grid min-w-0 gap-4">
     {dataError && <Alert variant="destructive">
@@ -46,6 +48,6 @@ export function CorrectionDataStep({ fields, draft, onChange, lineOptions, lineL
       lineLoading={lineLoading}
       disabled={disabled}
     />
-    <p className="m-0 text-sm text-muted-foreground">Solo se envían los datos que cambiaste.</p>
+    <p className="m-0 text-sm text-muted-foreground">La edición de datos es opcional. Solo se envían los datos que cambiaste.</p>
   </div>
 }

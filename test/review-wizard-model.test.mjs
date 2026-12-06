@@ -43,7 +43,6 @@ for (let mask = 0; mask < 8; mask += 1) {
       { ...base, text: base.text + '\n\nDOCUMENTO A AGREGAR: CRONOGRAMA', requiresNewDocument: true },
     )
     if (!expected.length) expected.push({ ...base })
-    if (enableFields) expected[0].editableFields = ['title', 'studyDesign']
     assert.deepEqual(children, expected)
     assert.equal(children.some((child) => 'fileId' in child && 'requiresNewDocument' in child), false)
     assert.equal(children.slice(1).some((child) => 'editableFields' in child), false)
@@ -140,13 +139,13 @@ test('renombrar y quitar son puros; renombrar permite el mismo nombre y valida d
 test('issues en orden, texto límite y listas activas requeridas', () => {
   assert.deepEqual(observationIssues(newReviewObservation('')), ['TYPE', 'TEXT'])
   const invalid = obs({ typeId: ' ', text: ' ', modifyDocuments: true, addDocuments: true, enableFields: true })
-  const issues = ['TYPE', 'TEXT', 'DOCUMENTS', 'REQUESTED', 'FIELDS']
+  const issues = ['TYPE', 'TEXT', 'DOCUMENTS', 'REQUESTED']
   assert.deepEqual(observationIssues(invalid), issues)
   for (const issue of issues) assert.ok(observationIssueMessage(issue).length > 10)
   assert.deepEqual(observationIssues(obs()), [])
   assert.deepEqual(observationIssues(obs({ text: ' x'.trim().repeat(1701) })), ['TEXT'])
   assert.deepEqual(observationIssues(obs({ text: ` ${'x'.repeat(1700)} ` })), [])
-  assert.deepEqual(observationIssues(obs({ enableFields: true, editableFields: ['unknown'] })), ['FIELDS'])
+  assert.deepEqual(observationIssues(obs({ enableFields: true, editableFields: ['unknown'] })), [])
   assert.deepEqual(observationIssues(obs({ modifyDocuments: true, fileIds: ['f'], addDocuments: true, requestedDocuments: ['DOC'], enableFields: true, editableFields: ['title'] })), [])
 })
 
@@ -154,13 +153,13 @@ test('issues básicos y de solicitudes son independientes y no modifican la obse
   const source = obs({ typeId: '', text: '', modifyDocuments: true, addDocuments: true, enableFields: true })
   const snapshot = structuredClone(source)
   assert.deepEqual(basicIssues(source), ['TYPE', 'TEXT'])
-  assert.deepEqual(requestIssues(source), ['DOCUMENTS', 'REQUESTED', 'FIELDS'])
+  assert.deepEqual(requestIssues(source), ['DOCUMENTS', 'REQUESTED'])
   assert.deepEqual([...basicIssues(source), ...requestIssues(source)], observationIssues(source))
   assert.deepEqual(source, snapshot)
   assert.deepEqual(basicIssues(obs({ modifyDocuments: true })), [])
   assert.deepEqual(requestIssues(obs({ text: '' })), [])
   assert.deepEqual(basicIssues(obs({ text: 'x'.repeat(1701) })), ['TEXT'])
-  assert.deepEqual(requestIssues(obs({ enableFields: true, editableFields: ['unknown'] })), ['FIELDS'])
+  assert.deepEqual(requestIssues(obs({ enableFields: true, editableFields: ['unknown'] })), [])
   assert.deepEqual(requestIssues(obs({ fileIds: ['f'], requestedDocuments: ['DOC'], editableFields: ['unknown'] })), [])
   assert.deepEqual(requestIssues(obs({ modifyDocuments: true, fileIds: ['f'], addDocuments: true, requestedDocuments: ['DOC'], enableFields: true, editableFields: ['title'] })), [])
 })
@@ -205,7 +204,7 @@ test('resumen usa nombres legibles y respeta toggles', () => {
   const source = obs({ modifyDocuments: true, fileIds: ['f1', 'f1'], addDocuments: true, requestedDocuments: [' consentimiento '], enableFields: true, editableFields: ['title', 'unknown', 'title'] })
   const context = { documentLabel: (id) => id === 'f1' ? 'Protocolo (v2)' : 'No disponible' }
   assert.deepEqual(observationSummaryLines(source, context), [
-    'Documento a modificar: Protocolo (v2)', 'Documento a agregar: CONSENTIMIENTO', 'Campo editable: Título del proyecto',
+    'Documento a modificar: Protocolo (v2)', 'Documento a agregar: CONSENTIMIENTO',
   ])
   assert.deepEqual(observationSummaryLines({ ...source, modifyDocuments: false, addDocuments: false, enableFields: false }, context), [])
 })
