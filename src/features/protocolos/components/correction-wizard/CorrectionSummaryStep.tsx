@@ -8,6 +8,7 @@ import type { CorrectionDraftFile } from '@/types/entities'
 import { COMMITTEE_COLOR_CLASSES } from '../committee-colors'
 import { draftFileTitle, type DataChangeRow, type UncoveredTask } from '../correction-wizard-payload'
 import { groupWizardObservations, wizardChangeSections, type ChangeSection, type WizardObservation } from '../correction-wizard-tasks'
+import type { CorrectionKind } from '../correction-wizard-steps'
 import { formatFileSize } from '../protocol-file-rules'
 
 const TASK_ICONS: Record<ChangeSection['kind'], typeof Pencil> = {
@@ -18,6 +19,7 @@ const TASK_ICONS: Record<ChangeSection['kind'], typeof Pencil> = {
 }
 
 export function CorrectionSummaryStep({
+  kind = 'CORRECTION',
   observations,
   detail,
   onDetailChange,
@@ -33,6 +35,7 @@ export function CorrectionSummaryStep({
   onResolutionChange,
   disabled = false,
 }: {
+  kind?: CorrectionKind
   observations: readonly WizardObservation[]
   detail: string
   onDetailChange: (value: string) => void
@@ -69,7 +72,7 @@ export function CorrectionSummaryStep({
             <span className="bg-background px-2 py-1 text-xs font-semibold">{observation.typeName ?? 'General'}</span>
           </span>
           <p className="m-0 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{observation.text}</p>
-          <div className="grid min-w-0 gap-2">
+          {kind !== 'DISCHARGE' && <div className="grid min-w-0 gap-2">
             <p className="m-0 text-xs font-semibold">Qué vas a corregir</p>
             {wizardChangeSections(observation).map((section) => {
               const Icon = TASK_ICONS[section.kind]
@@ -83,25 +86,26 @@ export function CorrectionSummaryStep({
                 </ul>
               </div>
             })}
-          </div>
+          </div>}
         </li>)}
       </ul>
     </div>
 
     <div className="grid min-w-0 gap-2">
-      <label htmlFor={detailId} className="font-semibold">Detalle de la corrección</label>
+      <label htmlFor={detailId} className="font-semibold">{kind === 'DISCHARGE' ? 'Detalle del descargo' : 'Detalle de la corrección'}</label>
       <Textarea
         id={detailId}
         value={detail}
         onChange={(event) => onDetailChange(event.target.value)}
         maxLength={detailMaxLength}
         rows={5}
+        required
         disabled={disabled}
         aria-describedby={counterId}
       />
       <p id={counterId} className="m-0 text-sm text-muted-foreground">{detail.length}/{detailMaxLength}</p>
       {detail.trim() === ''
-        ? <p className="m-0 text-sm text-muted-foreground">Describe qué corregiste.</p>
+        ? <p className="m-0 text-sm text-muted-foreground">{kind === 'DISCHARGE' ? 'Describe la respuesta del investigador.' : 'Describe qué corregiste.'}</p>
         : tooLong
           ? <p role="alert" className="m-0 text-sm text-danger-foreground">El detalle admite como máximo {detailMaxLength} caracteres.</p>
           : null}
@@ -120,7 +124,7 @@ export function CorrectionSummaryStep({
       </ul>
     </section>}
 
-    {(['REPLACE', 'ADD'] as const).map((action) => <section key={action} aria-label={action === 'REPLACE' ? 'Documentos reemplazados' : 'Documentos agregados'} className="grid min-w-0 gap-2">
+    {kind !== 'DISCHARGE' && (['REPLACE', 'ADD'] as const).map((action) => <section key={action} aria-label={action === 'REPLACE' ? 'Documentos reemplazados' : 'Documentos agregados'} className="grid min-w-0 gap-2">
       <h2 className="font-semibold">{action === 'REPLACE' ? 'Documentos reemplazados' : 'Documentos agregados'}</h2>
       {orderedFiles.filter((file) => file.action === action).length === 0
         ? <p className="text-sm text-muted-foreground">Sin cambios.</p>
@@ -154,11 +158,11 @@ export function CorrectionSummaryStep({
       >
         <div className="flex min-w-0 items-center gap-3">
           <RadioGroupItem id={inReviewId} value="IN_REVIEW" />
-          <label htmlFor={inReviewId} className="flex min-h-11 items-center">Dejar en revisión</label>
+          <label htmlFor={inReviewId} className="flex min-h-11 items-center">{kind === 'DISCHARGE' ? 'Pendiente de verificación' : 'Dejar en revisión'}</label>
         </div>
         {canAccept && <div className="flex min-w-0 items-center gap-3">
           <RadioGroupItem id={acceptedId} value="ACCEPTED" />
-          <label htmlFor={acceptedId} className="flex min-h-11 items-center">Marcar como corregida</label>
+          <label htmlFor={acceptedId} className="flex min-h-11 items-center">{kind === 'DISCHARGE' ? 'Aceptada' : 'Marcar como corregida'}</label>
         </div>}
       </RadioGroup>
       {resolution === 'ACCEPTED' && canAccept && <>

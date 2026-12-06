@@ -23,6 +23,14 @@ const DOCUMENT = {
   superseded: false,
 }
 
+test('el wizard conserva el status real de cada hija para validar descargos', () => {
+  const statuses = ['CREATED', 'REJECTED', 'PENDING_VERIFICATION', 'IN_DISCHARGE']
+  const observations = statuses.map((status) => ({ ...obs(), id: status, status, resolvedAt: null, type: null, text: 'Grupo', groupId: 'g' }))
+  const result = wizardObservationsFromReviews([{ id: 'r', committee: 'CIC', observations }], new Set(statuses))
+  assert.deepEqual(result.map((o) => o.status), statuses)
+  assert.deepEqual(groupWizardObservations(result)[0].observations.map((o) => o.status), statuses)
+})
+
 test('requiredFileCount cuenta solo reemplazos y altas, incluso cuando supera 11', () => {
   assert.equal(requiredFileCount([]), 0)
   assert.equal(requiredFileCount(observationTasks(obs())), 0)

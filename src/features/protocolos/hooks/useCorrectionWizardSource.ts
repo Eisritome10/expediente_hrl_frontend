@@ -24,6 +24,7 @@ export type WizardSource = {
   expedientNumber: string
   status: ProtocolStatus
   observations: WizardObservation[]
+  dischargeObservations?: WizardObservation[]
   values: EditableValues
   currentFiles: ProtocolFile[]
   attachedDocuments: string[]
@@ -131,7 +132,7 @@ export function useCorrectionWizardSource(
   const reviews = reviewsQuery.data?.data
   if (!reviews) return { status: 'loading' }
 
-  const { registrable } = registrationObservations(protocol.status, reviews, submissions)
+  const { registrable, pending } = registrationObservations(protocol.status, reviews, submissions)
 
   return {
     status: 'ready',
@@ -140,6 +141,7 @@ export function useCorrectionWizardSource(
       expedientNumber: protocol.expedientNumber,
       status: protocol.status,
       observations: withCurrentTargets(wizardObservationsFromReviews(reviews, new Set(registrable.map((observation) => observation.id))), currentFiles),
+      dischargeObservations: withCurrentTargets(wizardObservationsFromReviews(reviews, new Set(pending.flatMap((o) => o.id ? [o.id] : []))), currentFiles),
       values: editableValuesFromProtocol(protocol),
       currentFiles,
       attachedDocuments,

@@ -15,7 +15,39 @@ import {
   stepForErrorCode,
   stepApplies,
   visibleCorrectionSteps,
+  dischargeSelectionEligible,
 } from '../src/features/protocolos/components/correction-wizard-steps.ts'
+
+test('descargo staff oculta datos y documentos; mine conserva sus pasos', () => {
+  const selection = [obs({ document: DOCUMENT, requiresNewDocument: true })]
+  assert.deepEqual(visibleCorrectionSteps(selection, selection, 'staff', 'DISCHARGE'), ['summary'])
+  assert.deepEqual(visibleCorrectionSteps(selection, [], 'staff', 'DISCHARGE'), ['selection', 'summary'])
+  assert.deepEqual(visibleCorrectionSteps(selection, selection, 'staff'), ['data', 'replace', 'add', 'summary'])
+  assert.deepEqual(visibleCorrectionSteps(selection, selection, 'mine', 'DISCHARGE'), ['replace', 'add', 'summary'])
+  for (const step of ['data', 'replace', 'add']) assert.equal(stepApplies(step, selection, 'staff', 'DISCHARGE'), false)
+  assert.equal(clampStep('data', ['summary']), 'summary')
+})
+
+test('resumen de descargo exige texto, límite y un grupo elegible; ignora archivos y datos', () => {
+  const input = { step: 'summary', selectedCount: 1, kind: 'DISCHARGE', selectionEligible: true,
+    detail: 'Respuesta del investigador', dataError: 'Dato inválido', filesInvalid: true, uncoveredTasks: 3 }
+  assert.equal(correctionStepValidity(input), 'valid')
+  for (const detail of ['', '  ', 'x'.repeat(2001)]) {
+    assert.equal(correctionStepValidity({ ...input, detail }), 'invalid')
+  }
+  assert.equal(correctionStepValidity({ ...input, detail: 'x'.repeat(2000) }), 'valid')
+  for (const selectedCount of [0, 2]) assert.equal(correctionStepValidity({ ...input, selectedCount }), 'invalid')
+  assert.equal(correctionStepValidity({ ...input, selectionEligible: false }), 'invalid')
+  assert.equal(correctionStepValidity({ ...input, step: 'selection', selectionEligible: false }), 'invalid')
+})
+
+test('descargo admite solo CREATED y REJECTED en todas las hijas del grupo', () => {
+  assert.equal(dischargeSelectionEligible([]), false)
+  assert.equal(dischargeSelectionEligible([{ status: 'CREATED' }, { status: 'REJECTED' }]), true)
+  for (const status of ['PENDING_VERIFICATION', 'IN_DISCHARGE', 'CORRECTED', undefined, 'UNKNOWN']) {
+    assert.equal(dischargeSelectionEligible([{ status: 'CREATED' }, { status }]), false)
+  }
+})
 
 const DOCUMENT = {
   fileId: 'f1',

@@ -5,6 +5,7 @@ import { normalizeDocumentName } from './protocol-file-rules.ts'
 /** Observación lista para mostrarse como tarea en el asistente de corrección. */
 export type WizardObservation = {
   id: string
+  status?: string
   groupId: string | null
   text: string
   committee: string
@@ -21,6 +22,7 @@ type WizardReviewLike = {
   committee: string
   observations: readonly {
     id: string | null
+    status?: string
     groupId?: string | null
     resolvedAt: string | null
     type: { name: string } | null
@@ -44,6 +46,7 @@ export function wizardObservationsFromReviews(
       if (!correctableIds.has(observation.id)) continue
       result.push({
         id: observation.id,
+        ...(observation.status !== undefined ? { status: observation.status } : {}),
         groupId: observation.groupId ?? null,
         text: observation.text,
         committee: review.committee,

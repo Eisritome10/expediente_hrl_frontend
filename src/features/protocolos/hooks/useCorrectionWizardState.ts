@@ -18,6 +18,8 @@ import {
 } from '../components/correction-wizard-payload'
 import {
   CORRECTION_STEP_ORDER,
+  dischargeSelectionEligible,
+  type CorrectionKind,
   clampStep,
   correctionShortcut,
   nextStep,
@@ -41,6 +43,7 @@ const AUTOSAVE_DELAY_MS = 800
 type WizardResolution = 'IN_REVIEW' | 'ACCEPTED' | null
 
 type WizardState = {
+  kind: CorrectionKind
   hydrated: boolean
   restoredDroppedCount: number
   selectedIds: string[]
@@ -53,6 +56,7 @@ type WizardState = {
 
 /** Estado y acciones del asistente de subsanación, respaldado por el borrador del servidor. */
 export type CorrectionWizardState = {
+  kind: CorrectionKind
   hydrated: boolean
   draftQuery: ReturnType<typeof useCorrectionDraftQuery>
   draftFiles: CorrectionDraftFile[]
@@ -66,6 +70,8 @@ export type CorrectionWizardState = {
   selected: WizardObservation[]
   visibleSteps: CorrectionStepId[]
   dataFields: ProtocolEditableField[]
+  setKind: (kind: CorrectionKind) => void
+  observations: WizardObservation[]
   setSelectedIds: (ids: string[]) => void
   setDetail: (value: string) => void
   setResolution: (value: WizardResolution) => void
@@ -99,6 +105,7 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
   const { savePayload, discard } = useCorrectionDraftMutations(source.protocolId, scope)
 
   const [state, setState] = useState<WizardState>(() => ({
+    kind: 'CORRECTION',
     hydrated: false,
     restoredDroppedCount: 0,
     selectedIds: [],
@@ -123,20 +130,22 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
   savePayloadRef.current = savePayload
   discardRef.current = discard
 
+  const observations = scope === 'staff' && state.kind === 'DISCHARGE'
+    ? source.dischargeObservations ?? source.observations : source.observations
   const observationsById = useMemo(() => {
     const map = new Map<string, WizardObservation>()
-    for (const observation of source.observations) map.set(observation.id, observation)
+    for (const observation of observations) map.set(observation.id, observation)
     return map
-  }, [source.observations])
+  }, [observations])
 
   const selected = useMemo(
     () => state.selectedIds.map((id) => observationsById.get(id)).filter(isWizardObservation),
     [state.selectedIds, observationsById],
   )
-  const visibleSteps = useMemo(() => visibleCorrectionSteps(source.observations, selected, scope), [source.observations, selected, scope])
+  const visibleSteps = useMemo(() => visibleCorrectionSteps(observations, selected, scope, state.kind), [observations, selected, scope, state.kind])
   const dataFields = useMemo(
-    () => scope === 'staff' ? [...PROTOCOL_EDITABLE_FIELDS] : [],
-    [scope],
+    () => scope === 'staff' && state.kind === 'CORRECTION' ? [...PROTOCOL_EDITABLE_FIELDS] : [],
+    [scope, state.kind],
   )
 
   const payload = useMemo<CorrectionDraftPayload>(() => buildDraftPayload({
@@ -187,6 +196,7 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
       })
       const selectedIds = applyUrlObservation(restored.observationIds, urlObservationId, source.observations)
       nextState = {
+        kind: 'CORRECTION',
         hydrated: true,
         restoredDroppedCount: data.payload.observationIds.filter((id) => !targetIds.includes(id)).length,
         selectedIds,
@@ -200,6 +210,7 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
     } else {
       const selectedIds = applyUrlObservation(legacyDraft?.observationId ? [legacyDraft.observationId] : [], urlObservationId, source.observations)
       nextState = {
+        kind: 'CORRECTION',
         hydrated: true,
         restoredDroppedCount: 0,
         selectedIds,
@@ -320,8 +331,24 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
 
   const setSelectedIds = useCallback((ids: string[]) => {
     selectionEditedRef.current = true
-    setState((current) => ({ ...current, selectedIds: ids.length > 0 ? applyUrlObservation(ids, null, source.observations) : [] }))
-  }, [source.observations])
+    setState((current) => {
+      const expanded = ids.length > 0 ? applyUrlObservation(ids, null, observations) : []
+      const selectedIds = current.kind === 'DISCHARGE'
+        && !dischargeSelectionEligible(observations.filter((o) => expanded.includes(o.id))) ? [] : expanded
+      return { ...current, selectedIds }
+    })
+  }, [observations])
+
+  const setKind = useCallback((kind: CorrectionKind) => {
+    if (scope !== 'staff') return
+    setState((current) => {
+      const available = kind === 'DISCHARGE' ? source.dischargeObservations ?? source.observations : source.observations
+      const expanded = applyUrlObservation(current.selectedIds, null, available)
+      const selectedIds = kind === 'DISCHARGE' && !dischargeSelectionEligible(available.filter((o) => expanded.includes(o.id))) ? [] : expanded
+      const visible = visibleCorrectionSteps(available, available.filter((o) => selectedIds.includes(o.id)), scope, kind)
+      return { ...current, kind, selectedIds, step: visible[0], maxStep: visible[0] }
+    })
+  }, [scope, source.observations, source.dischargeObservations])
 
   const setDetail = useCallback((value: string) => {
     setState((current) => ({ ...current, detail: value }))
@@ -400,6 +427,9 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
   }, [payloadSignature, state.hydrated, save])
 
   return {
+    kind: state.kind,
+    observations,
+    setKind,
     hydrated: state.hydrated,
     draftQuery,
     draftFiles: draftQuery.data?.files ?? [],

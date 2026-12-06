@@ -1,5 +1,13 @@
 import type { WizardObservation } from './correction-wizard-tasks.ts'
 
+/** Tipo de respuesta registrada en el asistente. */
+export type CorrectionKind = 'CORRECTION' | 'DISCHARGE'
+
+/** Un descargo exige que todas las hijas del grupo permitan responder. */
+export function dischargeSelectionEligible(observations: readonly { status?: string }[]): boolean {
+  return observations.length > 0 && observations.every((o) => o.status === 'CREATED' || o.status === 'REJECTED')
+}
+
 /** Identificadores de los pasos del asistente de corrección. */
 export type CorrectionStepId = 'selection' | 'data' | 'replace' | 'add' | 'summary'
 
@@ -25,7 +33,8 @@ function isCorrectionStepId(value: string): value is CorrectionStepId {
 type StepObservation = Pick<WizardObservation, 'editableFields' | 'requiresNewDocument' | 'document'>
 
 /** Indica si el paso tiene tareas para las observaciones seleccionadas. */
-export function stepApplies(step: CorrectionStepId, selection: readonly StepObservation[], scope: 'staff' | 'mine' = 'mine'): boolean {
+export function stepApplies(step: CorrectionStepId, selection: readonly StepObservation[], scope: 'staff' | 'mine' = 'mine', kind: CorrectionKind = 'CORRECTION'): boolean {
+  if (scope === 'staff' && kind === 'DISCHARGE') return step === 'selection' || step === 'summary'
   if (step === 'data') return scope === 'staff'
   if (step === 'replace') return selection.some((o) => o.document !== null)
   if (step === 'add') return selection.some((o) => o.requiresNewDocument)
@@ -37,10 +46,11 @@ export function visibleCorrectionSteps(
   allCorrectable: readonly StepObservation[],
   selected: readonly StepObservation[] = allCorrectable.length === 1 ? allCorrectable : [],
   scope: 'staff' | 'mine' = 'mine',
+  kind: CorrectionKind = 'CORRECTION',
 ): CorrectionStepId[] {
   const hasTarget = selected.length > 0
   return CORRECTION_STEP_ORDER.filter((step) => (
-    step === 'selection' ? !hasTarget : stepApplies(step, hasTarget ? selected : allCorrectable, scope)
+    step === 'selection' ? !hasTarget : stepApplies(step, hasTarget ? selected : allCorrectable, scope, kind)
   ))
 }
 
@@ -62,12 +72,15 @@ interface CorrectionStepValidityInput {
   uncoveredTasks: number
   /** Detalle de la corrección. */
   detail: string
+  kind?: CorrectionKind
+  selectionEligible?: boolean
   /** Longitud máxima del detalle; 2000 por defecto. */
   detailMaxLength?: number
 }
 
 /** Validez de un paso según sus requisitos. */
 export function correctionStepValidity(input: CorrectionStepValidityInput): StepValidity {
+  if (input.selectionEligible === false) return 'invalid'
   if (input.step === 'selection') {
     return input.selectedCount === 1 ? 'valid' : 'invalid'
   }
@@ -86,6 +99,7 @@ export function correctionStepValidity(input: CorrectionStepValidityInput): Step
   if (input.selectedCount !== 1 || detailLength === 0 || detailLength > maxLength) {
     return 'invalid'
   }
+  if (input.kind === 'DISCHARGE') return 'valid'
   if (input.filesInvalid || input.dataError) return 'invalid'
   return input.uncoveredTasks > 0 ? 'incomplete' : 'valid'
 }
