@@ -314,7 +314,7 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
           <h2 id="review-step-title" ref={headingRef} tabIndex={-1}
             className="text-section font-semibold focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">{REVIEW_STEP_LABELS[current]}</h2>
           <fieldset disabled={locked} inert={locked} className="min-w-0 space-y-4">
-            {current === 'observations' && <ReviewObservationsStep observations={state.observations} observationTypes={types.data ?? []}
+            {current === 'observations' && <ReviewObservationsStep committee={source.committee} observations={state.observations} observationTypes={types.data ?? []}
               showErrors={showErrors} expandedCount={expandedCount}
               onUpdate={state.updateObservation} />}
             {current === 'requests' && <ReviewRequestsStep observations={state.observations} observationTypes={types.data ?? []}

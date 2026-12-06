@@ -389,11 +389,16 @@ export type ReviewOutcome = 'OBSERVED' | 'APPROVED' | 'FINALIZED'
 export type RiskLevel = 'NO_RISK' | 'MINIMAL_RISK' | 'MODERATE_RISK' | 'HIGH_RISK'
 
 export interface ObservationType {
-  committee: Committee | null
+  committees: Committee[]
   id: string
   name: string
   description: string
+  createdAt: string
+  updatedAt: string
 }
+
+export type CreateObservationTypeInput = Pick<ObservationType, 'name' | 'description' | 'committees'>
+export type UpdateObservationTypeInput = Partial<CreateObservationTypeInput>
 
 /** Documento del protocolo al que se vincula una observación. */
 export interface ObservationDocument {

@@ -6,9 +6,10 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { basicIssues, observationIssueMessage, REVIEW_TEXT_MAX_LENGTH, type ObservationIssue } from '@/features/protocolos/components/review-wizard-model'
 import { ObservationTypeFormDialog } from '@/pages/observation-types/ObservationTypeFormDialog'
-import type { ObservationType, ReviewDraftObservation } from '@/types/entities'
+import type { Committee, ObservationType, ReviewDraftObservation } from '@/types/entities'
 
 export interface ReviewObservationCardProps {
+  committee?: Committee
   observation: ReviewDraftObservation
   observationTypes: ObservationType[]
   showErrors: boolean
@@ -16,14 +17,15 @@ export interface ReviewObservationCardProps {
   onCreateType?: () => void
 }
 
-export function ReviewObservationCard({ observation, observationTypes,
+export function ReviewObservationCard({ observation, observationTypes, committee,
   showErrors, onChange, onCreateType }: ReviewObservationCardProps) {
   const id = useId()
   const [creatingType, setCreatingType] = useState(false)
   const [createdType, setCreatedType] = useState<ObservationType | null>(null)
   const issues = showErrors ? basicIssues(observation) : []
-  const types = createdType && !observationTypes.some((type) => type.id === createdType.id)
-    ? [...observationTypes, createdType] : observationTypes
+  const availableTypes = committee ? observationTypes.filter((type) => type.committees.includes(committee)) : observationTypes
+  const types = createdType && (!committee || createdType.committees.includes(committee)) && !availableTypes.some((type) => type.id === createdType.id)
+    ? [...availableTypes, createdType] : availableTypes
   const invalid = (issue: ObservationIssue) => issues.includes(issue)
   const errorId = (issue: ObservationIssue) => `${id}-${issue}-error`
   const error = (issue: ObservationIssue) => <div id={errorId(issue)} aria-live="polite">
@@ -55,7 +57,7 @@ export function ReviewObservationCard({ observation, observationTypes,
       </p>
       {error('TEXT')}
     </div>
-    {creatingType && createPortal(<ObservationTypeFormDialog onClose={() => setCreatingType(false)}
-      onSaved={(type) => { setCreatedType(type); onChange({ typeId: type.id }) }} />, document.body)}
+    {creatingType && createPortal(<ObservationTypeFormDialog committee={committee} onClose={() => setCreatingType(false)}
+      onSaved={(type) => { if (!committee || type.committees.includes(committee)) { setCreatedType(type); onChange({ typeId: type.id }) } }} />, document.body)}
   </section>
 }

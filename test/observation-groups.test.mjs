@@ -50,7 +50,7 @@ test('firstObservationOfReview conserva el orden recibido sin modificar la lista
 })
 
 function observation(overrides = {}) {
-  return { id: 'o1', text: 'Observación', resolvedAt: null, type: { name: 'Formato' }, ...overrides }
+  return { id: 'o1', text: 'Observación', resolvedAt: null, type: { name: 'Formato', committees: ['CIC', 'CIEI'] }, ...overrides }
 }
 
 function review(overrides = {}) {

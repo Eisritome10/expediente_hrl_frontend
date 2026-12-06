@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
@@ -18,6 +18,9 @@ import { useResetScrollOnChange } from '@/hooks/useResetScrollOnChange'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { useDeleteObservationType, useObservationTypes } from '@/hooks/useObservationTypes'
 import { ObservationTypeFormDialog } from '@/pages/observation-types/ObservationTypeFormDialog'
+import { useAuth } from '@/hooks/useAuth'
+import { canManageObservationType, allowedCommittees, normalizeCommittees } from './observation-type-access'
+import { ApiError } from '@/types/common'
 import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import type { Committee, ObservationType } from '@/types/entities'
 
@@ -25,6 +28,11 @@ const PAGE_SIZE = 8
 
 export function ObservationTypesPage() {
   const isDesktop = useIsDesktop()
+  const { user } = useAuth()
+  const roles = user?.roles ?? (user?.role ? [user.role] : [])
+  const permitted = allowedCommittees(roles)
+  const canManage = (type: ObservationType) => canManageObservationType(roles, type)
+  const editType = (type: ObservationType) => { if (canManage(type)) setEditing(type) }
   const searchRef = useRef<HTMLInputElement>(null)
   useSlashFocus(searchRef)
   const [searchInput, setSearchInput] = useState('')
@@ -34,17 +42,18 @@ export function ObservationTypesPage() {
   const remove = useDeleteObservationType()
   const [editing, setEditing] = useState<ObservationType | null | undefined>(undefined)
   const [error, setError] = useState('')
-  const filtered = useMemo(() => (types.data ?? []).filter((type) =>
-    !committee || type.committee === committee || type.committee === null,
-  ), [types.data, committee])
+  const filtered = (types.data ?? []).filter((type) =>
+    (!committee || type.committees.includes(committee)) && type.committees.some((item) => permitted.includes(item)),
+  )
   const resetKey = JSON.stringify({ search, committee })
 
   const deleteType = async (type: ObservationType) => {
+    if (!canManage(type)) return
     setError('')
     try {
       await remove.mutateAsync(type.id)
     } catch (err) {
-      if (!(err instanceof ConfirmationCancelledError)) setError('No se pudo eliminar el tipo. Si está en uso, conserva las observaciones existentes.')
+      if (!(err instanceof ConfirmationCancelledError)) setError(err instanceof ApiError ? err.message : 'No se pudo eliminar el tipo. Si está en uso, conserva las observaciones existentes.')
     }
   }
 
@@ -55,17 +64,17 @@ export function ObservationTypesPage() {
   const columns: ColumnDef<ObservationType>[] = [
     {
       accessorKey: 'name', meta: { label: 'Nombre' },
-      cell: ({ row: { original: type } }) => type.committee
+      cell: ({ row: { original: type } }) => canManage(type)
         ? <span data-slot="observation-type-name" data-editable-id={type.id}>{type.name}</span>
         : type.name,
     },
     { accessorKey: 'description', meta: { label: 'Descripción' } },
-    { accessorKey: 'committee', meta: { label: 'Comité' }, cell: ({ row }) => row.original.committee ? <Badge className={COMMITTEE_COLOR_CLASSES[row.original.committee]}>{row.original.committee}</Badge> : 'Todos' },
+    { accessorKey: 'committees', meta: { label: 'Comités' }, cell: ({ row }) => <CommitteeBadges type={row.original} /> },
     {
       id: 'actions', meta: { label: 'Acciones', align: 'right' },
-      cell: ({ row: { original: type } }) => !type.committee ? null : (
+      cell: ({ row: { original: type } }) => !canManage(type) ? null : (
         <DataTableRowActions label={`Acciones de ${type.name}`} actions={[
-          { label: 'Editar', icon: Pencil, onSelect: () => setEditing(type) },
+          { label: 'Editar', icon: Pencil, onSelect: () => editType(type) },
           { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => deleteType(type) },
         ]} />
       ),
@@ -75,7 +84,7 @@ export function ObservationTypesPage() {
   return (
     <div data-slot="observation-type-list" className="flex min-w-0 flex-col gap-3 [&_[data-slot=entity-card]_h3]:line-clamp-none">
       <div className="flex justify-end">
-        <NewEntityButton shortLabel="Nuevo" label="Nuevo tipo de observación" onClick={() => setEditing(null)} />
+        {permitted.length > 0 && <NewEntityButton shortLabel="Nuevo" label="Nuevo tipo de observación" onClick={() => setEditing(null)} />}
       </div>
       <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
         searchLabel="Buscar tipo de observación" placeholder="Buscar por nombre o descripción..."
@@ -89,22 +98,23 @@ export function ObservationTypesPage() {
       <ListHeading total={types.data !== undefined ? filtered.length : undefined} />
       {isDesktop ? (
         <DesktopObservationTypes items={filtered} resetKey={resetKey} columns={columns}
-          isPending={types.isPending} isError={types.isError} onEdit={setEditing} empty={empty} />
+          isPending={types.isPending} isError={types.isError} onEdit={editType} canManage={canManage} empty={empty} />
       ) : (
         <MobileObservationTypes items={filtered} resetKey={resetKey} isPending={types.isPending}
-          isError={types.isError} hasData={types.data !== undefined} onEdit={setEditing} onDelete={deleteType} empty={empty} />
+          isError={types.isError} hasData={types.data !== undefined} onEdit={editType} canManage={canManage} onDelete={deleteType} empty={empty} />
       )}
       {editing !== undefined && <ObservationTypeFormDialog type={editing} onClose={() => setEditing(undefined)} />}
     </div>
   )
 }
 
-function DesktopObservationTypes({ items, resetKey, columns, isPending, isError, onEdit, empty }: {
+function DesktopObservationTypes({ items, resetKey, columns, isPending, isError, onEdit, canManage, empty }: {
   items: ObservationType[]
   resetKey: string
   columns: ColumnDef<ObservationType>[]
   isPending: boolean
   isError: boolean
+  canManage(type: ObservationType): boolean
   onEdit(type: ObservationType): void
   empty: ReactNode
 }) {
@@ -124,17 +134,18 @@ function DesktopObservationTypes({ items, resetKey, columns, isPending, isError,
     }}>
     <DataTable title="Listado" columns={columns} data={visible} getRowId={(type) => type.id}
       loading={isPending} loadingRows={PAGE_SIZE} empty={empty}
-      onRowClick={(type) => { if (type.committee) onEdit(type) }}
+      onRowClick={(type) => { if (canManage(type)) onEdit(type) }}
       pagination={{ meta: { page, limit: PAGE_SIZE, total: items.length }, onPageChange: (next) => setPagination({ resetKey, page: next }) }} />
   </div>
 }
 
-function MobileObservationTypes({ items, resetKey, isPending, isError, hasData, onEdit, onDelete, empty }: {
+function MobileObservationTypes({ items, resetKey, isPending, isError, hasData, onEdit, onDelete, canManage, empty }: {
   items: ObservationType[]
   resetKey: string
   isPending: boolean
   isError: boolean
   hasData: boolean
+  canManage(type: ObservationType): boolean
   onEdit(type: ObservationType): void
   onDelete(type: ObservationType): void
   empty: ReactNode
@@ -144,13 +155,13 @@ function MobileObservationTypes({ items, resetKey, isPending, isError, hasData, 
   return <>
     <InfiniteList list={list}
       renderItem={(type) => (
-        <EntityCard kind="Nombre" title={type.name} onOpen={type.committee ? () => onEdit(type) : undefined}
-          actionsLabel={`Acciones de ${type.name}`} actions={type.committee ? [
+        <EntityCard kind="Nombre" title={type.name} onOpen={canManage(type) ? () => onEdit(type) : undefined}
+          actionsLabel={`Acciones de ${type.name}`} actions={canManage(type) ? [
             { label: 'Editar', icon: Pencil, onSelect: () => onEdit(type) },
             { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(type) },
           ] : []} details={[
             { label: 'Descripción', value: type.description, wide: true },
-            { label: 'Comité', value: type.committee ? <Badge className={COMMITTEE_COLOR_CLASSES[type.committee]}>{type.committee}</Badge> : 'Todos' },
+            { label: 'Comités', value: <CommitteeBadges type={type} /> },
           ]} />
       )}
       renderSkeleton={() => <EntityCardSkeleton />}
@@ -159,4 +170,9 @@ function MobileObservationTypes({ items, resetKey, isPending, isError, hasData, 
       nextErrorMessage="No se pudieron cargar más tipos de observación."
       empty={empty} />
   </>
+}
+
+function CommitteeBadges({ type }: { type: ObservationType }) {
+  return <span className="flex flex-wrap gap-1">{normalizeCommittees(type.committees).map((committee) =>
+    <Badge key={committee} className={COMMITTEE_COLOR_CLASSES[committee]}>{committee}</Badge>)}</span>
 }

@@ -3,6 +3,7 @@ import { ReviewObservationCard, type ReviewObservationCardProps } from '@/featur
 import type { ReviewDraftObservation } from '@/types/entities'
 
 interface ReviewObservationsStepProps {
+  committee?: ReviewObservationCardProps['committee']
   observations: ReviewDraftObservation[]
   observationTypes: ReviewObservationCardProps['observationTypes']
   showErrors: boolean
@@ -10,14 +11,14 @@ interface ReviewObservationsStepProps {
   expandedCount: number
 }
 
-export function ReviewObservationsStep({ observations, observationTypes, showErrors,
+export function ReviewObservationsStep({ observations, observationTypes, showErrors, committee,
   onUpdate, expandedCount = expandedObservationCount(observations) }: ReviewObservationsStepProps) {
   const count = expandedCount
   const overLimit = count > REVIEW_MAX_OBSERVATIONS
 
   return <div className="grid min-w-0 gap-5">
     {observations.map((observation) => <ReviewObservationCard key={observation.key}
-      observation={observation} observationTypes={observationTypes}
+      observation={observation} observationTypes={observationTypes} committee={committee}
       showErrors={showErrors}
       onChange={(patch) => onUpdate(observation.key, patch)} />)}
     {overLimit && <p role="alert" className="m-0 bg-danger-soft p-3 text-sm text-danger-foreground">
