@@ -1,3 +1,4 @@
+import { formatDateOnly } from '@/lib/date-format'
 import type { JSX } from 'react'
 import { Link } from 'react-router-dom'
 import { User } from 'lucide-react'
@@ -9,7 +10,7 @@ import type { Protocol } from '@/types/entities'
 const cardClassName = 'flex min-w-0 scroll-mt-32 flex-col gap-1.5 rounded-none border border-border bg-card p-3.5 transition-colors hover:border-foreground/30 active:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2'
 
 export function ProtocolCard({ protocol }: { protocol: Protocol }): JSX.Element {
-  const receptionDate = protocol.receptionDate.slice(0, 10)
+  const receptionDate = formatDateOnly(protocol.receptionDate)
 
   return (
     <Link data-slot="protocol-card" to={`/protocolos/${protocol.id}`} className={cardClassName}>
@@ -29,7 +30,7 @@ export function ProtocolCard({ protocol }: { protocol: Protocol }): JSX.Element 
             {protocol.principalInvestigator.firstName} {protocol.principalInvestigator.lastName}
           </span>
         </div>
-        <time dateTime={receptionDate} className="shrink-0 font-mono tabular-nums text-xs text-muted-foreground">
+        <time dateTime={protocol.receptionDate} className="shrink-0 font-mono tabular-nums text-xs text-muted-foreground">
           <span className="sr-only">Recepción: </span>{receptionDate}
         </time>
       </div>

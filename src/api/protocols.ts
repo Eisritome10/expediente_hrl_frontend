@@ -10,6 +10,7 @@ import type {
   ProtocolStage,
   Committee,
   ResearcherProtocolDetail,
+  ResearchLineOptions,
   UpdateProtocolInput,
 } from '@/types/entities'
 
@@ -24,6 +25,7 @@ export function listProtocols(params: { page?: number; limit?: number } & Protoc
   if (params.receptionDateTo) query.set('receptionDateTo', params.receptionDateTo)
   if (params.committee) query.set('committee', params.committee)
   if (params.stage) query.set('stage', params.stage)
+  if (params.includeReviewed === true) query.set('includeReviewed', 'true')
   const qs = query.toString()
   return apiFetch<Paginated<Protocol>>(`/protocols${qs ? `?${qs}` : ''}`)
 }
@@ -57,6 +59,10 @@ export function listMyProtocols(params: { page?: number; limit?: number; committ
 
 export function getMyProtocolById(id: string) {
   return apiFetch<ResearcherProtocolDetail>(`/protocols/mine/${id}`)
+}
+
+export function getMyResearchLineOptions(id: string) {
+  return apiFetch<ResearchLineOptions>(`/protocols/mine/${id}/research-line-options`)
 }
 
 // Fila de detalle del reporte: un protocolo con los datos de la hoja "2026" del registro de Investigación.

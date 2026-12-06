@@ -15,10 +15,11 @@ import type { CreateResearchLineInput, LineType, UpdateResearchLineInput } from 
 
 const CATALOG_FETCH_LIMIT = 100
 
-export function useResearchLinesByType(type: LineType) {
+export function useResearchLinesByType(type: LineType, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['research-lines', 'list', type],
     queryFn: () => listResearchLines({ type, page: 1, limit: CATALOG_FETCH_LIMIT }),
+    enabled: options.enabled ?? true,
   })
 }
 

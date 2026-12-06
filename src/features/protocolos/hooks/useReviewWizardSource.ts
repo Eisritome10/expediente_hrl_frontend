@@ -1,0 +1,78 @@
+import { useAuth } from '@/hooks/useAuth'
+import { ApiError } from '@/types/common'
+import type { Committee, ProtocolFile } from '@/types/entities'
+import { linkableDocuments } from '@/features/protocolos/components/observation-document-link'
+import { canEditReview, type EditableReview } from '@/features/protocolos/components/protocol-review-edit'
+import { groupProtocolFiles } from '@/features/protocolos/components/protocol-file-rules'
+import { canObserveProtocol, isCicClosed, reviewCommitteeFor } from '@/features/protocolos/components/review-wizard-model'
+import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
+import { useAllProtocolReviews } from '@/features/protocolos/hooks/useProtocolReviews'
+import { useProtocolFiles } from '@/features/protocolos/hooks/useProtocolFiles'
+
+export type ReviewWizardSource = {
+  protocolId: string
+  expedientNumber: string
+  committee: Committee
+  documents: { id: string; label: string }[]
+  fileIds: string[]
+  review?: EditableReview
+  report?: ProtocolFile | null
+  detailPath: string
+}
+
+export type ReviewWizardSourceResult =
+  | { status: 'loading' | 'error' | 'not-found' | 'not-available' | 'not-editable' }
+  | { status: 'ready'; source: ReviewWizardSource }
+
+export function useReviewWizardSource(
+  id: string | null | undefined,
+  committeeRoute = false,
+  editReviewId: string | null = null,
+): ReviewWizardSourceResult {
+  const { user } = useAuth()
+  const protocolQuery = useProtocol(id ?? null)
+  const reviewsQuery = useAllProtocolReviews(id ?? null)
+  const filesQuery = useProtocolFiles(id ?? null, 'staff')
+
+  if (!id) return { status: 'not-found' }
+  if (protocolQuery.error instanceof ApiError && protocolQuery.error.status === 404) {
+    return { status: 'not-found' }
+  }
+  const queries = [protocolQuery, reviewsQuery, filesQuery]
+  if (queries.some((query) => query.error)) return { status: 'error' }
+  if (queries.some((query) => query.isPending)) return { status: 'loading' }
+
+  const protocol = protocolQuery.data
+  const reviews = reviewsQuery.data?.data
+  if (!protocol || !reviews) return { status: 'loading' }
+
+  const lastCicOutcome = reviews.find((review) => review.committee === 'CIC')?.outcome
+  const cicClosed = isCicClosed(protocol.status, lastCicOutcome)
+  const roles = [...new Set([...(user?.roles ?? []), ...(user?.role ? [user.role] : [])])]
+  const review = editReviewId !== null ? reviews.find((item) => item.id === editReviewId) : undefined
+  if (editReviewId !== null && (!review || !canEditReview('staff', protocol.status, user, review))) return { status: 'not-editable' }
+  if (editReviewId === null && (protocol.status === 'FINALIZED'
+    || (cicClosed && (!protocol.riskLevel || !protocol.reviewType))
+    || !canObserveProtocol(roles, cicClosed))) {
+    return { status: 'not-available' }
+  }
+
+  const documents = linkableDocuments(filesQuery.data ?? [])
+  for (const observation of review?.observations ?? []) {
+    const document = observation.document
+    if (document && !documents.some((item) => item.id === document.fileId)) documents.push({ id: document.fileId, label: `${document.documentName ?? 'Protocolo'} · v${document.version}` })
+  }
+  return {
+    status: 'ready',
+    source: {
+      protocolId: protocol.id,
+      expedientNumber: protocol.expedientNumber,
+      committee: review?.committee ?? reviewCommitteeFor(cicClosed),
+      review,
+      report: groupProtocolFiles(filesQuery.data ?? []).current.find((file) => file.kind === 'REVIEW_REPORT' && file.reviewId === review?.id) ?? null,
+      documents,
+      fileIds: documents.map((document) => document.id),
+      detailPath: committeeRoute ? `/comite/${id}` : `/protocolos/${id}`,
+    },
+  }
+}

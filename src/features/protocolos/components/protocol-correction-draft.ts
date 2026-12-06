@@ -1,20 +1,13 @@
 import type { ProtocolCorrectionFormValues } from '@/features/protocolos/schemas/protocol-correction.schema'
+import { PROTOCOL_EDITABLE_FIELDS, type EditableValues } from './protocol-editable-fields.ts'
 
 export interface ProtocolCorrectionDraft {
   values: ProtocolCorrectionFormValues
   observationId?: string
 }
 
-export interface ProtocolCorrectionLocationState {
-  correctionDraft: ProtocolCorrectionDraft
-}
-
 export function protocolDetailPath(id: string, committee = false): string {
   return `${committee ? "/comite" : "/protocolos"}/${id}`
-}
-
-export function protocolEditPath(id: string, committee = false): string {
-  return `${committee ? "/comite" : "/protocolos"}/${id}/editar`
 }
 
 /** Lee el draft con un chequeo superficial para conservar datos legados. */
@@ -37,4 +30,14 @@ export function readCorrectionDraft(state: unknown): ProtocolCorrectionDraft | u
   }
 
   return correctionDraft as ProtocolCorrectionDraft
+}
+
+/** Importa solo datos compatibles; el wizard limita el envío a los campos habilitados. */
+export function correctionDraftValues(draft: ProtocolCorrectionDraft, original: EditableValues): EditableValues {
+  const values = { ...original }
+  for (const field of PROTOCOL_EDITABLE_FIELDS) {
+    const value = draft.values[field]
+    if (typeof value === typeof original[field]) values[field] = value
+  }
+  return values
 }

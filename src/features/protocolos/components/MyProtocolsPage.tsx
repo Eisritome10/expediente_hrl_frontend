@@ -10,6 +10,7 @@ import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { RESEARCHER_STAGE_HINT } from '@/features/protocolos/components/protocol-status'
 import { ProtocolStatusBadge } from '@/features/protocolos/components/ProtocolStatusBadge'
 import { ApiError } from '@/types/common'
+import { formatDateOnly } from '@/lib/date-format'
 import type { Committee, ProtocolStage, ProtocolSummary } from '@/types/entities'
 
 const PAGE_SIZE = 8
@@ -32,10 +33,6 @@ function matchesSearch(protocol: ProtocolSummary, term: string) {
     normalize(protocol.title).includes(query) ||
     normalize(principal).includes(query)
   )
-}
-
-function formatDate(isoDate: string) {
-  return new Date(isoDate).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
 export function MyProtocolsPage() {
@@ -95,7 +92,7 @@ export function MyProtocolsPage() {
       cell: ({ row: { original: protocol } }) => (
         <div data-slot="protocol-status" className="flex flex-col items-start gap-1">
           <ProtocolStatusBadge stage={protocol.stage} />
-          <span data-slot="protocol-status-hint" className="max-w-60 text-2xs text-muted-foreground">{RESEARCHER_STAGE_HINT[protocol.stage]}</span>
+          <span data-slot="protocol-status-hint" className="block max-w-60 whitespace-normal text-2xs leading-relaxed text-muted-foreground">{RESEARCHER_STAGE_HINT[protocol.stage]}</span>
         </div>
       ),
     },
@@ -103,7 +100,7 @@ export function MyProtocolsPage() {
       accessorKey: 'principalInvestigator', meta: { label: 'Investigador principal' },
       cell: ({ row: { original: protocol } }) => `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`,
     },
-    { accessorKey: 'receptionDate', meta: { label: 'Recepción', mono: true }, cell: ({ row: { original: protocol } }) => formatDate(protocol.receptionDate) },
+    { accessorKey: 'receptionDate', meta: { label: 'Recepción', mono: true }, cell: ({ row: { original: protocol } }) => formatDateOnly(protocol.receptionDate) },
   ]
 
   return (

@@ -16,7 +16,7 @@ import { useMyNotifications } from '@/hooks/useNotifications'
 import { useViewMode } from '@/hooks/useViewMode'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
-import { formatNotificationMeta } from '@/lib/notification-display'
+import { formatNotificationMeta, getNotificationDisplay } from '@/lib/notification-display'
 import { NAV_GROUPS, NAV_HOME, NAV_MODE_ADMIN, NAV_MODE_RESEARCHER, NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf, getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination, viewHasOwnSearch, usesListLayout, type NavDestination } from '@/lib/navigation'
 import { USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import type { ViewMode } from '@/lib/view-mode'
@@ -28,10 +28,10 @@ function ShellMenuTrigger() {
 
   return (
     <>
-      <Button type="button" variant="ghost" size="icon" className="shrink-0 lg:hidden" aria-label="Abrir menú lateral" aria-expanded={openMobile} onClick={() => setOpenMobile(true)}>
+      <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11 shrink-0 lg:hidden" aria-label="Abrir menú lateral" aria-expanded={openMobile} onClick={() => setOpenMobile(true)}>
         <Menu aria-hidden="true" />
       </Button>
-      <SidebarTrigger className="size-8 shrink-0 max-lg:hidden" aria-label="Alternar menú lateral" />
+      <SidebarTrigger className="min-h-11 min-w-11 shrink-0 max-lg:hidden" aria-label="Alternar menú lateral" />
     </>
   )
 }
@@ -46,12 +46,15 @@ function ShellContent({ mode }: { mode: ShellMode }) {
   const { pathname, search } = useLocation()
   const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
-  const { data: myNotifications } = useMyNotifications(mode !== 'admin')
+  const roles = user?.roles ?? (user?.role ? [user.role] : [])
+  const notificationsEnabled = mode !== 'admin' || roles.includes('SUPERADMIN')
+  const { data: myNotifications } = useMyNotifications(notificationsEnabled)
   const accountName = user?.fullName?.trim() || user?.firstName?.trim() || 'Usuario'
   const accountRoles = (user?.roles ?? (user?.role ? [user.role] : [])).map((role) => USER_ROLE_LABELS[role]).join(' · ')
   const shellRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [readIds, setReadIds] = useState<Set<string | number>>(() => new Set())
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     try { return localStorage.getItem('hrl_menu') !== 'plegado' } catch { return true }
@@ -105,6 +108,60 @@ function ShellContent({ mode }: { mode: ShellMode }) {
     gsap.fromTo(contentRef.current, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out', clearProps: 'all' })
   }, { dependencies: [pathname], scope: shellRef, revertOnUpdate: true })
 
+  const notificationBell = (
+    <Popover open={notificationsOpen} onOpenChange={setNotificationsOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon" className="relative min-h-11 min-w-11" aria-label={`Notificaciones${unread ? `: ${unread} sin leer` : ''}`}>
+          <Bell aria-hidden="true" />
+          {unread > 0 && <span data-slot="unread-count" className="absolute -right-1 -top-1 min-w-4 bg-foreground px-1 font-mono text-2xs text-background tabular-nums">{unread}</span>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[calc(100vw-2rem)] max-w-md p-3">
+        <div data-slot="notifications-heading" className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 data-slot="notifications-title" className="text-section font-semibold">Notificaciones</h2>
+          <Button variant="ghost" size="sm" className="min-h-11" disabled={!unread} onClick={() => setReadIds(new Set(notifications.map((notification) => notification.id)))}>Marcar leídas</Button>
+        </div>
+        <Tabs defaultValue="Todas">
+          <TabsList className="w-full" aria-label="Filtrar notificaciones">
+            {notificationTabs.map((tab) => <TabsTrigger key={tab.label} value={tab.label}>{tab.label}<span data-slot="notification-count" className="font-mono tabular-nums">{tab.entries.length}</span></TabsTrigger>)}
+          </TabsList>
+          {notificationTabs.map((tab) => (
+            <TabsContent key={tab.label} value={tab.label} className="max-h-80 overflow-y-auto">
+              {tab.entries.length === 0 ? <div data-slot="notifications-empty" className="space-y-2 py-6 text-center">
+                <p data-slot="notifications-empty-title" className="font-medium">Sin notificaciones</p>
+                <p data-slot="notifications-empty-description" className="text-xs text-muted-foreground">No hay avisos por ahora. Aquí aparecerán los plazos que se acercan, los envíos y las observaciones.</p>
+              </div> : tab.entries.map((notification) => {
+                const display = getNotificationDisplay(notification, { mode, roles })
+                const Icon = display.kind === 'correction' ? ListChecks : TriangleAlert
+                const className = cn('flex gap-3 p-3', notification.unread && 'bg-muted')
+                const content = <>
+                  <Icon aria-hidden="true" className="size-5 shrink-0 text-warning-foreground" />
+                  <div data-slot="notification-body" className="min-w-0 space-y-1">
+                    <p data-slot="notification-title" className="font-semibold">{notification.title}</p>
+                    <p data-slot="notification-message" className="break-words text-sm">{notification.message}</p>
+                    <p data-slot="notification-date" className="font-mono text-xs text-muted-foreground tabular-nums">{formatNotificationMeta(notification.createdAt)}</p>
+                    {notification.unread && <span data-slot="notification-unread" className="sr-only">No leída</span>}
+                  </div>
+                </>
+                return display.href ? (
+                  <Link key={notification.id} data-slot="notification" to={display.href}
+                    className={cn(className, 'min-h-11 rounded-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2')}
+                    aria-label={`${notification.title || display.label}: ${notification.message}. Ver protocolo`}
+                    onClick={() => {
+                      setReadIds((current) => new Set([...current, notification.id]))
+                      setNotificationsOpen(false)
+                    }}>
+                    {content}
+                  </Link>
+                ) : <div key={notification.id} data-slot="notification" className={className}>{content}</div>
+              })}
+            </TabsContent>
+          ))}
+        </Tabs>
+      </PopoverContent>
+    </Popover>
+  )
+
   return (
     <div ref={shellRef} data-slot="app-shell" className="min-h-svh bg-background font-sans text-sm text-foreground">
       <a data-slot="skip-link" href="#contenido-principal" className="sr-only fixed left-4 top-2 z-50 bg-primary p-3 text-primary-foreground! focus:not-sr-only focus:fixed focus:p-3 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2" onClick={(event) => {
@@ -117,53 +174,18 @@ function ShellContent({ mode }: { mode: ShellMode }) {
           <header data-slot="shell-topbar" className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-3 bg-card px-4">
             <ShellMenuTrigger />
             <PageBreadcrumbs breadcrumbs={crumbs} />
-            {mode === 'admin' ? <Button variant="ghost" className={cn('ml-auto h-8 w-8 shrink-0 bg-muted px-2 focus-visible:outline-solid sm:w-56 sm:justify-start', viewHasOwnSearch(pathname, search) && 'hidden md:inline-flex')} aria-label="Buscar en el sistema" aria-keyshortcuts="Control+K Meta+K" onClick={() => setSearchOpen(true)}>
-              <Search aria-hidden="true" className="shrink-0" />
-              <span className="hidden min-w-0 truncate sm:inline">Buscar opciones…</span>
-              <kbd aria-hidden="true" className="ml-auto hidden shrink-0 font-mono text-2xs text-muted-foreground sm:inline">{searchShortcut}</kbd>
-            </Button> : (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" size="icon" className="relative" aria-label={`Notificaciones${unread ? `: ${unread} sin leer` : ''}`}>
-                    <Bell aria-hidden="true" />
-                    {unread > 0 && <span data-slot="unread-count" className="absolute -right-1 -top-1 min-w-4 bg-foreground px-1 font-mono text-2xs text-background tabular-nums">{unread}</span>}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-[calc(100vw-2rem)] max-w-md p-3">
-                  <div data-slot="notifications-heading" className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h2 data-slot="notifications-title" className="text-section font-semibold">Notificaciones</h2>
-                    <Button variant="ghost" size="sm" disabled={!unread} onClick={() => setReadIds(new Set(notifications.map((notification) => notification.id)))}>Marcar leídas</Button>
-                  </div>
-                  <Tabs defaultValue="Todas">
-                    <TabsList className="w-full" aria-label="Filtrar notificaciones">
-                      {notificationTabs.map((tab) => <TabsTrigger key={tab.label} value={tab.label}>{tab.label}<span data-slot="notification-count" className="font-mono tabular-nums">{tab.entries.length}</span></TabsTrigger>)}
-                    </TabsList>
-                    {notificationTabs.map((tab) => (
-                      <TabsContent key={tab.label} value={tab.label} className="max-h-80 overflow-y-auto">
-                        {tab.entries.length === 0 ? <div data-slot="notifications-empty" className="space-y-2 py-6 text-center">
-                          <p data-slot="notifications-empty-title" className="font-medium">Sin notificaciones</p>
-                          <p data-slot="notifications-empty-description" className="text-xs text-muted-foreground">No hay avisos por ahora. Aquí aparecerán los plazos que se acercan, los envíos y las observaciones.</p>
-                        </div> : tab.entries.map((notification) => (
-                          <div key={notification.id} data-slot="notification" className={cn('flex gap-3 p-3', notification.unread && 'bg-muted')}>
-                            <TriangleAlert aria-hidden="true" className="size-5 shrink-0 text-warning-foreground" />
-                            <div data-slot="notification-body" className="min-w-0 space-y-1">
-                              <p data-slot="notification-title" className="font-semibold">{notification.title}</p>
-                              <p data-slot="notification-message" className="break-words text-sm">{notification.message}</p>
-                              <p data-slot="notification-date" className="font-mono text-xs text-muted-foreground tabular-nums">{formatNotificationMeta(notification.createdAt)}</p>
-                              {notification.unread && <span data-slot="notification-unread" className="sr-only">No leída</span>}
-                            </div>
-                          </div>
-                        ))}
-                      </TabsContent>
-                    ))}
-                  </Tabs>
-                </PopoverContent>
-              </Popover>
-            )}
-            <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro'}>{theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}</Button>
+            <div className="ml-auto flex items-center gap-3">
+              {mode === 'admin' && <Button variant="ghost" className={cn('min-h-11 min-w-11 shrink-0 bg-muted px-2 focus-visible:outline-solid sm:w-56 sm:justify-start', viewHasOwnSearch(pathname, search) && 'hidden md:inline-flex')} aria-label="Buscar en el sistema" aria-keyshortcuts="Control+K Meta+K" onClick={() => setSearchOpen(true)}>
+                <Search aria-hidden="true" className="shrink-0" />
+                <span className="hidden min-w-0 truncate sm:inline">Buscar opciones…</span>
+                <kbd aria-hidden="true" className="ml-auto hidden shrink-0 font-mono text-2xs text-muted-foreground sm:inline">{searchShortcut}</kbd>
+              </Button>}
+              {notificationsEnabled && notificationBell}
+            </div>
+            <Button variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro'}>{theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}</Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="min-w-0 max-w-48 gap-2" aria-label={`Cuenta de ${accountName}: ${accountRoles}`}>
+                <Button variant="ghost" className="min-h-11 min-w-11 max-w-48 gap-2" aria-label={`Cuenta de ${accountName}: ${accountRoles}`}>
                   <UserRound aria-hidden="true" className="shrink-0" />
                   <span data-slot="account-summary" className="hidden min-w-0 flex-col text-left sm:flex">
                     <span data-slot="account-name" className="truncate text-xs font-medium">{accountName}</span>

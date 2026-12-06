@@ -1,9 +1,11 @@
+import { formatDateOnly } from '@/lib/date-format'
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import { Download } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDashboardReport } from '@/hooks/useDashboardStats'
 import { useDownloadTask } from '@/hooks/useDownloadTask'
@@ -30,6 +32,7 @@ import { ProtocolListFiltersPanel } from '@/features/protocolos/components/Proto
 import { matchesCommittee } from '@/features/protocolos/components/protocol-filters'
 import { activeFilterChips, removeProtocolFilter, DEFAULT_PROTOCOL_LIST_FILTERS, resolveReceptionRange } from '@/features/protocolos/components/protocol-list-filters'
 import { matchesReportSearch } from '@/features/protocolos/components/protocol-search'
+import { buildProtocolListQuery, canIncludeReviewed } from './protocol-list-query.ts'
 import { downloadDashboardReport } from '@/utils/dashboardReport'
 import type { Protocol, ProtocolStatus } from '@/types/entities'
 
@@ -52,7 +55,7 @@ const columns: ColumnDef<Protocol>[] = [
     id: 'principalInvestigator', meta: { label: 'Investigador principal' },
     cell: ({ row: { original: protocol } }) => `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`,
   },
-  { accessorKey: 'receptionDate', meta: { label: 'Fecha de recepción', mono: true }, cell: ({ row }) => row.original.receptionDate.slice(0, 10) },
+  { accessorKey: 'receptionDate', meta: { label: 'Fecha de recepción', mono: true }, cell: ({ row }) => formatDateOnly(row.original.receptionDate) },
 ]
 
 function NewProtocolButton() {
@@ -90,6 +93,12 @@ export function ProtocolsListPage() {
 }
 
 function ProtocolsListContent() {
+  const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const roles = [user?.role, ...(user?.roles ?? [])]
+  const showReviewedSwitch = canIncludeReviewed(roles)
+  const includeReviewed = showReviewedSwitch && params.get('revisados') === '1'
+  const reviewedSwitchId = useId()
   const isDesktop = useIsDesktop()
   const searchRef = useRef<HTMLInputElement>(null)
   useSlashFocus(searchRef)
@@ -101,13 +110,7 @@ function ProtocolsListContent() {
   const { run } = useDownloadTask()
   const search = useListSearch(searchInput)
   const range = resolveReceptionRange(filters)
-  const queryFilters = {
-    search: search || undefined,
-    committee: filters.committee || undefined,
-    stage: filters.stage || undefined,
-    receptionDateFrom: range.from,
-    receptionDateTo: range.to,
-  }
+  const queryFilters = buildProtocolListQuery(filters, { search, range, includeReviewed, roles })
   const {
     data, isPending, isError, hasNextPage, isFetching, isFetchingNextPage,
     isFetchNextPageError, fetchNextPage,
@@ -157,6 +160,17 @@ function ProtocolsListContent() {
         searchLabel="Buscar protocolo" placeholder="Buscar expediente, título o investigador..."
         filters={<ProtocolListFiltersPanel value={filters} activeCount={activeFilterChips(filters).length} onApply={setFilters} />}
         chips={activeFilterChips(filters)} onRemoveChip={(key) => setFilters(removeProtocolFilter(filters, key))} />
+      {showReviewedSwitch && <label htmlFor={reviewedSwitchId} className="flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-none text-sm">
+        <Switch id={reviewedSwitchId} checked={includeReviewed} onCheckedChange={(checked) => {
+          setParams((current) => {
+            const query = new URLSearchParams(current)
+            if (checked) query.set('revisados', '1')
+            else query.delete('revisados')
+            return query
+          })
+        }} />
+        Incluir ya revisados por mí
+      </label>}
       {(downloadError || report.isError) && <Alert variant="destructive"><AlertDescription>{downloadError || 'No se pudo cargar el periodo de protocolos.'}</AlertDescription></Alert>}
       <ListHeading total={total} action={
         <div data-slot="protocol-report-action" className="flex min-w-0 flex-col items-start gap-1">

@@ -5,7 +5,6 @@ import { Field, FieldLabel, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ATTACHED_DOCUMENTS_MAX, ATTACHED_DOCUMENT_MAX_LENGTH, type ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
-
 export function DocumentosAdjuntadosStep() {
   const { control } = useFormContext<ProtocolFormValues>()
   const { fields, append, remove } = useFieldArray({ control, name: 'attachedDocuments' })

@@ -1,4 +1,5 @@
 import type { EthicsCertificate, EthicsCertificateSummary } from '@/types/entities'
+import { formatDateOnly } from './date-format.ts'
 
 /** Una constancia vencida o inexistente impide registrar enmiendas. */
 export function isEthicsCertificateExpired(certificate?: EthicsCertificate | null): boolean {
@@ -25,10 +26,8 @@ export function getCertificateValidity(certificate: EthicsCertificateSummary): C
   return { expired: daysRemaining < 0, daysRemaining, expiresAt }
 }
 
-const dateFormatter = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' })
-
-export function formatCertificateExpiry(validity: CertificateValidity): string {
-  const date = dateFormatter.format(validity.expiresAt)
+export function formatCertificateExpiry(validity: CertificateValidity, expiresAt?: string): string {
+  const date = formatDateOnly(expiresAt ?? (Number.isFinite(validity.expiresAt.getTime()) ? validity.expiresAt.toISOString() : ''))
   if (validity.expired) {
     const days = Math.abs(validity.daysRemaining)
     return `Venció el ${date} (hace ${days === 1 ? '1 día' : `${days} días`})`

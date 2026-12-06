@@ -1,8 +1,69 @@
 import { ApiError } from '@/types/common'
+import { PROTOCOL_FILE_TOO_LARGE_MESSAGE } from '@/features/protocolos/components/protocol-file-rules'
+import { correctionErrorMessage } from './correction-submission-files'
 
 export function getProtocolErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.status === 413 && !error.body?.code) return PROTOCOL_FILE_TOO_LARGE_MESSAGE
     switch (error.body?.code) {
+      case 'REQUESTABLE_DOCUMENT_NOT_FOUND':
+        return 'El documento solicitable ya no existe. Actualiza la lista e intenta nuevamente.'
+      case 'REQUESTABLE_DOCUMENT_NAME_ALREADY_EXISTS':
+        return 'Ya existe un documento solicitable registrado con ese nombre.'
+      case 'REVIEW_DRAFT_FORBIDDEN':
+        return 'Solo un miembro del comité correspondiente o un superadministrador puede gestionar este borrador de observación.'
+      case 'REVIEW_DRAFT_REPORT_NOT_FOUND':
+        return 'El borrador no tiene un informe adjunto. Vuelve a subirlo si deseas incluirlo.'
+      case 'REVIEW_DRAFT_REPORT_MISSING':
+        return 'El informe del borrador ya no está disponible. Vuelve a subirlo antes de enviar las observaciones.'
+      case 'PROTOCOL_FILE_UPLOAD_FORBIDDEN':
+        return 'Solo un administrador puede cargar documentos del protocolo.'
+      case 'CORRECTION_ASSESSMENT_FORBIDDEN':
+        return 'Solo un miembro del comité correspondiente o un superadministrador puede revisar subsanaciones.'
+      case 'CORRECTION_REGISTRATION_FORBIDDEN':
+        return 'Solo un administrador o un miembro del comité correspondiente puede registrar subsanaciones.'
+      case 'CORRECTION_SUBMISSION_IN_REVIEW':
+        return 'La observación tiene una subsanación en revisión.'
+      case 'CORRECTION_ASSESSMENT_NOT_ALLOWED':
+        return 'La etapa del comité no está observada.'
+      case 'CORRECTION_SUBMISSION_ALREADY_REVIEWED':
+        return 'Este intento ya fue revisado.'
+      case 'CORRECTION_SUBMISSION_SUPERSEDED':
+        return 'Debes revisar el último intento.'
+      case 'STORAGE_UNAVAILABLE':
+        return 'El almacenamiento de archivos no está disponible. Intenta nuevamente más tarde.'
+      case 'PROTOCOL_FILE_NOT_FOUND':
+        return 'No se encontró el archivo o el dictamen de este protocolo. Actualiza la página e intenta nuevamente.'
+      case 'PROTOCOL_FILE_REQUIRED':
+        return 'Selecciona un archivo para continuar.'
+      case 'PROTOCOL_FILE_DOCUMENT_NAME_UNKNOWN':
+        return 'El nombre del adjunto ya no está incluido en los documentos del protocolo. Actualiza la página.'
+      case 'PROTOCOL_FILE_INVALID_TYPE':
+        return 'El archivo debe ser JPG, PNG, WebP, PDF, DOCX o TXT UTF-8 y su contenido debe corresponder a su extensión.'
+      case 'PROTOCOL_FILE_NAME_INVALID':
+        return 'El nombre del archivo no es válido. Evita los caracteres / \\ < > : " | ? * y usa hasta 180 caracteres.'
+      case 'PROTOCOL_FILE_NAME_DUPLICATE':
+        return 'Ya existe un documento con ese nombre en este protocolo.'
+      case 'PROTOCOL_FILE_IN_USE':
+        return 'Este archivo forma parte del historial de revisión y no se puede eliminar.'
+      case 'PROTOCOL_FILE_LIMIT_REACHED':
+        return 'Se alcanzó el máximo de documentos adicionales del protocolo.'
+      case 'PROTOCOL_FILE_LOCKED':
+        return 'No se pueden reemplazar archivos de un protocolo finalizado.'
+      case 'PROTOCOL_DRAFT_FILE_NOT_FOUND':
+        return 'El archivo del borrador ya no existe. Vuelve a subirlo.'
+      case 'PROTOCOL_DRAFT_QUOTA_EXCEEDED':
+        return 'Superaste el espacio disponible para borradores. Quita archivos de borradores antiguos e intenta de nuevo.'
+      case 'PROTOCOL_DRAFT_FILE_MISSING':
+        return 'El archivo del borrador ya no estaba disponible. Súbelo de nuevo desde el detalle del protocolo.'
+      case 'REVIEW_REPORT_NOT_ALLOWED':
+        return 'Solo puedes adjuntar un informe a un dictamen observado con observaciones pendientes y sin subsanaciones relacionadas, antes de finalizar el protocolo.'
+      case 'REVIEW_REPORT_FORBIDDEN':
+        return 'Solo el autor del dictamen o un superadministrador puede adjuntar este informe.'
+      case 'CORRECTION_SUBMISSION_NOT_ALLOWED':
+        return 'Solo se pueden enviar o registrar subsanaciones cuando el protocolo está observado y se cuenta con los permisos correspondientes.'
+      case 'CORRECTION_SUBMISSION_OBSERVATION_INVALID':
+        return 'Selecciona observaciones pendientes de este protocolo y del comité actual, sin duplicados.'
       case 'PROTOCOL_EXPEDIENT_NUMBER_ALREADY_EXISTS':
         return 'Ya existe un protocolo registrado con ese número de expediente.'
       case 'PROTOCOL_NOT_FOUND':
@@ -40,7 +101,7 @@ export function getProtocolErrorMessage(error: unknown): string {
       case 'PROTOCOL_ETHICS_CERTIFICATE_INCOMPLETE':
         return 'Si el protocolo cuenta con constancia ética, completa su N° o código y su fecha.'
       case 'PROTOCOL_REVIEW_OBSERVATIONS_REQUIRED':
-        return 'Un dictamen observado necesita al menos una observación, y cada observación debe tener su tipo y su texto.'
+        return 'Un dictamen observado necesita al menos una observación, y cada observación debe tener su tipo y su descripción.'
       case 'PROTOCOL_REVIEW_CIC_APPROVAL_REQUIRED':
         return 'El Comité de Ética (CIEI) solo puede dictaminar una vez que el Comité de Investigación Científica (CIC) haya emitido su aprobación.'
       case 'PROTOCOL_REVIEW_COMMITTEE_CLOSED':
@@ -57,6 +118,42 @@ export function getProtocolErrorMessage(error: unknown): string {
         return 'El resultado seleccionado no es válido para el comité seleccionado.'
       case 'RESEARCHER_ACCOUNT_NOT_LINKED':
         return 'Tu cuenta aún no está vinculada a un investigador. Comunícate con la oficina de investigación para que la vinculen.'
+      case 'PROTOCOL_REVIEW_NOT_FOUND':
+        return 'No se encontró el dictamen. Actualiza la página e intenta nuevamente.'
+      case 'PROTOCOL_REVIEW_UPDATE_FORBIDDEN':
+        return 'Solo un administrador o un miembro del comité autor del dictamen puede editarlo.'
+      case 'PROTOCOL_REVIEW_NOT_EDITABLE':
+        return 'El dictamen ya no se puede editar: solo se editan dictámenes observados con observaciones pendientes en protocolos no finalizados.'
+      case 'PROTOCOL_REVIEW_UPDATE_EMPTY':
+        return 'No hay cambios para guardar.'
+      case 'PROTOCOL_REVIEW_OBSERVATION_INVALID':
+        return 'Alguna observación ya no pertenece al dictamen. Actualiza la página e intenta nuevamente.'
+      case 'PROTOCOL_REVIEW_OBSERVATION_EDITABLE_FIELDS_INVALID':
+        return 'Alguno de los campos habilitados en las observaciones no es válido. Revisa la selección e intenta nuevamente.'
+      case 'PROTOCOL_DIRECT_CORRECTION_FORBIDDEN':
+        return 'Como investigador no puedes corregir los datos del protocolo directamente. Envía una subsanación con los campos que el comité habilitó.'
+      case 'CORRECTION_SUBMISSION_INCOMPLETE':
+        return correctionErrorMessage(error.body.code) as string
+      case 'CORRECTION_SUBMISSION_ASSESSMENT_INCOMPLETE':
+        return correctionErrorMessage(error.body.code) as string
+      case 'CORRECTION_SUBMISSION_FILES_INVALID':
+        return correctionErrorMessage(error.body.code) as string
+      case 'CORRECTION_SUBMISSION_DOCUMENT_BUSY':
+        return correctionErrorMessage(error.body.code) as string
+      case 'CORRECTION_SUBMISSION_FILE_STALE':
+        return correctionErrorMessage(error.body.code) as string
+      case 'CORRECTION_SUBMISSION_FILES_PENDING':
+        return correctionErrorMessage(error.body.code) as string
+      case 'PROTOCOL_REVIEW_OBSERVATION_DOCUMENT_INVALID':
+        return correctionErrorMessage(error.body.code) as string
+      case 'CORRECTION_SUBMISSION_DATA_INVALID':
+        return correctionErrorMessage(error.body.code) as string
+      case 'CORRECTION_SUBMISSION_DATA_STALE':
+        return correctionErrorMessage(error.body.code) as string
+      case 'CORRECTION_DRAFT_FILE_NOT_FOUND':
+        return correctionErrorMessage(error.body.code) as string
+      case 'CORRECTION_DRAFT_FILE_MISSING':
+        return correctionErrorMessage(error.body.code) as string
       default:
         return error.message || 'No se pudo completar la operación.'
     }

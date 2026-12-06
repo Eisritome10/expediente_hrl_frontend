@@ -98,6 +98,18 @@ export interface CreateResearchLineInput {
 
 export type UpdateResearchLineInput = Partial<CreateResearchLineInput>
 
+/** Opción de línea de investigación para los campos editables del investigador. */
+export interface ResearchLineOption {
+  id: string
+  name: string
+}
+
+/** Líneas disponibles por tipo para corregir los datos de un protocolo propio. */
+export interface ResearchLineOptions {
+  hrl: ResearchLineOption[]
+  meta2030: ResearchLineOption[]
+}
+
 export interface User {
   id: string
   username: string
@@ -162,6 +174,23 @@ export interface CreateReviewTypeInput {
 
 export type UpdateReviewTypeInput = Partial<CreateReviewTypeInput>
 
+export interface RequestableDocument {
+  id: string
+  name: string
+  active: boolean
+  order: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateRequestableDocumentInput {
+  name: string
+  active?: boolean
+  order?: number
+}
+
+export type UpdateRequestableDocumentInput = Partial<CreateRequestableDocumentInput>
+
 export type ProtocolStatus =
   | 'CREATED'
   | 'CIC_OBSERVED'
@@ -174,23 +203,230 @@ export type ProtocolStage = 'CREATED' | 'CLEAR' | 'OBSERVED' | 'FINALIZED'
 
 export type Committee = 'CIC' | 'CIEI'
 
+export type ProtocolFileKind = 'PROTOCOL' | 'ATTACHMENT' | 'REVIEW_REPORT' | 'CORRECTION_SUBMISSION' | 'CORRECTION_REPORT'
+
+export interface FileAuthor {
+  id: string
+  fullName: string
+}
+
+export interface ProtocolFile {
+  id: string
+  kind: ProtocolFileKind
+  documentName: string | null
+  documentId: string | null
+  version: number
+  reviewId: string | null
+  committee: Committee | null
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  current: boolean
+  createdAt: string
+  updatedAt: string
+  replacedAt: string | null
+  /** Registro de la contingencia OADI que reemplazó al investigador. */
+  oadiContingency?: { fullName: string; registeredAt: string } | null
+  /** Motivo de retiro del archivo. Solo para personal; ausente en las respuestas para investigadores. */
+  removal?: 'DELETE' | 'ARCHIVE' | null
+  /** Ausente en las respuestas para investigadores. */
+  uploadedBy?: FileAuthor | null
+}
+
+export type ProtocolDraftFileKind = Extract<ProtocolFileKind, 'PROTOCOL' | 'ATTACHMENT'>
+
+export interface ProtocolDraftFile {
+  id: string
+  draftId: string
+  kind: ProtocolDraftFileKind
+  documentName: string | null
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PromoteProtocolDraftResult {
+  promoted: number
+  pending: {
+    id: string
+    kind: ProtocolDraftFileKind
+    documentName: string | null
+    originalName: string
+    code: string
+  }[]
+}
+
+export type CorrectionDraftStep = 'selection' | 'data' | 'documents' | 'summary'
+
+export type ReviewDraftStep = 'observations' | 'requests' | 'report' | 'summary'
+
+export interface ReviewDraftObservation {
+  key: string
+  typeId: string
+  text: string
+  modifyDocuments: boolean
+  fileIds: string[]
+  addDocuments: boolean
+  requestedDocuments: string[]
+  enableFields: boolean
+  editableFields: string[]
+}
+
+export interface ReviewDraftPayload {
+  observations: ReviewDraftObservation[]
+  step: ReviewDraftStep
+  maxStep: ReviewDraftStep
+}
+
+export interface ReviewDraftReport {
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  updatedAt: string
+}
+
+export interface ReviewDraft {
+  exists: boolean
+  payload: ReviewDraftPayload
+  report: ReviewDraftReport | null
+  updatedAt: string | null
+  expiresAt: string | null
+}
+
+export interface CorrectionDraftPayload {
+  observationIds: string[]
+  detail: string
+  proposedData: Record<string, string | boolean>
+  resolution: 'IN_REVIEW' | 'ACCEPTED' | null
+  step: CorrectionDraftStep
+  maxStep: CorrectionDraftStep
+}
+
+export interface CorrectionDraftFile {
+  id: string
+  action: 'REPLACE' | 'ADD'
+  targetFileId: string | null
+  documentName: string | null
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  order: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CorrectionDraft {
+  exists: boolean
+  payload: CorrectionDraftPayload
+  files: CorrectionDraftFile[]
+  updatedAt: string | null
+  expiresAt: string | null
+}
+
+export interface CorrectionDraftItemInput {
+  action: 'REPLACE' | 'ADD'
+  targetFileId?: string
+  documentName?: string
+}
+
+export interface SubmissionObservation {
+  status: 'IN_REVIEW' | 'ACCEPTED' | 'REJECTED' | 'SUPERSEDED'
+  reviewComment: string | null
+  reviewedAt: string | null
+  reviewerName: string | null
+  report: ProtocolFile | null
+  id: string
+  text: string
+  committee: Committee
+  resolvedAt: string | null
+}
+
+export type SubmissionFileAction = 'REPLACE' | 'ADD' | 'LEGACY'
+
+export type SubmissionFileState = 'PENDING' | 'PROMOTED' | 'NOT_APPLIED'
+
+export type SubmissionDataState = 'NONE' | 'PENDING' | 'APPLIED' | 'NOT_APPLIED'
+
+/** Cambio propuesto a un dato del protocolo dentro de una subsanación. */
+export interface SubmissionDataChange {
+  field: string
+  previous: string | boolean | null
+  next: string | boolean
+}
+
+/** Archivo enviado en una subsanación junto con la acción aplicada sobre los documentos. */
+export interface SubmissionFile {
+  id: string
+  action: SubmissionFileAction
+  documentName: string | null
+  state: SubmissionFileState
+  fromVersion: number | null
+  toVersion: number | null
+  file: ProtocolFile
+  replaces: ProtocolFile | null
+}
+
+export interface CorrectionSubmission {
+  kind: 'CORRECTION' | 'DISCHARGE'
+  id: string
+  origin: 'RESEARCHER' | 'STAFF'
+  detail: string
+  isOadiContingency: boolean
+  createdAt: string
+  submittedBy: FileAuthor | null
+  files: SubmissionFile[]
+  observations: SubmissionObservation[]
+  proposedData: Record<string, string | boolean> | null
+  previousData: Record<string, string | boolean> | null
+  dataState: SubmissionDataState
+  dataChanges: SubmissionDataChange[]
+  researchLineNames: Record<string, string>
+}
+
 export type ReviewOutcome = 'OBSERVED' | 'APPROVED' | 'FINALIZED'
 
 export type RiskLevel = 'NO_RISK' | 'MINIMAL_RISK' | 'MODERATE_RISK' | 'HIGH_RISK'
 
 export interface ObservationType {
-  committee: Committee | null
+  committees: Committee[]
   id: string
   name: string
   description: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type CreateObservationTypeInput = Pick<ObservationType, 'name' | 'description' | 'committees'>
+export type UpdateObservationTypeInput = Partial<CreateObservationTypeInput>
+
+/** Documento del protocolo al que se vincula una observación. */
+export interface ObservationDocument {
+  fileId: string
+  documentId: string | null
+  kind: 'PROTOCOL' | 'ATTACHMENT'
+  documentName: string | null
+  version: number
+  superseded: boolean
 }
 
 /** Una observación de un dictamen. `type` es null en dictámenes anteriores a la clasificación por tipo. */
+export type ObservationStatus = 'CREATED' | 'PENDING_VERIFICATION' | 'IN_DISCHARGE' | 'REJECTED' | 'CORRECTED'
+
 export interface ProtocolReviewObservation {
+  status: ObservationStatus
+  reviewComment?: string | null
   id: string | null
+  /** Agrupa las hijas que el comité escribió como una. */
+  groupId?: string | null
   resolvedAt: string | null
   type: ObservationType | null
   text: string
+  requiresNewDocument: boolean
+  /** Campos del protocolo habilitados para corregir desde esta observación. */
+  editableFields: string[]
+  document: ObservationDocument | null
 }
 
 export interface ProtocolRelatedResearcher {
@@ -217,6 +453,12 @@ export interface ProtocolReviewReviewer {
   fullName: string
 }
 
+export interface ReviewEditHistoryEntry {
+  editedAt: string
+  editedByLabel: string
+  note: string
+}
+
 export interface ProtocolReview {
   id: string
   protocolId: string
@@ -226,14 +468,23 @@ export interface ProtocolReview {
   observations: ProtocolReviewObservation[]
   createdAt: string
   updatedAt: string
+  editedAt: string | null
+  editedByLabel: string | null
+  editNote: string | null
+  editHistory?: ReviewEditHistoryEntry[]
 }
 
 export interface CreateProtocolReviewInput {
   committee: Committee
   outcome: ReviewOutcome
-  observations?: { typeId?: string; text: string }[]
+  observations?: { typeId?: string; text: string; fileId?: string; requiresNewDocument?: boolean; editableFields?: string[]; groupId?: string }[]
   riskLevel?: RiskLevel
   reviewTypeId?: string
+}
+
+export interface UpdateProtocolReviewInput {
+  editNote: string
+  observations: { id: string; typeId: string; text: string; fileId?: string | null; requiresNewDocument?: boolean; editableFields?: string[] }[]
 }
 
 /** Comentario con el que se corrigió un protocolo observado (historial). */
@@ -383,6 +634,7 @@ export type UpdateProtocolInput = {
 }
 
 export interface ProtocolListFilters {
+  includeReviewed?: boolean
   search?: string
   expedientNumber?: string
   principalInvestigatorId?: string
@@ -418,8 +670,13 @@ export interface MyProtocolSummary extends ProtocolSummary {
   ethicsCertificate: EthicsCertificateSummary | null
 }
 
-/** Dictamen tal como lo ve el investigador: sin revisor ni montos (`GET /protocols/mine/:id`). */
+/** Dictamen del investigador: nombre del revisor, sin datos de acceso ni montos. */
 export interface ResearcherProtocolReview {
+  editedAt: string | null
+  editedByLabel: string | null
+  editNote: string | null
+  editHistory?: ReviewEditHistoryEntry[]
+  reviewer?: { fullName: string } | null
   id: string
   committee: Committee
   outcome: ReviewOutcome
@@ -427,15 +684,30 @@ export interface ResearcherProtocolReview {
   createdAt: string
 }
 
+/** Valores vigentes de los campos que el comité puede habilitar para corregir; sin pagos ni terceros. */
+export interface ResearcherEditableValues {
+  title: string
+  studyDesign: string
+  executionLocation: string
+  hrlResearchLine: { id: string; name: string }
+  meta2030ResearchLine: { id: string; name: string }
+  informedConsent: boolean
+  usesClinicalHistory: boolean
+  requiresClinicalHistoryReview: boolean
+  goodPracticesCertificate: boolean
+}
+
 /** Detalle de solo lectura de un protocolo propio (`GET /protocols/mine/:id`). */
 export interface ResearcherProtocolDetail {
   id: string
   expedientNumber: string
   title: string
+  attachedDocuments: string[]
   receptionDate: string
   status: ProtocolStatus
   currentCommittee: Committee | null
   stage: ProtocolStage
+  editableValues: ResearcherEditableValues
   principalInvestigator: ProtocolRelatedResearcher
   isAmendment: boolean
   originalProtocol: { id: string; expedientNumber: string } | null
@@ -487,7 +759,7 @@ export interface ListAuditLogsParams {
   dateTo?: string
 }
 
-export type NotificationType = 'CERTIFICATE_EXPIRING'
+export type NotificationType = 'CERTIFICATE_EXPIRING' | 'CORRECTION_SUBMITTED'
 
 export interface AppNotification {
   id: string

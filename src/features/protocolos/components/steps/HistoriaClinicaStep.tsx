@@ -1,4 +1,5 @@
 import { useContext, useEffect, useId } from 'react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Field, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { ProtocolEditingContext } from '@/features/protocolos/components/steps/editing-context'
@@ -16,7 +17,8 @@ export function HistoriaClinicaStep() {
     formState: { dirtyFields },
   } = useFormContext<ProtocolFormValues>()
 
-  const exonerado = watch('isAgreement') || watch('isAmendment')
+  const isAmendment = watch('isAmendment')
+  const exonerado = watch('isAgreement') || isAmendment
   const usesClinicalHistory = watch('usesClinicalHistory')
   const requiresClinicalHistoryReview = watch('requiresClinicalHistoryReview')
   const goodPracticesCertificate = watch('goodPracticesCertificate')
@@ -86,10 +88,12 @@ export function HistoriaClinicaStep() {
       )}
 
       {usesClinicalHistory && requiresClinicalHistoryReview && exonerado && (
-        <div data-slot="clinical-history-exemption" className="space-y-1 bg-muted p-3">
-          <p data-slot="clinical-history-exemption-label" className="text-xs text-muted-foreground">Monto de revisión de HC</p>
-          <p data-slot="clinical-history-exemption-amount" className="font-mono text-sm tabular-nums">Exonerado (S/ 0.00)</p>
-        </div>
+        <Alert role="status" data-slot="clinical-history-exemption" className="bg-success-soft text-success-foreground">
+          <AlertDescription className="block text-success-foreground">
+            Exonerado de la revisión de HC (S/ 0.00)
+            {isAmendment ? ': las enmiendas no pagan revisión.' : ': los protocolos de convenio no pagan revisión.'}
+          </AlertDescription>
+        </Alert>
       )}
 
       {usesClinicalHistory && requiresClinicalHistoryReview && !exonerado && (

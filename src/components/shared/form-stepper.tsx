@@ -32,12 +32,13 @@ export function FormStepper({ steps, activeId, onSelect, label }: FormStepperPro
 
   return (
     <nav data-slot="form-stepper" aria-label={label} className="flex flex-col gap-2 lg:h-full">
-      <p data-slot="form-stepper-progress" className="shrink-0 font-mono text-2xs text-muted-foreground tabular-nums">Paso {activeIndex + 1} de {steps.length} · {completedCount} {completedCount === 1 ? 'completado' : 'completados'}</p>
+      <p data-slot="form-stepper-mobile" title={`Paso ${activeIndex + 1} de ${steps.length} · ${steps[activeIndex]?.label ?? ''}`} className="truncate text-xs font-medium sm:hidden">Paso {activeIndex + 1} de {steps.length} · {steps[activeIndex]?.label}</p>
+      <p data-slot="form-stepper-progress" className="hidden shrink-0 font-mono text-2xs text-muted-foreground tabular-nums sm:block">Paso {activeIndex + 1} de {steps.length} · {completedCount} {completedCount === 1 ? 'completado' : 'completados'}</p>
       <div role="progressbar" aria-label="Pasos completados" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={completedCount} aria-valuetext={`${completedCount} de ${steps.length} pasos completados`} className="h-1 shrink-0 bg-muted">
         <div className="h-full bg-primary" style={{ width: `${steps.length ? completedCount / steps.length * 100 : 0}%` }} />
       </div>
-      <p data-slot="form-stepper-current" className="text-xs font-medium break-words lg:hidden">{steps[activeIndex]?.label}</p>
-      <ol data-slot="form-stepper-list" className="flex list-none gap-1 p-2 lg:min-h-max lg:flex-1 lg:flex-col lg:gap-0">
+      <p data-slot="form-stepper-current" className="hidden text-xs font-medium break-words sm:block lg:hidden">{steps[activeIndex]?.label}</p>
+      <ol data-slot="form-stepper-list" className="hidden list-none gap-1 p-2 sm:flex lg:min-h-max lg:flex-1 lg:flex-col lg:gap-0">
         {steps.map((step, index) => {
           const active = step.id === activeId
           const state = stepStates[step.state]
@@ -56,7 +57,7 @@ export function FormStepper({ steps, activeId, onSelect, label }: FormStepperPro
                 disabled={step.disabled}
                 onClick={() => onSelect(step.id)}
                 className={cn(
-                  'relative flex h-10 w-full cursor-pointer items-center justify-center gap-3 px-1 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-auto lg:min-h-10 lg:items-start lg:justify-start lg:p-2 before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:bg-warning before:opacity-0 aria-[current=step]:before:opacity-100',
+                  'relative flex min-h-11 w-full cursor-pointer items-center justify-center gap-3 px-1 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-auto lg:min-h-10 lg:items-start lg:justify-start lg:p-2 before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:bg-warning before:opacity-0 aria-[current=step]:before:opacity-100',
                   active && 'bg-warning-soft font-medium text-foreground hover:bg-warning-soft',
                   step.state === 'error' && 'bg-danger-soft text-danger-foreground hover:bg-danger-soft hover:text-danger-foreground',
                 )}

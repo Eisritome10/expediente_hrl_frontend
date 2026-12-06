@@ -27,6 +27,9 @@ export function ProtocolWizardExitDialog({
         <p data-slot="protocol-exit-hint" className="bg-muted p-3 text-xs">
           Para seguir editando, cierra este mensaje con la X de la esquina o la tecla Esc.
         </p>
+        <p className="bg-muted p-3 text-xs">
+          Los archivos subidos se conservan en el borrador hasta 30 días sin actividad.
+        </p>
         {externalChange && (
           <Alert className="bg-warning-soft text-warning-foreground">
             <AlertTitle>El borrador cambió en otra pestaña</AlertTitle>

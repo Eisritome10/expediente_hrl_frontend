@@ -50,7 +50,7 @@ export function MyCertificatesPage() {
         return (
           <div data-slot="certificate-validity" className="flex flex-col items-start gap-1">
             <StatusBadge tone={tone}>{label}</StatusBadge>
-            <span data-slot="certificate-meta" className="font-mono text-2xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">{formatCertificateExpiry(validity)}</span>
+            <span data-slot="certificate-meta" className="font-mono text-2xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">{formatCertificateExpiry(validity, protocol.ethicsCertificate.expiresAt)}</span>
           </div>
         )
       },

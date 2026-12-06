@@ -20,6 +20,6 @@ export const AUDIT_STATUS_STAGE: Record<ProtocolStatus, ProtocolStage> = {
 export const RESEARCHER_STAGE_HINT: Record<ProtocolStage, string> = {
   CREATED: 'Tu expediente fue registrado y será evaluado por el comité.',
   CLEAR: 'No hay observaciones pendientes. El comité continuará la evaluación.',
-  OBSERVED: 'Hay observaciones pendientes. Acércate a la oficina de investigación para corregirlas.',
+  OBSERVED: 'Abre tu protocolo para revisar las observaciones y enviar las correcciones.',
   FINALIZED: 'Tu protocolo cuenta con aprobación ética.',
 }

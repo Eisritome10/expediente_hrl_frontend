@@ -1,135 +1,81 @@
-import type { ReactNode } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { ProtocolDetailTabs } from './ProtocolDetailTabs'
+import { ProtocolObservations } from './ProtocolObservations'
+import { ObservationReports } from './ObservationReports'
+import { initialProtocolTab, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
+import { useState } from 'react'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Download } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageActions } from '@/components/shared/page-header'
-import { Separator } from '@/components/ui/separator'
-import { cn } from '@/lib/utils'
 import { useDownloadMyCertificate } from '@/features/protocolos/hooks/useDownloadMyCertificate'
 import { useMyProtocol } from '@/features/protocolos/hooks/useProtocols'
-import { PendingObservationPanel } from '@/features/protocolos/components/PendingObservationPanel'
-import { ProtocolSummaryHeader } from '@/features/protocolos/components/ProtocolSummaryHeader'
-import { buildJourney } from '@/features/protocolos/components/protocol-journey'
-import { ProtocolJourney } from '@/features/protocolos/components/ProtocolJourney'
-import { formatReviewDate } from '@/features/protocolos/components/protocol-review-labels'
+import { ProtocolJourney } from './ProtocolJourney'
 import { ApiError } from '@/types/common'
-
-function Row({ label, value, mono = false }: { label: string; value: ReactNode; mono?: boolean }) {
-  return (
-    <div data-slot="protocol-detail-row" className="grid min-w-0 content-start gap-1">
-      <dt data-slot="protocol-detail-label" className="font-mono text-2xs font-medium tracking-wide text-muted-foreground uppercase">{label}</dt>
-      <dd data-slot="protocol-detail-value" className={cn('m-0 text-sm [overflow-wrap:anywhere]', mono && 'font-mono tabular-nums')}>{value || '—'}</dd>
-    </div>
-  )
-}
-
-function DetailCard({ title, meta, className, heading: Heading = 'h2', children }: { title: string; meta?: ReactNode; className?: string; heading?: 'h2' | 'h3'; children?: ReactNode }) {
-  return (
-    <section data-slot="protocol-detail-card" className={cn('@container/protocol min-w-0', className)}>
-      <Card className="h-full min-w-0">
-        <CardHeader className="flex flex-wrap items-start justify-between gap-3">
-          <Heading data-slot="protocol-detail-title" className="section-heading text-section font-semibold">{title}</Heading>
-          {meta}
-        </CardHeader>
-        <Separator className="mx-4 data-[orientation=horizontal]:w-auto" />
-        {children && <CardContent>{children}</CardContent>}
-      </Card>
-    </section>
-  )
-}
+import type { ResearcherProtocolDetail } from '@/types/entities'
+import { useAuth } from '@/hooks/useAuth'
+import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
+import { useCorrectionDraftQuery } from '@/features/protocolos/hooks/useCorrectionDraft'
+import { ResearcherProtocolFiles } from './ResearcherProtocolFiles'
+import { CorrectionSubmissionsList } from './CorrectionSubmissionsList'
 
 export function MyProtocolDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { data: protocol, isPending, isError, error } = useMyProtocol(id ?? null)
+  const query = useMyProtocol(id ?? null)
+  const isNotLinked = query.error instanceof ApiError && query.error.body?.code === 'RESEARCHER_ACCOUNT_NOT_LINKED'
+  const isNotFound = query.error instanceof ApiError && query.error.status === 404
+  return <div data-slot="researcher-protocol-detail" className="mx-auto grid w-full max-w-5xl min-w-0 gap-5 text-sm">
+    <PageActions><Button variant="ghost" onClick={() => navigate('/mis-protocolos')}><ArrowLeft aria-hidden="true" />Mis protocolos</Button></PageActions>
+    {isNotLinked ? <div className="grid gap-2 py-8"><h2 className="font-semibold">Tu cuenta aún no está vinculada a un investigador</h2><p className="max-w-prose text-muted-foreground">Comunícate con la oficina de investigación para que vinculen tu cuenta.</p></div>
+      : isNotFound ? <div className="grid gap-2 py-8"><h2 className="font-semibold">No encontramos este protocolo</h2><p className="text-muted-foreground">El protocolo no existe o no está asociado a tu cuenta.</p></div>
+        : query.isError ? <Alert variant="destructive"><AlertDescription>No se pudo cargar el protocolo.<Button variant="ghost" onClick={() => void query.refetch()}>Reintentar</Button></AlertDescription></Alert>
+          : query.isPending || !query.data ? <div role="status" aria-label="Cargando protocolo" className="grid gap-4"><Skeleton className="h-10 w-2/3" /><Skeleton className="h-48 w-full" /><Skeleton className="h-32 w-full" /></div>
+            : <ResearcherProtocolContent key={query.data.id} protocol={query.data} />}
+  </div>
+}
+
+function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolDetail }) {
+  const { user } = useAuth()
+  const navigate = useNavigate()
   const download = useDownloadMyCertificate()
-
-  const isNotLinked = error instanceof ApiError && error.body?.code === 'RESEARCHER_ACCOUNT_NOT_LINKED'
-  const isNotFound = error instanceof ApiError && error.status === 404
-
-  const journey = protocol ? buildJourney(protocol) : null
-  const reviews = protocol?.reviews ?? []
-
-  return (
-    <div data-slot="protocol-detail" className="mx-auto grid w-full max-w-6xl min-w-0 gap-5 text-sm">
-      <PageActions>
-        <Button variant="ghost" size="icon" onClick={() => navigate('/mis-protocolos')} aria-label="Volver a mis protocolos">
-          <ArrowLeft aria-hidden="true" />
-        </Button>
-        {!isNotLinked && !isNotFound && !isError && protocol?.status === 'FINALIZED' && (
-          <Button className="h-auto min-h-8 max-w-full whitespace-normal text-left" onClick={() => download(protocol)}>
-            <Download aria-hidden="true" />
-            Descargar constancia CIEI
-          </Button>
-        )}
-      </PageActions>
-      {protocol && journey && <ProtocolSummaryHeader
-        expedientNumber={protocol.expedientNumber}
-        currentCommittee={protocol.currentCommittee}
-        stage={protocol.stage}
-      />}
-
-      {protocol && journey && !isPending && !isError && !isNotLinked && !isNotFound && <PendingObservationPanel key={protocol.id}
-        reviews={reviews} corrections={protocol.corrections} status={protocol.status}
-        currentCommittee={protocol.currentCommittee} expedientNumber={protocol.expedientNumber}
-        emptyHistory="Aún no hay novedades. La primera la registra el Comité de Investigación Científica (CIC)." />}
-
-      {isNotLinked ? (
-        <div data-slot="protocol-empty" className="grid gap-2 py-8">
-          <strong data-slot="protocol-empty-title" className="text-sm font-semibold">Tu cuenta aún no está vinculada a un investigador</strong>
-          <p data-slot="protocol-empty-body" className="max-w-prose text-sm text-muted-foreground">Comunícate con la oficina de investigación para que vinculen tu cuenta a tu registro de investigador.</p>
-        </div>
-      ) : isNotFound ? (
-        <div data-slot="protocol-empty" className="grid gap-2 py-8">
-          <strong data-slot="protocol-empty-title" className="text-sm font-semibold">No encontramos este protocolo</strong>
-          <p data-slot="protocol-empty-body" className="max-w-prose text-sm text-muted-foreground">El protocolo no existe o no está asociado a tu cuenta de investigador.</p>
-        </div>
-      ) : isError ? (
-        <Alert variant="destructive"><AlertDescription>No se pudo cargar el protocolo. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
-      ) : isPending || !protocol ? (
-        <DetailCard title="Protocolo">
-          <div data-slot="protocol-layout" className="grid min-w-0 gap-3" aria-busy="true" aria-label="Cargando protocolo">
-            <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
-        </DetailCard>
-      ) : (
-        <>
-          <ProtocolJourney protocol={protocol} />
-
-          <div data-slot="protocol-detail-sections" className="grid min-w-0 gap-4 lg:grid-cols-2">
-            <DetailCard heading="h3" title="Expediente" className="lg:col-span-2">
-              <dl data-slot="protocol-detail-list" className="grid min-w-0 gap-x-4 gap-y-3 @min-[360px]/protocol:grid-cols-2 @min-[800px]/protocol:grid-cols-3">
-                <Row label="Título" value={protocol.title} />
-                {protocol.originalProtocol && (
-                  <Row label="Enmienda de" mono value={`N° ${protocol.originalProtocol.expedientNumber}`} />
-                )}
-                <Row label="Fecha de recepción" mono value={formatReviewDate(protocol.receptionDate)} />
-              </dl>
-            </DetailCard>
-            {protocol.reviewType && (
-              <DetailCard heading="h3" title="Evaluación ética">
-                <dl data-slot="protocol-detail-list" className="grid min-w-0 gap-x-4 gap-y-3 @min-[360px]/protocol:grid-cols-2">
-                  <Row label="Tipo de revisión" value={protocol.reviewType.name} />
-                </dl>
-              </DetailCard>
-            )}
-            <DetailCard heading="h3" title="Equipo y líneas" className={protocol.reviewType ? undefined : 'lg:col-span-2'}>
-              <dl data-slot="protocol-detail-list" className="grid min-w-0 gap-x-4 gap-y-3 @min-[360px]/protocol:grid-cols-2 @min-[800px]/protocol:grid-cols-3">
-                <Row
-                  label="Investigador principal"
-                  value={`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}
-                />
-              </dl>
-            </DetailCard>
-          </div>
-
-        </>
-      )}
-    </div>
-  )
+  const submissions = useProtocolSubmissions(protocol.id, 'mine')
+  const isPrincipal = Boolean(user?.profileId && user.profileId === protocol.principalInvestigator.id)
+  const draft = useCorrectionDraftQuery(protocol.id, 'mine', { touch: false })
+  const [params] = useSearchParams()
+  const target = params.get('observacion')
+  const [selectedTab, selectTab] = useState({ target, value: initialProtocolTab(protocol.status, target) })
+  const tab = selectedTab.target === target ? selectedTab.value : initialProtocolTab(protocol.status, target)
+  const setTab = (value: string) => selectTab({ target, value })
+  const count = partitionObservations(protocolObservationItems(protocol.reviews)).active.length
+  const canSubmit = isPrincipal && count > 0
+  const observationProps = { protocolId: protocol.id, expedientNumber: protocol.expedientNumber, submissions: submissions.data ?? [], reviews: protocol.reviews }
+  return <>
+    <header className="min-w-0 border-b border-border pb-5">
+      <h2 className="text-xl font-semibold leading-snug [overflow-wrap:anywhere]">Protocolo <span className="font-mono tabular-nums">N° {protocol.expedientNumber}</span></h2>
+    </header>
+    <ProtocolJourney protocol={protocol} isPrincipal={isPrincipal} />
+    {canSubmit && draft.data?.exists && <Alert><AlertDescription><p>Tienes un borrador de subsanación guardado.</p><Button variant="outline" onClick={() => navigate(`/mis-protocolos/${protocol.id}/subsanar`)}>Continuar borrador de subsanación</Button></AlertDescription></Alert>}
+    <ProtocolDetailTabs value={tab} onChange={setTab} count={count}
+      information={<>
+        <section aria-label="Datos del protocolo" className="grid gap-3"><h3 className="font-semibold">Datos del protocolo</h3>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            {Object.entries({ 'Título': protocol.title, 'Diseño del estudio': protocol.editableValues.studyDesign, 'Lugar de ejecución': protocol.editableValues.executionLocation, 'Línea HRL': protocol.editableValues.hrlResearchLine.name, 'Línea Meta 2030': protocol.editableValues.meta2030ResearchLine.name, 'Investigador principal': `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}` }).map(([label, value]) => <div key={label}><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{value || '—'}</dd></div>)}
+          </dl>
+        </section>
+        <section aria-labelledby="researcher-files-title" className="grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3"><h3 id="researcher-files-title" className="font-semibold">Archivos del protocolo</h3>{protocol.status === 'FINALIZED' && <Button variant="outline" className="min-h-11" onClick={() => download(protocol)}><Download aria-hidden="true" />Descargar constancia CIEI</Button>}</div>
+          <ResearcherProtocolFiles protocolId={protocol.id} attachedDocuments={protocol.attachedDocuments} />
+        </section>
+      </>}
+      observations={<ProtocolObservations {...observationProps} onCorrect={isPrincipal ? observationId => navigate(`/mis-protocolos/${protocol.id}/subsanar?observacion=${encodeURIComponent(observationId)}`) : undefined} />}
+      history={<>
+        <ProtocolObservations {...observationProps} history />
+        <ObservationReports protocolId={protocol.id} reviewIds={protocol.reviews.map(review => review.id)} />
+        <section aria-label="Historial de respuestas" className="grid gap-4"><h3 className="font-semibold">Historial de subsanaciones y descargos</h3>
+          <CorrectionSubmissionsList protocolId={protocol.id} scope="mine" submissions={submissions.data} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} />
+        </section>
+      </>} />
+  </>
 }

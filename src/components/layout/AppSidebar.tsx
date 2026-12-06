@@ -13,7 +13,7 @@ export function AppSidebar({ destinations, switches, active }: { destinations: N
     <SidebarMenu className="list-none">
       {entries.map((item) => (
         <SidebarMenuItem key={`${item.label}-${item.to}`}>
-          <SidebarMenuButton asChild isActive={active === item.to} tooltip={item.label} className="h-8">
+          <SidebarMenuButton asChild isActive={active === item.to} tooltip={item.label} className={item.to === '/comite/protocolos' ? 'inline-flex min-h-11 min-w-11 items-center group-data-[collapsible=icon]:-mx-1.5 group-data-[collapsible=icon]:justify-center' : 'h-8'}>
             <Link to={item.to} aria-label={item.label} aria-current={active === item.to ? 'page' : undefined} onClick={() => setOpenMobile(false)}>
               <item.icon aria-hidden="true" /><span data-slot="nav-label">{item.label}</span>
             </Link>

@@ -1,7 +1,8 @@
+import { formatDateOnly } from '@/lib/date-format'
 import { RECEIPT_TYPE_LABELS } from '@/lib/comprobante'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
-import { ArrowLeft, Check, Download, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Download, TriangleAlert } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -16,13 +17,25 @@ import { useDownloadTask } from '@/hooks/useDownloadTask'
 import { useAuth } from '@/hooks/useAuth'
 import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useAllProtocolReviews } from '@/features/protocolos/hooks/useProtocolReviews'
+import { useReviewDraftQuery } from '@/features/protocolos/hooks/useReviewDraft'
+import { canObserveProtocol, reviewCommitteeFor } from '@/features/protocolos/components/review-wizard-model'
 import { ProtocolSummaryHeader } from '@/features/protocolos/components/ProtocolSummaryHeader'
+import { ProtocolJourney } from './ProtocolJourney'
+import { staffJourneyProtocol } from './protocol-journey'
 import { EthicsAssessmentDialog } from '@/features/protocolos/components/EthicsAssessmentDialog'
 import { ProtocolReviewDialog } from '@/features/protocolos/components/ProtocolReviewDialog'
-import { ProtocolCorrectDialog } from '@/features/protocolos/components/ProtocolCorrectDialog'
-import { PendingObservationPanel } from '@/features/protocolos/components/PendingObservationPanel'
-import { pendingReviews } from '@/features/protocolos/components/pending-reviews'
-import { readCorrectionDraft, type ProtocolCorrectionDraft } from '@/features/protocolos/components/protocol-correction-draft'
+import { ProtocolFilesCard } from '@/features/protocolos/components/ProtocolFilesCard'
+import { ProtocolReviewReportsProvider } from '@/features/protocolos/components/ProtocolReviewReportsCard'
+import { ProtocolHistoryCard } from '@/features/protocolos/components/ProtocolHistoryCard'
+import { CorrectionSubmissionsList } from '@/features/protocolos/components/CorrectionSubmissionsList'
+import { canRegisterCorrection, registrationObservations } from './protocol-correction-submissions'
+import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
+import { ProtocolObservations } from './ProtocolObservations'
+import { ProtocolDetailTabs } from './ProtocolDetailTabs'
+import { ObservationReports } from './ObservationReports'
+import { ProtocolReviewTimeline } from './ProtocolReviewTimeline'
+import { initialProtocolTab, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
+import { readCorrectionDraft } from '@/features/protocolos/components/protocol-correction-draft'
 import { ApiError } from '@/types/common'
 
 function Row({ label, value, mono = false }: { label: string; value: ReactNode; mono?: boolean }) {
@@ -54,16 +67,9 @@ function DetailCard({ title, subtitle, meta, children }: { title: string; subtit
 
 function DetailSection({ title, className, children }: { title: string; className?: string; children: ReactNode }) {
   return (
-    <section data-slot="protocol-detail-section" className={cn('@container/protocol min-w-0', className)}>
-      <Card className="h-full min-w-0">
-        <CardHeader>
-          <h3 data-slot="protocol-detail-heading" className="section-heading text-section font-semibold">{title}</h3>
-        </CardHeader>
-        <Separator className="mx-4 data-[orientation=horizontal]:w-auto" />
-        <CardContent>
-          <dl data-slot="protocol-detail-list" className="grid min-w-0 gap-x-4 gap-y-3 @min-[360px]/protocol:grid-cols-2 @min-[800px]/protocol:grid-cols-3">{children}</dl>
-        </CardContent>
-      </Card>
+    <section data-slot="protocol-detail-section" className={cn('@container/protocol grid min-w-0 content-start gap-3', className)}>
+      <h3 data-slot="protocol-detail-heading" className="section-heading text-section font-semibold">{title}</h3>
+      <dl data-slot="protocol-detail-list" className="grid min-w-0 gap-x-4 gap-y-3 @min-[360px]/protocol:grid-cols-2 @min-[800px]/protocol:grid-cols-3">{children}</dl>
     </section>
   )
 }
@@ -84,18 +90,26 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
   const location = useLocation()
   const { data: protocol, isPending, isError, error } = useProtocol(id ?? null)
   const { data: reviewsData, isPending: loadingReviews, isError: reviewsError } = useAllProtocolReviews(id ?? null)
+  const submissions = useProtocolSubmissions(id ?? null, 'staff')
   const { run } = useDownloadTask()
 
-  const [reviewAction, setReviewAction] = useState<'observe' | 'approve' | null>(null)
+  const [reviewAction, setReviewAction] = useState<'approve' | null>(null)
   const [ethicsDialogOpen, setEthicsDialogOpen] = useState(false)
+  const targetObservation = new URLSearchParams(location.search).get('observacion')
+  const [selectedTab, selectTab] = useState<{ target: string | null; value: string } | null>(null)
+  const tab = selectedTab?.target === targetObservation ? selectedTab.value : null
+  const setTab = (value: string) => selectTab({ target: targetObservation, value })
+  const [dataOpen, setDataOpen] = useState(true)
+  const dataContentId = useId()
   const autoOpenedFor = useRef<string | null>(null)
-  const [correctionDraft, setCorrectionDraft] = useState<ProtocolCorrectionDraft | undefined>(() => readCorrectionDraft(location.state))
-  const [selectedObservationId, setSelectedObservationId] = useState<string | undefined>(() => readCorrectionDraft(location.state)?.observationId)
-  const [correctDialogOpen, setCorrectDialogOpen] = useState(() => readCorrectionDraft(location.state) !== undefined)
-
   useEffect(() => {
-    if (readCorrectionDraft(location.state)) navigate(location.pathname, { replace: true, state: null })
-  }, [location.pathname, location.state, navigate])
+    const draft = readCorrectionDraft(location.state)
+    if (draft && id) {
+      navigate(`${committee ? '/comite' : '/protocolos'}/${id}/subsanar${draft.observationId ? `?observacion=${draft.observationId}` : ''}`, {
+        replace: true, state: { correctionDraft: draft },
+      })
+    }
+  }, [committee, id, location.state, navigate])
 
   useEffect(() => {
     if (committee && error instanceof ApiError && error.status === 404) navigate('/comite/protocolos', { replace: true })
@@ -103,7 +117,6 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
 
   const isObserved = protocol?.status === 'CIC_OBSERVED' || protocol?.status === 'CIEI_OBSERVED'
   const isFinalized = protocol?.status === 'FINALIZED'
-  const canCorrect = canManage || (roles.includes('CIC') && protocol?.status === 'CIC_OBSERVED') || (roles.includes('CIEI') && protocol?.status === 'CIEI_OBSERVED')
 
   const ethicsCertificate = protocol?.ethicsCertificate ?? null
   const isExpired = ethicsCertificate
@@ -138,6 +151,9 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
 
   const canAssessEthics = cicClosed && !isFinalized && (roles.includes('CIEI') || roles.includes('SUPERADMIN'))
   const missingEthics = Boolean(cicClosed && !isFinalized && protocol && (!protocol.riskLevel || !protocol.reviewType))
+  const reviewCommittee = reviewCommitteeFor(cicClosed)
+  const canObserve = Boolean(protocol && !isFinalized && !loadingReviews && !reviewsError && !missingEthics && canObserveProtocol(roles, cicClosed))
+  const reviewDraft = useReviewDraftQuery(protocol?.id ?? null, reviewCommittee, { enabled: canObserve })
   useEffect(() => {
     if (protocol && canAssessEthics && missingEthics && !loadingReviews && !reviewsError && autoOpenedFor.current !== protocol.id) {
       autoOpenedFor.current = protocol.id
@@ -145,11 +161,10 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
     }
   }, [protocol, canAssessEthics, missingEthics, loadingReviews, reviewsError])
 
-  const pending = pendingReviews(protocol?.status, reviewsData?.data ?? [])
-  const pendingItems = pending.flatMap((review) => review.observations.map((observation) => ({
-    ...review, observations: [observation], observationId: observation.id ?? undefined,
-  })))
-  const hasCorrectableObservation = canCorrect && pendingItems.some((item) => item.observationId)
+  const registrationReady = !isError && !isPending && !loadingReviews && !reviewsError && submissions.isSuccess
+  const correctableObservationIds = new Set(registrationObservations(protocol?.status, reviewsData?.data ?? [], submissions.data ?? []).registrable.map((observation) => observation.id))
+  const canRegister = registrationReady && canRegisterCorrection(protocol?.status, roles)
+    && correctableObservationIds.size > 0
 
   // El pago de revisión se registra al crear el protocolo; enmienda y convenio quedan exonerados.
   const paymentValue: ReactNode = (() => {
@@ -168,13 +183,14 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
         <Button variant="ghost" size="icon" onClick={() => navigate(committee ? '/comite/protocolos' : '/protocolos')} aria-label="Volver a protocolos">
           <ArrowLeft aria-hidden="true" />
         </Button>
-        <div data-slot="protocol-layout" className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 [&>button]:h-auto [&>button]:min-h-8 [&>button]:max-w-full [&>button]:whitespace-normal [&>button]:text-left">
+        <div data-slot="protocol-layout" className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 [&>button]:h-auto [&>button]:min-h-11 [&>button]:max-w-full [&>button]:whitespace-normal [&>button]:text-left">
           {protocol && canAssessEthics && missingEthics && !loadingReviews && !reviewsError && (
             <Button variant="secondary" onClick={() => setEthicsDialogOpen(true)}>Realizar evaluación ética</Button>
           )}
-          {protocol && !isFinalized && !loadingReviews && !reviewsError && !missingEthics && (roles.includes('SUPERADMIN') || roles.includes(cicClosed ? 'CIEI' : 'CIC')) && (
+          {protocol && canObserve && (
             <>
-              <Button variant="destructive" onClick={() => setReviewAction('observe')}><TriangleAlert aria-hidden="true" />Observar</Button>
+              <Button variant="destructive" onClick={() => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/observar`)}><TriangleAlert aria-hidden="true" />{reviewDraft.data?.exists ? 'Continuar observación' : 'Observar'}</Button>
+              {reviewDraft.data?.exists && <StatusBadge tone="neutral">Borrador</StatusBadge>}
               {!isObserved && <Button onClick={() => setReviewAction('approve')}><Check aria-hidden="true" />Aprobar</Button>}
             </>
           )}
@@ -190,14 +206,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
         stage={protocol.stage}
       />}
 
-      {protocol && <PendingObservationPanel key={protocol.id} reviews={reviewsData?.data ?? []} corrections={protocol.corrections}
-        status={protocol.status} currentCommittee={protocol.currentCommittee ?? null} loading={loadingReviews} error={reviewsError}
-        emptyHistory="Aún no hay dictámenes. El primero lo registra el CIC."
-        onCorrect={hasCorrectableObservation ? (observationId) => {
-          setSelectedObservationId(observationId)
-          setCorrectionDraft((draft) => draft?.observationId === undefined && draft ? { ...draft, observationId } : undefined)
-          setCorrectDialogOpen(true)
-        } : undefined} />}
+      {protocol && <ProtocolJourney protocol={staffJourneyProtocol(protocol, reviewsData?.data ?? protocol.reviews ?? [])} audience="staff" />}
 
       {isError && (
         <Alert variant="destructive"><AlertDescription>No se pudo cargar el protocolo. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
@@ -215,164 +224,176 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
 
       {protocol && (
         <>
-          <section className="grid min-w-0 gap-1">
-            <h2 className="section-heading text-section font-semibold">Datos del protocolo</h2>
-            <p className="text-xs text-muted-foreground">Expediente, evaluación, equipo, institución y pago.</p>
-          </section>
-          <div data-slot="protocol-detail-sections" className="grid min-w-0 gap-4 lg:grid-cols-2">
-            <DetailSection title="Expediente" className="lg:col-span-2">
-              <Row label="Título" value={protocol.title} />
-              <Row label="Diseño del estudio" value={protocol.studyDesign} />
-              <Row label="Lugar de ejecución" value={protocol.executionLocation} />
-              <Row label="Fecha de recepción" mono value={protocol.receptionDate.slice(0, 10)} />
-              <Row label="Institucional" value={protocol.isInstitutional ? 'Sí' : 'No'} />
-            </DetailSection>
-            <DetailSection title="Evaluación ética" className="lg:col-span-2">
-              {protocol.usesClinicalHistory && (
-                <Row label="Certificado de buenas prácticas" value={protocol.goodPracticesCertificate ? 'Sí' : 'No'} />
-              )}
-              {ethicsCertificate ? (
-                <>
-                  <Row label="Codificación del documento" mono value={ethicsCertificate.documentCode} />
-                  <Row label="Código de Inscripción" mono value={ethicsCertificate.registrationCode} />
+          <ProtocolDetailTabs value={tab ?? initialProtocolTab(protocol.status, targetObservation)} onChange={setTab}
+            count={partitionObservations(protocolObservationItems(reviewsData?.data ?? [])).active.length}
+            observations={loadingReviews ? <p role="status">Cargando observaciones…</p> : reviewsError ? <Alert variant="destructive"><AlertDescription>No se pudieron cargar las observaciones.</AlertDescription></Alert> : <ProtocolReviewReportsProvider protocolId={protocol.id} scope="staff" status={protocol.status} reviews={reviewsData?.data ?? []}>
+              {reports => <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []} staff reports={reports} canRegister={canRegister} registrableIds={correctableObservationIds} onCorrect={observationId => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/subsanar?observacion=${encodeURIComponent(observationId)}`)} />}
+            </ProtocolReviewReportsProvider>}
+            information={<>
+          <Card>
+            <CardHeader>
+              <h2 data-slot="card-title" className="section-heading m-0">
+                <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-between whitespace-normal px-2 text-left font-semibold" aria-expanded={dataOpen} aria-controls={dataContentId} onClick={() => setDataOpen((value) => !value)}>
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">Datos del protocolo</span>
+                  <span className="flex shrink-0 items-center gap-2 text-xs"><span>{dataOpen ? 'Ocultar' : 'Mostrar'}</span><ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 transition-transform motion-reduce:transition-none', dataOpen && 'rotate-180')} /></span>
+                </Button>
+              </h2>
+              <p className="px-2 text-xs text-muted-foreground">Expediente, evaluación, equipo, institución y pago.</p>
+            </CardHeader>
+            {dataOpen && <Separator className="mx-4 data-[orientation=horizontal]:w-auto" />}
+            <CardContent id={dataContentId} hidden={!dataOpen} className={cn('min-w-0', !dataOpen && 'hidden')}>
+              <div data-slot="protocol-detail-sections" className="grid min-w-0 gap-6 lg:grid-cols-2">
+                <DetailSection title="Expediente" className="lg:col-span-2">
+                  <Row label="Título" value={protocol.title} />
+                  <Row label="Diseño del estudio" value={protocol.studyDesign} />
+                  <Row label="Lugar de ejecución" value={protocol.executionLocation} />
+                  <Row label="Fecha de recepción" mono value={formatDateOnly(protocol.receptionDate)} />
+                  <Row label="Institucional" value={protocol.isInstitutional ? 'Sí' : 'No'} />
+                </DetailSection>
+                <DetailSection title="Evaluación ética" className="lg:col-span-2">
+                  {protocol.usesClinicalHistory && (
+                    <Row label="Certificado de buenas prácticas" value={protocol.goodPracticesCertificate ? 'Sí' : 'No'} />
+                  )}
+                  {ethicsCertificate ? (
+                    <>
+                      <Row label="Codificación del documento" mono value={ethicsCertificate.documentCode} />
+                      <Row label="Código de Inscripción" mono value={ethicsCertificate.registrationCode} />
+                      <Row
+                        label="Estado de constancia"
+                        value={<StatusBadge tone={isExpired ? 'danger' : 'success'}>{isExpired ? 'Expirada' : 'Vigente'}</StatusBadge>}
+                      />
+                      <Row label="Fecha de emisión" mono value={formatDateOnly(ethicsCertificate.issuedAt)} />
+                      <Row label="Vigencia hasta" mono value={formatDateOnly(ethicsCertificate.expiresAt)} />
+                      <div data-slot="protocol-layout" className="grid min-w-0 justify-items-start gap-2">
+                        <Button
+                          variant="secondary"
+                          onClick={handleDownloadCertificate}
+                          size="sm"
+                          className="h-auto min-h-11 max-w-full whitespace-normal text-left"
+                        >
+                          <Download aria-hidden="true" />
+                          Descargar constancia en PDF
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    // Datos históricos: ya no se piden al registrar, pero los protocolos antiguos pueden tenerlos.
+                    protocol.hasEthicsCertificate && (
+                      <Row
+                        label="Constancia ética"
+                        mono
+                        value={[protocol.ethicsCertificateId, formatDateOnly(protocol.ethicsCertificateDate ?? '')].filter(Boolean).join(', ')}
+                      />
+                    )
+                  )}
+                  {protocol.informedConsent && <Row label="Consentimiento informado" value="Sí" />}
+                  {Boolean(protocol.attachedDocuments?.length) && (
+                    <Row
+                      label="Documentos adjuntados"
+                      value={
+                        <ul data-slot="protocol-documents" className="list-disc pl-4">
+                          {protocol.attachedDocuments.map((document) => <li key={document}>{document}</li>)}
+                        </ul>
+                      }
+                    />
+                  )}
                   <Row
-                    label="Estado de constancia"
-                    value={<StatusBadge tone={isExpired ? 'danger' : 'success'}>{isExpired ? 'Expirada' : 'Vigente'}</StatusBadge>}
+                    label="Nivel de riesgo (CIEI)"
+                    value={
+                      protocol.riskLevel
+                        ? (riskLevelLabels[protocol.riskLevel] ?? protocol.riskLevel)
+                        : isFinalized ? 'Sin registrar' : 'Lo establece el CIEI durante la evaluación ética'
+                    }
                   />
-                  <Row label="Fecha de emisión" mono value={ethicsCertificate.issuedAt.slice(0, 10)} />
-                  <Row label="Vigencia hasta" mono value={ethicsCertificate.expiresAt.slice(0, 10)} />
-                  <div data-slot="protocol-layout" className="grid min-w-0 justify-items-start gap-2">
-                    <Button
-                      variant="secondary"
-                      onClick={handleDownloadCertificate}
-                      size="sm"
-                      className="h-auto min-h-8 max-w-full whitespace-normal text-left"
-                    >
-                      <Download aria-hidden="true" />
-                      Descargar constancia en PDF
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                // Datos históricos: ya no se piden al registrar, pero los protocolos antiguos pueden tenerlos.
-                protocol.hasEthicsCertificate && (
                   <Row
-                    label="Constancia ética"
-                    mono
-                    value={[protocol.ethicsCertificateId, protocol.ethicsCertificateDate?.slice(0, 10)].filter(Boolean).join(', ')}
+                    label="Tipo de revisión (CIEI)"
+                    value={protocol.reviewType?.name ?? (isFinalized ? 'Sin registrar' : 'Lo establece el CIEI durante la evaluación ética')}
                   />
-                )
-              )}
-              {protocol.informedConsent && <Row label="Consentimiento informado" value="Sí" />}
-              {Boolean(protocol.attachedDocuments?.length) && (
-                <Row
-                  label="Documentos adjuntados"
-                  value={
-                    <ul data-slot="protocol-documents" className="list-disc pl-4">
-                      {protocol.attachedDocuments.map((document) => <li key={document}>{document}</li>)}
-                    </ul>
-                  }
-                />
-              )}
-              <Row
-                label="Nivel de riesgo (CIEI)"
-                value={
-                  protocol.riskLevel
-                    ? (riskLevelLabels[protocol.riskLevel] ?? protocol.riskLevel)
-                    : isFinalized ? 'Sin registrar' : 'Lo establece el CIEI durante la evaluación ética'
-                }
-              />
-              <Row
-                label="Tipo de revisión (CIEI)"
-                value={protocol.reviewType?.name ?? (isFinalized ? 'Sin registrar' : 'Lo establece el CIEI durante la evaluación ética')}
-              />
-            </DetailSection>
-            <DetailSection title="Equipo y líneas">
-              <Row
-                label="Investigador principal"
-                value={`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}
-              />
-              <Row
-                label="Coinvestigadores"
-                value={protocol.coinvestigators.map((r) => `${r.firstName} ${r.lastName}`).join(', ')}
-              />
-              <Row label="Asesores" value={protocol.advisors.map((r) => `${r.firstName} ${r.lastName}`).join(', ')} />
-              <Row label="Línea HRL" value={protocol.hrlResearchLine.name} />
-              <Row label="Línea Meta 2030" value={protocol.meta2030ResearchLine.name} />
-            </DetailSection>
-            <DetailSection title="Institución">
-              <Row label="Institución" value={protocol.institution?.name ?? ''} />
-              <Row label="Facultad" value={protocol.faculty?.name ?? ''} />
-              <Row label="Destinos" value={protocol.destinations.map((d) => d.name).join(', ')} />
-            </DetailSection>
-            <DetailSection title="Pago">
-              {protocol.reviewPurpose && <Row label="Propósito de revisión" value={protocol.reviewPurpose} />}
-              <Row label="Modalidad" mono value={`${protocol.modality.name} · S/ ${protocol.modality.fee.toFixed(2)}`} />
-              <Row
-                label="Convenio"
-                value={protocol.agreement ? `Sí: ${protocol.agreement.name}` : protocol.isAgreement ? 'Sí' : 'No'}
-              />
-              <Row label="Pago de revisión" mono value={paymentValue} />
-              {protocol.reviewDate && <Row label="Fecha de revisión (histórica)" mono value={protocol.reviewDate.slice(0, 10)} />}
-              <Row label="Enmienda" value={protocol.isAmendment ? 'Sí' : 'No'} />
-              {protocol.originalProtocol && (
-                <Row
-                  label="Enmienda de" mono
-                  value={
-                    <Link to={`/protocolos/${protocol.originalProtocol.id}`} data-slot="protocol-amendment-link" className="font-mono tabular-nums underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
-                      {protocol.originalProtocol.expedientNumber}
-                    </Link>
-                  }
-                />
-              )}
-            </DetailSection>
-            <DetailSection title="Técnicas e Instrumentos">
-              <Row label="Uso de historias clínicas" value={protocol.usesClinicalHistory ? 'Sí' : 'No'} />
-              {protocol.usesClinicalHistory && (
-                <Row label="Requiere revisión de HC de estadística" value={protocol.requiresClinicalHistoryReview ? 'Sí' : 'No'} />
-              )}
-              {protocol.usesClinicalHistory && protocol.requiresClinicalHistoryReview && (
-                <Row
-                  label="Detalle de HC de estadística"
-                  mono
-                  value={protocol.clinicalHistoryReviewAmount === 0 ||
-                    ((protocol.isAgreement || protocol.agreement || protocol.isAmendment) &&
-                      !protocol.clinicalHistoryReceiptType && !protocol.clinicalHistoryReceiptNumber)
-                    ? 'Exonerado (S/ 0.00)'
-                    : `S/ ${(protocol.clinicalHistoryReviewAmount ?? 0).toFixed(2)}${
-                      protocol.clinicalHistoryReceiptType || protocol.clinicalHistoryReceiptNumber
-                        ? ` (${[RECEIPT_TYPE_LABELS[protocol.clinicalHistoryReceiptType ?? ''], protocol.clinicalHistoryReceiptNumber].filter(Boolean).join(' ')})` : ''}`}
-                />
-              )}
-            </DetailSection>
-          </div>
+                </DetailSection>
+                <DetailSection title="Equipo y líneas">
+                  <Row
+                    label="Investigador principal"
+                    value={`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}
+                  />
+                  <Row
+                    label="Coinvestigadores"
+                    value={protocol.coinvestigators.map((r) => `${r.firstName} ${r.lastName}`).join(', ')}
+                  />
+                  <Row label="Asesores" value={protocol.advisors.map((r) => `${r.firstName} ${r.lastName}`).join(', ')} />
+                  <Row label="Línea HRL" value={protocol.hrlResearchLine.name} />
+                  <Row label="Línea Meta 2030" value={protocol.meta2030ResearchLine.name} />
+                </DetailSection>
+                <DetailSection title="Institución">
+                  <Row label="Institución" value={protocol.institution?.name ?? ''} />
+                  <Row label="Facultad" value={protocol.faculty?.name ?? ''} />
+                  <Row label="Destinos" value={protocol.destinations.map((d) => d.name).join(', ')} />
+                </DetailSection>
+                <DetailSection title="Pago">
+                  {protocol.reviewPurpose && <Row label="Propósito de revisión" value={protocol.reviewPurpose} />}
+                  <Row label="Modalidad" mono value={`${protocol.modality.name} · S/ ${protocol.modality.fee.toFixed(2)}`} />
+                  <Row
+                    label="Convenio"
+                    value={protocol.agreement ? `Sí: ${protocol.agreement.name}` : protocol.isAgreement ? 'Sí' : 'No'}
+                  />
+                  <Row label="Pago de revisión" mono value={paymentValue} />
+                  {protocol.reviewDate && <Row label="Fecha de revisión (histórica)" mono value={formatDateOnly(protocol.reviewDate)} />}
+                  <Row label="Enmienda" value={protocol.isAmendment ? 'Sí' : 'No'} />
+                  {protocol.originalProtocol && (
+                    <Row
+                      label="Enmienda de" mono
+                      value={
+                        <Link to={`/protocolos/${protocol.originalProtocol.id}`} data-slot="protocol-amendment-link" className="font-mono tabular-nums underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+                          {protocol.originalProtocol.expedientNumber}
+                        </Link>
+                      }
+                    />
+                  )}
+                </DetailSection>
+                <DetailSection title="Técnicas e Instrumentos">
+                  <Row label="Uso de historias clínicas" value={protocol.usesClinicalHistory ? 'Sí' : 'No'} />
+                  {protocol.usesClinicalHistory && (
+                    <Row label="Requiere revisión de HC de estadística" value={protocol.requiresClinicalHistoryReview ? 'Sí' : 'No'} />
+                  )}
+                  {protocol.usesClinicalHistory && protocol.requiresClinicalHistoryReview && (
+                    <Row
+                      label="Detalle de HC de estadística"
+                      mono
+                      value={protocol.clinicalHistoryReviewAmount === 0 ||
+                        ((protocol.isAgreement || protocol.agreement || protocol.isAmendment) &&
+                          !protocol.clinicalHistoryReceiptType && !protocol.clinicalHistoryReceiptNumber)
+                        ? 'Exonerado (S/ 0.00)'
+                        : `S/ ${(protocol.clinicalHistoryReviewAmount ?? 0).toFixed(2)}${
+                          protocol.clinicalHistoryReceiptType || protocol.clinicalHistoryReceiptNumber
+                            ? ` (${[RECEIPT_TYPE_LABELS[protocol.clinicalHistoryReceiptType ?? ''], protocol.clinicalHistoryReceiptNumber].filter(Boolean).join(' ')})` : ''}`}
+                    />
+                  )}
+                </DetailSection>
+              </div>
+            </CardContent>
+          </Card>
+
+          <ProtocolFilesCard key={protocol.id} protocolId={protocol.id} scope="staff" attachedDocuments={protocol.attachedDocuments} status={protocol.status} canUpload={canManage && !isFinalized} />
+          </>}
+          history={<>
+          <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []} staff history />
+          <ProtocolReviewTimeline reviews={reviewsData?.data ?? []} corrections={protocol.corrections} resolvedGroups={[]} />
+          <ObservationReports protocolId={protocol.id} reviewIds={(reviewsData?.data ?? []).map(review => review.id)} scope="staff" />
+          <ProtocolHistoryCard title="Historial de subsanaciones y descargos">
+            <CorrectionSubmissionsList key={protocol.id} protocolId={protocol.id} scope="staff" reviews={reviewsData?.data} protocolStatus={protocol.status} submissions={submissions.data} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} />
+          </ProtocolHistoryCard>
+          </>} />
 
           {ethicsDialogOpen && canAssessEthics && <EthicsAssessmentDialog protocol={protocol} onClose={() => setEthicsDialogOpen(false)} />}
 
           <ProtocolReviewDialog
+            key={`review-${protocol.id}`}
             action={reviewAction}
             onClose={() => setReviewAction(null)}
             protocol={protocol}
             cicClosed={cicClosed}
           />
 
-          <ProtocolCorrectDialog
-            open={correctDialogOpen && isObserved}
-            onClose={() => {
-              setCorrectDialogOpen(false)
-              setCorrectionDraft((draft) => draft?.observationId === undefined ? draft : undefined)
-              setSelectedObservationId(undefined)
-            }}
-            onSubmitted={() => {
-              setCorrectDialogOpen(false)
-              setCorrectionDraft(undefined)
-              setSelectedObservationId(undefined)
-            }}
-            draft={correctionDraft}
-            observationId={selectedObservationId}
-            protocol={protocol}
-            observations={pendingItems}
-          />
+
         </>
       )}
     </div>

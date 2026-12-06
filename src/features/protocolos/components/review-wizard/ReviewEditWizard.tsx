@@ -1,0 +1,171 @@
+import { effectiveObservationStatus } from '../protocol-observation-state.ts'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { FocusLayout } from '@/components/layout/FocusLayout'
+import { FormStepper } from '@/components/shared/form-stepper'
+import { FormAlert } from '@/components/shared/FormAlert'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { useObservationTypes } from '@/hooks/useObservationTypes'
+import { downloadProtocolFile } from '@/api/protocol-files'
+import { useUpdateProtocolReview } from '@/features/protocolos/hooks/useProtocolReviews'
+import type { ReviewWizardSource } from '@/features/protocolos/hooks/useReviewWizardSource'
+import { changedObservationGroups, type EditableReview, type EditableObservationGroup } from '../protocol-review-edit'
+import { editObservationDraft, initialReviewEditModel, reviewEditHasChanges, reviewEditStepError } from '../review-wizard-edit-model'
+import { REVIEW_STEP_LABELS, REVIEW_STEP_ORDER, nextReviewStep, prevReviewStep, reviewShortcut, reviewStepForErrorCode } from '../review-wizard-steps'
+import type { ReviewStepId } from '../review-wizard-steps'
+import { getProtocolErrorMessage } from '../protocol-error-messages'
+import { validateProtocolFile } from '../protocol-file-rules'
+import { GENERAL_LINK } from '../observation-document-link'
+import { ObservationDocumentSelect } from '../ObservationDocumentSelect'
+import { SingleFileSlot } from '../SingleFileSlot'
+import { ObservationChangeSummary } from '../ObservationChangeSummary'
+import { mergeObservationGroups } from '../observation-merge'
+import { ReviewObservationsStep } from './ReviewObservationsStep'
+import { ReviewRequestSummary } from './ReviewRequestSummary'
+import { ReviewWizardExitDialog } from './ReviewWizardExitDialog'
+import { ApiError } from '@/types/common'
+
+export function ReviewEditWizard({ source, review }: { source: ReviewWizardSource; review: EditableReview }) {
+  const navigate = useNavigate()
+  const types = useObservationTypes(review.committee)
+  const update = useUpdateProtocolReview(source.protocolId)
+  const [initial] = useState(() => initialReviewEditModel(review))
+  const [observations, setObservations] = useState(initial.observations)
+  const [editNote, setEditNote] = useState(initial.editNote)
+  const [file, setFile] = useState<File | null>(null)
+  const [step, setStep] = useState<ReviewStepId>('observations')
+  const [showErrors, setShowErrors] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [exitTo, setExitTo] = useState<string | null>(null)
+  const sending = useRef(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const busy = update.isPending
+  const locked = busy || exitTo !== null
+  const changed = changedObservationGroups(initial.observations, observations)
+  const dirty = reviewEditHasChanges(initial.observations, observations, file) || editNote !== ''
+  const drafts = observations.map((observation) => editObservationDraft(observation, review))
+  const resolved = review.observations.filter((observation) => effectiveObservationStatus(observation) !== 'CREATED')
+  const resolvedGroups = mergeObservationGroups(resolved)
+  const patch = (id: string, changes: Partial<EditableObservationGroup>) => setObservations((current) => current.map((item) => item.id === id ? { ...item, ...changes, id: item.id } : item))
+  const typeName = (id: string) => types.data?.find((type) => type.id === id)?.name ?? review.observations.find((item) => item.type?.id === id)?.type?.name ?? 'Sin tipo'
+  const linkLabel = (observation: EditableObservationGroup) => observation.link?.mode === 'EXISTING' ? source.documents.find((document) => document.id === observation.link?.fileId)?.label ?? 'Documento no disponible' : observation.link?.mode === 'NEW' ? 'Requiere documento nuevo' : 'General'
+  const exit = (path = source.detailPath) => {
+    if (sending.current) return
+    if (dirty) setExitTo(path)
+    else navigate(path)
+  }
+  useEffect(() => {
+    if (!dirty) return
+    const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', beforeUnload)
+    return () => window.removeEventListener('beforeunload', beforeUnload)
+  }, [dirty])
+  useLayoutEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+    heading.current?.closest('main')?.scrollTo({ top: 0, behavior: 'instant' })
+  }, [step])
+  const goTo = (next: ReviewStepId) => {
+    if (locked) return
+    if (REVIEW_STEP_ORDER.indexOf(next) > REVIEW_STEP_ORDER.indexOf(step)) {
+      const issue = reviewEditStepError(step, observations, editNote)
+      if (issue) { setShowErrors(true); setError(issue); return }
+    }
+    setError(null)
+    setShowErrors(false)
+    setStep(next)
+  }
+  const save = async () => {
+    if (sending.current) return
+    setError(null)
+    for (const current of REVIEW_STEP_ORDER) {
+      const issue = reviewEditStepError(current, observations, editNote)
+      if (issue) { setStep(current); setShowErrors(true); setError(issue); return }
+    }
+    if (!reviewEditHasChanges(initial.observations, observations, file)) { setError('No hay cambios para guardar.'); return }
+    if (file) {
+      const issue = validateProtocolFile(file, 'attachment')
+      if (issue) { setStep('report'); setError(issue); return }
+    }
+    sending.current = true
+    try {
+      await update.mutateAsync({ reviewId: review.id, payload: { observations: changed, editNote: editNote.trim() }, file })
+      navigate(source.detailPath)
+    } catch (failure) {
+      setError(getProtocolErrorMessage(failure))
+      const target = reviewStepForErrorCode(failure instanceof ApiError ? failure.body?.code : undefined)
+      if (target) { setStep(target); setShowErrors(true) }
+    } finally { sending.current = false }
+  }
+  const previous = prevReviewStep(step)
+  const next = nextReviewStep(step)
+  return <FocusLayout breadcrumbs={[{ label: 'Protocolos', to: source.detailPath.startsWith('/comite/') ? '/comite/protocolos' : '/protocolos' }, { label: `Protocolo ${source.expedientNumber}`, to: source.detailPath }, { label: 'Editar dictamen' }]}
+    onNavigateCrumb={exit} onExit={() => exit()} exitDisabled={locked}
+    aside={<FormStepper label="Pasos de la edición del dictamen" activeId={step} steps={REVIEW_STEP_ORDER.map((id) => ({ id, label: REVIEW_STEP_LABELS[id], state: id === step ? 'current' : 'pending', disabled: locked }))} onSelect={(id) => { const target = REVIEW_STEP_ORDER.find((item) => item === id); if (target) goTo(target) }} />}
+    footer={<div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 sm:gap-3">
+      <Button type="button" variant="outline" className="min-h-11" disabled={locked || !previous} onClick={() => { if (previous) goTo(previous) }}><ChevronLeft aria-hidden="true" />Anterior</Button>
+      {next && <Button type="button" className="h-auto min-h-11 whitespace-normal" disabled={locked} onClick={() => goTo(next)}>Continuar: {REVIEW_STEP_LABELS[next]}<ChevronRight aria-hidden="true" /></Button>}
+      {step === 'summary' && <Button type="button" className="min-h-11" loading={busy} disabled={locked || types.isPending || types.isError} onClick={() => void save()}>Guardar cambios</Button>}
+    </div>}>
+    <form noValidate className="space-y-4" onSubmit={(event) => event.preventDefault()} onKeyDown={(event) => {
+      const shortcut = reviewShortcut(event)
+      if (!shortcut) return
+      event.preventDefault()
+      if (locked) return
+      if (shortcut === 'next' && next) goTo(next)
+      if (shortcut === 'prev' && previous) goTo(previous)
+    }}>
+      <h1 className="text-section font-semibold">Editar dictamen</h1>
+      <p className="text-sm text-muted-foreground">Comité {review.committee}</p>
+      <p role="status" className="sr-only">Paso {REVIEW_STEP_ORDER.indexOf(step) + 1} de 4</p>
+      <h2 ref={heading} tabIndex={-1} className="text-section font-semibold">{REVIEW_STEP_LABELS[step]}</h2>
+      {types.isError && <FormAlert>No se pudieron cargar los tipos de observación. <Button type="button" variant="outline" onClick={() => void types.refetch()}>Reintentar</Button></FormAlert>}
+      <fieldset disabled={locked || types.isPending || types.isError} inert={locked} className="min-w-0 space-y-4">
+        {step === 'observations' && <>
+          <ReviewObservationsStep committee={review.committee} observations={drafts} observationTypes={types.data ?? []} expandedCount={observations.reduce((count, item) => count + item.memberIds.length, 0)} showErrors={showErrors} onUpdate={(key, changes) => patch(key, { ...(changes.typeId !== undefined ? { typeId: changes.typeId } : {}), ...(changes.text !== undefined ? { text: changes.text } : {}) })} />
+          {resolved.length > 0 && <section aria-label="Observaciones subsanadas" className="space-y-3">
+            <p>{resolved.length} observaciones en revisión o corregidas se muestran solo para consulta.</p>
+            {resolvedGroups.map((item, index) => <div key={item.id ?? index} className="space-y-2 bg-muted p-3"><p className="font-semibold">{item.type?.name ?? 'General'}</p><p className="whitespace-pre-wrap">{item.baseText}</p><ObservationChangeSummary audience="staff" merged={item} /></div>)}
+          </section>}
+        </>}
+        {step === 'requests' && observations.map((observation, index) => <section key={observation.id} className="space-y-3 border border-border p-4">
+          <ReviewRequestSummary observation={drafts[index]} typeName={typeName(observation.typeId)} documents={source.documents} onEditObservation={() => goTo('observations')} />
+          {observation.grouped ? <p className="text-sm text-muted-foreground">Las solicitudes de documentos de este grupo de {observation.memberIds.length} observaciones ya emitidas se conservan. Solo puedes editar el tipo y la descripción.</p> : <>
+            <ObservationDocumentSelect id={`edit-link-${observation.id}`} value={observation.link ?? GENERAL_LINK} documents={source.documents} onChange={(link) => patch(observation.id, { link })} />
+          </>}
+        </section>)}
+        {step === 'report' && <>
+          {source.report && <SingleFileSlot slot="attachment" label="Informe vigente" value={{ kind: 'remote', name: source.report.originalName, sizeBytes: source.report.sizeBytes, load: () => downloadProtocolFile(source.protocolId, source.report!.id, 'staff') }} onFiles={() => {}} />}
+          <SingleFileSlot slot="attachment" label={source.report ? 'Reemplazar informe' : 'Informe de observación (opcional)'} description="JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB." limitMessage="Solo se admite un informe." value={file ? { kind: 'local', file } : null} onFiles={([selected]) => {
+            const issue = validateProtocolFile(selected, 'attachment')
+            setError(issue)
+            if (!issue) setFile(selected)
+          }} onRemove={() => setFile(null)} />
+        </>}
+        {step === 'summary' && <section className="space-y-4" aria-label="Resumen de cambios">
+          <h3 className="font-semibold">Cambios del dictamen</h3>
+          {!changed.length && !file && <p>No hay cambios para guardar.</p>}
+          {observations.map((observation, index) => {
+            const original = initial.observations[index]
+            if (!changed.some((item) => observation.memberIds.includes(item.id))) return null
+            const fields = [
+              { label: 'Tipo', before: typeName(original.typeId), after: typeName(observation.typeId) },
+              { label: 'Descripción', before: original.text, after: observation.text.trim() },
+              { label: 'Documento', before: linkLabel(original), after: linkLabel(observation) },
+            ]
+            return <section key={observation.id} className="space-y-2 bg-muted p-3"><h4 className="font-semibold">Observación {index + 1}</h4>{fields.filter((field) => field.before !== field.after).map((field) => <div key={field.label} className="space-y-1 whitespace-pre-wrap [overflow-wrap:anywhere]"><p className="font-semibold">{field.label}</p><p>Antes: {field.before}</p><p>Después: {field.after}</p></div>)}</section>
+          })}
+          <p className="[overflow-wrap:anywhere]">Informe: {source.report?.originalName ?? 'Sin informe'}{file && <> → {file.name}</>}</p>
+          <Label htmlFor="review-edit-note">Motivo del cambio (se mostrará al investigador)</Label>
+          <Textarea id="review-edit-note" required rows={3} maxLength={500} value={editNote} onChange={(event) => setEditNote(event.target.value)} aria-describedby="review-edit-note-count" aria-invalid={showErrors && Boolean(reviewEditStepError('summary', observations, editNote))} />
+          <p id="review-edit-note-count" className="text-sm text-muted-foreground">{editNote.length}/500</p>
+          <p className="bg-info-soft p-3 text-sm text-info-foreground">Al guardar se notificará por correo al equipo del protocolo. El estado del protocolo no cambia.</p>
+        </section>}
+      </fieldset>
+      {error && <FormAlert>{error}</FormAlert>}
+    </form>
+    {exitTo && <ReviewWizardExitDialog editing saving={busy} error={null} onClose={() => setExitTo(null)} onSave={() => {}} onDiscard={() => navigate(exitTo)} />}
+  </FocusLayout>
+}
