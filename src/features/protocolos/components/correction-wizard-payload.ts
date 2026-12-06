@@ -3,6 +3,7 @@ import type {
   CorrectionDraftPayload,
   CorrectionDraftStep,
 } from '../../../types/entities.ts'
+import type { CorrectionStepId } from './correction-wizard-steps.ts'
 import type { CorrectionEntry } from './correction-submission-files.ts'
 import type {
   CorrectionCurrentFileLike,
@@ -43,8 +44,8 @@ type BuildDraftPayloadInput = {
   values: EditableValues
   original: EditableValues
   fields: readonly string[]
-  step: CorrectionDraftStep
-  maxStep: CorrectionDraftStep
+  step: CorrectionStepId | CorrectionDraftStep
+  maxStep: CorrectionStepId | CorrectionDraftStep
 }
 
 /** Arma el payload persistible a partir del estado actual del asistente. */
@@ -59,12 +60,12 @@ export function buildDraftPayload(input: BuildDraftPayloadInput): CorrectionDraf
   }
 
   return {
-    observationIds: [...input.observationIds],
+    observationIds: input.observationIds.slice(0, 1),
     detail: input.detail,
     proposedData,
     resolution: input.resolution,
-    step: input.step,
-    maxStep: input.maxStep,
+    step: input.step === 'replace' || input.step === 'add' ? 'documents' : input.step,
+    maxStep: input.maxStep === 'replace' || input.maxStep === 'add' ? 'documents' : input.maxStep,
   }
 }
 
@@ -91,6 +92,7 @@ export function restoreDraftState(
     if (!observationsById.has(id) || seenIds.has(id)) continue
     seenIds.add(id)
     observationIds.push(id)
+    break
   }
 
   const keptObservations = observationIds.map((id) => observationsById.get(id))
@@ -266,27 +268,15 @@ export function dataChangeRows(
   return rows
 }
 
-/** Completa la selección con las hijas del grupo indicado por la URL, en orden disponible. */
+/** Resuelve un único objetivo: URL, borrador o única observación disponible. */
 export function applyUrlObservation(
   selectedIds: readonly string[],
   urlObservationId: string | null | undefined,
   available: readonly { id: string; groupId?: string | null; reviewId?: string }[],
 ): string[] {
-  const next = [...selectedIds]
-  if (urlObservationId === null || urlObservationId === undefined) return next
-  const target = available.find((observation) => observation.id === urlObservationId)
-  if (!target) return next
-  const selected = new Set(next)
-  for (const observation of available) {
-    const matches = target.groupId == null
-      ? observation.id === target.id
-      : observation.groupId === target.groupId
-        && (target.reviewId === undefined || observation.reviewId === undefined
-          || observation.reviewId === target.reviewId)
-    if (matches && !selected.has(observation.id)) {
-      next.push(observation.id)
-      selected.add(observation.id)
-    }
-  }
-  return next
+  const ids = new Set(available.map((observation) => observation.id))
+  if (urlObservationId && ids.has(urlObservationId)) return [urlObservationId]
+  const draftId = selectedIds.find((id) => ids.has(id))
+  if (draftId) return [draftId]
+  return available.length === 1 ? [available[0].id] : []
 }

@@ -19,7 +19,7 @@ import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { useDeleteObservationType, useObservationTypes } from '@/hooks/useObservationTypes'
 import { ObservationTypeFormDialog } from '@/pages/observation-types/ObservationTypeFormDialog'
 import { useAuth } from '@/hooks/useAuth'
-import { canManageObservationType, allowedCommittees, normalizeCommittees } from './observation-type-access'
+import { canEditObservationType, canDeleteObservationType, allowedCommittees, normalizeCommittees } from './observation-type-access.ts'
 import { ApiError } from '@/types/common'
 import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import type { Committee, ObservationType } from '@/types/entities'
@@ -31,8 +31,9 @@ export function ObservationTypesPage() {
   const { user } = useAuth()
   const roles = user?.roles ?? (user?.role ? [user.role] : [])
   const permitted = allowedCommittees(roles)
-  const canManage = (type: ObservationType) => canManageObservationType(roles, type)
-  const editType = (type: ObservationType) => { if (canManage(type)) setEditing(type) }
+  const canEdit = (type: ObservationType) => canEditObservationType(roles, type)
+  const canDelete = (type: ObservationType) => canDeleteObservationType(roles, type)
+  const editType = (type: ObservationType) => { if (canEdit(type)) setEditing(type) }
   const searchRef = useRef<HTMLInputElement>(null)
   useSlashFocus(searchRef)
   const [searchInput, setSearchInput] = useState('')
@@ -48,7 +49,7 @@ export function ObservationTypesPage() {
   const resetKey = JSON.stringify({ search, committee })
 
   const deleteType = async (type: ObservationType) => {
-    if (!canManage(type)) return
+    if (!canDelete(type)) return
     setError('')
     try {
       await remove.mutateAsync(type.id)
@@ -64,7 +65,7 @@ export function ObservationTypesPage() {
   const columns: ColumnDef<ObservationType>[] = [
     {
       accessorKey: 'name', meta: { label: 'Nombre' },
-      cell: ({ row: { original: type } }) => canManage(type)
+      cell: ({ row: { original: type } }) => canEdit(type)
         ? <span data-slot="observation-type-name" data-editable-id={type.id}>{type.name}</span>
         : type.name,
     },
@@ -72,10 +73,10 @@ export function ObservationTypesPage() {
     { accessorKey: 'committees', meta: { label: 'Comités' }, cell: ({ row }) => <CommitteeBadges type={row.original} /> },
     {
       id: 'actions', meta: { label: 'Acciones', align: 'right' },
-      cell: ({ row: { original: type } }) => !canManage(type) ? null : (
+      cell: ({ row: { original: type } }) => !canEdit(type) ? null : (
         <DataTableRowActions label={`Acciones de ${type.name}`} actions={[
           { label: 'Editar', icon: Pencil, onSelect: () => editType(type) },
-          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => deleteType(type) },
+          ...(canDelete(type) ? [{ label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => deleteType(type) }] : []),
         ]} />
       ),
     },
@@ -98,23 +99,23 @@ export function ObservationTypesPage() {
       <ListHeading total={types.data !== undefined ? filtered.length : undefined} />
       {isDesktop ? (
         <DesktopObservationTypes items={filtered} resetKey={resetKey} columns={columns}
-          isPending={types.isPending} isError={types.isError} onEdit={editType} canManage={canManage} empty={empty} />
+          isPending={types.isPending} isError={types.isError} onEdit={editType} canEdit={canEdit} empty={empty} />
       ) : (
         <MobileObservationTypes items={filtered} resetKey={resetKey} isPending={types.isPending}
-          isError={types.isError} hasData={types.data !== undefined} onEdit={editType} canManage={canManage} onDelete={deleteType} empty={empty} />
+          isError={types.isError} hasData={types.data !== undefined} onEdit={editType} canEdit={canEdit} canDelete={canDelete} onDelete={deleteType} empty={empty} />
       )}
       {editing !== undefined && <ObservationTypeFormDialog type={editing} onClose={() => setEditing(undefined)} />}
     </div>
   )
 }
 
-function DesktopObservationTypes({ items, resetKey, columns, isPending, isError, onEdit, canManage, empty }: {
+function DesktopObservationTypes({ items, resetKey, columns, isPending, isError, onEdit, canEdit, empty }: {
   items: ObservationType[]
   resetKey: string
   columns: ColumnDef<ObservationType>[]
   isPending: boolean
   isError: boolean
-  canManage(type: ObservationType): boolean
+  canEdit(type: ObservationType): boolean
   onEdit(type: ObservationType): void
   empty: ReactNode
 }) {
@@ -134,18 +135,19 @@ function DesktopObservationTypes({ items, resetKey, columns, isPending, isError,
     }}>
     <DataTable title="Listado" columns={columns} data={visible} getRowId={(type) => type.id}
       loading={isPending} loadingRows={PAGE_SIZE} empty={empty}
-      onRowClick={(type) => { if (canManage(type)) onEdit(type) }}
+      onRowClick={(type) => { if (canEdit(type)) onEdit(type) }}
       pagination={{ meta: { page, limit: PAGE_SIZE, total: items.length }, onPageChange: (next) => setPagination({ resetKey, page: next }) }} />
   </div>
 }
 
-function MobileObservationTypes({ items, resetKey, isPending, isError, hasData, onEdit, onDelete, canManage, empty }: {
+function MobileObservationTypes({ items, resetKey, isPending, isError, hasData, onEdit, onDelete, canEdit, canDelete, empty }: {
   items: ObservationType[]
   resetKey: string
   isPending: boolean
   isError: boolean
   hasData: boolean
-  canManage(type: ObservationType): boolean
+  canEdit(type: ObservationType): boolean
+  canDelete(type: ObservationType): boolean
   onEdit(type: ObservationType): void
   onDelete(type: ObservationType): void
   empty: ReactNode
@@ -155,10 +157,10 @@ function MobileObservationTypes({ items, resetKey, isPending, isError, hasData, 
   return <>
     <InfiniteList list={list}
       renderItem={(type) => (
-        <EntityCard kind="Nombre" title={type.name} onOpen={canManage(type) ? () => onEdit(type) : undefined}
-          actionsLabel={`Acciones de ${type.name}`} actions={canManage(type) ? [
+        <EntityCard kind="Nombre" title={type.name} onOpen={canEdit(type) ? () => onEdit(type) : undefined}
+          actionsLabel={`Acciones de ${type.name}`} actions={canEdit(type) ? [
             { label: 'Editar', icon: Pencil, onSelect: () => onEdit(type) },
-            { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(type) },
+            ...(canDelete(type) ? [{ label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(type) }] : []),
           ] : []} details={[
             { label: 'Descripción', value: type.description, wide: true },
             { label: 'Comités', value: <CommitteeBadges type={type} /> },

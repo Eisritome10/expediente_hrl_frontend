@@ -22,8 +22,9 @@ export function FilePreviewButton({ protocolId, scope, file, variant = 'ghost', 
 }
 
 /** Abre el visor modal según el tipo de archivo (imagen, PDF, texto o DOCX). */
-export function FileViewButton({ name, load, variant = 'ghost', className, file, showUploadedBy }: {
+export function FileViewButton({ name, load, variant = 'ghost', className, file, showUploadedBy, label = 'Ver' }: {
   name: string
+  label?: string
   file?: ProtocolFile
   showUploadedBy?: boolean
   load: () => Promise<Blob>
@@ -33,7 +34,7 @@ export function FileViewButton({ name, load, variant = 'ghost', className, file,
   const [open, setOpen] = useState(false)
   if (viewerKind(name) === null) return null
   return <>
-    <Button type="button" variant={variant} className={cn('min-h-11', className)} onClick={() => setOpen(true)} aria-label={`Ver ${name}`}><Eye aria-hidden="true" />Ver</Button>
+    <Button type="button" variant={variant} className={cn('min-h-11', className)} onClick={() => setOpen(true)} aria-label={`Ver ${name}`}><Eye aria-hidden="true" />{label}</Button>
     {open && <FileViewerDialog name={name} title={file ? 'Informe del comité' : undefined} file={file} showUploadedBy={showUploadedBy} load={load} onClose={() => setOpen(false)} />}
   </>
 }

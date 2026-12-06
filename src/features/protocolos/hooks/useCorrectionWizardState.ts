@@ -133,7 +133,7 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
     () => state.selectedIds.map((id) => observationsById.get(id)).filter(isWizardObservation),
     [state.selectedIds, observationsById],
   )
-  const visibleSteps = useMemo(() => visibleCorrectionSteps(source.observations), [source.observations])
+  const visibleSteps = useMemo(() => visibleCorrectionSteps(source.observations, selected), [source.observations, selected])
   const dataFields = useMemo(
     () => unionEditableFields(selected.map((observation) => observation.editableFields)),
     [selected],
@@ -175,24 +175,29 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
     let persisted: CorrectionDraftPayload | null = null
 
     if (isSuccess && data?.exists) {
-      const restored = restoreDraftState(data.payload, {
+      const targetIds = applyUrlObservation(
+        legacyDraft?.observationId ? [legacyDraft.observationId, ...data.payload.observationIds] : data.payload.observationIds,
+        urlObservationId,
+        source.observations,
+      )
+      const restored = restoreDraftState({ ...data.payload, observationIds: targetIds }, {
         observations: source.observations,
         original: source.values,
       })
       const selectedIds = applyUrlObservation(restored.observationIds, urlObservationId, source.observations)
       nextState = {
         hydrated: true,
-        restoredDroppedCount: restored.droppedCount,
+        restoredDroppedCount: Math.max(0, data.payload.observationIds.length - targetIds.length),
         selectedIds,
         detail: restored.detail,
         resolution: restored.resolution,
         values: restored.values,
-        step: clampStep(restored.step, visibleSteps),
-        maxStep: clampStep(restored.maxStep, visibleSteps),
+        step: clampStep(restored.step, CORRECTION_STEP_ORDER),
+        maxStep: clampStep(restored.maxStep, CORRECTION_STEP_ORDER),
       }
       persisted = data.payload
     } else {
-      const selectedIds = applyUrlObservation([], urlObservationId, source.observations)
+      const selectedIds = applyUrlObservation(legacyDraft?.observationId ? [legacyDraft.observationId] : [], urlObservationId, source.observations)
       nextState = {
         hydrated: true,
         restoredDroppedCount: 0,
@@ -209,12 +214,15 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
     if (scope === 'staff' && legacyDraft) {
       nextState = {
         ...nextState,
-        selectedIds: applyUrlObservation(nextState.selectedIds, legacyDraft.observationId, source.observations),
         values: normalizeClinicalHistoryDraft(correctionDraftValues(legacyDraft, nextState.values)),
         detail: legacyDraft.values.correctionComment,
         step: 'selection',
       }
     }
+    const hydratedSteps = visibleCorrectionSteps(source.observations,
+      nextState.selectedIds.map((id) => observationsById.get(id)).filter(isWizardObservation))
+    nextState.step = clampStep(nextState.step, hydratedSteps)
+    nextState.maxStep = clampStep(nextState.maxStep, hydratedSteps)
     setState((current) => ({
       ...nextState,
       selectedIds: selectionEditedRef.current ? current.selectedIds : nextState.selectedIds,
@@ -316,8 +324,8 @@ export function useCorrectionWizardState({ source, scope, urlObservationId, lega
 
   const setSelectedIds = useCallback((ids: string[]) => {
     selectionEditedRef.current = true
-    setState((current) => ({ ...current, selectedIds: [...ids] }))
-  }, [])
+    setState((current) => ({ ...current, selectedIds: ids.filter((id) => observationsById.has(id)).slice(0, 1) }))
+  }, [observationsById])
 
   const setDetail = useCallback((value: string) => {
     setState((current) => ({ ...current, detail: value }))

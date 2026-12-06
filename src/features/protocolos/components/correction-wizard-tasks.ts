@@ -232,8 +232,25 @@ export function summarizeTasks(
   }
 }
 
-/** Selecciona todas desde una selección vacía/parcial y quita todas si ya están elegidas. */
-export function toggleAll(allIds: readonly string[], selectedIds: readonly string[]): string[] {
-  const selected = new Set(selectedIds)
-  return allIds.every((id) => selected.has(id)) ? [] : [...allIds]
+/** Una ranura por pedido; cada archivo solo puede ocupar una ranura. */
+export function wizardDocumentSlots<T extends { id: string; action: 'REPLACE' | 'ADD'; targetFileId: string | null; documentName: string | null }>(
+  groups: readonly Pick<WizardTaskGroup, 'id' | 'replaceDocuments' | 'addDocuments'>[],
+  files: readonly T[],
+) {
+  const used = new Set<string>()
+  const replace = groups.flatMap((group) => group.replaceDocuments.map((document, index) => {
+    const file = files.find((item) => !used.has(item.id) && item.action === 'REPLACE' && item.targetFileId === document.fileId)
+    if (file) used.add(file.id)
+    return { key: `${group.id}-replace-${index}`, action: 'REPLACE' as const, document, file: file ?? null }
+  }))
+  const add = groups.flatMap((group) => group.addDocuments.map((name, index) => ({
+    key: `${group.id}-add-${index}`, action: 'ADD' as const, name, file: null as T | null,
+  })))
+  // Asigna primero los nombres expl?citos, despu?s los pedidos gen?ricos.
+  for (const slot of [...add.filter((slot) => slot.name !== 'Documento nuevo'), ...add.filter((slot) => slot.name === 'Documento nuevo')]) {
+    const file = files.find((item) => !used.has(item.id) && item.action === 'ADD'
+      && (slot.name === 'Documento nuevo' || normalizeDocumentName(item.documentName ?? '') === normalizeDocumentName(slot.name)))
+    if (file) { used.add(file.id); slot.file = file }
+  }
+  return { replace, add, unassigned: files.filter((file) => !used.has(file.id)) }
 }

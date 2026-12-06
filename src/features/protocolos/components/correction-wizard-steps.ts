@@ -1,16 +1,15 @@
 import type { WizardObservation } from './correction-wizard-tasks.ts'
-import { isGeneralObservation } from './correction-wizard-tasks.ts'
 import { unionEditableFields } from './protocol-editable-fields.ts'
 
 /** Identificadores de los pasos del asistente de corrección. */
-export type CorrectionStepId = 'selection' | 'data' | 'documents' | 'summary'
+export type CorrectionStepId = 'selection' | 'data' | 'replace' | 'add' | 'summary'
 
 /** Orden canónico de los pasos del asistente. */
-export const CORRECTION_STEP_ORDER: readonly CorrectionStepId[] = ['selection', 'data', 'documents', 'summary']
+export const CORRECTION_STEP_ORDER: readonly CorrectionStepId[] = ['selection', 'data', 'replace', 'add', 'summary']
 
 /** Etiquetas visibles de cada paso. */
 export const CORRECTION_STEP_LABELS: Record<CorrectionStepId, string> = {
-  selection: 'Qué corregir', data: 'Datos', documents: 'Documentos', summary: 'Resumen y envío',
+  selection: 'Elegir observación', data: 'Datos', replace: 'Reemplazar documentos', add: 'Agregar documentos', summary: 'Resumen y envío',
 }
 
 /** Validez de un paso respecto de sus requisitos. */
@@ -29,15 +28,20 @@ type StepObservation = Pick<WizardObservation, 'editableFields' | 'requiresNewDo
 /** Indica si el paso tiene tareas para las observaciones seleccionadas. */
 export function stepApplies(step: CorrectionStepId, selection: readonly StepObservation[]): boolean {
   if (step === 'data') return unionEditableFields(selection.map((o) => o.editableFields)).length > 0
-  if (step === 'documents') {
-    return selection.some((o) => o.document !== null || o.requiresNewDocument || isGeneralObservation(o))
-  }
+  if (step === 'replace') return selection.some((o) => o.document !== null)
+  if (step === 'add') return selection.some((o) => o.requiresNewDocument)
   return true
 }
 
-/** Pasos del protocolo completo, independientes de la selección del usuario. */
-export function visibleCorrectionSteps(allCorrectable: readonly StepObservation[]): CorrectionStepId[] {
-  return CORRECTION_STEP_ORDER.filter((step) => stepApplies(step, allCorrectable))
+/** Omite la selección cuando ya hay un objetivo y muestra solo sus pasos aplicables. */
+export function visibleCorrectionSteps(
+  allCorrectable: readonly StepObservation[],
+  selected: readonly StepObservation[] = allCorrectable.length === 1 ? allCorrectable : [],
+): CorrectionStepId[] {
+  const hasTarget = selected.length === 1
+  return CORRECTION_STEP_ORDER.filter((step) => (
+    step === 'selection' ? !hasTarget : stepApplies(step, hasTarget ? selected : allCorrectable)
+  ))
 }
 
 /** Etiqueta de avance con el paso de destino. */
@@ -65,23 +69,24 @@ interface CorrectionStepValidityInput {
 /** Validez de un paso según sus requisitos. */
 export function correctionStepValidity(input: CorrectionStepValidityInput): StepValidity {
   if (input.step === 'selection') {
-    return input.selectedCount > 0 ? 'valid' : 'invalid'
+    return input.selectedCount === 1 ? 'valid' : 'invalid'
   }
 
   if (input.step === 'data') {
     return input.dataError ? 'invalid' : 'valid'
   }
 
-  if (input.step === 'documents') {
+  if (input.step === 'replace' || input.step === 'add') {
     if (input.filesInvalid) return 'invalid'
     return input.uncoveredTasks > 0 ? 'incomplete' : 'valid'
   }
 
   const maxLength = input.detailMaxLength ?? 2000
   const detailLength = input.detail.trim().length
-  if (input.selectedCount === 0 || detailLength === 0 || detailLength > maxLength) {
+  if (input.selectedCount !== 1 || detailLength === 0 || detailLength > maxLength) {
     return 'invalid'
   }
+  if (input.filesInvalid || input.dataError) return 'invalid'
   return input.uncoveredTasks > 0 ? 'incomplete' : 'valid'
 }
 
@@ -133,7 +138,7 @@ export function stepForErrorCode(code: string | null | undefined): CorrectionSte
     || code.includes('_FILE_STALE')
     || code.includes('DOCUMENT_BUSY')
   ) {
-    return 'documents'
+    return 'replace'
   }
 
   return null
@@ -147,6 +152,7 @@ export function clampStep(
   step: string | null | undefined,
   visible: readonly CorrectionStepId[],
 ): CorrectionStepId {
+  if (step === 'documents') step = 'replace'
   if (!step) return visible[0] ?? 'selection'
 
   if (isCorrectionStepId(step)) {

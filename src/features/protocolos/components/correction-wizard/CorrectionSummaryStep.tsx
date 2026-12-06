@@ -59,7 +59,7 @@ export function CorrectionSummaryStep({
 
   return <section aria-label="Resumen de la subsanación" className="grid min-w-0 gap-5">
     <div className="grid min-w-0 gap-2">
-      <h2 className="m-0 font-semibold">Observaciones elegidas</h2>
+      <h2 className="m-0 font-semibold">1 observación</h2>
       <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
         {groupWizardObservations(observations).map((observation) => <li key={observation.id} className="grid min-w-0 gap-2 border border-border bg-muted p-3">
           <span className="flex min-w-0 flex-wrap items-center gap-2">
@@ -120,21 +120,19 @@ export function CorrectionSummaryStep({
       </ul>
     </section>}
 
-    <section aria-label="Archivos" className="grid min-w-0 gap-2">
-      <h2 className="m-0 font-semibold">Archivos</h2>
-      {orderedFiles.length === 0
-        ? <p className="m-0 text-sm text-muted-foreground">No agregaste archivos.</p>
-        : <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
-          {orderedFiles.map((file) => <li key={file.id} className="grid min-w-0 gap-1 bg-muted p-3">
-            <span className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold [overflow-wrap:anywhere]">{draftFileTitle(file, currentFiles)}</span>
-              {staleIds.has(file.id) && <span className="bg-danger-soft px-2 py-1 text-xs font-semibold text-danger-foreground">Documento no vigente</span>}
-            </span>
-            <span className="text-sm [overflow-wrap:anywhere]">{file.originalName}</span>
+    {(['REPLACE', 'ADD'] as const).map((action) => <section key={action} aria-label={action === 'REPLACE' ? 'Documentos reemplazados' : 'Documentos agregados'} className="grid min-w-0 gap-2">
+      <h2 className="font-semibold">{action === 'REPLACE' ? 'Documentos reemplazados' : 'Documentos agregados'}</h2>
+      {orderedFiles.filter((file) => file.action === action).length === 0
+        ? <p className="text-sm text-muted-foreground">Sin cambios.</p>
+        : <ul className="grid min-w-0 list-none gap-2 p-0">
+          {orderedFiles.filter((file) => file.action === action).map((file) => <li key={file.id} className="grid min-w-0 gap-1 bg-muted p-3">
+            <span className="text-sm font-semibold [overflow-wrap:anywhere]">{draftFileTitle(file, currentFiles)}{action === 'REPLACE' ? ` ? ${file.originalName}` : ''}</span>
+            {action === 'ADD' && <span className="text-sm [overflow-wrap:anywhere]">{file.originalName}</span>}
+            {staleIds.has(file.id) && <span className="text-sm text-danger-foreground">Documento no vigente</span>}
             <span className="text-xs text-muted-foreground">{formatFileSize(file.sizeBytes)}</span>
           </li>)}
         </ul>}
-    </section>
+    </section>)}
 
     {uncovered.length > 0 && <Alert variant="default">
       <AlertDescription>
@@ -160,7 +158,7 @@ export function CorrectionSummaryStep({
         </div>
         {canAccept && <div className="flex min-w-0 items-center gap-3">
           <RadioGroupItem id={acceptedId} value="ACCEPTED" />
-          <label htmlFor={acceptedId} className="flex min-h-11 items-center">Marcar como corregidas</label>
+          <label htmlFor={acceptedId} className="flex min-h-11 items-center">Marcar como corregida</label>
         </div>}
       </RadioGroup>
       {resolution === 'ACCEPTED' && canAccept && <>
@@ -168,7 +166,7 @@ export function CorrectionSummaryStep({
         <p role="status" className="m-0 bg-muted p-4 text-sm">Se notificará por correo al investigador principal.</p>
       </>}
       {resolution === 'ACCEPTED' && !canAccept && <Alert variant="destructive">
-        <AlertDescription>Ya no puedes marcar como corregidas. Elige dejar en revisión para continuar.</AlertDescription>
+        <AlertDescription>Ya no puedes marcar como corregida. Elige dejar en revisión para continuar.</AlertDescription>
       </Alert>}
     </fieldset>}
   </section>

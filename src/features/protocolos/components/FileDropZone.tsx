@@ -6,13 +6,14 @@ import { filterDroppedFiles, hasFiles } from './protocol-file-rules'
 const DEFAULT_DESCRIPTION = 'Arrastra archivos aquí o haz clic para seleccionar'
 
 /** Zona de carga con arrastre HTML5 nativo, validación y avisos accesibles. */
-export function FileDropZone({ slot, multiple, remainingSlots, disabled = false, pageDragging = false, label, description, limitMessage, onFiles }: {
+export function FileDropZone({ slot, multiple, remainingSlots, disabled = false, pageDragging = false, label, description, prompt = DEFAULT_DESCRIPTION, limitMessage, onFiles }: {
   slot: 'protocol' | 'attachment'
   multiple: boolean
   remainingSlots: number
   disabled?: boolean
   pageDragging?: boolean
   label?: string
+  prompt?: string
   description?: string
   limitMessage?: string
   onFiles: (files: File[]) => void
@@ -143,7 +144,7 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
       >
         <Upload aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
         <div className="min-w-0">
-          <p id={textId} className="font-medium">{DEFAULT_DESCRIPTION}</p>
+          <p id={textId} className="font-medium">{prompt}</p>
           {description && <p id={descriptionId} className="text-xs text-muted-foreground">{description}</p>}
         </div>
         <input
@@ -165,7 +166,7 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
       >
         {announcement && <p>{announcement}</p>}
         {rejected.length > 0 && (
-          <ul className="space-y-1">
+          <ul role="alert" className="space-y-1">
             {rejected.map((item, index) => (
               <li key={`${item.name}-${index}`}>{item.name}: {item.message}</li>
             ))}

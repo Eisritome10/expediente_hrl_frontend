@@ -9,8 +9,8 @@ import {
   requestedDocumentName,
   requiredFileCount,
   summarizeTasks,
-  toggleAll,
   wizardChangeSections,
+  wizardDocumentSlots,
   wizardObservationsFromReviews,
 } from '../src/features/protocolos/components/correction-wizard-tasks.ts'
 
@@ -341,22 +341,43 @@ test('summarizeTasks cuenta cada tipo y total es la suma', () => {
   })
 })
 
-test('toggleAll selecciona todas al primer clic desde cero o una seleccion parcial', () => {
-  const allIds = ['o1', 'o2', 'o3']
-  for (const selectedIds of [[], ['o2']]) {
-    const before = [...selectedIds]
-    const result = toggleAll(allIds, selectedIds)
-    assert.deepEqual(result, ['o1', 'o2', 'o3'])
-    assert.notEqual(result, allIds)
-    assert.deepEqual(selectedIds, before)
-    assert.deepEqual(allIds, ['o1', 'o2', 'o3'])
-    assert.deepEqual(toggleAll(allIds, result), [])
-  }
+test('las ranuras coinciden con los documentos agrupados y conservan el original obsoleto', () => {
+  const observations = [
+    { ...obs(), id: 'o1', groupId: 'g', reviewId: 'r', text: 'Corregir', document: DOCUMENT },
+    { ...obs(), id: 'o2', groupId: 'g', reviewId: 'r', text: 'Corregir', document: { ...DOCUMENT, fileId: 'f2', version: 3, superseded: true } },
+    ...['Consentimiento', 'Ficha'].map((name, index) => ({ ...obs(), id: `a${index}`, groupId: 'g', reviewId: 'r', requiresNewDocument: true, text: `Corregir\n\nDOCUMENTO A AGREGAR: ${name}` })),
+  ]
+  const groups = groupWizardObservations(observations)
+  const slots = wizardDocumentSlots(groups, [])
+  assert.equal(slots.replace.length, groups[0].replaceDocuments.length)
+  assert.equal(slots.replace.length, 2)
+  assert.equal(slots.add.length, groups[0].addDocuments.length)
+  assert.equal(slots.add.length, 2)
+  assert.equal(new Set([...slots.replace, ...slots.add].map((slot) => slot.key)).size, 4)
+  assert.deepEqual(slots.replace[1].document, { fileId: 'f2', name: 'Consentimiento', version: 3, superseded: true })
+  assert.ok([...slots.replace, ...slots.add].every((slot) => slot.file === null))
 })
 
-test('toggleAll quita todas aunque los ids seleccionados esten en otro orden', () => {
-  assert.deepEqual(toggleAll(['o1', 'o2'], ['o2', 'o1']), [])
-  assert.deepEqual(toggleAll([], []), [])
-  assert.deepEqual(toggleAll(['o1', 'o2'], ['obsoleta']), ['o1', 'o2'])
-  assert.deepEqual(toggleAll(['o1', 'o2'], ['o1', 'o2', 'obsoleta']), [])
+test('cada archivo ocupa una sola ranura y los nombres expl?citos tienen prioridad', () => {
+  const groups = [{ id: 'g', replaceDocuments: [{ fileId: 'f1', name: 'Protocolo', version: 1, superseded: false }], addDocuments: ['Documento nuevo', 'Ficha'] }]
+  const files = [
+    { id: 'a1', action: 'ADD', targetFileId: null, documentName: ' ficha ' },
+    { id: 'a2', action: 'ADD', targetFileId: null, documentName: 'Cuestionario' },
+    { id: 'r1', action: 'REPLACE', targetFileId: 'f1', documentName: null },
+    { id: 'extra', action: 'ADD', targetFileId: null, documentName: 'Extra' },
+  ]
+  const slots = wizardDocumentSlots(groups, files)
+  assert.equal(slots.replace[0].file.id, 'r1')
+  assert.equal(slots.add[0].file.id, 'a2')
+  assert.equal(slots.add[1].file.id, 'a1')
+  assert.deepEqual(slots.unassigned.map((file) => file.id), ['extra'])
+  assert.equal(slots.add.length, 2)
+})
+
+test('un archivo legado con nombre distinto no cubre un pedido expl?cito', () => {
+  const slots = wizardDocumentSlots([{ id: 'g', replaceDocuments: [], addDocuments: ['Ficha'] }], [
+    { id: 'a1', action: 'ADD', targetFileId: null, documentName: 'Otro' },
+  ])
+  assert.equal(slots.add[0].file, null)
+  assert.equal(slots.unassigned.length, 1)
 })

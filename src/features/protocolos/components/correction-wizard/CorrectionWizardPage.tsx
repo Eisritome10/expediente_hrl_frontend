@@ -38,10 +38,10 @@ import {
   staleDraftFileIds,
   uncoveredDocumentTasks,
 } from '@/features/protocolos/components/correction-wizard-payload'
+import { groupWizardObservations, wizardDocumentSlots } from '../correction-wizard-tasks'
 import { pendingReservations, requiresCorrectionFiles, validateCorrectionEntries } from '@/features/protocolos/components/correction-submission-files'
 import { buildProposedData, validateProposedDraft } from '@/features/protocolos/components/protocol-editable-fields'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
-import { countWizardGroups } from '@/features/protocolos/components/correction-wizard-tasks'
 import { CorrectionTasksStep } from '@/features/protocolos/components/correction-wizard/CorrectionTasksStep'
 import { CorrectionDataStep } from '@/features/protocolos/components/correction-wizard/CorrectionDataStep'
 import { CorrectionDocumentsStep } from '@/features/protocolos/components/correction-wizard/CorrectionDocumentsStep'
@@ -154,6 +154,13 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
     attachedDocuments: source.attachedDocuments,
     reservations,
   })
+  const slots = wizardDocumentSlots(groupWizardObservations(state.selected), draftFiles)
+  const slotMissing = {
+    replace: slots.replace.filter((slot) => !slot.file).length,
+    add: slots.add.filter((slot) => !slot.file).length,
+  }
+  const staleTarget = slots.replace.some((slot) => slot.document.superseded
+    || !source.currentFiles.some((file) => file.id === slot.document.fileId && file.current))
   const dataError = validateProposedDraft(state.values, state.dataFields)
   const effectiveResolution = scope === 'staff'
     ? (state.resolution === 'ACCEPTED' && !canAccept ? 'IN_REVIEW' : state.resolution ?? 'IN_REVIEW')
@@ -162,16 +169,25 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   const validity: Record<CorrectionStepId, StepValidity> = {
     selection: 'valid',
     data: 'valid',
-    documents: 'valid',
+    replace: 'valid',
+    add: 'valid',
     summary: 'valid',
   }
   for (const step of state.visibleSteps) {
+    const action = step === 'replace' ? 'REPLACE' : step === 'add' ? 'ADD' : null
+    const stepFiles = action ? draftFiles.filter((file) => file.action === action) : draftFiles
+    const stepDocumentsError = action ? validateCorrectionEntries({
+      entries: draftFilesToEntries(stepFiles), requiresFiles: false,
+      currentFiles: source.currentFiles, attachedDocuments: source.attachedDocuments, reservations,
+    }) : documentsError
     validity[step] = !stepApplies(step, state.selected) ? 'valid' : correctionStepValidity({
       step,
       selectedCount: state.selectedIds.length,
       dataError,
-      filesInvalid: staleIds.length > 0 || documentsError !== null,
-      uncoveredTasks: uncovered.length,
+      filesInvalid: stepDocumentsError !== null || slots.unassigned.length > 0
+        || ((step === 'replace' || step === 'summary') && staleTarget),
+      uncoveredTasks: step === 'replace' || step === 'add' ? slotMissing[step]
+        : Math.max(uncovered.length, slotMissing.replace + slotMissing.add),
       detail: state.detail,
     })
   }
@@ -218,23 +234,23 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   }, [current])
 
   const stepErrorMessage = (step: CorrectionStepId): string | null => {
-    if (step === 'selection') return 'Elige al menos una observación para continuar.'
+    if (step === 'selection') return 'Elige una observación para continuar.'
     if (step === 'data') return dataError
-    if (step === 'documents') return documentsError ?? 'Hay archivos que ya no se pueden aplicar. Quítalos o cámbialos para continuar.'
+    if (step === 'replace' || step === 'add') return documentsError ?? 'Hay archivos que ya no se pueden aplicar. Quítalos o cámbialos para continuar.'
     return state.selectedIds.length === 0
-      ? 'Elige al menos una observación para continuar.'
+      ? 'Elige una observación para continuar.'
       : 'Describe la corrección en el detalle (máximo 2000 caracteres).'
   }
 
   // Los atajos respetan el estado ocupado y la validez del paso actual.
   const handleKeyDown = (event: Parameters<typeof state.onKeyDown>[0]) => {
     if (busy) return
-    if (validity[current] === 'invalid' && correctionShortcut(event) === 'next') return
+    if (validity[current] !== 'valid' && correctionShortcut(event) === 'next') return
     state.onKeyDown(event)
   }
 
   const handleNext = () => {
-    if (validity[current] === 'invalid') {
+    if (validity[current] !== 'valid') {
       setFormError(stepErrorMessage(current))
       return
     }
@@ -250,14 +266,14 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   const openSubmit = () => {
     if (submitLock.current || busy) return
     for (const step of state.visibleSteps) {
-      if (validity[step] === 'invalid') {
+      if (validity[step] !== 'valid') {
         setFormError(stepErrorMessage(step))
         state.goTo(step)
         return
       }
     }
-    if (!stepApplies('documents', state.selected) && (documentsError !== null || staleIds.length > 0)) {
-      setFormError(stepErrorMessage('documents'))
+    if (!stepApplies('replace', state.selected) && !stepApplies('add', state.selected) && (documentsError !== null || staleIds.length > 0)) {
+      setFormError(stepErrorMessage('replace'))
       state.goTo('summary')
       return
     }
@@ -288,7 +304,10 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
       setFormError(error instanceof TypeError
         ? 'No se pudo conectar con el servidor. Tu borrador se conserva.'
         : getProtocolErrorMessage(error))
-      const step = stepForErrorCode(code)
+      const mappedStep = stepForErrorCode(code)
+      const step = mappedStep === 'replace'
+        ? (current === 'add' ? 'add' : state.visibleSteps.includes('replace') ? 'replace' : state.visibleSteps.includes('add') ? 'add' : 'summary')
+        : mappedStep
       if (step !== null && state.visibleSteps.includes(step)) {
         setServerErrorStep(step)
         state.goTo(step)
@@ -370,12 +389,13 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
           id: step.id,
           label: CORRECTION_STEP_LABELS[step.id],
           state: step.state,
-          disabled: busy || visibleIndex > maxIndex,
+          disabled: busy || visibleIndex > maxIndex || (visibleIndex > index && state.visibleSteps.slice(0, visibleIndex).some((id) => validity[id] !== 'valid')),
         }))}
         activeId={current}
         onSelect={(id) => {
           const targetIndex = state.visibleSteps.findIndex((step) => step === id)
-          if (targetIndex >= 0 && targetIndex <= maxIndex && id !== current) {
+          if (targetIndex >= 0 && targetIndex <= maxIndex && id !== current
+            && (targetIndex < index || state.visibleSteps.slice(0, targetIndex).every((step) => validity[step] === 'valid'))) {
             setFormError(null)
             state.goTo(state.visibleSteps[targetIndex])
           }
@@ -389,7 +409,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
             Anterior
           </Button>
           {!isLast && next !== null && (
-            <Button type="button" onClick={handleNext} disabled={busy || next === null || validity[current] === 'invalid'}
+            <Button type="button" onClick={handleNext} disabled={busy || next === null || validity[current] !== 'valid'}
               className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal text-center">
               <span>{nextStepLabel(next)}</span>
               <ChevronRight aria-hidden="true" />
@@ -397,7 +417,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
           )}
           {isLast && (
             <Button type="button" className="min-h-11" loading={submitting}
-              disabled={busy || validity.summary === 'invalid'} onClick={openSubmit}>
+              disabled={busy || validity.summary !== 'valid'} onClick={openSubmit}>
               {scope === 'mine' ? 'Enviar subsanación' : 'Registrar subsanación'}
             </Button>
           )}
@@ -426,7 +446,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                 {CORRECTION_STEP_LABELS[current]}
               </h2>
               {scope === 'staff' && current === 'selection' && <p className="text-xs text-muted-foreground">Registras una corrección recibida del investigador por correo u otro medio.</p>}
-              {legacyDraft && current === 'selection' && <p className="text-xs text-muted-foreground">Se recuperaron el comentario y los datos compatibles de la edición. Revisa las observaciones: solo se enviarán sus campos habilitados.</p>}
+              {legacyDraft && current === 'selection' && <p className="text-xs text-muted-foreground">Se recuperaron el comentario y los datos compatibles de la edición. Revisa la observación: solo se enviarán sus campos habilitados.</p>}
               <div ref={panelRef}>
                 {!applies && <p className="m-0 text-sm text-muted-foreground">No aplica a lo seleccionado</p>}
                 {current === 'selection' && <CorrectionTasksStep
@@ -445,7 +465,9 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                   lineError={lineOptions.isError}
                   disabled={busy}
                 />}
-                {current === 'documents' && applies && <CorrectionDocumentsStep
+                {((current === 'replace' || current === 'add') && applies || current === 'summary' && slots.unassigned.length > 0) && <CorrectionDocumentsStep
+                  key={`${state.selectedIds.join('-')}-${current}`}
+                  mode={current === 'replace' ? 'replace' : 'add'}
                   protocolId={source.protocolId}
                   scope={scope}
                   files={draftFiles}
@@ -453,10 +475,10 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                   reservations={reservations}
                   attachedDocuments={source.attachedDocuments}
                   observations={state.selected}
-                  requiresFiles={requiresFiles}
                   disabled={busy}
                   onBusyChange={setDraftFilesBusy}
                 />}
+                {current === 'summary' && documentsError && <p role="alert" className="text-sm text-danger-foreground">{documentsError}</p>}
                 {current === 'summary' && <CorrectionSummaryStep
                   observations={state.selected}
                   detail={state.detail}
@@ -492,20 +514,19 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
           {scope === 'mine' ? (
             <>
               <p>
-                ¿Confirmas enviar la subsanación de {countWizardGroups(state.selected)}{' '}
-                {countWizardGroups(state.selected) === 1 ? 'observación' : 'observaciones'}?
+                ¿Confirmas enviar la subsanación de 1 observación?
               </p>
-              <p>Quedarán En revisión del comité y no podrás editar este envío.</p>
+              <p>Quedará En revisión del comité y no podrás editar este envío.</p>
             </>
           ) : (
             <>
               <p>Se registrará la subsanación en nombre del investigador principal, a quien se notificará por correo.</p>
               {effectiveResolution === 'ACCEPTED' ? (
                 <>
-                  <p>Las observaciones se marcarán como corregidas.</p>
+                  <p>La observación se marcará como corregida.</p>
                   {dataRows.length > 0 && <p>Los datos propuestos se aplicarán al protocolo.</p>}
                 </>
-              ) : <p>Quedarán en revisión.</p>}
+              ) : <p>Quedará en revisión.</p>}
             </>
           )}
           {uncovered.length > 0 && <p>Aún hay tareas de documentos sin cubrir; el envío se permite igualmente.</p>}

@@ -10,14 +10,23 @@ import type { Committee, CreateObservationTypeInput, ObservationType } from '@/t
 import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { ApiError } from '@/types/common'
 import { COMMITTEE_COLOR_CLASSES } from '@/features/protocolos/components/committee-colors'
-import { allowedCommittees, canManageObservationType, isReservedObservationTypeName, normalizeCommittees } from './observation-type-access'
+import { allowedCommittees, canEditObservationType, isReservedObservationTypeName, mergeCommittees, normalizeCommittees } from './observation-type-access.ts'
 
 export function ObservationTypeFormDialog({ type, committee, onClose, onSaved }: { type?: ObservationType | null; committee?: Committee; onClose: () => void; onSaved?: (type: ObservationType) => void }) {
   const save = useSaveObservationType()
   const { user } = useAuth()
   const roles = user?.roles ?? (user?.role ? [user.role] : [])
   const committees = allowedCommittees(roles)
-  const readOnly = type ? !canManageObservationType(roles, type) : committees.length === 0
+  const readOnly = type ? !canEditObservationType(roles, type) : committees.length === 0
+  const displayedCommittees = type ? allowedCommittees(['SUPERADMIN']) : committees
+  const validateCommittees = (selected: Committee[]) => {
+    try {
+      mergeCommittees(roles, type?.committees ?? [], selected)
+      return true
+    } catch {
+      return 'Selecciona al menos un comité.'
+    }
+  }
   const [error, setError] = useState('')
   const { control, handleSubmit } = useForm<CreateObservationTypeInput>({
     mode: 'onTouched', reValidateMode: 'onChange',
@@ -25,10 +34,9 @@ export function ObservationTypeFormDialog({ type, committee, onClose, onSaved }:
       committees: normalizeCommittees(type?.committees ?? (committee ? committees.filter((item) => item === committee) : committees)) },
   })
   const submit = async (values: CreateObservationTypeInput) => {
-    if (readOnly || !values.name.trim() || !values.description.trim() || !values.committees.length
-      || values.committees.some((item) => !committees.includes(item))) return
-    const payload = { name: values.name.trim(), description: values.description.trim(), committees: normalizeCommittees(values.committees) }
+    if (readOnly || !values.name.trim() || !values.description.trim()) return
     try {
+      const payload = { name: values.name.trim(), description: values.description.trim(), committees: mergeCommittees(roles, type?.committees ?? [], values.committees) }
       const result = await save.mutateAsync(type ? { id: type.id, ...payload } : payload)
       onSaved?.(result)
       onClose()
@@ -39,17 +47,19 @@ export function ObservationTypeFormDialog({ type, committee, onClose, onSaved }:
       {readOnly && <p role="status" className="m-0 text-sm text-muted-foreground">Este tipo de observación es de solo lectura.</p>}
       <fieldset disabled={readOnly || save.isPending} className="grid min-w-0 gap-4">
         <Controller name="committees" control={control}
-          rules={{ validate: (value) => value.length > 0 || 'Selecciona al menos un comité.' }}
+          rules={{ validate: validateCommittees }}
           render={({ field, fieldState }) => <fieldset aria-invalid={fieldState.invalid} aria-describedby={fieldState.error ? 'observation-type-committees-error' : undefined}>
             <legend className="mb-2 text-sm font-medium">Comités <span aria-hidden="true">*</span></legend>
             <div className="flex flex-wrap gap-2">
-              {(readOnly && type ? normalizeCommittees(type.committees) : committees).map((item, index) => <label key={item}
-                className={`flex min-h-11 min-w-11 cursor-pointer items-center gap-2 px-3 py-2 ${COMMITTEE_COLOR_CLASSES[item]}`}>
+              {displayedCommittees.map((item, index) => <label key={item}
+                className={`flex min-h-11 min-w-11 items-center gap-2 px-3 py-2 ${committees.includes(item) ? 'cursor-pointer' : 'cursor-not-allowed'} ${COMMITTEE_COLOR_CLASSES[item]}`}>
                 <input type="checkbox" name={field.name} ref={index === 0 ? field.ref : undefined}
-                  checked={field.value.includes(item)} onBlur={field.onBlur} aria-invalid={fieldState.invalid}
-                  aria-describedby={fieldState.error ? 'observation-type-committees-error' : undefined}
+                  disabled={!committees.includes(item)}
+                  checked={committees.includes(item) ? field.value.includes(item) : Boolean(type?.committees.includes(item))} onBlur={field.onBlur} aria-invalid={fieldState.invalid}
+                  aria-describedby={[!committees.includes(item) ? `observation-type-${item}-help` : '', fieldState.error ? 'observation-type-committees-error' : ''].filter(Boolean).join(' ') || undefined}
                   onChange={(event) => field.onChange(normalizeCommittees(event.target.checked ? [...field.value, item] : field.value.filter((value) => value !== item)))} />
                 {item}
+                {!committees.includes(item) && <span id={`observation-type-${item}-help`} className="text-xs">No tienes acceso a este comité.</span>}
               </label>)}
             </div>
             {fieldState.error && <p id="observation-type-committees-error" role="alert" className="mt-2 text-sm text-danger-foreground">{fieldState.error.message}</p>}

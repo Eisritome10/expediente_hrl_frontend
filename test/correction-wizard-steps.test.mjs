@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { restoreDraftState } from '../src/features/protocolos/components/correction-wizard-payload.ts'
+import { applyUrlObservation, restoreDraftState } from '../src/features/protocolos/components/correction-wizard-payload.ts'
 import {
   CORRECTION_STEP_LABELS,
   CORRECTION_STEP_ORDER,
@@ -10,7 +10,6 @@ import {
   correctionStepperStates,
   nextStep,
   nextStepLabel,
-  stepApplies,
   prevStep,
   stepForErrorCode,
   visibleCorrectionSteps,
@@ -39,43 +38,40 @@ test('visibleCorrectionSteps sin observaciones corregibles devuelve selection y 
 
 test('visibleCorrectionSteps con solo datos incluye data', () => {
   assert.deepEqual(visibleCorrectionSteps([obs({ editableFields: ['title'] })]), [
-    'selection',
     'data',
     'summary',
   ])
 })
 
-test('visibleCorrectionSteps con solo documento incluye documents', () => {
+test('visibleCorrectionSteps con solo documento incluye replace', () => {
   assert.deepEqual(visibleCorrectionSteps([obs({ document: DOCUMENT })]), [
-    'selection',
-    'documents',
+    'replace',
     'summary',
   ])
 })
 
-test('visibleCorrectionSteps con requiresNewDocument incluye documents', () => {
+test('visibleCorrectionSteps con requiresNewDocument incluye replace', () => {
   assert.deepEqual(visibleCorrectionSteps([obs({ requiresNewDocument: true })]), [
-    'selection',
-    'documents',
+    'add',
     'summary',
   ])
 })
 
-test('visibleCorrectionSteps con observación general incluye documents', () => {
-  assert.deepEqual(visibleCorrectionSteps([obs()]), ['selection', 'documents', 'summary'])
+test('visibleCorrectionSteps con observación general incluye replace', () => {
+  assert.deepEqual(visibleCorrectionSteps([obs()]), ['summary'])
 })
 
 test('visibleCorrectionSteps con datos y documento devuelve los cuatro pasos en orden', () => {
   assert.deepEqual(
     visibleCorrectionSteps([obs({ editableFields: ['title'], document: DOCUMENT })]),
-    ['selection', 'data', 'documents', 'summary'],
+    ['data', 'replace', 'summary'],
   )
 })
 
 test('visibleCorrectionSteps con campos desconocidos solos es general y no incluye data', () => {
   const visible = visibleCorrectionSteps([obs({ editableFields: ['foo'] })])
 
-  assert.deepEqual(visible, ['selection', 'documents', 'summary'])
+  assert.deepEqual(visible, ['summary'])
   assert.equal(visible.includes('data'), false)
 })
 
@@ -129,10 +125,10 @@ test('correctionStepValidity data depende del error de validación', () => {
   )
 })
 
-test('correctionStepValidity documents prioriza invalid sobre incomplete', () => {
+test('correctionStepValidity replace prioriza invalid sobre incomplete', () => {
   assert.equal(
     correctionStepValidity({
-      step: 'documents',
+      step: 'replace',
       selectedCount: 1,
       dataError: null,
       filesInvalid: true,
@@ -143,7 +139,7 @@ test('correctionStepValidity documents prioriza invalid sobre incomplete', () =>
   )
   assert.equal(
     correctionStepValidity({
-      step: 'documents',
+      step: 'replace',
       selectedCount: 1,
       dataError: null,
       filesInvalid: true,
@@ -154,7 +150,7 @@ test('correctionStepValidity documents prioriza invalid sobre incomplete', () =>
   )
   assert.equal(
     correctionStepValidity({
-      step: 'documents',
+      step: 'replace',
       selectedCount: 1,
       dataError: null,
       filesInvalid: false,
@@ -165,7 +161,7 @@ test('correctionStepValidity documents prioriza invalid sobre incomplete', () =>
   )
   assert.equal(
     correctionStepValidity({
-      step: 'documents',
+      step: 'replace',
       selectedCount: 1,
       dataError: null,
       filesInvalid: false,
@@ -298,7 +294,7 @@ test('correctionStepValidity summary respeta detailMaxLength custom', () => {
 test('correctionStepperStates marca el paso activo como current', () => {
   assert.deepEqual(
     correctionStepperStates({
-      visible: ['selection', 'data', 'documents', 'summary'],
+      visible: ['selection', 'data', 'replace', 'summary'],
       current: 'data',
       maxStep: 'summary',
       validity: {},
@@ -306,7 +302,7 @@ test('correctionStepperStates marca el paso activo como current', () => {
     [
       { id: 'selection', state: 'complete' },
       { id: 'data', state: 'current' },
-      { id: 'documents', state: 'complete' },
+      { id: 'replace', state: 'complete' },
       { id: 'summary', state: 'review' },
     ],
   )
@@ -315,7 +311,7 @@ test('correctionStepperStates marca el paso activo como current', () => {
 test('correctionStepperStates marca pending los pasos posteriores a maxStep', () => {
   assert.deepEqual(
     correctionStepperStates({
-      visible: ['selection', 'data', 'documents', 'summary'],
+      visible: ['selection', 'data', 'replace', 'summary'],
       current: 'selection',
       maxStep: 'data',
       validity: {},
@@ -323,7 +319,7 @@ test('correctionStepperStates marca pending los pasos posteriores a maxStep', ()
     [
       { id: 'selection', state: 'current' },
       { id: 'data', state: 'complete' },
-      { id: 'documents', state: 'pending' },
+      { id: 'replace', state: 'pending' },
       { id: 'summary', state: 'pending' },
     ],
   )
@@ -332,7 +328,7 @@ test('correctionStepperStates marca pending los pasos posteriores a maxStep', ()
 test('correctionStepperStates usa review para summary dentro del máximo y no activo', () => {
   assert.deepEqual(
     correctionStepperStates({
-      visible: ['selection', 'data', 'documents', 'summary'],
+      visible: ['selection', 'data', 'replace', 'summary'],
       current: 'selection',
       maxStep: 'summary',
       validity: {},
@@ -340,7 +336,7 @@ test('correctionStepperStates usa review para summary dentro del máximo y no ac
     [
       { id: 'selection', state: 'current' },
       { id: 'data', state: 'complete' },
-      { id: 'documents', state: 'complete' },
+      { id: 'replace', state: 'complete' },
       { id: 'summary', state: 'review' },
     ],
   )
@@ -349,15 +345,15 @@ test('correctionStepperStates usa review para summary dentro del máximo y no ac
 test('correctionStepperStates traduce valid a complete, incomplete a incomplete e invalid a error', () => {
   assert.deepEqual(
     correctionStepperStates({
-      visible: ['selection', 'data', 'documents', 'summary'],
+      visible: ['selection', 'data', 'replace', 'summary'],
       current: 'summary',
       maxStep: 'summary',
-      validity: { selection: 'valid', data: 'incomplete', documents: 'invalid' },
+      validity: { selection: 'valid', data: 'incomplete', replace: 'invalid' },
     }),
     [
       { id: 'selection', state: 'complete' },
       { id: 'data', state: 'incomplete' },
-      { id: 'documents', state: 'error' },
+      { id: 'replace', state: 'error' },
       { id: 'summary', state: 'current' },
     ],
   )
@@ -366,7 +362,7 @@ test('correctionStepperStates traduce valid a complete, incomplete a incomplete 
 test('correctionStepperStates aplica serverErrorStep sobre current y pending', () => {
   assert.deepEqual(
     correctionStepperStates({
-      visible: ['selection', 'data', 'documents', 'summary'],
+      visible: ['selection', 'data', 'replace', 'summary'],
       current: 'data',
       maxStep: 'data',
       validity: {},
@@ -375,14 +371,14 @@ test('correctionStepperStates aplica serverErrorStep sobre current y pending', (
     [
       { id: 'selection', state: 'complete' },
       { id: 'data', state: 'current' },
-      { id: 'documents', state: 'pending' },
+      { id: 'replace', state: 'pending' },
       { id: 'summary', state: 'error' },
     ],
   )
 
   assert.deepEqual(
     correctionStepperStates({
-      visible: ['selection', 'data', 'documents', 'summary'],
+      visible: ['selection', 'data', 'replace', 'summary'],
       current: 'data',
       maxStep: 'summary',
       validity: {},
@@ -391,7 +387,7 @@ test('correctionStepperStates aplica serverErrorStep sobre current y pending', (
     [
       { id: 'selection', state: 'complete' },
       { id: 'data', state: 'error' },
-      { id: 'documents', state: 'complete' },
+      { id: 'replace', state: 'complete' },
       { id: 'summary', state: 'review' },
     ],
   )
@@ -400,14 +396,14 @@ test('correctionStepperStates aplica serverErrorStep sobre current y pending', (
 test('correctionStepperStates ajusta maxStep oculto con clampStep', () => {
   assert.deepEqual(
     correctionStepperStates({
-      visible: ['selection', 'documents', 'summary'],
+      visible: ['selection', 'replace', 'summary'],
       current: 'selection',
       maxStep: 'data',
       validity: {},
     }),
     [
       { id: 'selection', state: 'current' },
-      { id: 'documents', state: 'complete' },
+      { id: 'replace', state: 'complete' },
       { id: 'summary', state: 'pending' },
     ],
   )
@@ -433,15 +429,15 @@ test('stepForErrorCode asigna los códigos de datos al paso data', () => {
   assert.equal(stepForErrorCode('CORRECTION_SUBMISSION_DATA_STALE'), 'data')
 })
 
-test('stepForErrorCode asigna los códigos de archivos al paso documents', () => {
-  assert.equal(stepForErrorCode('CORRECTION_SUBMISSION_FILES_INVALID'), 'documents')
-  assert.equal(stepForErrorCode('CORRECTION_SUBMISSION_FILES_PENDING'), 'documents')
-  assert.equal(stepForErrorCode('CORRECTION_SUBMISSION_FILE_STALE'), 'documents')
-  assert.equal(stepForErrorCode('CORRECTION_SUBMISSION_DOCUMENT_BUSY'), 'documents')
-  assert.equal(stepForErrorCode('PROTOCOL_FILE_REQUIRED'), 'documents')
-  assert.equal(stepForErrorCode('PROTOCOL_FILE_NAME_DUPLICATE'), 'documents')
-  assert.equal(stepForErrorCode('CORRECTION_DRAFT_FILE_MISSING'), 'documents')
-  assert.equal(stepForErrorCode('CORRECTION_DRAFT_FILE_NOT_FOUND'), 'documents')
+test('stepForErrorCode asigna los códigos de archivos al paso replace', () => {
+  assert.equal(stepForErrorCode('CORRECTION_SUBMISSION_FILES_INVALID'), 'replace')
+  assert.equal(stepForErrorCode('CORRECTION_SUBMISSION_FILES_PENDING'), 'replace')
+  assert.equal(stepForErrorCode('CORRECTION_SUBMISSION_FILE_STALE'), 'replace')
+  assert.equal(stepForErrorCode('CORRECTION_SUBMISSION_DOCUMENT_BUSY'), 'replace')
+  assert.equal(stepForErrorCode('PROTOCOL_FILE_REQUIRED'), 'replace')
+  assert.equal(stepForErrorCode('PROTOCOL_FILE_NAME_DUPLICATE'), 'replace')
+  assert.equal(stepForErrorCode('CORRECTION_DRAFT_FILE_MISSING'), 'replace')
+  assert.equal(stepForErrorCode('CORRECTION_DRAFT_FILE_NOT_FOUND'), 'replace')
 })
 
 test('stepForErrorCode asigna observation invalid al paso selection', () => {
@@ -457,17 +453,17 @@ test('stepForErrorCode devuelve null para códigos desconocidos o ausentes', () 
 
 test('clampStep conserva el paso cuando es visible', () => {
   assert.equal(
-    clampStep('data', ['selection', 'data', 'documents', 'summary']),
+    clampStep('data', ['selection', 'data', 'replace', 'summary']),
     'data',
   )
 })
 
 test('clampStep avanza al siguiente visible cuando data está oculto', () => {
-  assert.equal(clampStep('data', ['selection', 'documents', 'summary']), 'documents')
+  assert.equal(clampStep('data', ['selection', 'replace', 'summary']), 'replace')
 })
 
-test('clampStep avanza al siguiente visible cuando documents está oculto', () => {
-  assert.equal(clampStep('documents', ['selection', 'summary']), 'summary')
+test('clampStep avanza al siguiente visible cuando replace está oculto', () => {
+  assert.equal(clampStep('replace', ['selection', 'summary']), 'summary')
 })
 
 test('clampStep cae al último visible cuando no hay paso posterior', () => {
@@ -486,25 +482,25 @@ test('clampStep devuelve selection cuando visible está vacío', () => {
 })
 
 test('nextStep y prevStep avanzan y retroceden dentro de los visibles', () => {
-  const visible = ['selection', 'data', 'documents', 'summary']
+  const visible = ['selection', 'data', 'replace', 'summary']
 
   assert.equal(nextStep('selection', visible), 'data')
-  assert.equal(nextStep('documents', visible), 'summary')
-  assert.equal(prevStep('summary', visible), 'documents')
+  assert.equal(nextStep('replace', visible), 'summary')
+  assert.equal(prevStep('summary', visible), 'replace')
   assert.equal(prevStep('data', visible), 'selection')
 })
 
 test('nextStep y prevStep devuelven null en los extremos', () => {
-  const visible = ['selection', 'data', 'documents', 'summary']
+  const visible = ['selection', 'data', 'replace', 'summary']
 
   assert.equal(nextStep('summary', visible), null)
   assert.equal(prevStep('selection', visible), null)
 })
 
 test('nextStep y prevStep usan el orden canónico con current oculto', () => {
-  const visible = ['selection', 'documents', 'summary']
+  const visible = ['selection', 'replace', 'summary']
 
-  assert.equal(nextStep('data', visible), 'documents')
+  assert.equal(nextStep('data', visible), 'replace')
   assert.equal(prevStep('data', visible), 'selection')
   assert.equal(nextStep('summary', ['selection', 'data']), null)
   assert.equal(prevStep('summary', ['selection', 'data']), 'data')
@@ -529,62 +525,87 @@ test('correctionShortcut ignora combinaciones no reconocidas', () => {
 })
 
 test('CORRECTION_STEP_ORDER mantiene el orden canónico', () => {
-  assert.deepEqual(CORRECTION_STEP_ORDER, ['selection', 'data', 'documents', 'summary'])
+  assert.deepEqual(CORRECTION_STEP_ORDER, ['selection', 'data', 'replace', 'add', 'summary'])
 })
 
 test('CORRECTION_STEP_LABELS expone las etiquetas visibles', () => {
   assert.deepEqual(CORRECTION_STEP_LABELS, {
-    selection: 'Qué corregir',
+    selection: 'Elegir observación',
     data: 'Datos',
-    documents: 'Documentos',
+    replace: 'Reemplazar documentos',
+    add: 'Agregar documentos',
     summary: 'Resumen y envío',
   })
 })
 
 
-test('los pasos y su numeracion permanecen al seleccionar y quitar observaciones', () => {
-  const allCorrectable = [obs({ editableFields: ['title'] }), obs({ document: DOCUMENT })]
-  const visible = visibleCorrectionSteps(allCorrectable)
-  for (const selection of [[], [allCorrectable[0]], allCorrectable, [allCorrectable[1]], []]) {
-    assert.deepEqual(visibleCorrectionSteps(allCorrectable), ['selection', 'data', 'documents', 'summary'])
-    assert.equal(visible.length, 4)
-    assert.equal(visible.indexOf(clampStep('documents', visible)) + 1, 3)
-    assert.equal(stepApplies('data', selection), selection.includes(allCorrectable[0]))
-    assert.equal(stepApplies('documents', selection), selection.includes(allCorrectable[1]))
-  }
+test('objetivo por URL oculta selection y muestra solo los pasos aplicables', () => {
+  const observations = [obs({ id: 'data', editableFields: ['title'] }), obs({ id: 'file', document: DOCUMENT })]
+  const ids = applyUrlObservation([], 'data', observations)
+  const visible = visibleCorrectionSteps(observations, observations.filter((o) => ids.includes(o.id)))
+  assert.deepEqual(visible, ['data', 'summary'])
+  assert.equal(clampStep('selection', visible), 'data')
+  assert.equal(prevStep('data', visible), null)
 })
 
-test('un paso sin tareas permite continuar al siguiente paso estable', () => {
-  const allCorrectable = [obs({ editableFields: ['title'] }), obs({ document: DOCUMENT })]
-  const visible = visibleCorrectionSteps(allCorrectable)
-  assert.equal(stepApplies('data', [allCorrectable[1]]), false)
-  assert.equal(nextStep('data', visible), 'documents')
-  assert.equal(stepApplies('documents', [allCorrectable[0]]), false)
-  assert.equal(nextStep('documents', visible), 'summary')
-  assert.equal(stepApplies('selection', []), true)
-  assert.equal(stepApplies('summary', []), true)
-  assert.equal(stepApplies('documents', [obs()]), true)
-  assert.equal(stepApplies('data', [obs({ editableFields: ['desconocido'] })]), false)
+test('sin objetivo y con varias corregibles mantiene selection', () => {
+  const observations = [obs({ id: 'data', editableFields: ['title'] }), obs({ id: 'file', document: DOCUMENT })]
+  assert.deepEqual(applyUrlObservation([], null, observations), [])
+  assert.deepEqual(visibleCorrectionSteps(observations, []), ['selection', 'data', 'replace', 'summary'])
+  assert.deepEqual(visibleCorrectionSteps(observations, [observations[1]]), ['replace', 'summary'])
+})
+
+test('selection y summary rechazan una selección múltiple', () => {
+  for (const step of ['selection', 'summary']) {
+    assert.equal(correctionStepValidity({ step, selectedCount: 2, dataError: null, filesInvalid: false, uncoveredTasks: 0, detail: 'Corregido' }), 'invalid')
+  }
 })
 
 test('nextStepLabel indica el destino del avance', () => {
   assert.equal(nextStepLabel('data'), 'Continuar: Datos')
-  assert.equal(nextStepLabel('documents'), 'Continuar: Documentos')
+  assert.equal(nextStepLabel('replace'), 'Continuar: Reemplazar documentos')
   assert.equal(nextStepLabel('summary'), 'Continuar: Resumen')
 })
 
-test('reabrir un borrador con seleccion parcial conserva Paso k de N y el avance maximo', () => {
+test('el objetivo del borrador oculta selection y conserva el avance aplicable al reabrir', () => {
   const observations = [obs({ id: 'data', editableFields: ['title'] }), obs({ id: 'file', document: DOCUMENT })]
-  const visible = visibleCorrectionSteps(observations)
-  for (const step of visible) {
-    const restored = restoreDraftState({
-      observationIds: ['file'], detail: 'Corregido', proposedData: {}, resolution: null,
-      step, maxStep: 'summary',
-    }, { observations, original: {} })
-    const reopenedVisible = visibleCorrectionSteps(observations)
-    assert.equal(`Paso ${reopenedVisible.indexOf(clampStep(restored.step, reopenedVisible)) + 1} de ${reopenedVisible.length}`,
-      `Paso ${visible.indexOf(step) + 1} de 4`)
-    assert.equal(clampStep(restored.maxStep, reopenedVisible), 'summary')
-    assert.deepEqual(restored.observationIds, ['file'])
+  const restored = restoreDraftState({
+    observationIds: ['file'], detail: 'Corregido', proposedData: {}, resolution: null,
+    step: 'documents', maxStep: 'summary',
+  }, { observations, original: {} })
+  const visible = visibleCorrectionSteps(observations, observations.filter((o) => restored.observationIds.includes(o.id)))
+  assert.deepEqual(visible, ['replace', 'summary'])
+  assert.equal(clampStep(restored.step, visible), 'replace')
+  assert.equal(clampStep(restored.maxStep, visible), 'summary')
+})
+
+for (const data of [false, true]) {
+  for (const replace of [false, true]) {
+    for (const add of [false, true]) {
+      test(`pasos aplicables: datos=${data}, reemplazo=${replace}, agregado=${add}`, () => {
+        const observation = obs({ editableFields: data ? ['title'] : [], document: replace ? DOCUMENT : null, requiresNewDocument: add })
+        assert.deepEqual(visibleCorrectionSteps([observation]), [
+          ...(data ? ['data'] : []), ...(replace ? ['replace'] : []), ...(add ? ['add'] : []), 'summary',
+        ])
+      })
+    }
   }
+}
+for (const step of ['replace', 'add']) {
+  test(`${step} exige todas sus ranuras cubiertas y sin errores`, () => {
+    const input = { step, selectedCount: 1, dataError: null, filesInvalid: false, uncoveredTasks: 0, detail: '' }
+    assert.equal(correctionStepValidity(input), 'valid')
+    assert.equal(correctionStepValidity({ ...input, uncoveredTasks: 1 }), 'incomplete')
+    assert.equal(correctionStepValidity({ ...input, filesInvalid: true }), 'invalid')
+  })
+}
+test('restaura el paso documents del contrato en el primer paso de archivos aplicable', () => {
+  assert.equal(clampStep('documents', ['data', 'replace', 'add', 'summary']), 'replace')
+  assert.equal(clampStep('documents', ['add', 'summary']), 'add')
+  assert.equal(clampStep('documents', ['data', 'summary']), 'summary')
+})
+test('resumen bloquea errores de datos y documentos aunque todas las ranuras est?n cubiertas', () => {
+  const input = { step: 'summary', selectedCount: 1, dataError: null, filesInvalid: false, uncoveredTasks: 0, detail: 'Corregido' }
+  assert.equal(correctionStepValidity({ ...input, dataError: 'Falta t?tulo' }), 'invalid')
+  assert.equal(correctionStepValidity({ ...input, filesInvalid: true }), 'invalid')
 })

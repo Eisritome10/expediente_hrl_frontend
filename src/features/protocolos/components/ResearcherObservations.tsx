@@ -11,9 +11,9 @@ import { formatReviewDate, REJECTION_VOCABULARY } from './protocol-review-labels
 import { formatInstant } from '@/lib/date-format'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { Button } from '@/components/ui/button'
-import { Files, Pencil } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 
-export function ResearcherObservations({ protocolId, submissions, historyLoading, historyError, onRetry, reviews, onCorrect, onCorrectMany, correctableIds }: { protocolId: string; submissions: CorrectionSubmission[]; historyLoading: boolean; historyError: boolean; onRetry: () => void; reviews: ResearcherProtocolReview[]; onCorrect?: (id: string) => void; onCorrectMany?: () => void; correctableIds?: ReadonlySet<string> }) {
+export function ResearcherObservations({ protocolId, submissions, historyLoading, historyError, onRetry, reviews, onCorrect, correctableIds }: { protocolId: string; submissions: CorrectionSubmission[]; historyLoading: boolean; historyError: boolean; onRetry: () => void; reviews: ResearcherProtocolReview[]; onCorrect?: (id: string) => void; correctableIds?: ReadonlySet<string> }) {
   const observations = reviews.filter((review) => review.outcome === 'OBSERVED').flatMap((review) => mergeObservationGroups(review.observations).map((observation, index) => ({ ...observation, key: `${review.id}-${observation.id ?? index}`, reviewId: review.id, committee: review.committee, createdAt: review.createdAt, author: review.reviewer?.fullName, editedAt: review.editedAt, editedByLabel: review.editedByLabel, editNote: review.editNote, editHistory: review.editHistory })))
   const firstObservations = firstObservationOfReview(observations)
   const open = observations.filter((observation) => !observation.resolvedAt)
@@ -48,7 +48,6 @@ export function ResearcherObservations({ protocolId, submissions, historyLoading
   }
   return <section aria-labelledby="researcher-observations-title" className="grid gap-3">
     <div className="flex flex-wrap items-center justify-between gap-3"><h3 id="researcher-observations-title" className="font-semibold">{pendingCount ? `${pendingCount} ${pendingCount === 1 ? 'observación por resolver' : 'observaciones por resolver'}` : inReview ? 'Tus correcciones están en revisión del comité' : 'Sin observaciones pendientes'}</h3>
-      {onCorrectMany && <Button type="button" className="min-h-11" onClick={onCorrectMany}><Files aria-hidden="true" />Subsanar varias</Button>}
     </div>
     {open.length ? list(open) : <p className="text-muted-foreground">{resolved.length ? 'Las observaciones anteriores ya fueron revisadas y resueltas.' : 'Aquí aparecerán las observaciones cuando el comité revise tu protocolo.'}</p>}
     {resolved.length > 0 && <details className="border-t border-border pt-3"><summary className="cursor-pointer py-2 font-medium focus-visible:outline-2 focus-visible:outline-ring">Ver observaciones resueltas ({resolved.length})</summary>{list(resolved)}</details>}

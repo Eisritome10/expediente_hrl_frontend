@@ -108,7 +108,7 @@ test('buildDraftPayload copia observationIds sin compartir la referencia', () =>
     maxStep: 'selection',
   })
 
-  assert.deepEqual(result.observationIds, ['o1', 'o2'])
+  assert.deepEqual(result.observationIds, ['o1'])
   assert.notEqual(result.observationIds, observationIds)
 })
 
@@ -169,8 +169,8 @@ test('restoreDraftState descarta observaciones no disponibles y duplicadas con d
     },
   )
 
-  assert.deepEqual(restored.observationIds, ['o1', 'o3'])
-  assert.equal(restored.droppedCount, 2)
+  assert.deepEqual(restored.observationIds, ['o1'])
+  assert.equal(restored.droppedCount, 3)
 })
 
 test('restoreDraftState ignora campos no permitidos, claves desconocidas y tipos incompatibles', () => {
@@ -582,62 +582,44 @@ test('dataChangeRows respeta fields y omite cambios de campos no habilitados', (
   assert.deepEqual(dataChangeRows(ORIGINAL, { ...ORIGINAL, title: 'NUEVO' }, []), [])
 })
 
-test('applyUrlObservation agrega el id disponible sin duplicar ni mutar el arreglo', () => {
-  const selected = ['o1']
-  const available = [{ id: 'o1' }, { id: 'o2' }]
-
-  const next = applyUrlObservation(selected, 'o2', available)
-
-  assert.deepEqual(next, ['o1', 'o2'])
-  assert.notEqual(next, selected)
-  assert.deepEqual(selected, ['o1'])
-})
-
-test('applyUrlObservation no duplica un id ya seleccionado', () => {
-  const selected = ['o1', 'o2']
-  const next = applyUrlObservation(selected, 'o2', [{ id: 'o1' }, { id: 'o2' }])
-
-  assert.deepEqual(next, ['o1', 'o2'])
-  assert.notEqual(next, selected)
-})
-
-test('applyUrlObservation ignora ids inexistentes, null y undefined', () => {
-  const selected = ['o1']
-  const available = [{ id: 'o1' }, { id: 'o2' }]
-
-  assert.deepEqual(applyUrlObservation(selected, 'o9', available), ['o1'])
-  assert.deepEqual(applyUrlObservation(selected, null, available), ['o1'])
-  assert.deepEqual(applyUrlObservation(selected, undefined, available), ['o1'])
-})
-
-test('applyUrlObservation expande todas las hijas en orden disponible y conserva la selección', () => {
+test('el objetivo por URL reemplaza el borrador sin expandir el grupo ni mutar la selección', () => {
+  const selected = ['o1', 'o3']
   const available = [
-    { id: 'o1', groupId: 'g1', reviewId: 'r1' },
-    { id: 'otro', groupId: 'g2', reviewId: 'r1' },
-    { id: 'o2', groupId: 'g1', reviewId: 'r1' },
-    { id: 'o3', groupId: 'g1', reviewId: 'r1' },
-    { id: 'otro-dictamen', groupId: 'g1', reviewId: 'r2' },
+    { id: 'o1', groupId: 'g1' }, { id: 'o2', groupId: 'g1' }, { id: 'o3' },
   ]
-  const selected = ['otro']
-  assert.deepEqual(applyUrlObservation(selected, 'o2', available), ['otro', 'o1', 'o2', 'o3'])
-  assert.deepEqual(selected, ['otro'])
-  assert.deepEqual(applyUrlObservation(['o2'], 'o2', available), ['o2', 'o1', 'o3'])
-  assert.deepEqual(applyUrlObservation(['o3', 'o1', 'o2'], 'o2', available), ['o3', 'o1', 'o2'])
-  assert.deepEqual(applyUrlObservation(selected, 'inexistente', available), ['otro'])
+  assert.deepEqual(applyUrlObservation(selected, 'o2', available), ['o2'])
+  assert.deepEqual(selected, ['o1', 'o3'])
 })
 
-test('applyUrlObservation compara reviewId solo cuando ambos items lo tienen', () => {
-  const available = [
-    { id: 'o1', groupId: 'g1', reviewId: 'r1' },
-    { id: 'o2', groupId: 'g1' },
-    { id: 'o3', groupId: 'g1', reviewId: 'r2' },
-  ]
-  assert.deepEqual(applyUrlObservation([], 'o1', available), ['o1', 'o2'])
-  assert.deepEqual(applyUrlObservation([], 'o2', available), ['o1', 'o2', 'o3'])
+test('sin URL válida usa el primer ID disponible del borrador antiguo', () => {
+  const available = [{ id: 'o1' }, { id: 'o2' }]
+  for (const urlId of [null, undefined, 'inexistente']) {
+    assert.deepEqual(applyUrlObservation(['vieja', 'o2', 'o1'], urlId, available), ['o2'])
+  }
 })
 
-test('applyUrlObservation mantiene separadas las observaciones con groupId null o ausente', () => {
-  const available = [{ id: 'o1', groupId: null }, { id: 'o2' }, { id: 'o3', groupId: null }]
-  assert.deepEqual(applyUrlObservation([], 'o1', available), ['o1'])
-  assert.deepEqual(applyUrlObservation([], 'o2', available), ['o2'])
+test('sin objetivo usa la única corregible; con varias requiere selección única', () => {
+  assert.deepEqual(applyUrlObservation([], null, [{ id: 'o1' }]), ['o1'])
+  assert.deepEqual(applyUrlObservation(['vieja'], 'inexistente', [{ id: 'o1' }]), ['o1'])
+  assert.deepEqual(applyUrlObservation([], null, [{ id: 'o1' }, { id: 'o2' }]), [])
+  assert.deepEqual(applyUrlObservation([], null, []), [])
+})
+
+test('restaurar un borrador múltiple conserva solo los datos de la primera observación', () => {
+  const restored = restoreDraftState(payload({
+    observationIds: ['o1', 'o2'], proposedData: { title: 'Nuevo', studyDesign: 'Otro' },
+  }), { observations: [obs({ id: 'o1', editableFields: ['title'] }), obs({ id: 'o2', editableFields: ['studyDesign'] })], original: ORIGINAL })
+  assert.deepEqual(restored.observationIds, ['o1'])
+  assert.equal(restored.values.title, 'Nuevo')
+  assert.equal(restored.values.studyDesign, ORIGINAL.studyDesign)
+})
+
+test('los pasos replace y add conservan el contrato documents del borrador', () => {
+  for (const step of ['replace', 'add']) {
+    const result = buildDraftPayload({ observationIds: ['o1'], detail: 'Corregido', resolution: null,
+      values: ORIGINAL, original: ORIGINAL, fields: [], step, maxStep: step })
+    assert.equal(result.step, 'documents')
+    assert.equal(result.maxStep, 'documents')
+    assert.deepEqual(result.proposedData, {})
+  }
 })
