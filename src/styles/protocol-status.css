@@ -1,0 +1,113 @@
+.ex-committee--cic { color: var(--info-text); background: var(--info-soft); }
+.ex-committee--ciei { color: var(--warning-text); background: var(--warning-soft); }
+.ex-committee--concluded { color: var(--success-text); background: var(--success-soft); }
+.ex-committee-marker--cic::before { background: var(--info); }
+.ex-committee-marker--ciei::before { background: var(--warning); }
+
+.ex-protocolo-status__min,
+.ex-protocolo-truncated,
+.ex-protocolo-journey { min-width: 0; }
+.ex-protocolo-status__meta,
+.ex-protocolo-history__summary {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.ex-protocolo-autosave .hrl-badge { font-size: var(--text-xs); }
+.ex-protocolo-truncated__text,
+.ex-protocolo-timeline__comment {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ex-protocolo-truncated__toggle { min-height: 44px; padding-inline: 0; border-radius: 0; }
+.ex-protocolo-journey__heading,
+.ex-protocolo-timeline__title,
+.ex-protocolo-history__title {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.ex-protocolo-journey__stages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ex-protocolo-journey__stage {
+  display: grid;
+  grid-template-columns: var(--space-5) minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  text-align: left;
+}
+.ex-protocolo-status--done { background: var(--success-soft); color: var(--success-text); }
+.ex-protocolo-status--current { background: var(--warning-soft); color: var(--warning-text); }
+.ex-protocolo-status--upcoming { background: var(--background); color: var(--muted-foreground); }
+.ex-protocolo-journey__number {
+  grid-row: span 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.ex-protocolo-journey__title { font-size: var(--text-sm); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.ex-protocolo-journey__status { font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ex-protocolo-status--attention { color: var(--destructive-text); font-weight: var(--weight-semibold); }
+.ex-protocolo-journey__headline { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.ex-protocolo-journey__notice { padding: var(--space-4); border-radius: var(--radius); }
+.ex-protocolo-journey__notice > svg { flex-shrink: 0; }
+.ex-protocolo-status--neutral { background: var(--muted); color: var(--muted-foreground); }
+.ex-protocolo-status--info { background: var(--info-soft); color: var(--info-text); }
+.ex-protocolo-status--danger { background: var(--destructive-soft); color: var(--destructive-text); }
+.ex-protocolo-journey__detail { display: block; font-size: var(--text-xs); }
+@media (min-width: 768px) {
+  .ex-protocolo-journey__stages { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.ex-protocolo-timeline { margin: 0; padding: 0; list-style: none; }
+.ex-protocolo-timeline__empty { margin: 0; padding: 0; }
+.ex-protocolo-timeline__entry { position: relative; min-width: 0; padding: 0 0 var(--space-5) calc(var(--space-5) + var(--space-4)); }
+.ex-protocolo-timeline__entry:last-child { padding-bottom: 0; }
+.ex-protocolo-timeline__line { position: absolute; top: var(--space-3); bottom: 0; left: calc(var(--space-3) - 1px); width: 2px; background: var(--border); }
+.ex-protocolo-timeline__marker { position: absolute; top: 0; left: 0; display: flex; align-items: center; justify-content: center; width: var(--space-5); height: var(--space-5); }
+.ex-protocolo-timeline__marker--corrected { background: var(--info-soft); color: var(--info-text); }
+.ex-protocolo-timeline__marker--approved { background: var(--primary); color: var(--primary-foreground); }
+.ex-protocolo-timeline__marker--finalized { background: var(--foreground); color: var(--background); }
+.ex-protocolo-timeline__committee { padding: var(--space-1) var(--space-2); font-family: var(--font-mono); font-size: var(--text-xs); }
+.ex-protocolo-timeline__badge { min-width: 0; max-width: 100%; }
+.ex-protocolo-timeline__badge .hrl-badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.ex-protocolo-timeline__comment-block { min-width: 0; justify-items: start; }
+.ex-protocolo-timeline__comment { font-size: var(--text-sm); }
+.ex-protocolo-status__muted { color: var(--muted-foreground); }
+
+.ex-protocolo-history__header { padding: var(--space-4); }
+.ex-protocolo-history__title { border-inline-start: var(--space-1) solid var(--success); }
+.ex-protocolo-history__toggle { min-height: 44px; height: auto; width: 100%; justify-content: space-between; white-space: normal; padding-inline: var(--space-2); text-align: left; font-weight: var(--weight-semibold); }
+.ex-protocolo-history__label { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ex-protocolo-history__summary { font-weight: var(--weight-regular); }
+.ex-protocolo-history__action { display: flex; flex-shrink: 0; align-items: center; gap: var(--space-2); font-size: var(--text-xs); }
+.ex-protocolo-history__chevron { flex-shrink: 0; transition: transform var(--duration-fast); }
+.ex-protocolo-history__separator { margin: 0 var(--space-4); padding: 0; border: 0; border-top: 1px solid var(--border); }
+.ex-protocolo-history__content { padding: var(--space-4); }
+.ex-protocolo-history__content[hidden] { display: none; }
+.ex-protocolo-detail-tabs { min-width: 0; overflow-x: auto; overflow-y: hidden; }
+.ex-protocolo-detail-tabs .hrl-tabs { width: max-content; min-width: 100%; flex-wrap: nowrap; }
+.ex-protocolo-detail-tabs .hrl-tabs__btn { min-height: 44px; flex-shrink: 0; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .ex-protocolo-history__chevron { transition: none; }
+}

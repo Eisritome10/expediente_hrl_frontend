@@ -1,5 +1,5 @@
-import { Badge } from '@/components/ui/badge'
-import { cn, formatTime } from '@/lib/utils'
+import { Badge } from '@hrl/core-ui'
+import { formatTime } from '@/lib/utils'
 
 export interface AutosaveBadgeProps {
   savedAt: string | null
@@ -12,11 +12,11 @@ export function AutosaveBadge({ savedAt, storageFailed, paused }: AutosaveBadgeP
 
   return (
     <span data-slot="autosave-status" role="status" aria-live="polite" aria-atomic="true">
-      {visible && <Badge variant="secondary" className={cn('text-2xs', storageFailed && 'bg-danger-soft text-danger-foreground')}>
+      {visible && <span className="ex-protocolo-autosave"><Badge tone={storageFailed ? 'crit' : 'none'} label={<>
         {storageFailed ? 'No se pudo guardar' : paused ? 'Guardado pausado' : <>
-          Borrador guardado <time data-slot="autosave-time" dateTime={savedAt!} className="font-mono tabular-nums">{formatTime(savedAt!)}</time>
+          Borrador guardado <time data-slot="autosave-time" dateTime={savedAt!} className="ex-protocolo-number">{formatTime(savedAt!)}</time>
         </>}
-      </Badge>}
+      </>} /></span>}
     </span>
   )
 }

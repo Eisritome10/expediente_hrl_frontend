@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Button, cx } from '@hrl/core-ui'
 
 export function TruncatedText({ text, threshold = 400, className }: { text: string; threshold?: number; className?: string }) {
   const [expanded, setExpanded] = useState(false)
   const truncatable = text.length > threshold
 
-  return <div className={cn('min-w-0', className)}>
-    <p className="whitespace-pre-wrap break-words">{truncatable && !expanded ? `${text.slice(0, threshold)}…` : text}</p>
-    {truncatable && <Button type="button" variant="link" className="min-h-11 rounded-none px-0" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
+  // hrl-nativo: el truncado del kit usa tooltip y no permite expandir el texto multilínea.
+  return <div className={cx('ex-protocolo-truncated', className)}>
+    <p className="ex-protocolo-truncated__text">{truncatable && !expanded ? `${text.slice(0, threshold)}…` : text}</p>
+    {truncatable && <Button type="button" tone="link" className="ex-protocolo-truncated__toggle" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
       {expanded ? 'Ver menos' : 'Ver más'}
     </Button>}
   </div>
