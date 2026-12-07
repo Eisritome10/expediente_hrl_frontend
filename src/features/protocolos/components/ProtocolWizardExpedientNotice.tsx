@@ -1,5 +1,4 @@
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { Button, Stack } from '@hrl/core-ui'
 
 interface ProtocolWizardExpedientNoticeProps {
   expedientNumber: string
@@ -15,19 +14,20 @@ export function ProtocolWizardExpedientNotice({
 }: ProtocolWizardExpedientNoticeProps) {
   if (registeredProtocolId) {
     return (
-      <Alert className="bg-warning-soft text-warning-foreground">
-        <AlertTitle>Número de expediente registrado</AlertTitle>
-        <AlertDescription className="text-inherit">
+      // hrl-nativo: Alert no reenvía role; conservar alert sin anidar regiones status.
+      <Stack role="alert" data-slot="alert" gap={2} className="ex-wizard-notice">
+        <strong data-slot="alert-title">Número de expediente registrado</strong>
+        <div data-slot="alert-description">
           <div data-slot="protocol-expedient-message">
-            El N° de expediente <span data-slot="protocol-expedient-number" className="font-mono tabular-nums">{expedientNumber}</span> ya está registrado. Alguien pudo registrarlo mientras completabas este borrador.
+            El N° de expediente <span data-slot="protocol-expedient-number" className="ex-wizard-code">{expedientNumber}</span> ya está registrado. Alguien pudo registrarlo mientras completabas este borrador.
           </div>
-          <div data-slot="protocol-expedient-actions" className="flex flex-wrap gap-2">
-            <Button type="button" variant="ghost" onClick={onChangeNumber}>Cambiar número</Button>
-            <Button type="button" variant="ghost" onClick={onViewProtocol}>Ver protocolo</Button>
-            <Button type="button" variant="destructive" onClick={onDiscard}>Descartar borrador</Button>
-          </div>
-        </AlertDescription>
-      </Alert>
+        <Stack direction="row" wrap gap={2} data-slot="protocol-expedient-actions" className="ex-wizard-expedient-notice__actions">
+          <Button data-slot="button" type="button" tone="plain" onClick={onChangeNumber}>Cambiar número</Button>
+          <Button data-slot="button" type="button" tone="plain" onClick={onViewProtocol}>Ver protocolo</Button>
+          <Button data-slot="button" type="button" tone="danger" onClick={onDiscard}>Descartar borrador</Button>
+        </Stack>
+        </div>
+      </Stack>
     )
   }
   return null

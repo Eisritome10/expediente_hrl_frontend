@@ -1,7 +1,6 @@
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { Button, Stack } from '@hrl/core-ui'
 
 interface ProtocolWizardExitDialogProps {
   externalChange: 'updated' | 'removed' | null
@@ -17,32 +16,33 @@ export function ProtocolWizardExitDialog({
   return (
     <FormDialog title="Salir del registro" size="sm" onClose={onClose}
       footer={
-        <div data-slot="protocol-exit-actions" className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          <Button data-form-dismiss type="button" variant="ghost" className="text-destructive hover:bg-danger-soft hover:text-danger-foreground dark:hover:bg-danger-soft" onClick={onDiscard}>Descartar y salir</Button>
-          <Button data-form-dismiss type="button" autoFocus data-form-autofocus onClick={onSave}>Guardar borrador y salir</Button>
-        </div>
+        <Stack data-slot="protocol-exit-actions" gap={2} className="ex-wizard-exit__actions">
+          <Button data-slot="button" data-form-dismiss type="button" tone="plain" className="ex-wizard-exit__discard" onClick={onDiscard}>Descartar y salir</Button>
+          <Button data-slot="button" data-form-dismiss type="button" autoFocus data-form-autofocus onClick={onSave}>Guardar borrador y salir</Button>
+        </Stack>
       }>
-      <div data-slot="protocol-exit-description" className="space-y-3">
+      <Stack gap={3} data-slot="protocol-exit-description" className="ex-wizard-exit__description">
         Guarda el borrador para continuarlo desde la vista Borradores, o descártalo.
-        <p data-slot="protocol-exit-hint" className="bg-muted p-3 text-xs">
+        <p data-slot="protocol-exit-hint" className="ex-wizard-exit__hint">
           Para seguir editando, cierra este mensaje con la X de la esquina o la tecla Esc.
         </p>
-        <p className="bg-muted p-3 text-xs">
+        <p className="ex-wizard-exit__hint">
           Los archivos subidos se conservan en el borrador hasta 30 días sin actividad.
         </p>
         {externalChange && (
-          <Alert className="bg-warning-soft text-warning-foreground">
-            <AlertTitle>El borrador cambió en otra pestaña</AlertTitle>
-            <AlertDescription className="text-inherit">
+          // hrl-nativo: Alert no reenvía role; conservar alert sin anidar regiones status.
+          <Stack role="alert" data-slot="alert" gap={2} className="ex-wizard-notice">
+            <strong data-slot="alert-title">El borrador cambió en otra pestaña</strong>
+            <div data-slot="alert-description">
               {externalChange === 'removed'
                 ? 'Otra pestaña eliminó el borrador.'
                 : 'Otra pestaña actualizó el borrador.'}
               {' '}Guardar reemplazará ese cambio con esta versión. Descartar eliminará este borrador en ambas pestañas.
-            </AlertDescription>
-          </Alert>
+            </div>
+          </Stack>
         )}
         {error && <FormAlert>{error}</FormAlert>}
-      </div>
+      </Stack>
     </FormDialog>
   )
 }
