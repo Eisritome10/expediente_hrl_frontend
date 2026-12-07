@@ -43,7 +43,7 @@
   --ex-landing-shadow: rgb(0 0 0 / 30%);
 }
 
-/* Scoped preflight: this page also works after removing Tailwind. */
+/* Reset acotado a la página pública. */
 :where(.ex-landing, .ex-landing *, .ex-landing *::before, .ex-landing *::after) {
   box-sizing: border-box;
   border: 0 solid;

@@ -1,9 +1,0 @@
-/* Puente temporal entre Radix y el kit; se borrará al terminar la migración. */
-[data-radix-popper-content-wrapper] { z-index: 300 !important; }
-[data-slot='dialog-overlay'],
-[data-slot='dialog-content'],
-[data-slot='sheet-overlay'],
-[data-slot='sheet-content'] { z-index: 260; }
-.hrl-modal-overlay,
-.hrl-toast,
-.ex-notify-host * { pointer-events: auto; }

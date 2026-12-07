@@ -6,10 +6,9 @@ export const THEME_KEY = 'hrl.theme'
 
 let themeObserver: MutationObserver | undefined
 
-function syncLegacyTheme(): void {
+function syncColorScheme(): void {
   const root = document.documentElement
   const theme = root.dataset.temaHrl === 'oscuro' ? 'dark' : 'light'
-  if (root.dataset.theme !== theme) root.dataset.theme = theme
   if (root.style.colorScheme !== theme) root.style.colorScheme = theme
 }
 
@@ -39,14 +38,13 @@ export function applyTheme(theme: Theme): void {
   if (typeof document === 'undefined') return
   const root = document.documentElement
   root.dataset.temaHrl = theme === 'dark' ? 'oscuro' : 'claro'
-  root.dataset.theme = theme
   root.style.colorScheme = theme
 }
 
 export function initTheme(): void {
   applyTheme(readTheme())
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || themeObserver) return
-  themeObserver = new MutationObserver(syncLegacyTheme)
+  themeObserver = new MutationObserver(syncColorScheme)
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema-hrl'] })
 }
 
