@@ -1,6 +1,6 @@
+import { Button, Grid, Stack, cx } from '@hrl/core-ui'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { Button } from '@/components/ui/button'
 import { FormInput, FormTextarea } from '@/components/shared/form'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormDialog } from '@/components/shared/FormDialog'
@@ -9,7 +9,6 @@ import { useAuth } from '@/hooks/useAuth'
 import type { Committee, CreateObservationTypeInput, ObservationType } from '@/types/entities'
 import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { ApiError } from '@/types/common'
-import { COMMITTEE_COLOR_CLASSES } from '@/features/protocolos/components/committee-colors'
 import { allowedCommittees, canEditObservationType, isReservedObservationTypeName, mergeCommittees, normalizeCommittees } from './observation-type-access.ts'
 
 export function ObservationTypeFormDialog({ type, committee, onClose, onSaved }: { type?: ObservationType | null; committee?: Committee; onClose: () => void; onSaved?: (type: ObservationType) => void }) {
@@ -43,32 +42,33 @@ export function ObservationTypeFormDialog({ type, committee, onClose, onSaved }:
     } catch (err) { if (!(err instanceof ConfirmationCancelledError)) setError(err instanceof ApiError ? err.message : 'No se pudo guardar el tipo de observación.') }
   }
   return <FormDialog variant="sheet" title={type ? 'Editar tipo de observación' : 'Nuevo tipo de observación'} onClose={onClose}>
-    <form data-slot="catalog-form" className="grid gap-4 [&_button]:min-h-11 [&_input:not([type=checkbox])]:min-h-11" onSubmit={handleSubmit(submit)} noValidate>
-      {readOnly && <p role="status" className="m-0 text-sm text-muted-foreground">Este tipo de observación es de solo lectura.</p>}
-      <fieldset disabled={readOnly || save.isPending} className="grid min-w-0 gap-4">
+    <Grid as="form" columns={1} gap={4} data-slot="catalog-form" className="ex-admin__form ex-admin__touch ex-admin__observation-form" onSubmit={handleSubmit(submit)} {...{ noValidate: true }}>
+      {readOnly && <p role="status" className="ex-admin__readonly">Este tipo de observación es de solo lectura.</p>}
+      <Grid as="fieldset" columns={1} gap={4} {...{ disabled: readOnly || save.isPending }} className="ex-admin__fieldset">
         <Controller name="committees" control={control}
           rules={{ validate: validateCommittees }}
-          render={({ field, fieldState }) => <fieldset aria-invalid={fieldState.invalid} aria-describedby={fieldState.error ? 'observation-type-committees-error' : undefined}>
-            <legend className="mb-2 text-sm font-medium">Comités <span aria-hidden="true">*</span></legend>
-            <div className="flex flex-wrap gap-2">
-              {displayedCommittees.map((item, index) => <label key={item}
-                className={`flex min-h-11 min-w-11 items-center gap-2 px-3 py-2 ${committees.includes(item) ? 'cursor-pointer' : 'cursor-not-allowed'} ${COMMITTEE_COLOR_CLASSES[item]}`}>
-                <input type="checkbox" name={field.name} ref={index === 0 ? field.ref : undefined}
+          render={({ field, fieldState }) => <fieldset className="ex-admin__fieldset" aria-invalid={fieldState.invalid} aria-describedby={fieldState.error ? 'observation-type-committees-error' : undefined}>
+            <legend className="ex-admin__committee-legend">Comités <span aria-hidden="true">*</span></legend>
+            <Stack direction="row" wrap gap={2}>
+              {displayedCommittees.map((item, index) => <Stack as="label" direction="row" align="center" gap={2} key={item}
+                className={cx('ex-admin__committee', `ex-admin__committee--${item}`)}>
+                {/* hrl-nativo: necesita name, ref, onBlur y atributos aria de react-hook-form. */}
+                <input className="ex-admin__committee-checkbox" type="checkbox" name={field.name} ref={index === 0 ? field.ref : undefined}
                   disabled={!committees.includes(item)}
                   checked={committees.includes(item) ? field.value.includes(item) : Boolean(type?.committees.includes(item))} onBlur={field.onBlur} aria-invalid={fieldState.invalid}
                   aria-describedby={[!committees.includes(item) ? `observation-type-${item}-help` : '', fieldState.error ? 'observation-type-committees-error' : ''].filter(Boolean).join(' ') || undefined}
                   onChange={(event) => field.onChange(normalizeCommittees(event.target.checked ? [...field.value, item] : field.value.filter((value) => value !== item)))} />
                 {item}
-                {!committees.includes(item) && <span id={`observation-type-${item}-help`} className="text-xs">No tienes acceso a este comité.</span>}
-              </label>)}
-            </div>
-            {fieldState.error && <p id="observation-type-committees-error" role="alert" className="mt-2 text-sm text-danger-foreground">{fieldState.error.message}</p>}
+                {!committees.includes(item) && <span id={`observation-type-${item}-help`} className="ex-admin__small">No tienes acceso a este comité.</span>}
+              </Stack>)}
+            </Stack>
+            {fieldState.error && <p id="observation-type-committees-error" role="alert" className="ex-admin__committee-error">{fieldState.error.message}</p>}
           </fieldset>} />
         <FormInput name="name" rules={{ validate: (value) => typeof value !== 'string' || !value.trim() ? 'Ingresa el nombre.' : !isReservedObservationTypeName(value) || 'El nombre «Otro» está reservado.' }} control={control} id="observation-type-name" label="Nombre" required />
         <FormTextarea name="description" rules={{ validate: (value) => (typeof value === 'string' && Boolean(value.trim())) || 'Ingresa la descripción.' }} control={control} id="observation-type-description" label="Descripción" required rows={3} />
-      </fieldset>
+      </Grid>
       {error && <FormAlert>{error}</FormAlert>}
-      <div data-slot="catalog-form-actions" className="flex flex-wrap justify-end gap-2"><Button data-form-dismiss variant="ghost" type="button" onClick={onClose}>{readOnly ? 'Cerrar' : 'Cancelar'}</Button>{!readOnly && <Button type="submit" loading={save.isPending}>Guardar</Button>}</div>
-    </form>
+      <Stack direction="row" wrap justify="end" gap={2} data-slot="catalog-form-actions" className="ex-admin__form-actions"><Button data-form-dismiss tone="plain" type="button" onClick={onClose}>{readOnly ? 'Cerrar' : 'Cancelar'}</Button>{!readOnly && <Button type="submit" loading={save.isPending} loadingText="Guardar">Guardar</Button>}</Stack>
+    </Grid>
   </FormDialog>
 }

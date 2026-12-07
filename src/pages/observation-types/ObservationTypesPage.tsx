@@ -1,17 +1,14 @@
+import { Alert, Badge, Stack } from '@hrl/core-ui'
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
-import { Pencil, Trash2 } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
 import { ListHeading } from '@/components/shared/list/ListHeading'
 import { ListToolbar } from '@/components/shared/list/ListToolbar'
 import { NewEntityButton } from '@/components/shared/list/NewEntityButton'
 import { SingleSelectListFilter } from '@/components/shared/list/SingleSelectListFilter'
-import { COMMITTEE_COLOR_CLASSES } from '@/features/protocolos/components/committee-colors'
 import { useClientBatches } from '@/hooks/useClientBatches'
 import { useListSearch } from '@/hooks/useListSearch'
 import { useResetScrollOnChange } from '@/hooks/useResetScrollOnChange'
@@ -58,8 +55,8 @@ export function ObservationTypesPage() {
     }
   }
 
-  const empty = <div data-slot="observation-type-list-empty" className="text-left">
-  <strong data-slot="observation-type-list-empty-title" className="text-sm font-semibold">{searchInput || committee ? 'No se encontraron tipos de observación con los filtros aplicados.' : 'No hay tipos de observación registrados.'}</strong>
+  const empty = <div data-slot="observation-type-list-empty" className="ex-admin__empty">
+  <strong data-slot="observation-type-list-empty-title" className="ex-admin__empty-title">{searchInput || committee ? 'No se encontraron tipos de observación con los filtros aplicados.' : 'No hay tipos de observación registrados.'}</strong>
 </div>
 
   const columns: ColumnDef<ObservationType>[] = [
@@ -75,18 +72,18 @@ export function ObservationTypesPage() {
       id: 'actions', meta: { label: 'Acciones', align: 'right' },
       cell: ({ row: { original: type } }) => !canEdit(type) ? null : (
         <DataTableRowActions label={`Acciones de ${type.name}`} actions={[
-          { label: 'Editar', icon: Pencil, onSelect: () => editType(type) },
-          ...(canDelete(type) ? [{ label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => deleteType(type) }] : []),
+          { label: 'Editar', icon: 'sh-pencil', onSelect: () => editType(type) },
+          ...(canDelete(type) ? [{ label: 'Eliminar', icon: 'sh-trash' as const, destructive: true, onSelect: () => deleteType(type) }] : []),
         ]} />
       ),
     },
   ]
 
   return (
-    <div data-slot="observation-type-list" className="flex min-w-0 flex-col gap-3 [&_[data-slot=entity-card]_h3]:line-clamp-none">
-      <div className="flex justify-end">
+    <Stack gap={3} data-slot="observation-type-list" className="ex-admin__page">
+      <Stack direction="row" justify="end" className="ex-admin__new-row">
         {permitted.length > 0 && <NewEntityButton shortLabel="Nuevo" label="Nuevo tipo de observación" onClick={() => setEditing(null)} />}
-      </div>
+      </Stack>
       <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
         searchLabel="Buscar tipo de observación" placeholder="Buscar por nombre o descripción..."
         filters={<SingleSelectListFilter<Committee> value={committee} onApply={setCommittee}
@@ -95,7 +92,7 @@ export function ObservationTypesPage() {
           options={[{ value: 'CIC', label: 'CIC' }, { value: 'CIEI', label: 'CIEI' }]} />}
         chips={committee ? [{ key: 'committee', label: committee }] : []}
         onRemoveChip={() => setCommittee('')} />
-      {(error || (types.isError && (isDesktop || types.data !== undefined))) && <Alert variant="destructive"><AlertDescription>{error || 'No se pudieron cargar los tipos de observación.'}</AlertDescription></Alert>}
+      {(error || (types.isError && (isDesktop || types.data !== undefined))) && <Alert tone="error">{error || 'No se pudieron cargar los tipos de observación.'}</Alert>}
       <ListHeading total={types.data !== undefined ? filtered.length : undefined} />
       {isDesktop ? (
         <DesktopObservationTypes items={filtered} resetKey={resetKey} columns={columns}
@@ -105,7 +102,7 @@ export function ObservationTypesPage() {
           isError={types.isError} hasData={types.data !== undefined} onEdit={editType} canEdit={canEdit} canDelete={canDelete} onDelete={deleteType} empty={empty} />
       )}
       {editing !== undefined && <ObservationTypeFormDialog type={editing} onClose={() => setEditing(undefined)} />}
-    </div>
+    </Stack>
   )
 }
 
@@ -126,7 +123,7 @@ function DesktopObservationTypes({ items, resetKey, columns, isPending, isError,
   const visible = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
   if (isError) return null
   return <div data-slot="observation-type-table"
-    className="[&_[data-slot=card-header]]:hidden [&_tbody_tr:not(:has([data-editable-id]))]:cursor-default"
+    className="ex-admin__table ex-admin__observation-table"
     onClickCapture={(event) => {
       const target = event.target
       if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
@@ -159,8 +156,8 @@ function MobileObservationTypes({ items, resetKey, isPending, isError, hasData, 
       renderItem={(type) => (
         <EntityCard kind="Nombre" title={type.name} onOpen={canEdit(type) ? () => onEdit(type) : undefined}
           actionsLabel={`Acciones de ${type.name}`} actions={canEdit(type) ? [
-            { label: 'Editar', icon: Pencil, onSelect: () => onEdit(type) },
-            ...(canDelete(type) ? [{ label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(type) }] : []),
+            { label: 'Editar', icon: 'sh-pencil', onSelect: () => onEdit(type) },
+            ...(canDelete(type) ? [{ label: 'Eliminar', icon: 'sh-trash' as const, destructive: true, onSelect: () => onDelete(type) }] : []),
           ] : []} details={[
             { label: 'Descripción', value: type.description, wide: true },
             { label: 'Comités', value: <CommitteeBadges type={type} /> },
@@ -175,6 +172,6 @@ function MobileObservationTypes({ items, resetKey, isPending, isError, hasData, 
 }
 
 function CommitteeBadges({ type }: { type: ObservationType }) {
-  return <span className="flex flex-wrap gap-1">{normalizeCommittees(type.committees).map((committee) =>
-    <Badge key={committee} className={COMMITTEE_COLOR_CLASSES[committee]}>{committee}</Badge>)}</span>
+  return <Stack as="span" direction="row" wrap gap={1}>{normalizeCommittees(type.committees).map((committee) =>
+    <Badge key={committee} tone={committee === 'CIC' ? 'info' : 'warn'} label={committee} />)}</Stack>
 }
