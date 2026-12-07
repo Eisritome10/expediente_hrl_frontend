@@ -1,7 +1,7 @@
+import { Alert, Stack, Grid } from '@hrl/core-ui'
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ProtocolFilters } from './ProtocolFilters'
 import { DataTable, DataTableToolbar } from '@/components/shared/data-table'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
@@ -74,7 +74,7 @@ export function MyProtocolsPage() {
     {
       accessorKey: 'expedientNumber', meta: { label: 'Expediente', mono: true },
       cell: ({ row: { original: protocol } }) => (
-        <Link data-slot="protocol-expedient-link" className="font-mono font-semibold tabular-nums whitespace-nowrap hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4" to={`/mis-protocolos/${protocol.id}`}
+        <Link data-slot="protocol-expedient-link" className="ex-protocolo-link ex-protocolo-link--strong" to={`/mis-protocolos/${protocol.id}`}
           aria-label={`Ver protocolo ${protocol.expedientNumber}`}
           onKeyDown={(event) => {
             if (event.key === ' ') { event.preventDefault(); event.currentTarget.click() }
@@ -85,15 +85,15 @@ export function MyProtocolsPage() {
     },
     {
       accessorKey: 'title', meta: { label: 'Título' },
-      cell: ({ row: { original: protocol } }) => <span data-slot="protocol-title" className="line-clamp-2 min-w-48 max-w-72 whitespace-normal max-sm:block max-sm:overflow-visible">{protocol.title}</span>,
+      cell: ({ row: { original: protocol } }) => <span data-slot="protocol-title" className="ex-protocolo-title-cell">{protocol.title}</span>,
     },
     {
       accessorKey: 'stage', meta: { label: 'Estado' },
       cell: ({ row: { original: protocol } }) => (
-        <div data-slot="protocol-status" className="flex flex-col items-start gap-1">
+        <Stack align="start" gap={1} data-slot="protocol-status" className="ex-protocolo-status">
           <ProtocolStatusBadge stage={protocol.stage} />
-          <span data-slot="protocol-status-hint" className="block max-w-60 whitespace-normal text-2xs leading-relaxed text-muted-foreground">{RESEARCHER_STAGE_HINT[protocol.stage]}</span>
-        </div>
+          <span data-slot="protocol-status-hint" className="ex-protocolo-status-hint">{RESEARCHER_STAGE_HINT[protocol.stage]}</span>
+        </Stack>
       ),
     },
     {
@@ -104,14 +104,14 @@ export function MyProtocolsPage() {
   ]
 
   return (
-    <div data-slot="my-protocols" className="mx-auto grid w-full max-w-6xl min-w-0 gap-5 text-sm">
+    <Grid columns={1} gap={5} data-slot="my-protocols" className="ex-protocolo-page">
       {isNotLinked ? (
-        <div data-slot="protocol-empty" className="grid gap-2 py-8 text-left">
-          <strong data-slot="protocol-empty-title" className="text-sm font-semibold">Tu cuenta aún no está vinculada a un investigador</strong>
-          <p data-slot="protocol-empty-body" className="m-0 max-w-prose text-sm text-muted-foreground">Comunícate con la oficina de investigación para que vinculen tu cuenta a tu registro de investigador (persona).</p>
-        </div>
+        <Grid columns={1} gap={2} data-slot="protocol-empty" className="ex-protocolo-empty">
+          <strong data-slot="protocol-empty-title" className="ex-protocolo-empty-title">Tu cuenta aún no está vinculada a un investigador</strong>
+          <p data-slot="protocol-empty-body" className="ex-protocolo-empty-body">Comunícate con la oficina de investigación para que vinculen tu cuenta a tu registro de investigador (persona).</p>
+        </Grid>
       ) : isError ? (
-        <Alert variant="destructive"><AlertDescription>No se pudo cargar tu lista de protocolos. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+        <Alert tone="error">No se pudo cargar tu lista de protocolos. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
         <>
           <DataTableToolbar search={{
@@ -128,19 +128,19 @@ export function MyProtocolsPage() {
             loading={isPending} loadingRows={PAGE_SIZE}
             onRowClick={(protocol) => navigate(`/mis-protocolos/${protocol.id}`)}
             empty={isFiltering ? (
-              <div data-slot="protocol-empty" className="grid gap-2 py-8 text-left">
-                <strong data-slot="protocol-empty-title" className="text-sm font-semibold">Ningún protocolo coincide</strong>
-                <p data-slot="protocol-empty-body" className="m-0 max-w-prose text-sm text-muted-foreground">Prueba con otro término de búsqueda o quita los filtros de comité y estado.</p>
-              </div>
+              <Grid columns={1} gap={2} data-slot="protocol-empty" className="ex-protocolo-empty">
+                <strong data-slot="protocol-empty-title" className="ex-protocolo-empty-title">Ningún protocolo coincide</strong>
+                <p data-slot="protocol-empty-body" className="ex-protocolo-empty-body">Prueba con otro término de búsqueda o quita los filtros de comité y estado.</p>
+              </Grid>
             ) : (
-              <div data-slot="protocol-empty" className="grid gap-2 py-8 text-left">
-                <strong data-slot="protocol-empty-title" className="text-sm font-semibold">Aún no participas en ningún protocolo</strong>
-                <p data-slot="protocol-empty-body" className="m-0 max-w-prose text-sm text-muted-foreground">Cuando la oficina de investigación te registre como parte de un protocolo, aparecerá en esta lista con su estado.</p>
-              </div>
+              <Grid columns={1} gap={2} data-slot="protocol-empty" className="ex-protocolo-empty">
+                <strong data-slot="protocol-empty-title" className="ex-protocolo-empty-title">Aún no participas en ningún protocolo</strong>
+                <p data-slot="protocol-empty-body" className="ex-protocolo-empty-body">Cuando la oficina de investigación te registre como parte de un protocolo, aparecerá en esta lista con su estado.</p>
+              </Grid>
             )}
             pagination={meta ? { meta, onPageChange: setPage } : undefined} />
         </>
       )}
-    </div>
+    </Grid>
   )
 }

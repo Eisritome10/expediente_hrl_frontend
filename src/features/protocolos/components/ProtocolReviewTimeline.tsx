@@ -1,6 +1,4 @@
-import { Check, CheckCheck, Pencil } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
+import { Badge, Icon, Grid, Stack, cx } from '@hrl/core-ui'
 import { COMMITTEE_COLOR_CLASSES } from './committee-colors'
 import { formatReviewDate } from './protocol-review-labels'
 import type { Committee, ProtocolReviewObservation, ReviewOutcome } from '@/types/entities'
@@ -84,33 +82,34 @@ export function ProtocolReviewTimeline({ reviews, corrections, resolvedGroups }:
   }
   entries.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
-  if (entries.length === 0) return <p>Aún no hay correcciones ni aprobaciones.</p>
+  if (entries.length === 0) return <p className="ex-protocolo-timeline__empty">Aún no hay correcciones ni aprobaciones.</p>
 
-  return <ol data-slot="review-timeline" className="m-0 list-none p-0">
+  // hrl-nativo: Timeline no conserva esta lista de comentarios y marcadores por estado.
+  return <ol data-slot="review-timeline" className="ex-protocolo-timeline">
     {entries.map((entry, index) => {
       const corrected = entry.outcome === 'CORRECTED'
       const approved = entry.outcome === 'APPROVED'
-      const Icon = corrected ? Pencil : approved ? Check : CheckCheck
-      return <li data-slot="review-entry" key={entry.id} className="relative min-w-0 pb-6 pl-10 last:pb-0">
-        {index < entries.length - 1 && <span aria-hidden="true" className="absolute bottom-0 left-[11px] top-3 w-0.5 bg-muted-foreground/30" />}
-        <span className={cn('absolute left-0 top-0 flex size-6 items-center justify-center',
-          corrected ? 'bg-info text-white' : approved ? 'bg-primary text-primary-foreground' : 'bg-foreground text-background')}>
-          <Icon aria-hidden="true" className="size-3.5" />
+      const icon = corrected ? 'sh-pencil' : 'sh-check'
+      return <li data-slot="review-entry" key={entry.id} className="ex-protocolo-timeline__entry">
+        {index < entries.length - 1 && <span aria-hidden="true" className="ex-protocolo-timeline__line" />}
+        <span className={cx('ex-protocolo-timeline__marker',
+          corrected ? 'ex-protocolo-timeline__marker--corrected' : approved ? 'ex-protocolo-timeline__marker--approved' : 'ex-protocolo-timeline__marker--finalized')}>
+          <Icon name={icon} size={14} />
         </span>
-        <div className="grid min-w-0 gap-2">
-          <div data-slot="review-header" className="flex min-w-0 flex-wrap items-center gap-2">
-            <h3 className="text-[13px] font-semibold">{corrected ? 'Corregido' : approved ? 'Aprobado' : 'Finalizado'}</h3>
-            {entry.committees.map((committee) => <span key={committee} className={cn('px-2 py-1 font-mono text-xs', COMMITTEE_COLOR_CLASSES[committee])}>{committee}</span>)}
-            {entry.types.map((type) => <Badge key={type} className="min-w-0 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]">{type}</Badge>)}
-            <span className="min-w-0 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{formatReviewDate(entry.createdAt)}{entry.author && ` · ${entry.author}`}</span>
-          </div>
-          {entry.comments.map((comment, commentIndex) => <div key={commentIndex} className="grid min-w-0 justify-items-start gap-2">
-            {comment.type && <Badge className="min-w-0 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]">{comment.type}</Badge>}
-            <p data-slot={corrected ? 'correction-comment' : undefined} className={cn('min-w-0 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]', !comment.text.trim() && 'text-muted-foreground')}>
+        <Grid columns={1} gap={2} className="ex-protocolo-status__min">
+          <Stack direction="row" wrap align="center" gap={2} data-slot="review-header" className="ex-protocolo-status__min">
+            <h3 className="ex-protocolo-timeline__title">{corrected ? 'Corregido' : approved ? 'Aprobado' : 'Finalizado'}</h3>
+            {entry.committees.map((committee) => <span key={committee} className={cx('ex-protocolo-timeline__committee', COMMITTEE_COLOR_CLASSES[committee])}>{committee}</span>)}
+            {entry.types.map((type) => <span key={type} className="ex-protocolo-timeline__badge"><Badge label={type} /></span>)}
+            <span className="ex-protocolo-status__meta">{formatReviewDate(entry.createdAt)}{entry.author && ` · ${entry.author}`}</span>
+          </Stack>
+          {entry.comments.map((comment, commentIndex) => <Grid key={commentIndex} columns={1} gap={2} className="ex-protocolo-timeline__comment-block">
+            {comment.type && <span className="ex-protocolo-timeline__badge"><Badge label={comment.type} /></span>}
+            <p data-slot={corrected ? 'correction-comment' : undefined} className={cx('ex-protocolo-timeline__comment', !comment.text.trim() && 'ex-protocolo-status__muted')}>
               {comment.text.trim() ? comment.text : 'Sin comentario.'}
             </p>
-          </div>)}
-        </div>
+          </Grid>)}
+        </Grid>
       </li>
     })}
   </ol>

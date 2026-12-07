@@ -1,11 +1,8 @@
+import { Button, Stack, Grid, Alert, Skeleton, Checkbox } from '@hrl/core-ui'
 import { FilePreviewButton } from './FilePreviewButton'
 import { useId, useRef, useState } from 'react'
 import { FileVisual } from '@/components/shared/FileVisual'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
-import { Skeleton } from '@/components/ui/skeleton'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useAuth } from '@/hooks/useAuth'
@@ -69,54 +66,54 @@ export function CorrectionSubmissionsList({ protocolId, scope, submissions = [],
     currentReviewable.length !== assessment.observations.length
     || assessment.observations.some(o => !currentReviewable.some(current => current.id === o.id)))
   function fileButton(file: ProtocolFile) {
-    return <div className="flex min-w-0 flex-wrap items-center gap-2"><Button type="button" variant="ghost" className="h-auto min-h-11 max-w-full justify-start whitespace-normal text-left [overflow-wrap:anywhere]" disabled={downloading !== null} onClick={() => void download(file)}>
+    return <Stack as="div" gap={2} direction="row" className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--flex-wrap ex-protocolo-expediente--items-center"><Button data-slot="button" type="button" tone="plain" className="ex-protocolo-expediente__action ex-protocolo-expediente--h-auto ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--max-w-full ex-protocolo-expediente--justify-start ex-protocolo-expediente--whitespace-normal ex-protocolo-expediente--text-left ex-protocolo-expediente--overflow-wrap-anywhere" disabled={downloading !== null} onClick={() => void download(file)}>
       <FileVisual name={file.originalName} />{downloading === file.id ? 'Descargando…' : 'Descargar'}: {file.originalName}
-    </Button><FilePreviewButton protocolId={protocolId} scope={scope} file={file} /></div>
+    </Button><FilePreviewButton protocolId={protocolId} scope={scope} file={file} /></Stack>
   }
   function renderObservation(observation: SubmissionObservation) {
-    return <div key={observation.id} className="grid min-w-0 gap-2 border-t border-border pt-3">
-      <p className="text-xs font-semibold">{observation.committee} · {attemptLabels[observation.status] ?? 'Estado no disponible'}</p>
-      <p className="whitespace-pre-wrap">{observation.text}</p>
-      {observation.reviewedAt && <p className="text-xs text-muted-foreground">Revisado el {formatInstant(observation.reviewedAt, 'datetime')}</p>}
-      {(observation.reviewedAt || observation.reviewerName) && <p className="text-xs text-muted-foreground">Revisor: {observation.reviewerName || 'Usuario no disponible'}</p>}
-      {observation.reviewComment && <p className="whitespace-pre-wrap"><strong>Comentario de revisión: </strong>{observation.reviewComment}</p>}
+    return <Grid as="div" gap={2} columns={1} key={observation.id} className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--border-t ex-protocolo-expediente--border-border ex-protocolo-expediente--pt-3">
+      <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-xs ex-protocolo-expediente--font-semibold">{observation.committee} · {attemptLabels[observation.status] ?? 'Estado no disponible'}</p>
+      <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--whitespace-pre-wrap">{observation.text}</p>
+      {observation.reviewedAt && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-muted-foreground">Revisado el {formatInstant(observation.reviewedAt, 'datetime')}</p>}
+      {(observation.reviewedAt || observation.reviewerName) && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-muted-foreground">Revisor: {observation.reviewerName || 'Usuario no disponible'}</p>}
+      {observation.reviewComment && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--whitespace-pre-wrap"><strong>Comentario de revisión: </strong>{observation.reviewComment}</p>}
       {observation.report && fileButton(observation.report)}
-    </div>
+    </Grid>
   }
-  return <div className="grid min-w-0 gap-4">
-    {loading ? <div role="status" aria-label="Cargando subsanaciones" className="grid gap-3"><Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" /></div>
-      : isError ? <Alert variant="destructive"><AlertDescription>{error ? getProtocolErrorMessage(error) : 'No se pudo cargar el historial.'}<Button type="button" variant="ghost" className="min-h-11" onClick={onRetry}>Reintentar</Button></AlertDescription></Alert>
-      : !visible.length ? <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+  return <Grid as="div" gap={4} columns={1} className="ex-protocolo-expediente--min-w-0">
+    {loading ? <Grid as="div" gap={3} columns={1} role="status" aria-label="Cargando subsanaciones"><Skeleton height={80} width="100%" /><Skeleton height={80} width="100%" /></Grid>
+      : isError ? <div data-slot="alert"><Alert tone="error"><span data-slot="alert-description">{error ? getProtocolErrorMessage(error) : 'No se pudo cargar el historial.'}<Button data-slot="button" type="button" tone="plain" className="ex-protocolo-expediente__action ex-protocolo-expediente--min-h-11" onClick={onRetry}>Reintentar</Button></span></Alert></div>
+      : !visible.length ? <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">{emptyMessage}</p>
       : visible.map(({ submission, number }) => {
         const reviewable = reviewableObservations(scope, submission, protocolStatus, roles)
         const others = observationId ? submission.observations.filter(o => o.id !== observationId) : []
         const contingencyNote = submissionContingencyNote(submission)
-        return <article key={submission.id} className="grid min-w-0 gap-3 border-l-2 border-border bg-muted p-4 text-sm [overflow-wrap:anywhere]">
-      <div className="grid gap-1">
-        <h4 className="font-semibold">{submission.kind === 'DISCHARGE' ? 'Descargo' : 'Subsanación'} · Envío {number}</h4>
-        <p>{correctionSubmissionOriginLabels[submission.origin]}</p>
-        <p>Registrado por: {submission.submittedBy?.fullName?.trim() || 'Remitente no disponible'}</p>
-        <time dateTime={submission.createdAt} className="font-mono text-xs">{formatInstant(submission.createdAt, 'datetime')}</time>
-        <p>Incluye {submission.observations.length} {submission.observations.length === 1 ? 'observación' : 'observaciones'}</p>
-      </div>
-      <p className="whitespace-pre-wrap">{submission.detail}</p>
-      {submission.kind !== 'DISCHARGE' && contingencyNote && <p className="text-xs text-muted-foreground">{contingencyNote}</p>}
+        return <Grid as="article" gap={3} columns={1} key={submission.id} className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--border-l-2 ex-protocolo-expediente--border-border ex-protocolo-expediente--bg-muted ex-protocolo-expediente--p-4 ex-protocolo-expediente--text-sm ex-protocolo-expediente--overflow-wrap-anywhere">
+      <Grid as="div" gap={1} columns={1}>
+        <h4 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">{submission.kind === 'DISCHARGE' ? 'Descargo' : 'Subsanación'} · Envío {number}</h4>
+        <p className="ex-protocolo-expediente__reset">{correctionSubmissionOriginLabels[submission.origin]}</p>
+        <p className="ex-protocolo-expediente__reset">Registrado por: {submission.submittedBy?.fullName?.trim() || 'Remitente no disponible'}</p>
+        <time dateTime={submission.createdAt} className="ex-protocolo-expediente--font-mono ex-protocolo-expediente--text-xs">{formatInstant(submission.createdAt, 'datetime')}</time>
+        <p className="ex-protocolo-expediente__reset">Incluye {submission.observations.length} {submission.observations.length === 1 ? 'observación' : 'observaciones'}</p>
+      </Grid>
+      <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--whitespace-pre-wrap">{submission.detail}</p>
+      {submission.kind !== 'DISCHARGE' && contingencyNote && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-muted-foreground">{contingencyNote}</p>}
       {submission.kind === 'DISCHARGE' ? null : submission.files.length === 0
-        ? (submission.dataChanges?.length ? null : <p className="text-muted-foreground">Sin archivos ni datos propuestos</p>)
+        ? (submission.dataChanges?.length ? null : <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-muted-foreground">Sin archivos ni datos propuestos</p>)
         : <SubmissionFilesReview protocolId={protocolId} scope={scope} files={submission.files} />}
       {submission.kind !== 'DISCHARGE' && <SubmissionDataChanges submission={submission} />}
-      {submission.observations.some(observation => observation.status === 'REJECTED') && <p className="text-xs text-muted-foreground">{REJECTION_VOCABULARY.notApplied}</p>}
-      {reviewable.length >= 1 && <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full justify-self-start whitespace-normal" onClick={() => setAssessment({ submissionId: submission.id, observations: reviewable })}>Evaluar envío</Button>}
-      <div className="grid min-w-0 gap-3">
+      {submission.observations.some(observation => observation.status === 'REJECTED') && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-muted-foreground">{REJECTION_VOCABULARY.notApplied}</p>}
+      {reviewable.length >= 1 && <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-expediente__action ex-protocolo-expediente--h-auto ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--max-w-full ex-protocolo-expediente--justify-self-start ex-protocolo-expediente--whitespace-normal" onClick={() => setAssessment({ submissionId: submission.id, observations: reviewable })}>Evaluar envío</Button>}
+      <Grid as="div" gap={3} columns={1} className="ex-protocolo-expediente--min-w-0">
         {submission.observations.filter(o => !observationId || o.id === observationId).map(observation => renderObservation(observation))}
-        {others.length > 0 && <section className="grid min-w-0 gap-3" aria-label="También incluye">
-          <h5 className="font-semibold">También incluye</h5>
+        {others.length > 0 && <Grid as="section" gap={3} columns={1} className="ex-protocolo-expediente--min-w-0" aria-label="También incluye">
+          <h5 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">También incluye</h5>
           {others.map(observation => renderObservation(observation))}
-        </section>}
-      </div>
-    </article>})}
+        </Grid>}
+      </Grid>
+    </Grid>})}
     {assessment && <AssessmentDialog protocolId={protocolId} {...assessment} split={currentScope} pendingRequiredIds={pendingRequiredIds} submission={currentSubmission} files={currentSubmission?.files ?? []} scope={scope} unavailable={loading || isError || assessmentChanged} onClose={() => setAssessment(null)} />}
-  </div>
+  </Grid>
 }
 
 function AssessmentDialog({ protocolId, submissionId, observations, split, pendingRequiredIds, submission, files, scope, unavailable, onClose }: Assessment & { split: ReturnType<typeof splitAssessmentScope>; pendingRequiredIds: readonly string[]; protocolId: string; submission: CorrectionSubmission | null | undefined; files: SubmissionFile[]; scope: ProtocolFilesScope; unavailable: boolean; onClose: () => void }) {
@@ -150,16 +147,16 @@ function AssessmentDialog({ protocolId, submissionId, observations, split, pendi
     catch (error) { setError(getProtocolErrorMessage(error)) }
     finally { sending.current = false }
   }
-  return <FormDialog title="Evaluar envío" description="Se aplicará una sola decisión, comentario e informe a las observaciones seleccionadas." onClose={onClose} dismissible={!busy} size="lg" footer={<div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" className="min-h-11" disabled={busy} onClick={onClose}>Cancelar</Button><Button type="submit" form={id} className="h-auto min-h-11 whitespace-normal" loading={busy} disabled={busy || unavailable || !complete || chosenIds.length === 0}>Guardar revisión</Button></div>}>
-    <form id={id} noValidate className="grid gap-5" onSubmit={e => { e.preventDefault(); void submit() }}>
+  return <FormDialog title="Evaluar envío" description="Se aplicará una sola decisión, comentario e informe a las observaciones seleccionadas." onClose={onClose} dismissible={!busy} size="lg" footer={<Stack as="div" gap={2} direction="row" className="ex-protocolo-expediente--flex-wrap ex-protocolo-expediente--justify-end"><Button data-slot="button" tone="plain" className="ex-protocolo-expediente__action ex-protocolo-expediente--min-h-11" disabled={busy} onClick={onClose}>Cancelar</Button><Button data-slot="button" type="submit" form={id} className="ex-protocolo-expediente__action ex-protocolo-expediente--h-auto ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--whitespace-normal" loading={busy} loadingText="Guardar revisión" disabled={busy || unavailable || !complete || chosenIds.length === 0}>Guardar revisión</Button></Stack>}>
+    <form id={id} noValidate onSubmit={e => { e.preventDefault(); void submit() }}>
+      <Grid gap={5} columns={1}>
       {error && <FormAlert>{error}</FormAlert>}
       {unavailable && !busy && <FormAlert>No se puede confirmar que estas observaciones sigan disponibles para evaluar. Revisa el historial actualizado y, si cambió su estado, cierra la ventana y vuelve a seleccionar las observaciones.</FormAlert>}
-      <section className="grid min-w-0 gap-3" aria-label="Observaciones que se evaluarán">
-        <h4 className="font-semibold">Observaciones que se evaluarán</h4>
-        <p>Esta decisión se aplica a todas las observaciones con pedido de este envío ({split.required.length})</p>
-        {observations.map(observation => <label key={observation.id} className="flex min-h-11 items-start gap-3 whitespace-pre-wrap bg-muted p-4 [overflow-wrap:anywhere]">
-          <input type="checkbox" className="mt-1" checked={requiredIds.has(observation.id) || selectedOptional.has(observation.id)} disabled={busy || requiredIds.has(observation.id)} onChange={event => {
-            const checked = event.target.checked
+      <Grid as="section" gap={3} columns={1} className="ex-protocolo-expediente--min-w-0" aria-label="Observaciones que se evaluarán">
+        <h4 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Observaciones que se evaluarán</h4>
+        <p className="ex-protocolo-expediente__reset">Esta decisión se aplica a todas las observaciones con pedido de este envío ({split.required.length})</p>
+        {observations.map(observation => <Stack as="div" gap={3} key={observation.id} className="ex-protocolo-expediente__selection ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--items-start ex-protocolo-expediente--whitespace-pre-wrap ex-protocolo-expediente--bg-muted ex-protocolo-expediente--p-4 ex-protocolo-expediente--overflow-wrap-anywhere">
+          <Checkbox label={<span>{observation.committee} · {observation.text}{requiredIds.has(observation.id) ? ' (requerida)' : ' (informativa, opcional)'}</span>} checked={requiredIds.has(observation.id) || selectedOptional.has(observation.id)} disabled={busy || requiredIds.has(observation.id)} onChange={checked => {
             setSelectedOptional(previous => {
               const next = new Set(previous)
               if (checked) next.add(observation.id)
@@ -167,26 +164,29 @@ function AssessmentDialog({ protocolId, submissionId, observations, split, pendi
               return next
             })
           }} />
-          <span>{observation.committee} · {observation.text}{requiredIds.has(observation.id) ? ' (requerida)' : ' (informativa, opcional)'}</span>
-        </label>)}
-      </section>
-      <Alert className="bg-info-soft text-info-foreground"><AlertDescription>{isDischarge ? 'Al aceptar el descargo, la observación queda corregida sin aplicar archivos ni datos. Si rechazas, indica el motivo para que el investigador pueda responder.' : 'Al aceptar se promueven los archivos y se aplican los datos del envío; si rechazas, no se aplica nada y el investigador deberá volver a subsanar.'}</AlertDescription></Alert>
-      {isDischarge && <section className="grid gap-2" aria-label="Descargo"><h4 className="font-semibold">Detalle del descargo</h4><p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{submission.detail}</p></section>}
-      {!isDischarge && <section className="grid min-w-0 gap-3" aria-label="Archivos del intento">
-        <h4 className="font-semibold">Archivos del intento</h4>
+        </Stack>)}
+      </Grid>
+      {/* hrl-nativo: Alert informativo impone status; conserva role alert sin regiones anidadas. */}
+      <div role="alert" data-slot="alert" className="ex-protocolo-expediente__notice"><span data-slot="alert-description">{isDischarge ? 'Al aceptar el descargo, la observación queda corregida sin aplicar archivos ni datos. Si rechazas, indica el motivo para que el investigador pueda responder.' : 'Al aceptar se promueven los archivos y se aplican los datos del envío; si rechazas, no se aplica nada y el investigador deberá volver a subsanar.'}</span></div>
+      {isDischarge && <Grid as="section" gap={2} columns={1} aria-label="Descargo"><h4 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Detalle del descargo</h4><p className="ex-protocolo-expediente__reset ex-protocolo-expediente--whitespace-pre-wrap ex-protocolo-expediente--overflow-wrap-anywhere">{submission.detail}</p></Grid>}
+      {!isDischarge && <Grid as="section" gap={3} columns={1} className="ex-protocolo-expediente--min-w-0" aria-label="Archivos del intento">
+        <h4 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Archivos del intento</h4>
         <SubmissionFilesReview protocolId={protocolId} scope={scope} files={files} />
-        {notice && <Alert className="bg-info-soft text-info-foreground"><AlertDescription>{notice}</AlertDescription></Alert>}
-      </section>}
-      {!isDischarge && submission?.dataChanges?.length ? <section className="grid min-w-0 gap-3" aria-label="Datos propuestos"><h4 className="font-semibold">Datos propuestos</h4><SubmissionDataChanges submission={submission} /><Alert className="bg-info-soft text-info-foreground"><AlertDescription>Al aceptar, estos datos reemplazarán los vigentes del protocolo.</AlertDescription></Alert></section> : null}
-      <fieldset className="grid gap-3" disabled={busy}><legend className="mb-2 font-semibold">Resultado</legend>
-        <label className="flex min-h-11 items-center gap-3"><input type="radio" name={`${id}-decision`} checked={decision === 'ACCEPTED'} onChange={() => setDecision('ACCEPTED')} />{REJECTION_VOCABULARY.acceptDecision}</label>
-        <label className="flex min-h-11 items-center gap-3"><input type="radio" name={`${id}-decision`} checked={decision === 'REJECTED'} onChange={() => setDecision('REJECTED')} />{REJECTION_VOCABULARY.rejectDecision}</label>
+        {notice && <div role="alert" data-slot="alert" className="ex-protocolo-expediente__notice"><span data-slot="alert-description">{notice}</span></div>}
+      </Grid>}
+      {!isDischarge && submission?.dataChanges?.length ? <Grid as="section" gap={3} columns={1} className="ex-protocolo-expediente--min-w-0" aria-label="Datos propuestos"><h4 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Datos propuestos</h4><SubmissionDataChanges submission={submission} /><div role="alert" data-slot="alert" className="ex-protocolo-expediente__notice"><span data-slot="alert-description">Al aceptar, estos datos reemplazarán los vigentes del protocolo.</span></div></Grid> : null}
+      <fieldset className="ex-protocolo-expediente__fieldset" disabled={busy}><legend className="ex-protocolo-expediente__reset ex-protocolo-expediente--mb-2 ex-protocolo-expediente--font-semibold">Resultado</legend>
+        <Grid gap={3} columns={1}>
+        <Stack as="label" gap={3} direction="row" className="ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--items-center">{/* hrl-nativo: el kit no tiene radios; name conserva la navegacion por flechas. */}<input type="radio" name={`${id}-decision`} checked={decision === 'ACCEPTED'} onChange={() => setDecision('ACCEPTED')} />{REJECTION_VOCABULARY.acceptDecision}</Stack>
+        <Stack as="label" gap={3} direction="row" className="ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--items-center">{/* hrl-nativo: el kit no tiene radios; name conserva la navegacion por flechas. */}<input type="radio" name={`${id}-decision`} checked={decision === 'REJECTED'} onChange={() => setDecision('REJECTED')} />{REJECTION_VOCABULARY.rejectDecision}</Stack>
+        </Grid>
       </fieldset>
-      <div className="grid gap-2"><label htmlFor={`${id}-detail`} className="font-semibold">Comentario de revisión</label><Textarea id={`${id}-detail`} value={detail} onChange={e => setDetail(e.target.value)} maxLength={2000} rows={4} required disabled={busy} /></div>
+      <Grid as="div" gap={2} columns={1}><label htmlFor={`${id}-detail`} className="ex-protocolo-expediente--font-semibold">Comentario de revisión</label>{/* hrl-nativo: el kit no tiene textarea; conserva id, maxLength y required. */}<textarea data-slot="textarea" className="ex-protocolo-expediente__input" id={`${id}-detail`} value={detail} onChange={e => setDetail(e.target.value)} maxLength={2000} rows={4} required disabled={busy} /></Grid>
       <SingleFileSlot slot="attachment" label="Adjuntar informe (opcional)"
         description="JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB."
         value={file ? { kind: 'local', file } : null} uploading={busy}
         onFiles={([next]) => setFile(next)} onRemove={() => setFile(null)} />
+      </Grid>
     </form>
   </FormDialog>
 }

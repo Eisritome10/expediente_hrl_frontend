@@ -1,7 +1,5 @@
 import type { JSX, ReactNode, RefObject } from 'react'
-import { Search, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button, Icon, IconButton, Stack } from '@hrl/core-ui'
 export function ListToolbar<K extends string>({ searchRef, search, onSearchChange, searchLabel, placeholder, filters, chips = [], onRemoveChip }: {
   searchRef: RefObject<HTMLInputElement | null>
   search: string
@@ -13,42 +11,40 @@ export function ListToolbar<K extends string>({ searchRef, search, onSearchChang
   onRemoveChip?(key: K): void
 }): JSX.Element {
   return (
-    <div data-slot="list-toolbar" className="sticky top-12 z-20 -mx-4 flex flex-col gap-2 border-b border-border bg-background/95 px-4 py-2.5 backdrop-blur">
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
+    <Stack gap={2} data-slot="list-toolbar" className="ex-list-toolbar">
+      <Stack direction="row" align="center" gap={2} className="ex-list__row">
+        <div className="ex-list-toolbar__search">
+          <Icon name="sh-search" className="ex-list-toolbar__icon" />
+          {/* hrl-nativo: requiere ref, maxLength y tipo search que Input no reenvía. */}
+          <input
             ref={searchRef}
             type="search"
             maxLength={150}
             aria-label={searchLabel}
             placeholder={placeholder}
-            className="h-8 pr-9 pl-9 [&::-webkit-search-cancel-button]:appearance-none"
+            className="ex-list-toolbar__input"
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
           />
           {search && (
-            <Button type="button" variant="ghost" size="icon-xs" aria-label="Limpiar búsqueda"
-              className="absolute top-1/2 right-1 -translate-y-1/2"
-              onClick={() => { onSearchChange(''); searchRef.current?.focus() }}>
-              <X aria-hidden="true" />
-            </Button>
+            <IconButton icon="sh-close" aria-label="Limpiar búsqueda" className="ex-list-toolbar__clear"
+              onClick={() => { onSearchChange(''); searchRef.current?.focus() }} />
           )}
         </div>
         {filters}
-      </div>
+      </Stack>
       {chips.length > 0 && (
-        <ul aria-label="Filtros aplicados" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+        <Stack as="ul" direction="row" wrap gap={2} aria-label="Filtros aplicados" className="ex-list__items">
           {chips.map(({ key, label }) => (
             <li key={key}>
-              <Button type="button" size="xs" variant="outline" aria-label={`Quitar filtro ${label}`}
+              <Button type="button" size="sm" tone="ghost" aria-label={`Quitar filtro ${label}`}
                 onClick={() => onRemoveChip?.(key)}>
-                {label}<X aria-hidden="true" />
+                {label}<Icon name="sh-close" />
               </Button>
             </li>
           ))}
-        </ul>
+        </Stack>
       )}
-    </div>
+    </Stack>
   )
 }

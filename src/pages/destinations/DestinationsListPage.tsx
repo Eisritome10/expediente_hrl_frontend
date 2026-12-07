@@ -1,10 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, Button, Stack } from '@hrl/core-ui'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
@@ -47,12 +45,12 @@ export function DestinationsListPage() {
     setDeletingDestination(null)
   }
 
-  const empty = <div data-slot="destination-list-empty" className="flex flex-col items-start gap-3 text-left">
-    <strong data-slot="destination-list-empty-title" className="text-sm font-semibold">{hasCriteria ? 'No se encontraron destinos para esa búsqueda.' : 'Aún no hay destinos registrados.'}</strong>
+  const empty = <Stack gap={3} align="start" data-slot="destination-list-empty" className="ex-admin__empty">
+    <strong data-slot="destination-list-empty-title" className="ex-admin__empty-title">{hasCriteria ? 'No se encontraron destinos para esa búsqueda.' : 'Aún no hay destinos registrados.'}</strong>
     {!hasCriteria && (
-      <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar el primero</Button>
+      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar el primero</Button>
     )}
-  </div>
+  </Stack>
 
   const columns: ColumnDef<Destination>[] = [
     { accessorKey: 'description', meta: { label: 'Descripción' } },
@@ -64,18 +62,18 @@ export function DestinationsListPage() {
       id: 'actions', meta: { label: 'Acciones', align: 'right' },
       cell: ({ row: { original: destination } }) => (
         <DataTableRowActions label={`Acciones de ${destination.description}`} actions={[
-          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(destination) },
-          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingDestination(destination) },
+          { label: 'Editar', icon: 'sh-pencil', onSelect: () => openEditDialog(destination) },
+          { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => setDeletingDestination(destination) },
         ]} />
       ),
     },
   ]
 
   return (
-    <div data-slot="destination-list" className="flex min-w-0 flex-col gap-3 [&_[data-slot=entity-card]_h3]:line-clamp-none">
-      <div className="flex justify-end">
+    <Stack gap={3} data-slot="destination-list" className="ex-admin__page">
+      <Stack direction="row" justify="end" className="ex-admin__new-row">
         <NewEntityButton shortLabel="Nuevo" label="Nuevo destino" onClick={openCreateDialog} />
-      </div>
+      </Stack>
       <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
         searchLabel="Buscar destino" placeholder="Buscar por descripción..." />
       {isDesktop ? (
@@ -103,7 +101,7 @@ export function DestinationsListPage() {
           )
         }
       />
-    </div>
+    </Stack>
   )
 }
 
@@ -117,9 +115,9 @@ function DesktopDestinations({ search, columns, onEdit, empty }: {
   return <>
     <ListHeading total={list.meta?.total} />
     {list.isError ? (
-      <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+      <Alert tone="error">No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente.</Alert>
     ) : (
-      <div className="[&_[data-slot=card-header]]:hidden" onClickCapture={(event) => {
+      <div className="ex-admin__table" onClickCapture={(event) => {
         // Focus the clicked row so the dialog can restore focus when it closes.
         const target = event.target
         if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
@@ -149,8 +147,8 @@ function MobileDestinations({ search, onEdit, onDelete, empty }: {
       renderItem={(destination) => (
         <EntityCard kind="Descripción" title={destination.description} onOpen={() => onEdit(destination)}
           actionsLabel={`Acciones de ${destination.description}`} actions={[
-            { label: 'Editar', icon: Pencil, onSelect: () => onEdit(destination) },
-            { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(destination) },
+            { label: 'Editar', icon: 'sh-pencil', onSelect: () => onEdit(destination) },
+            { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => onDelete(destination) },
           ]} details={[
             { label: 'Jefe de departamento', value: destination.departmentHead || '—', wide: true },
           ]} />

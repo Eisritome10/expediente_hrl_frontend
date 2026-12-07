@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { STRONG_PASSWORD_MESSAGE, STRONG_PASSWORD_REGEX } from '@/lib/password-policy'
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().min(1, 'Ingresa tu correo electrónico.').email('Ingresa un correo válido.'),
+  email: z.string().min(1, 'Ingresa tu correo electrónico.').trim().email('Ingresa un correo válido.'),
 })
 
 export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>
@@ -58,7 +58,7 @@ export const forcedPasswordChangeSchema = z
 export type ForcedPasswordChangeFormValues = z.infer<typeof forcedPasswordChangeSchema>
 
 export const changeEmailSchema = z.object({
-  email: z.string().min(1, 'Ingresa tu correo electrónico.').email('Ingresa un correo válido.'),
+  email: z.string().min(1, 'Ingresa tu correo electrónico.').trim().email('Ingresa un correo válido.'),
 })
 
 export type ChangeEmailFormValues = z.infer<typeof changeEmailSchema>

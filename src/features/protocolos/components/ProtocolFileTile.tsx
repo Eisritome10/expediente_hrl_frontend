@@ -1,3 +1,4 @@
+import { Button } from '@hrl/core-ui'
 import { useState } from 'react'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
 import { FileVisual } from '@/components/shared/FileVisual'
@@ -18,22 +19,22 @@ export function ProtocolFileTile({ protocolId, scope, file, status, title }: {
 
   return (
     <>
-      <button
+      <Button tone="plain"
         type="button"
-        className="flex min-h-11 w-full items-center gap-3 bg-muted p-3 text-left motion-safe:transition-colors motion-reduce:transition-none hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="ex-protocolo-files__protocol"
         aria-label={`Abrir archivo ${file.originalName}`}
         onClick={() => setOpen(true)}
       >
         <FileVisual name={file.originalName} />
-        <span className="min-w-0 flex-1">
-          {title && <span className="block text-xs text-muted-foreground">{title}</span>}
-          <span className="block break-all text-sm font-medium">{file.originalName}</span>
-          <span className="block text-xs text-muted-foreground">
+        <span className="ex-protocolo-files__summary">
+          {title && <span className="ex-protocolo-files__detail">{title}</span>}
+          <span className="ex-protocolo-files__filename">{file.originalName}</span>
+          <span className="ex-protocolo-files__detail">
             {formatFileSize(file.sizeBytes)} · {formatInstant(file.createdAt, 'date')}
             {file.committee ? ` · ${file.committee}` : ''}
           </span>
         </span>
-      </button>
+      </Button>
       {open && (
         <ProtocolFileDialog
           protocolId={protocolId}

@@ -1,9 +1,7 @@
-import { useMemo, useState } from 'react'
-import { CornerDownLeft, Plus, FileText, Building2 } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Dialog, Icon, Stack, cx } from '@hrl/core-ui'
 import { useNavigate } from 'react-router-dom'
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-import { Command, CommandInput, CommandList, CommandGroup, CommandItem } from '@/components/ui/command'
-import { cn } from '@/lib/utils'
+import { SharedDialogBody } from '@/components/shared/SharedDialogBody'
 import { useInstitutionsList } from '@/hooks/useInstitutions'
 import { useProtocolsList } from '@/features/protocolos/hooks/useProtocols'
 import { useAuth } from '@/hooks/useAuth'
@@ -36,15 +34,14 @@ interface PaletteItem {
 }
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
-  return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-xl" showCloseButton={false}>
-        <DialogTitle className="sr-only">Buscar en el sistema</DialogTitle>
-        <DialogDescription className="sr-only">Buscar protocolos, instituciones o secciones</DialogDescription>
-        {open && <PaletteBody onClose={onClose} />}
-      </DialogContent>
+  return open ? (
+    <Dialog title="Buscar en el sistema" closeButton={false} onClose={onClose} maxWidth="36rem">
+      <SharedDialogBody onClose={onClose}>
+        <span className="hrl-oculto-visual">Buscar protocolos, instituciones o secciones</span>
+        <PaletteBody onClose={onClose} />
+      </SharedDialogBody>
     </Dialog>
-  )
+  ) : null
 }
 
 function PaletteBody({ onClose }: { onClose: () => void }) {
@@ -92,7 +89,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
               group: 'Acciones',
               label: 'Registrar nuevo protocolo',
               to: '/protocolos/nuevo',
-              icon: Plus,
+              icon: 'sh-plus',
             },
           ]
         : []
@@ -116,7 +113,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           label: protocol.expedientNumber,
           hint: protocol.title,
           to: `/protocolos/${protocol.id}`,
-          icon: FileText,
+          icon: 'sh-doc',
         }),
       )
 
@@ -133,7 +130,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           label: institution.name,
           hint: institution.abbreviation ?? undefined,
           to: `/instituciones?q=${encodeURIComponent(institution.name)}`,
-          icon: Building2,
+          icon: 'sh-door',
         }),
       )
 
@@ -154,40 +151,69 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   }, [])
   const selectedValue = items.find((item) => item.id === selectedId)?.id ?? items[0]?.id ?? ''
 
+  const listId = useId()
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [selectedValue])
+
   return (
-    <Command shouldFilter={false} value={selectedValue} onValueChange={setSelectedId}>
-      <CommandInput
-        suffix={<kbd aria-hidden="true" className="shrink-0 font-mono text-2xs text-muted-foreground">{searchShortcut}</kbd>}
-        autoFocus
-        aria-label="Buscar protocolos, instituciones o secciones"
-        value={query}
-        onValueChange={(value) => { setQuery(value); setSelectedId(null) }}
-        placeholder="Expediente, título, nombre o sección"
-      />
-      <CommandList label="Resultados" aria-busy={loading}>
+    <Stack gap={1} className="ex-command">
+      <Stack direction="row" className="ex-command-search">
+        <Icon name="sh-search" />
+        {/* hrl-nativo: Input no reenvía los atributos ARIA de combobox ni data-form-autofocus. */}
+        <input type="text" role="combobox" data-form-autofocus aria-expanded={true}
+          aria-controls={listId} aria-activedescendant={selectedValue ? `${listId}-${selectedValue}` : undefined}
+          aria-autocomplete="list" aria-label="Buscar protocolos, instituciones o secciones"
+          className="ex-command-input" value={query}
+          onChange={(event) => { setQuery(event.target.value); setSelectedId(null) }}
+          placeholder="Expediente, título, nombre o sección"
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return
+            const index = items.findIndex((item) => item.id === selectedValue)
+            let next = index
+            if (event.key === 'ArrowDown') next = Math.min(items.length - 1, index + 1)
+            else if (event.key === 'ArrowUp') next = Math.max(0, index - 1)
+            else if (event.key === 'Home') next = 0
+            else if (event.key === 'End') next = items.length - 1
+            else if (event.key === 'Enter') {
+              event.preventDefault()
+              if (items[index]) go(items[index])
+              return
+            } else return
+            event.preventDefault()
+            setSelectedId(items[next]?.id ?? null)
+          }} />
+        <kbd aria-hidden="true" className="ex-command-shortcut">{searchShortcut}</kbd>
+      </Stack>
+      {/* hrl-nativo: lista compuesta con selección por id y foco retenido en el combobox. */}
+      <div ref={listRef} id={listId} role="listbox" aria-label="Resultados" aria-busy={loading} className="ex-command-list">
         {groups.map((group) => (
-          <CommandGroup key={group.title} heading={group.title}>
+          <div key={group.title} role="group" aria-label={group.title} className="ex-command-group">
+            <p className="ex-command-heading">{group.title}</p>
             {group.entries.map(({ item }) => (
-              <CommandItem key={item.id} value={item.id} onSelect={() => go(item)}>
-                <item.icon aria-hidden="true" />
-                <span data-slot="result-text" className="flex min-w-0 flex-1 flex-col">
-                  <span data-slot="result-label" className={cn('truncate', item.group === 'Protocolos' && 'font-mono tabular-nums')}>{item.label}</span>
-                  {item.hint && <span data-slot="result-hint" className="truncate text-xs text-muted-foreground">{item.hint}</span>}
-                </span>
-                <CornerDownLeft aria-hidden="true" className="size-3.5 text-muted-foreground" />
-              </CommandItem>
+              <div key={item.id} id={`${listId}-${item.id}`} role="option" aria-selected={selectedValue === item.id}
+                className="ex-command-option" onMouseMove={() => setSelectedId(item.id)}
+                onMouseDown={(event) => event.preventDefault()} onClick={() => go(item)}>
+                <Icon name={item.icon} />
+                <Stack gap={1} className="ex-command-result" data-slot="result-text">
+                  <span data-slot="result-label" className={cx('ex-command-label', item.group === 'Protocolos' && 'ex-command-label--mono')}>{item.label}</span>
+                  {item.hint && <span data-slot="result-hint" className="ex-command-hint">{item.hint}</span>}
+                </Stack>
+                <span aria-hidden="true" className="ex-command-enter">Enter</span>
+              </div>
             ))}
-          </CommandGroup>
+          </div>
         ))}
-      </CommandList>
-      <div data-slot="search-status" aria-live="polite" className="px-3 text-xs text-muted-foreground">
-        {items.length === 0 && !loading && <p data-slot="search-empty" className="py-3">Sin resultados para «{query.trim()}». Prueba con el número de expediente o parte del nombre.</p>}
-        {loading && <p data-slot="search-loading" className="py-3">Buscando en protocolos e instituciones...</p>}
       </div>
-      <p data-slot="search-help" className="p-3 text-xs text-muted-foreground">
+      <div data-slot="search-status" aria-live="polite" className="ex-command-status">
+        {items.length === 0 && !loading && <p data-slot="search-empty">Sin resultados para «{query.trim()}». Prueba con el número de expediente o parte del nombre.</p>}
+        {loading && <p data-slot="search-loading">Buscando en protocolos e instituciones...</p>}
+      </div>
+      <p data-slot="search-help" className="ex-command-help">
         Usa las flechas para moverte, Intro para abrir y Escape para cerrar.
         {searching && ' Se muestran los primeros resultados de cada grupo.'}
       </p>
-    </Command>
+    </Stack>
   )
 }

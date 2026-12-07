@@ -1,10 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, Eye, EyeOff, Pencil, Plus, Trash2 } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Switch } from '@/components/ui/switch'
+import { Alert, Badge, Button, Stack, cx } from '@hrl/core-ui'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
@@ -96,21 +92,20 @@ export function TeamMembersListPage() {
     {
       accessorKey: 'profile',
       meta: { label: 'Perfil' },
-      cell: ({ row: { original } }) => <Badge variant="secondary">{TEAM_MEMBER_PROFILE_LABELS[original.profile]}</Badge>,
+      cell: ({ row: { original } }) => <Badge tone="none" label={TEAM_MEMBER_PROFILE_LABELS[original.profile]} />,
     },
     {
       id: 'isVisible',
       meta: { label: 'Visible' },
       cell: ({ row: { original } }) => (
-        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-          <Switch
-            checked={original.isVisible}
+        <Stack direction="row" align="center" gap={2} onClick={(e) => e.stopPropagation()}>
+          <Button data-slot="switch" type="button" tone="ghost" role="switch"
+            aria-checked={original.isVisible}
             disabled={busyId === original.id || patchMember.isPending}
-            onCheckedChange={(checked) => void toggleVisibility(original, checked === true)}
+            onClick={() => void toggleVisibility(original, !original.isVisible)}
             aria-label={original.isVisible ? `Ocultar a ${original.name}` : `Mostrar a ${original.name}`}
-          />
-          <span className="text-xs text-muted-foreground">{original.isVisible ? 'Sí' : 'No'}</span>
-        </div>
+          >{original.isVisible ? 'Sí' : 'No'}</Button>
+        </Stack>
       ),
     },
     {
@@ -118,63 +113,64 @@ export function TeamMembersListPage() {
       meta: { label: 'Acciones', align: 'right' },
       cell: ({ row: { original, index } }) => (
         <DataTableRowActions label={`Acciones de ${original.name}`} actions={[
-          { label: 'Subir', icon: ArrowUp, onSelect: () => void move(original, -1), disabled: index === 0 || busyId !== null },
-          { label: 'Bajar', icon: ArrowDown, onSelect: () => void move(original, 1), disabled: index === members.length - 1 || busyId !== null },
-          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(original) },
-          { label: original.isVisible ? 'Ocultar del público' : 'Mostrar en público', icon: original.isVisible ? EyeOff : Eye, onSelect: () => void toggleVisibility(original, !original.isVisible), disabled: busyId !== null },
-          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingMember(original) },
+          { label: 'Subir', icon: 'sh-arrow-right', onSelect: () => void move(original, -1), disabled: index === 0 || busyId !== null },
+          { label: 'Bajar', icon: 'sh-arrow-right', onSelect: () => void move(original, 1), disabled: index === members.length - 1 || busyId !== null },
+          { label: 'Editar', icon: 'sh-pencil', onSelect: () => openEditDialog(original) },
+          { label: original.isVisible ? 'Ocultar del público' : 'Mostrar en público', icon: original.isVisible ? 'sh-eye-off' : 'sh-eye', onSelect: () => void toggleVisibility(original, !original.isVisible), disabled: busyId !== null },
+          { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => setDeletingMember(original) },
         ]} />
       ),
     },
   ]
 
   const empty = (
-    <div data-slot="team-member-list-empty" className="flex flex-col items-start gap-3 text-left">
-      <strong className="text-sm font-semibold">Aún no hay integrantes registrados.</strong>
-      <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar el primero</Button>
-    </div>
+    <Stack gap={3} align="start" data-slot="team-member-list-empty" className="ex-admin__empty">
+      <strong className="ex-admin__empty-title">Aún no hay integrantes registrados.</strong>
+      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar el primero</Button>
+    </Stack>
   )
 
   return (
-    <div data-slot="team-member-list" className="flex min-w-0 flex-col gap-3">
-      <div className="flex justify-end">
-        <Button onClick={openCreateDialog}><Plus aria-hidden="true" />Nuevo integrante</Button>
-      </div>
+    <Stack gap={3} data-slot="team-member-list" className="ex-admin__page ex-admin__team-list">
+      <Stack direction="row" justify="end">
+        <Button data-slot="button" type="button" icon="sh-plus" onClick={openCreateDialog}>Nuevo integrante</Button>
+      </Stack>
       <ListHeading total={members.length} />
       {query.isError ? (
-        <Alert variant="destructive"><AlertDescription>No se pudo cargar el equipo público. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+        <Alert tone="error">No se pudo cargar el equipo público. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : isDesktop ? (
-        <div className="[&_[data-slot=card-header]]:hidden">
+        <div className="ex-admin__table">
           <DataTable title="Listado" columns={columns} data={members}
             getRowId={(item) => item.id} loading={query.isPending} loadingRows={6}
             onRowClick={openEditDialog} empty={empty} />
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
+        <Stack gap={2}>
           {query.isPending ? Array.from({ length: 4 }, (_, i) => <EntityCardSkeleton key={i} />)
             : members.length === 0 ? empty
             : members.map((member, index) => (
               <EntityCard key={member.id} kind="Nombre" title={member.name} onOpen={() => openEditDialog(member)}
                 actionsLabel={`Acciones de ${member.name}`} actions={[
-                  { label: 'Mover arriba', icon: ArrowUp, onSelect: () => void move(member, -1), disabled: index === 0 || busyId !== null },
-                  { label: 'Mover abajo', icon: ArrowDown, onSelect: () => void move(member, 1), disabled: index === members.length - 1 || busyId !== null },
-                  { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(member) },
-                  { label: member.isVisible ? 'Ocultar del público' : 'Mostrar en público', icon: member.isVisible ? EyeOff : Eye, onSelect: () => void toggleVisibility(member, !member.isVisible), disabled: busyId !== null },
-                  { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingMember(member) },
+                  { label: 'Mover arriba', icon: 'sh-arrow-right', onSelect: () => void move(member, -1), disabled: index === 0 || busyId !== null },
+                  { label: 'Mover abajo', icon: 'sh-arrow-right', onSelect: () => void move(member, 1), disabled: index === members.length - 1 || busyId !== null },
+                  { label: 'Editar', icon: 'sh-pencil', onSelect: () => openEditDialog(member) },
+                  { label: member.isVisible ? 'Ocultar del público' : 'Mostrar en público', icon: member.isVisible ? 'sh-eye-off' : 'sh-eye', onSelect: () => void toggleVisibility(member, !member.isVisible), disabled: busyId !== null },
+                  { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => setDeletingMember(member) },
                 ]} details={[
                   { label: 'Cargo', value: member.position, wide: true },
-                  { label: 'Perfil', value: <Badge variant="secondary">{TEAM_MEMBER_PROFILE_LABELS[member.profile]}</Badge> },
+                  { label: 'Perfil', value: <Badge tone="none" label={TEAM_MEMBER_PROFILE_LABELS[member.profile]} /> },
                   { label: 'Visible', value: (
-                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                      <Switch checked={member.isVisible} disabled={busyId === member.id || patchMember.isPending}
-                        onCheckedChange={(checked) => void toggleVisibility(member, checked === true)}
-                        aria-label={member.isVisible ? `Ocultar a ${member.name}` : `Mostrar a ${member.name}`} />
-                      <span className="text-xs text-muted-foreground">{member.isVisible ? 'Sí' : 'No'}</span>
-                    </div>
+                    <Stack direction="row" align="center" gap={2} onClick={(e) => e.stopPropagation()}>
+                      <Button data-slot="switch" type="button" tone="ghost" role="switch" aria-checked={member.isVisible} disabled={busyId === member.id || patchMember.isPending}
+                        onClick={() => void toggleVisibility(member, !member.isVisible)}
+                        aria-label={member.isVisible ? `Ocultar a ${member.name}` : `Mostrar a ${member.name}`}>
+                        {member.isVisible ? 'Sí' : 'No'}
+                      </Button>
+                    </Stack>
                   ) },
                 ]} />
             ))}
-        </div>
+        </Stack>
       )}
 
       {formOpen && <TeamMemberFormDialog open={formOpen} onClose={() => setFormOpen(false)} member={editingMember} />}
@@ -189,17 +185,17 @@ export function TeamMembersListPage() {
           <>¿Seguro que deseas eliminar a <strong>{deletingMember.name}</strong>? Esta acción no se puede deshacer.</>
         )}
       />
-    </div>
+    </Stack>
   )
 }
 
 function MemberPhoto({ member, size }: { member: TeamMember; size: 'sm' | 'md' }) {
   const src = useTeamMemberPhoto(member)
-  const box = size === 'sm' ? 'size-10' : 'size-16'
+  const box = cx('ex-admin__team-photo', size === 'sm' ? 'ex-admin__team-photo--sm' : 'ex-admin__team-photo--md')
   if (!src) {
-    return <div aria-hidden="true" className={`${box} flex items-center justify-center bg-muted text-[10px] font-medium text-muted-foreground`}>{initials(member.name)}</div>
+    return <div aria-hidden="true" className={cx(box, 'ex-admin__team-initials')}>{initials(member.name)}</div>
   }
-  return <img src={src} alt="" className={`${box} object-cover bg-muted`} loading="lazy" />
+  return <img src={src} alt="" className={box} loading="lazy" />
 }
 
 function initials(name: string): string {

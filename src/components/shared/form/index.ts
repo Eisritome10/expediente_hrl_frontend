@@ -1,4 +1,4 @@
-export { FormInput, type FormInputProps } from '@/components/shared/form/FormInput'
+export { FormInput, FormKitControl, FormControlMessages, type FormInputProps } from '@/components/shared/form/FormInput'
 export { FormSelect, type FormSelectProps, type SelectOption } from '@/components/shared/form/FormSelect'
 export { FormTextarea, type FormTextareaProps } from '@/components/shared/form/FormTextarea'
 export { FormSwitch, type FormSwitchProps } from '@/components/shared/form/FormSwitch'

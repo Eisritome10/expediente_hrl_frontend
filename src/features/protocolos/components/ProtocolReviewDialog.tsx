@@ -1,8 +1,7 @@
 import { useSubmitDelay } from '@/features/protocolos/hooks/useSubmitDelay'
 import { useId, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Button } from '@/components/ui/button'
-import { Plus } from 'lucide-react'
+import { Button, Stack } from '@hrl/core-ui'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormTextarea } from '@/components/shared/form'
@@ -37,25 +36,25 @@ function ReviewForm({ protocol: currentProtocol, committee: currentCommittee, on
     } catch (error) { setFormError(getProtocolErrorMessage(error)) }
   }
   return <FormDialog size="md" onClose={onClose} title={committee === 'CIEI' ? 'Finalizar aprobación ética' : 'Aprobar protocolo'} footer={
-    <div className="grid w-full gap-3">
+    <Stack gap={3} className="ex-protocolo-review__footer">
       {formError && <FormAlert>{formError}</FormAlert>}
-      <div data-slot="protocol-review-actions" className="flex flex-wrap justify-end gap-2">
-        <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-        <Button type="submit" form={formId} disabled={delay > 0 || saving} loading={saving}>{saving ? 'Registrando…' : committee === 'CIC' ? 'Aprobar protocolo' : 'Finalizar aprobación'}{delay > 0 ? ` (${delay})` : ''}</Button>
-      </div>
-    </div>
+      <Stack direction="row" wrap justify="end" gap={2} data-slot="protocol-review-actions">
+        <Button className="ex-protocolo-review__action" data-form-dismiss type="button" tone="plain" onClick={onClose}>Cancelar</Button>
+        <Button className="ex-protocolo-review__action" type="submit" form={formId} disabled={delay > 0 || saving} loading={saving} loadingText="Registrando…">{saving ? 'Registrando…' : committee === 'CIC' ? 'Aprobar protocolo' : 'Finalizar aprobación'}{delay > 0 ? ` (${delay})` : ''}</Button>
+      </Stack>
+    </Stack>
   }>
-  <form id={formId} data-slot="protocol-review-form" className="grid gap-4" onSubmit={(event) => {
+  <form className="ex-protocolo-review__form" id={formId} data-slot="protocol-review-form" onSubmit={(event) => {
     event.preventDefault()
     if (delay > 0 || saving || sending.current) return
     sending.current = true
     void handleSubmit(submit)(event).finally(() => { sending.current = false })
   }} noValidate>
-    <fieldset disabled={saving} className="grid min-w-0 gap-4">
-    <p data-slot="protocol-review-text" className="m-0 text-sm text-foreground [overflow-wrap:anywhere]">Expediente <strong data-slot="protocol-review-expedient" className="font-mono tabular-nums">{protocol.expedientNumber}</strong> · {committee}</p>
-      <div className="grid gap-2 bg-muted p-4 text-sm [overflow-wrap:anywhere]">
-        <h3 className="m-0 font-semibold">Qué pasa al aprobar</h3>
-        <ul className="m-0 grid list-disc gap-2 pl-4">
+    <fieldset disabled={saving} className="ex-protocolo-review__fieldset">
+    <p data-slot="protocol-review-text" className="ex-protocolo-review__text">Expediente <strong data-slot="protocol-review-expedient" className="ex-protocolo-review__expedient">{protocol.expedientNumber}</strong> · {committee}</p>
+      <Stack gap={2} className="ex-protocolo-review__notice">
+        <h3 className="ex-protocolo-review__heading">Qué pasa al aprobar</h3>
+        <Stack as="ul" gap={2} className="ex-protocolo-review__consequences">
           {committee === 'CIC' ? <>
             <li>El protocolo pasa al CIEI con estado Sin observación y no se envía correo.</li>
             <li>El CIC dejará de verlo en su bandeja.</li>
@@ -65,10 +64,10 @@ function ReviewForm({ protocol: currentProtocol, committee: currentCommittee, on
             <li>Se notifica por correo a todo el equipo, con la constancia adjunta.</li>
             <li>El dictamen no se puede editar ni eliminar.</li>
           </>}
-        </ul>
-      </div>
+        </Stack>
+      </Stack>
       {commentOpen ? <FormTextarea control={control} name="comment" id="approval-comment" label="Comentario (opcional)" rows={3} />
-        : <div data-slot="protocol-review-add-action" className="flex justify-start"><Button type="button" variant="ghost" onClick={() => setCommentOpen(true)}><Plus aria-hidden="true" />Agregar comentario (opcional)</Button></div>}
+        : <Stack direction="row" justify="start" data-slot="protocol-review-add-action"><Button className="ex-protocolo-review__action" type="button" tone="plain" icon="sh-plus" onClick={() => setCommentOpen(true)}>Agregar comentario (opcional)</Button></Stack>}
     </fieldset>
   </form>
   </FormDialog>

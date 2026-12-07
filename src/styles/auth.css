@@ -1,0 +1,59 @@
+.ex-auth__block {
+  inline-size: 100%;
+  min-block-size: max(44px, var(--touch-target-lg));
+}
+
+.ex-auth__form { min-inline-size: 0; }
+
+.ex-auth__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: max(44px, var(--touch-target-lg));
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--muted-foreground);
+}
+
+.ex-auth__error-title,
+.ex-auth__error-message { display: block; }
+.ex-auth__error-title { font-weight: var(--weight-medium); }
+
+.ex-auth__error-link {
+  display: block;
+  margin-block-start: var(--space-1);
+  min-block-size: max(44px, var(--touch-target-lg));
+  align-content: center;
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+}
+
+.ex-auth__resend-label {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-auth__requirements {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  row-gap: var(--space-1);
+  font-size: var(--text-xs);
+}
+
+.ex-auth__requirement { color: var(--muted-foreground); }
+.ex-auth__requirement[data-met='true'] { color: var(--success-text); }
+.ex-auth__check { flex-shrink: 0; }
+
+.ex-auth__confirming .hrl-cargando {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: 0;
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-auth__confirming .hrl-cargando__aro { animation: none; }
+}

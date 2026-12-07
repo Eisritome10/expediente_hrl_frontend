@@ -4,6 +4,14 @@ export type Theme = 'light' | 'dark'
 
 export const THEME_KEY = 'hrl.theme'
 
+let themeObserver: MutationObserver | undefined
+
+function syncColorScheme(): void {
+  const root = document.documentElement
+  const theme = root.dataset.temaHrl === 'oscuro' ? 'dark' : 'light'
+  if (root.style.colorScheme !== theme) root.style.colorScheme = theme
+}
+
 function storedTheme(): Theme | undefined {
   try {
     const stored = localStorage.getItem(THEME_KEY)
@@ -29,25 +37,29 @@ export function applyTheme(theme: Theme): void {
   }
   if (typeof document === 'undefined') return
   const root = document.documentElement
-  root.dataset.theme = theme
+  root.dataset.temaHrl = theme === 'dark' ? 'oscuro' : 'claro'
   root.style.colorScheme = theme
 }
 
 export function initTheme(): void {
   applyTheme(readTheme())
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined' || themeObserver) return
+  themeObserver = new MutationObserver(syncColorScheme)
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema-hrl'] })
 }
 
 function getSnapshot(): Theme {
   if (typeof document !== 'undefined') {
-    const theme = document.documentElement.dataset.theme
-    if (theme === 'light' || theme === 'dark') return theme
+    const theme = document.documentElement.dataset.temaHrl
+    if (theme === 'claro' || theme === 'oscuro') return theme === 'oscuro' ? 'dark' : 'light'
   }
   return readTheme()
 }
 
 function subscribe(onChange: () => void): () => void {
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return () => {}
   const observer = new MutationObserver(onChange)
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema-hrl'] })
   const onStorage = (event: StorageEvent) => {
     if (event.key === THEME_KEY || event.key === null) {
       applyTheme(readTheme())

@@ -1,10 +1,7 @@
+import { Button, IconButton, Stack } from '@hrl/core-ui'
 import { useId, useState } from 'react'
 import { Controller, useFieldArray, useFormContext } from 'react-hook-form'
-import { Trash2 } from 'lucide-react'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { Button } from '@/components/ui/button'
-import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { FileDropZone } from '@/features/protocolos/components/FileDropZone'
 import { AttachmentFilePicker } from '@/features/protocolos/components/AttachmentFilePicker'
 import { DraftFileDialog } from '@/features/protocolos/components/DraftFileDialog'
@@ -54,24 +51,24 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
     return file ? [{ file, documentName: documentNameUpperCase(file.documentName ?? field.value) }] : []
   })
 
-  return <div className="min-w-0 space-y-6">
-    {dragging && <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 bg-black/35 motion-safe:transition-opacity" />}
-    <p role="note" className="bg-info-soft p-3 text-sm text-info-foreground">
+  return <Stack gap={5} className="ex-wizard-documents">
+    {dragging && <div aria-hidden="true" className="ex-wizard-drag-overlay" />}
+    <p role="note" className="ex-wizard-draft-note">
       Los archivos se guardan en el borrador del servidor (zona draft) y se conservan hasta 30 días sin actividad. Al registrar el protocolo pasan a su ubicación definitiva.
     </p>
-    {wizardFiles.loading && <p role="status" className="text-sm text-muted-foreground">Cargando archivos del borrador…</p>}
-    {wizardFiles.uploading && <p role="status" className="text-sm text-muted-foreground">
+    {wizardFiles.loading && <p role="status" className="ex-wizard-file-progress">Cargando archivos del borrador…</p>}
+    {wizardFiles.uploading && <p role="status" className="ex-wizard-file-progress">
       Subiendo «{wizardFiles.uploading.name}»… ({wizardFiles.uploading.current} de {wizardFiles.uploading.total})
     </p>}
-    {wizardFiles.loadFailed && <div className="space-y-2">
-      <p role="status" className="bg-warning-soft p-3 text-sm text-warning-foreground">No se pudieron cargar los archivos del borrador.</p>
-      <Button type="button" variant="outline" className="min-h-11" onClick={wizardFiles.reload}>Reintentar</Button>
-    </div>}
-    <section aria-labelledby={`${id}-protocol`} className="space-y-3">
-      <div className="space-y-1">
-        <h3 id={`${id}-protocol`} className="text-section font-semibold">Protocolo</h3>
-        <p className="text-xs text-muted-foreground">Opcional, recomendado</p>
-      </div>
+    {wizardFiles.loadFailed && <Stack gap={2} className="ex-wizard-details">
+      <p role="status" className="ex-wizard-file-warning">No se pudieron cargar los archivos del borrador.</p>
+      <Button type="button" tone="ghost" className="ex-wizard-action" onClick={wizardFiles.reload}>Reintentar</Button>
+    </Stack>}
+    <Stack as="section" gap={3} aria-labelledby={`${id}-protocol`} className="ex-wizard-section">
+      <Stack gap={1} className="ex-wizard-section-heading">
+        <h3 id={`${id}-protocol`} className="ex-wizard-heading">Protocolo</h3>
+        <p className="ex-wizard-hint">Opcional, recomendado</p>
+      </Stack>
       {!protocolFile && <FileDropZone slot="protocol" multiple={false} remainingSlots={1} disabled={zonesDisabled}
         pageDragging={dragging}
         label="Archivo del protocolo" description="PDF o DOCX, hasta 20 MB."
@@ -83,13 +80,13 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
           if (fields.length) setConfirmRemoval(true)
           else void wizardFiles.removeProtocol()
         }} />}
-    </section>
-    <section aria-labelledby={`${id}-attachments`} className="space-y-4">
-      <div className="space-y-1">
-        <h3 id={`${id}-attachments`} className="text-section font-semibold">Documentos adjuntos</h3>
-        <p className="text-xs text-muted-foreground">Opcionales. Sus nombres figurarán en la constancia de ética. Cada adjunto debe tener nombre y archivo.</p>
-      </div>
-      {!protocolFile && <p role="status" className="bg-warning-soft p-3 text-sm text-warning-foreground">
+    </Stack>
+    <Stack as="section" gap={4} aria-labelledby={`${id}-attachments`} className="ex-wizard-step">
+      <Stack gap={1} className="ex-wizard-section-heading">
+        <h3 id={`${id}-attachments`} className="ex-wizard-heading">Documentos adjuntos</h3>
+        <p className="ex-wizard-hint">Opcionales. Sus nombres figurarán en la constancia de ética. Cada adjunto debe tener nombre y archivo.</p>
+      </Stack>
+      {!protocolFile && <p role="status" className="ex-wizard-file-warning">
         Sube primero el archivo del protocolo para agregar o completar los documentos adjuntos.
       </p>}
       <AttachmentFilePicker files={attachmentRows} max={ATTACHED_DOCUMENTS_MAX}
@@ -101,36 +98,35 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
           const index = wizardFiles.files.attachments.findIndex((item) => item?.id === file.id)
           if (index >= 0) setRemovingIndex(index)
         }} />
-      <div role="list" className="space-y-4">
+      <Stack gap={4} role="list" className="ex-wizard-step">
         {fields.map((field, index) => {
           const file = wizardFiles.files.attachments[index] ?? null
           if (file) return null
-          return <div key={field.id} role="listitem" className="min-w-0 space-y-3 bg-muted/40 p-3">
+          return <Stack gap={3} key={field.id} role="listitem" className="ex-wizard-missing-file">
             <Controller control={control} name={`attachedDocuments.${index}.value`}
-              render={({ field: input, fieldState }) => <Field data-invalid={Boolean(fieldState.error)}>
-                <div className="flex items-center justify-between gap-2">
-                  <FieldLabel htmlFor={`${id}-name-${index}`}>{`Nombre del documento ${index + 1}`}</FieldLabel>
-                  <Button type="button" variant="ghost" size="icon" className="min-h-11 min-w-11 text-danger-foreground"
-                    aria-label={`Quitar adjunto ${index + 1}`} onClick={() => void wizardFiles.removeAttachment(index, () => remove(index))}>
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </div>
-                <Input {...input} value={input.value ?? ''} id={`${id}-name-${index}`} maxLength={ATTACHED_DOCUMENT_MAX_LENGTH}
+              render={({ field: input, fieldState }) => <Stack gap={2} data-slot="field" data-invalid={Boolean(fieldState.error)}>
+                <Stack direction="row" align="center" justify="between" gap={2} className="ex-wizard-document-heading">
+                  <label data-slot="field-label" className="ex-form-label" htmlFor={`${id}-name-${index}`}>{`Nombre del documento ${index + 1}`}</label>
+                  <IconButton type="button" icon="sh-trash" className="ex-wizard-file-remove"
+                    aria-label={`Quitar adjunto ${index + 1}`} onClick={() => void wizardFiles.removeAttachment(index, () => remove(index))} />
+                </Stack>
+                {/* hrl-nativo: Input no reenvía ref, id, onBlur ni maxLength. */}
+                <input {...input} className="ex-wizard-input" value={input.value ?? ''} id={`${id}-name-${index}`} maxLength={ATTACHED_DOCUMENT_MAX_LENGTH}
                   onChange={(event) => input.onChange(documentNameUpperCase(event.currentTarget.value))}
                   aria-invalid={Boolean(fieldState.error)} aria-describedby={fieldState.error ? `${id}-name-error-${index}` : undefined} />
-                {fieldState.error && <FieldError id={`${id}-name-error-${index}`}>{fieldState.error.message}</FieldError>}
-              </Field>} />
-            <p role="status" className="bg-warning-soft p-3 text-sm text-warning-foreground">
+                {fieldState.error && <p role="alert" data-slot="field-error" className="ex-wizard-error" id={`${id}-name-error-${index}`}>{fieldState.error.message}</p>}
+              </Stack>} />
+            <p role="status" className="ex-wizard-file-warning">
               Falta el archivo de este documento. Selecciona un archivo o quita el adjunto para continuar.
             </p>
             <FileDropZone slot="attachment" multiple={false} remainingSlots={1} disabled={zonesDisabled}
               pageDragging={dragging}
               label={`Archivo del documento ${index + 1}`} description={ATTACHMENT_DESCRIPTION}
               onFiles={([f]) => wizardFiles.enqueue('attachment', [f], index)} />
-          </div>
+          </Stack>
         })}
-      </div>
-    </section>
+      </Stack>
+    </Stack>
     {confirmRemoval && <ConfirmDialog open onClose={() => setConfirmRemoval(false)} onConfirm={removeAll}
       title="Quitar protocolo y adjuntos" confirmLabel="Quitar protocolo y adjuntos"
       description="También se quitarán todos los documentos adjuntos y sus archivos del borrador. Esta acción no se puede deshacer." />}
@@ -152,5 +148,5 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
       load={wizardFiles.loadFile(reviewing)}
       onSubmit={(name) => void wizardFiles.confirmEdit(name)} onCancel={wizardFiles.cancelEdit}
       onRemove={() => void wizardFiles.deleteReviewing((index) => remove(index))} />}
-  </div>
+  </Stack>
 }

@@ -1,18 +1,44 @@
-import type { ReactNode } from 'react'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Badge } from '@/components/ui/badge'
+import { useId, type ReactNode } from 'react'
+import { Tabs, Badge, Grid, Stack } from '@hrl/core-ui'
 
 export function ProtocolDetailTabs({ value, onChange, count, information, observations, history }: {
   value: string; onChange: (value: string) => void; count: number; information: ReactNode; observations: ReactNode; history: ReactNode
 }) {
-  return <Tabs value={value} onValueChange={onChange} className="min-w-0 gap-5">
-    <div className="min-w-0 overflow-x-auto"><TabsList aria-label="Consultar protocolo" className="w-max min-w-full flex-nowrap group-data-[orientation=horizontal]/tabs:h-auto">
-      <TabsTrigger value="information" className="min-h-11 shrink-0 whitespace-nowrap">Información</TabsTrigger>
-      <TabsTrigger value="observations" className="min-h-11 shrink-0 whitespace-nowrap">Observaciones <Badge variant="secondary">{count}</Badge></TabsTrigger>
-      <TabsTrigger value="history" className="min-h-11 shrink-0 whitespace-nowrap">Historial</TabsTrigger>
-    </TabsList></div>
-    <TabsContent value="information" className="grid min-w-0 gap-5">{information}</TabsContent>
-    <TabsContent value="observations" className="grid min-w-0 gap-5">{observations}</TabsContent>
-    <TabsContent value="history" className="grid min-w-0 gap-5">{history}</TabsContent>
-  </Tabs>
+  const tabsId = useId()
+  const keys = ['information', 'observations', 'history']
+  return <Stack gap={5} className="ex-protocolo-status__min">
+    <div className="ex-protocolo-detail-tabs" ref={(element) => {
+      const list = element?.querySelector('.hrl-tabs')
+      if (!list) return
+      list.setAttribute('role', 'tablist')
+      list.setAttribute('aria-label', 'Consultar protocolo')
+      const buttons = Array.from(list.querySelectorAll<HTMLButtonElement>('button'))
+      buttons.forEach((button, index) => {
+        const key = keys[index]
+        button.setAttribute('role', 'tab')
+        button.setAttribute('aria-selected', String(key === value))
+        button.setAttribute('aria-controls', `${tabsId}-panel-${key}`)
+        button.id = `${tabsId}-tab-${key}`
+        button.tabIndex = key === value ? 0 : -1
+        button.onkeydown = (event) => {
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+            : event.key === 'ArrowRight' ? (index + 1) % buttons.length
+            : event.key === 'ArrowLeft' ? (index + buttons.length - 1) % buttons.length : null
+          if (next === null) return
+          event.preventDefault()
+          buttons[next].click()
+          buttons[next].focus()
+        }
+      })
+    }}>
+      <Tabs active={value} onChange={onChange} tabs={[
+        { key: 'information', label: 'Información' },
+        { key: 'observations', label: <>Observaciones <Badge tone="none" label={count} /></> },
+        { key: 'history', label: 'Historial' },
+      ]} />
+    </div>
+    {keys.includes(value) && <Grid key={value} columns={1} gap={5} className="ex-protocolo-status__min" id={`${tabsId}-panel-${value}`} role="tabpanel" tabIndex={0} aria-labelledby={`${tabsId}-tab-${value}`}>
+      {value === 'information' ? information : value === 'observations' ? observations : history}
+    </Grid>}
+  </Stack>
 }

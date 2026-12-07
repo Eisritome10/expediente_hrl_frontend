@@ -1,5 +1,4 @@
-import { File, FileArchive, FileImage, FileSpreadsheet, FileText, FileType } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Icon, cx } from '@hrl/core-ui'
 
 /** Representación única de adjuntos: mismo SVG, etiqueta y color en todos los flujos. */
 export function FileVisual({ name, className }: { name: string; className?: string }) {
@@ -8,8 +7,10 @@ export function FileVisual({ name, className }: { name: string; className?: stri
   const word = ['doc', 'docx'].includes(extension)
   const sheet = ['xls', 'xlsx', 'csv'].includes(extension)
   const archive = ['zip', 'rar', '7z'].includes(extension)
-  const Icon = image ? FileImage : word ? FileType : sheet ? FileSpreadsheet : archive ? FileArchive : ['pdf', 'txt'].includes(extension) ? FileText : File
-  return <span aria-hidden="true" className={cn('grid w-14 shrink-0 justify-items-center gap-1 p-2', extension === 'pdf' ? 'bg-danger-soft text-danger-foreground' : image ? 'bg-success-soft text-success-foreground' : 'bg-info-soft text-info-foreground', className)}>
-    <Icon className="size-7" /><span className="max-w-full truncate text-2xs font-semibold uppercase">{extension || 'Archivo'}</span>
+  const icon = sheet ? 'sh-table' : archive ? 'sh-box' : 'sh-doc'
+  // Word, TXT y las demás extensiones comparten el documento del kit.
+  const document = word || ['pdf', 'txt'].includes(extension)
+  return <span aria-hidden="true" className={cx('ex-file-visual', extension === 'pdf' ? 'ex-file-visual--pdf' : image ? 'ex-file-visual--image' : 'ex-file-visual--other', className)}>
+    <Icon name={document ? 'sh-doc' : icon} size={28} /><span className="ex-file-visual__extension">{extension || 'Archivo'}</span>
   </span>
 }

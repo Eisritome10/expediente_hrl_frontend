@@ -1,13 +1,7 @@
-import { useId, useSyncExternalStore, type MouseEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { flexRender, getCoreRowModel, useReactTable, type ColumnDef, type ColumnMeta, type RowData } from '@tanstack/react-table'
-import { Columns3 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardHeader, CardFooter } from '@/components/ui/card'
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useId, useRef, useLayoutEffect, useSyncExternalStore, type MouseEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { flexRender, getCoreRowModel, useReactTable, type ColumnDef, type ColumnMeta, type Row, type RowData } from '@tanstack/react-table'
+import { Button, DataTable as KitTable, DropdownMenu, Skeleton, Stack, Grid, cx } from '@hrl/core-ui'
 import { DataTablePagination, type DataTablePaginationProps } from '@/components/shared/data-table/data-table-pagination'
-import { cn } from '@/lib/utils'
 
 declare module '@tanstack/react-table' {
   interface ColumnMeta<TData extends RowData, TValue> {
@@ -43,9 +37,8 @@ function subscribeMobile(callback: () => void) {
 function getMobileSnapshot() { return window.matchMedia(MOBILE_QUERY).matches }
 function getServerSnapshot() { return false }
 
-function canActivate(event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) {
+function canActivate(event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>, row: HTMLElement) {
   if (event.defaultPrevented) return false
-  const row = event.currentTarget
   const target = event.target
   if (!(target instanceof Node) || !row.contains(target)) return false
   const element = target instanceof Element ? target : target.parentElement
@@ -67,7 +60,7 @@ function rowTabStop(element: HTMLElement | null) {
 }
 
 function metaClasses<T>(meta?: ColumnMeta<T, unknown>) {
-  return cn(meta?.align === 'right' ? 'text-right' : 'text-left', meta?.mono && 'font-mono tabular-nums', meta?.className)
+  return cx(meta?.align === 'right' ? 'ex-data-table__right' : 'ex-data-table__left', meta?.mono && 'ex-data-table__mono', meta?.className)
 }
 
 export function DataTable<T>({ title, columns, data, getRowId, loading = false, loadingRows = 5,
@@ -76,6 +69,7 @@ export function DataTable<T>({ title, columns, data, getRowId, loading = false, 
   'use no memo'
 
   const titleId = useId()
+  const desktopRef = useRef<HTMLDivElement>(null)
   const mobile = useSyncExternalStore(subscribeMobile, getMobileSnapshot, getServerSnapshot)
   const table = useReactTable({
     data, columns, getRowId, getCoreRowModel: getCoreRowModel(), manualPagination: true,
@@ -87,63 +81,103 @@ export function DataTable<T>({ title, columns, data, getRowId, loading = false, 
   const rows = table.getRowModel().rows
   const rowEvents = (original: T) => onRowClick ? {
     ref: (element: HTMLElement | null) => rowTabStop(element),
-    onClick: (event: MouseEvent<HTMLElement>) => { if (canActivate(event)) onRowClick(original) },
+    onClick: (event: MouseEvent<HTMLElement>) => { if (canActivate(event, event.currentTarget)) onRowClick(original) },
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       if (event.target !== event.currentTarget || event.currentTarget.tabIndex !== 0) return
-      if ((event.key === 'Enter' || event.key === ' ') && canActivate(event)) {
+      if ((event.key === 'Enter' || event.key === ' ') && canActivate(event, event.currentTarget)) {
         event.preventDefault()
         onRowClick(original)
       }
     },
-    className: 'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring',
+    className: 'ex-data-table__clickable',
   } : {}
 
+  useLayoutEffect(() => {
+    const element = desktopRef.current?.querySelector('table')
+    if (!element) return
+    element.setAttribute('aria-labelledby', titleId)
+    element.querySelectorAll('th').forEach((th) => th.setAttribute('scope', 'col'))
+    element.querySelectorAll<HTMLTableRowElement>('tbody tr').forEach((tr) => {
+      if (onRowClick && !loading && rows.length > 0) {
+        rowTabStop(tr)
+        tr.setAttribute('data-clickable', '')
+      } else {
+        tr.removeAttribute('tabindex')
+        tr.removeAttribute('data-clickable')
+      }
+    })
+  })
+
+  const delegatedRow = (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
+    const target = event.target
+    const container = desktopRef.current
+    if (!(target instanceof Element) || !container?.contains(target) || loading || !onRowClick) return
+    const tr = target.closest('tbody tr')
+    if (!(tr instanceof HTMLTableRowElement) || tr.parentElement !== container.querySelector('table')?.tBodies[0]) return
+    const row = rows[tr.sectionRowIndex]
+    if (!row || !canActivate(event, tr)) return
+    return { tr, row }
+  }
+
+  const kitColumns = visibleColumns.map((column) => {
+    const meta = column.columnDef.meta
+    const header = table.getLeafHeaders().find((item) => item.column.id === column.id)!
+    return {
+      key: column.id,
+      label: header.isPlaceholder ? null : flexRender(column.columnDef.header ?? meta?.label, header.getContext()),
+      align: meta?.align,
+      render: (row: Row<T>) => {
+        const cell = row.getVisibleCells().find((item) => item.column.id === column.id)!
+        const content = flexRender(cell.column.columnDef.cell, cell.getContext())
+        return meta?.mono || meta?.className
+          ? <span className={cx('ex-data-table__cell', meta.mono && 'ex-data-table__mono', meta.className)}>{content}</span>
+          : content
+      },
+    }
+  })
+
   return (
-    <Card className="gap-0 overflow-hidden py-0" aria-busy={loading}>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div data-slot="data-table-heading" className="flex items-center gap-2">
-          <h2 data-slot="data-table-title" id={titleId} className="m-0 text-section font-semibold">{title}</h2>
-          {pagination && <span data-slot="data-table-total" className="text-sm text-muted-foreground font-mono tabular-nums">{pagination.meta.total}</span>}
-        </div>
-        {enableColumnVisibility && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button type="button" variant="outline"><Columns3 aria-hidden="true" />Columnas</Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {table.getAllLeafColumns().map((column) => (
-                <DropdownMenuCheckboxItem key={column.id} checked={column.getIsVisible()}
-                  disabled={column.id === 'actions' || !column.getCanHide()}
-                  onCheckedChange={(checked) => { if (column.id !== 'actions') column.toggleVisibility(checked) }}>
-                  {column.columnDef.meta?.label ?? column.id}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </CardHeader>
+    // hrl-nativo: Card sin titulo agrega un titulo visible por defecto.
+    <section className="ex-surface ex-data-table" data-slot="card" aria-busy={loading}>
+      <div data-slot="card-header" className="ex-data-table__header">
+        <Stack direction="row" align="center" gap={2} data-slot="data-table-heading">
+          <h2 data-slot="data-table-title" id={titleId} className="ex-data-table__title">{title}</h2>
+          {pagination && <span data-slot="data-table-total" className="ex-data-table__total">{pagination.meta.total}</span>}
+        </Stack>
+        {enableColumnVisibility && <DropdownMenu
+          trigger={<Button tone="ghost" icon="sh-table">Columnas</Button>}
+          items={table.getAllLeafColumns().map((column) => ({
+            id: column.id, label: column.columnDef.meta?.label ?? column.id,
+            icon: column.getIsVisible() ? 'sh-check' : undefined,
+            disabled: column.id === 'actions' || !column.getCanHide(),
+            onSelect: () => { if (column.id !== 'actions') column.toggleVisibility(!column.getIsVisible()) },
+          }))}
+        />}
+      </div>
       {mobile ? (
-        <div data-slot="data-table-cards" role="region" aria-labelledby={titleId} className="space-y-1">
+        <div data-slot="data-table-cards" role="region" aria-labelledby={titleId} className="ex-data-table__cards">
           {loading ? Array.from({ length: loadingRows }, (_, index) => (
-            <div data-slot="data-table-card-loading" key={index} className="p-4"><Skeleton className="h-20 w-full" /></div>
-          )) : rows.length === 0 ? <div data-slot="data-table-empty" className="p-6 text-center text-sm text-muted-foreground">{empty}</div> : rows.map((row) => (
+            <div data-slot="data-table-card-loading" key={index} className="ex-data-table__loading"><Skeleton height="calc(var(--space-4) * 5)" /></div>
+          )) : rows.length === 0 ? <div data-slot="data-table-empty" className="ex-data-table__empty">{empty}</div> : rows.map((row) => (
             <article key={row.id} {...rowEvents(row.original)} data-slot="data-table-card"
-              className={cn('p-4 hover:bg-muted/50', onRowClick && rowEvents(row.original).className)}>
-              <dl data-slot="data-table-fields" className="m-0 grid gap-3 p-0">
+              className={cx('ex-data-table__card', onRowClick && rowEvents(row.original).className)}>
+              <Grid as="dl" columns={1} gap={3} data-slot="data-table-fields" className="ex-data-table__fields">
                 {row.getVisibleCells().filter((cell) => cell.column.id !== 'actions').map((cell) => {
                   const meta = cell.column.columnDef.meta
                   const content = flexRender(cell.column.columnDef.cell, cell.getContext())
                   return (
-                    <div data-slot="data-table-field" key={cell.id} className="grid min-w-0 gap-1">
-                      <dt data-slot="data-table-field-label" className={cn('font-mono text-2xs uppercase tracking-widest font-medium text-muted-foreground', metaClasses(meta))}>{meta?.label ?? cell.column.id}</dt>
-                      <dd data-slot="data-table-field-value" className={cn('m-0 min-w-0 text-sm break-words empty:before:content-["—"]', metaClasses(meta))}>
+                    <div data-slot="data-table-field" key={cell.id} className="ex-data-table__field">
+                      <dt data-slot="data-table-field-label" className={cx('ex-data-table__label', metaClasses(meta))}>{meta?.label ?? cell.column.id}</dt>
+                      <dd data-slot="data-table-field-value" className={cx('ex-data-table__value', metaClasses(meta))}>
                         {content === null || content === undefined || content === '' || typeof content === 'boolean' ? '—' : content}
                       </dd>
                     </div>
                   )
                 })}
-              </dl>
+              </Grid>
               {row.getVisibleCells().filter((cell) => cell.column.id === 'actions').map((cell) => (
                 <div data-slot="data-table-card-actions" key={cell.id}
-                  className={cn('mt-3 flex justify-start pt-3 empty:hidden', metaClasses(cell.column.columnDef.meta))}>
+                  className={cx('ex-data-table__actions', metaClasses(cell.column.columnDef.meta))}>
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </div>
               ))}
@@ -151,34 +185,20 @@ export function DataTable<T>({ title, columns, data, getRowId, loading = false, 
           ))}
         </div>
       ) : (
-        <Table aria-labelledby={titleId} className="border-collapse">
-          <TableHeader>
-            {table.getHeaderGroups().map((group) => (
-              <TableRow key={group.id}>
-                {group.headers.map((header) => (
-                  <TableHead key={header.id} colSpan={header.colSpan} scope="col" className={metaClasses(header.column.columnDef.meta)}>
-                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header ?? header.column.columnDef.meta?.label, header.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {loading ? Array.from({ length: loadingRows }, (_, index) => (
-              <TableRow key={index}>{visibleColumns.map((column) => <TableCell key={column.id}><Skeleton className="h-5 w-full" /></TableCell>)}</TableRow>
-            )) : rows.length === 0 ? (
-              <TableRow><TableCell colSpan={Math.max(1, visibleColumns.length)} className="h-24 text-center text-muted-foreground">{empty}</TableCell></TableRow>
-            ) : rows.map((row) => (
-              <TableRow key={row.id} {...rowEvents(row.original)}>
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id} className={metaClasses(cell.column.columnDef.meta)}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <div ref={desktopRef} className="ex-data-table__desktop"
+          onClick={(event) => { const match = delegatedRow(event); if (match) onRowClick?.(match.row.original) }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return
+            const match = delegatedRow(event)
+            if (!match || event.target !== match.tr || match.tr.tabIndex !== 0) return
+            event.preventDefault()
+            onRowClick?.(match.row.original)
+          }}>
+          <KitTable columns={kitColumns} rows={rows} rowKey={(row) => row.id}
+            empty={empty} loading={loading} loadingRows={loadingRows} />
+        </div>
       )}
-      {pagination && pagination.meta.total > 0 && <CardFooter className="block px-4 py-3"><DataTablePagination {...pagination} /></CardFooter>}
-    </Card>
+      {pagination && pagination.meta.total > 0 && <div data-slot="card-footer" className="ex-data-table__footer"><DataTablePagination {...pagination} /></div>}
+    </section>
   )
 }

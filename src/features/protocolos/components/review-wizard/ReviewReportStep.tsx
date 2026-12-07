@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Stack } from '@hrl/core-ui'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { SingleFileSlot } from '@/features/protocolos/components/SingleFileSlot'
 import { validateProtocolFile } from '@/features/protocolos/components/protocol-file-rules'
@@ -17,8 +18,8 @@ export function ReviewReportStep({ report, uploading, error, onUpload, onRemove,
   const [validationError, setValidationError] = useState<string | null>(null)
   const [confirmRemove, setConfirmRemove] = useState(false)
 
-  return <section aria-label="Informe" className="grid min-w-0 gap-4" aria-busy={uploading}>
-    <h3 className="m-0 font-semibold">Informe de observación (opcional)</h3>
+  return <Stack as="section" gap={4} aria-label="Informe" className="ex-review-report" aria-busy={uploading}>
+    <h3 className="ex-review-report__title">Informe de observación (opcional)</h3>
     <SingleFileSlot slot="attachment" label="Informe de observación (opcional)"
       value={report ? { kind: 'remote', name: report.originalName, sizeBytes: report.sizeBytes, load } : null}
       uploading={uploading} error={validationError || error}
@@ -31,11 +32,11 @@ export function ReviewReportStep({ report, uploading, error, onUpload, onRemove,
         setValidationError(message)
         if (!message) onUpload(file)
       }} />
-    <div aria-live="polite" aria-atomic="true" className="grid gap-2 text-sm">
-      <p className="m-0 text-muted-foreground">
+    <Stack gap={2} aria-live="polite" aria-atomic="true" className="ex-review-status">
+      <p className="ex-review-note">
         {report ? 'Informe guardado en el borrador. Quítalo para seleccionar otro.' : 'Puedes continuar sin adjuntar un informe.'}
       </p>
-    </div>
+    </Stack>
     {report && <ConfirmDialog open={confirmRemove} onClose={() => setConfirmRemove(false)}
       title="Quitar informe" confirmLabel="Quitar"
       description={`Se quitará «${report.originalName}» del borrador de observación.`}
@@ -45,5 +46,5 @@ export function ReviewReportStep({ report, uploading, error, onUpload, onRemove,
         setValidationError(null)
         onRemove()
       }} />}
-  </section>
+  </Stack>
 }

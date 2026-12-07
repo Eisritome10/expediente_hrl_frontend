@@ -3,13 +3,7 @@ import { DraftFileActions } from '../DraftFileActions'
 import { RECEIPT_TYPE_LABELS } from '@/lib/comprobante'
 import type { ReactNode } from 'react'
 import { useFormContext } from 'react-hook-form'
-import { Pencil } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
-import { Card } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
+import { Alert, Badge, Button, Stack, cx } from '@hrl/core-ui'
 import { useAgreementsList } from '@/hooks/useAgreements'
 import { useDestinationsList } from '@/hooks/useDestinations'
 import { useInstitutionFaculties, useInstitutionsList } from '@/hooks/useInstitutions'
@@ -30,14 +24,14 @@ function SummaryRow({ label, value, wide = false, mono = false, draftFile, load 
   load?: () => Promise<Blob>
 }) {
   return (
-    <div data-slot="summary-row" className={cn('grid min-w-0 gap-1', wide && 'col-span-full')}>
-      <dt data-slot="summary-label" className="min-w-0 font-mono text-2xs font-medium tracking-wide text-muted-foreground uppercase [overflow-wrap:anywhere]">{label}</dt>
-      <dd data-slot="summary-value" data-empty={!value.trim()} className={cn(
-        'm-0 break-words text-sm [overflow-wrap:anywhere]',
-        mono && 'font-mono tabular-nums',
-        !value.trim() && 'font-normal text-muted-foreground',
-      )}>{draftFile ? <><span className="flex min-w-0 items-center gap-3"><FileVisual name={draftFile.originalName} /><span className="min-w-0 [overflow-wrap:anywhere]">{value.trim()}</span></span>{load && <DraftFileActions file={draftFile} load={load} />}</> : value.trim() || 'No registrado'}</dd>
-    </div>
+    <Stack data-slot="summary-row" gap={1} className={cx('ex-wizard-summary__row', wide && 'ex-wizard-summary__row--wide')}>
+      <dt data-slot="summary-label" className="ex-wizard-summary__label">{label}</dt>
+      <dd data-slot="summary-value" data-empty={!value.trim()} className={cx(
+        'ex-wizard-summary__value',
+        mono && 'ex-wizard-code',
+        !value.trim() && 'ex-wizard-summary__value--empty',
+      )}>{draftFile ? <><Stack as="span" direction="row" align="center" gap={3} className="ex-wizard-summary__file"><FileVisual name={draftFile.originalName} /><span className="ex-wizard-summary__filename">{value.trim()}</span></Stack>{load && <DraftFileActions file={draftFile} load={load} />}</> : value.trim() || 'No registrado'}</dd>
+    </Stack>
   )
 }
 
@@ -45,21 +39,20 @@ function SummarySection({ title, onEdit, incomplete, wide = false, children }: {
   title: string; onEdit: () => void; incomplete: boolean; wide?: boolean; children: ReactNode
 }) {
   return (
-    <Card className={cn('min-w-0 gap-3 p-4', wide && 'col-span-full', incomplete && 'bg-warning-soft')}>
-      <div data-slot="summary-section-header" className="flex flex-wrap items-center gap-2">
-        <h3 data-slot="summary-section-title" className={cn("section-heading mr-auto text-section font-semibold", incomplete && "before:bg-warning")}>{title}</h3>
-        {incomplete && <Badge className="bg-warning-soft text-warning-foreground">Falta completar</Badge>}
-        <Button type="button" variant="ghost" onClick={onEdit} size="sm" aria-label={`Editar ${title}`}>
-          <Pencil aria-hidden="true" className="size-3.5" />
+    <Stack as="section" gap={3} className={cx('ex-surface ex-wizard-summary__section', wide && 'ex-wizard-summary__section--wide', incomplete && 'ex-wizard-summary__section--incomplete')}>
+      <Stack direction="row" wrap align="center" gap={2} data-slot="summary-section-header">
+        <h3 data-slot="summary-section-title" className={cx('ex-wizard-summary__heading', incomplete && 'ex-wizard-summary__heading--incomplete')}>{title}</h3>
+        {incomplete && <Badge tone="warn" label="Falta completar" />}
+        <Button data-slot="button" className="ex-wizard-action" type="button" tone="plain" icon="sh-pencil" onClick={onEdit} size="sm" aria-label={`Editar ${title}`}>
           Editar
         </Button>
-      </div>
-      <Separator />
-      <dl data-slot="summary-list" className={cn(
-        'm-0 grid gap-x-4 gap-y-2 @min-[680px]/summary:grid-cols-2',
-        wide && '@min-[680px]/summary:grid-cols-3',
+      </Stack>
+      <hr className="ex-separator" />
+      <dl data-slot="summary-list" className={cx(
+        'ex-wizard-summary__list',
+        wide && 'ex-wizard-summary__list--wide',
       )}>{children}</dl>
-    </Card>
+    </Stack>
   )
 }
 
@@ -109,27 +102,26 @@ export function ResumenStep({ onEditStep, files, loadDraftFile }: {
   const meta2030ResearchLineLabel = lineasMeta2030.data?.data.find((item) => item.id === values.meta2030ResearchLineId)?.name ?? ''
 
   return (
-    <div data-slot="protocol-summary" className="@container/summary min-w-0 space-y-3">
-      <Card className="gap-3 p-4">
-        <h3 data-slot="summary-overview-title" className="section-heading text-section font-semibold before:bg-warning">Datos clave</h3>
-        <Separator />
-        <dl data-slot="summary-highlights" className="m-0 grid gap-x-4 gap-y-2 @min-[560px]/summary:grid-cols-2 @min-[680px]/summary:grid-cols-3 [&_[data-slot=summary-value]:not([data-empty=true])]:font-semibold">
+    <Stack gap={3} data-slot="protocol-summary" className="ex-wizard-summary">
+      <Stack as="section" gap={3} className="ex-surface ex-wizard-summary__section">
+        <h3 data-slot="summary-overview-title" className="ex-wizard-summary__heading ex-wizard-summary__heading--incomplete">Datos clave</h3>
+        <hr className="ex-separator" />
+        <dl data-slot="summary-highlights" className="ex-wizard-summary__highlights">
           <SummaryRow label="N° de expediente" value={values.expedientNumber} mono />
           <SummaryRow label="Investigador principal" value={researcherLabel(values.principalInvestigatorId)} />
           <SummaryRow label="Monto de revisión" value={amount} mono />
           <SummaryRow label="Título del proyecto" value={values.title} wide />
         </dl>
-        <div data-slot="summary-type" className={cn('mt-3 space-y-2 pt-2', !validity.tipo && 'bg-warning-soft p-2')}>
-          <Separator className="mb-2" />
-          <div data-slot="summary-type-header" className="flex flex-wrap items-center gap-2">
-            <h4 data-slot="summary-type-title" className="section-heading mr-auto text-section font-semibold">Tipo de registro</h4>
-            {!validity.tipo && <Badge className="bg-warning-soft text-warning-foreground">Falta completar</Badge>}
-            <Button type="button" variant="ghost" onClick={() => onEditStep('tipo')} size="sm" aria-label="Editar Tipo de registro">
-              <Pencil aria-hidden="true" className="size-3.5" />
+        <Stack gap={2} data-slot="summary-type" className={cx('ex-wizard-summary__type', !validity.tipo && 'ex-wizard-summary__type--incomplete')}>
+          <hr className="ex-separator" />
+          <Stack direction="row" wrap align="center" gap={2} data-slot="summary-type-header">
+            <h4 data-slot="summary-type-title" className="ex-wizard-summary__heading">Tipo de registro</h4>
+            {!validity.tipo && <Badge tone="warn" label="Falta completar" />}
+            <Button data-slot="button" className="ex-wizard-action" type="button" tone="plain" icon="sh-pencil" onClick={() => onEditStep('tipo')} size="sm" aria-label="Editar Tipo de registro">
               Editar
             </Button>
-          </div>
-          <dl data-slot="summary-type-list" className="m-0 grid gap-x-4 gap-y-2 @min-[560px]/summary:grid-cols-2">
+          </Stack>
+          <dl data-slot="summary-type-list" className="ex-wizard-summary__type-list">
               <SummaryRow
                 label="Tipo"
                 value={values.isAmendment ? 'Enmienda de un protocolo finalizado' : 'Nuevo protocolo'}
@@ -142,10 +134,10 @@ export function ResumenStep({ onEditStep, files, loadDraftFile }: {
                 />
               )}
             </dl>
-        </div>
-      </Card>
+        </Stack>
+      </Stack>
 
-      <div data-slot="summary-sections" className="grid min-w-0 grid-cols-1 items-start gap-3 @min-[680px]/summary:grid-cols-2">
+      <div data-slot="summary-sections" className="ex-wizard-summary__sections">
         <SummarySection wide title="Expediente y líneas" incomplete={!validity.expediente} onEdit={() => onEditStep('expediente')}>
           <SummaryRow
             label="N° de expediente"
@@ -220,9 +212,9 @@ export function ResumenStep({ onEditStep, files, loadDraftFile }: {
         </SummarySection>
       </div>
 
-      <Alert role="status" className="bg-warning-soft text-warning-foreground">
-        <AlertDescription className="text-inherit">Revisa todos los datos. Una vez registrado el protocolo, no podrás editarlo.</AlertDescription>
+      <Alert tone="warning">
+        Revisa todos los datos. Una vez registrado el protocolo, no podrás editarlo.
       </Alert>
-    </div>
+    </Stack>
   )
 }

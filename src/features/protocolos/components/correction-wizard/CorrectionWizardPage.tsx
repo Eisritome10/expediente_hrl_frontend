@@ -1,14 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Alert, Button, Icon, Skeleton, Stack } from '@hrl/core-ui'
 import { FocusLayout } from '@/components/layout/FocusLayout'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormStepper } from '@/components/shared/form-stepper'
 import { FormAlert } from '@/components/shared/FormAlert'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useRegisterCorrection } from '@/features/protocolos/hooks/useProtocolFiles'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
 import { notify } from '@/lib/notify'
@@ -77,36 +73,36 @@ function WizardStatusScreen({ status, backTo }: { status: WizardStatus; backTo: 
       onNavigateCrumb={(to) => navigate(to)}
       onExit={() => navigate(backTo)}
     >
-      <div data-slot="correction-wizard-status" className="space-y-4">
+      <Stack gap={4} data-slot="correction-wizard-status" className="ex-correction-page">
         {status === 'loading' ? (
-          <Skeleton role="status" className="h-40 w-full">
-            <span className="sr-only">Cargando…</span>
-          </Skeleton>
+          <div role="status" data-slot="skeleton">
+            <span className="ex-protocolo-sr-only">Cargando…</span>
+            <Skeleton height="10rem" />
+          </div>
         ) : (
           <>
             {status === 'error' && (
-              <Alert variant="destructive">
-                <AlertTitle>No se pudo cargar la subsanación</AlertTitle>
-                <AlertDescription>Intenta nuevamente en unos minutos.</AlertDescription>
-              </Alert>
+              <div data-slot="alert"><Alert tone="error" title={<span data-slot="alert-title">No se pudo cargar la subsanación</span>}>
+                <span data-slot="alert-description">Intenta nuevamente en unos minutos.</span>
+              </Alert></div>
             )}
             {status === 'not-found' && (
-              <Alert variant="destructive">
-                <AlertTitle>Protocolo no encontrado</AlertTitle>
-              </Alert>
+              <div data-slot="alert"><Alert tone="error" title={<span data-slot="alert-title">Protocolo no encontrado</span>}>
+              </Alert></div>
             )}
             {status === 'not-available' && (
-              <Alert>
-                <AlertTitle>Subsanación no disponible</AlertTitle>
-                <AlertDescription>Este protocolo no admite subsanaciones en este momento o no tienes permiso para registrarlas.</AlertDescription>
-              </Alert>
+              /* hrl-nativo: Alert informativo fija status; se conserva el role alert original. */
+              <Stack gap={1} role="alert" data-slot="alert" className="ex-correction-notice">
+                <h2 data-slot="alert-title" className="ex-correction-notice__title">Subsanación no disponible</h2>
+                <p data-slot="alert-description" className="ex-correction-message">Este protocolo no admite subsanaciones en este momento o no tienes permiso para registrarlas.</p>
+              </Stack>
             )}
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => navigate(backTo)}>
+            <Button type="button" tone="ghost" className="ex-correction-page__back" onClick={() => navigate(backTo)}>
               Volver
             </Button>
           </>
         )}
-      </div>
+      </Stack>
     </FocusLayout>
   )
 }
@@ -432,73 +428,89 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
         }}
       />}
       footer={
-        <div data-slot="correction-wizard-actions" className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 sm:gap-3">
-          <Button type="button" variant="outline" onClick={handlePrev} disabled={busy || prev === null}
-            className="min-h-11">
-            <ChevronLeft aria-hidden="true" />
+        <Stack direction="row" wrap align="center" justify="center" gap={2} data-slot="correction-wizard-actions" className="ex-correction-page__actions">
+          <Button type="button" tone="ghost" onClick={handlePrev} disabled={busy || prev === null}
+            className="ex-correction-page__action">
+            <Icon name="sh-chevron" className="ex-icon--back" />
             Anterior
           </Button>
           {!isLast && next !== null && (
             <Button type="button" onClick={handleNext} disabled={busy || next === null || validity[current] !== 'valid'}
-              className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal text-center">
+              className="ex-correction-page__action">
               <span>{nextStepLabel(next)}</span>
-              <ChevronRight aria-hidden="true" />
+              <Icon name="sh-chevron" />
             </Button>
           )}
           {isLast && (
-            <Button type="button" className="min-h-11" loading={submitting}
+            <Button type="button" className="ex-correction-page__action" loading={submitting}
+              loadingText={scope === 'mine' ? 'Enviar subsanación' : isDischarge ? 'Registrar descargo' : 'Registrar subsanación'}
               disabled={busy || validity.summary !== 'valid'} onClick={openSubmit}>
               {scope === 'mine' ? 'Enviar subsanación' : isDischarge ? 'Registrar descargo' : 'Registrar subsanación'}
             </Button>
           )}
-        </div>
+        </Stack>
       }
     >
-      <div data-slot="correction-wizard-content" className="space-y-4" onKeyDown={handleKeyDown}>
+      <Stack gap={4} data-slot="correction-wizard-content" className="ex-correction-page" onKeyDown={handleKeyDown}>
         {!state.hydrated ? (
-          <Skeleton role="status" className="h-40 w-full">
-            <span className="sr-only">Cargando borrador…</span>
-          </Skeleton>
+          <div role="status" data-slot="skeleton">
+            <span className="ex-protocolo-sr-only">Cargando borrador…</span>
+            <Skeleton height="10rem" />
+          </div>
         ) : (
-          <form data-slot="correction-wizard-form" onSubmit={(event) => event.preventDefault()} noValidate className="space-y-4">
+          /* hrl-nativo: los tipos de Stack no declaran noValidate; se conserva el formulario nativo. */
+          <form data-slot="correction-wizard-form" onSubmit={(event) => event.preventDefault()} noValidate className="ex-correction-page__form">
             {state.saveFailed && (
-              <Alert className="bg-warning-soft text-warning-foreground">
-                <AlertTitle>No se pudo guardar el borrador</AlertTitle>
-                <AlertDescription className="text-inherit">
+              /* hrl-nativo: Alert de aviso fija status; se conserva alert y el color de advertencia. */
+              <Stack gap={1} role="alert" data-slot="alert" className="ex-correction-notice ex-correction-page__save-warning">
+                <h2 data-slot="alert-title" className="ex-correction-notice__title">No se pudo guardar el borrador</h2>
+                <p data-slot="alert-description" className="ex-correction-message">
                   Se reintentará al seguir editando. Conserva esta pestaña abierta para no perder los cambios.
-                </AlertDescription>
-              </Alert>
+                </p>
+              </Stack>
             )}
-            {scope === 'staff' && <fieldset className="grid gap-2" disabled={busy}>
-              <legend className="text-sm font-semibold">Tipo de respuesta recibida</legend>
-              <RadioGroup value={state.kind} disabled={busy} aria-describedby="correction-kind-help"
-                onValueChange={(value) => {
-                  if (value === 'CORRECTION' || value === 'DISCHARGE') {
-                    setFormError(null)
-                    setServerErrorStep(null)
-                    state.setKind(value)
-                  }
-                }}>
-                <label className="flex min-h-11 items-center gap-3" htmlFor="correction-kind-documents">
-                  <RadioGroupItem id="correction-kind-documents" value="CORRECTION" />Corrección con documentos
+            {scope === 'staff' && <fieldset className="ex-correction-fieldset ex-correction-page__kind" disabled={busy}>
+              <legend className="ex-correction-legend">Tipo de respuesta recibida</legend>
+              <Stack gap={3} role="radiogroup" data-slot="radio-group" aria-disabled={busy} aria-describedby="correction-kind-help">
+                {/* hrl-nativo: los tipos de Stack no declaran htmlFor; se conserva la asociación explícita. */}
+                <label className="ex-correction-page__kind-option" htmlFor="correction-kind-documents">
+                  {/* hrl-nativo: radio con id, name común y disabled para conservar teclado y selección. */}
+                  <input type="radio" data-slot="radio-group-item" className="ex-correction-radio" name="correction-kind" id="correction-kind-documents" value="CORRECTION" checked={state.kind === 'CORRECTION'} disabled={busy}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      if (value === 'CORRECTION' || value === 'DISCHARGE') {
+                        setFormError(null)
+                        setServerErrorStep(null)
+                        state.setKind(value)
+                      }
+                    }} />Corrección con documentos
                 </label>
-                <label className="flex min-h-11 items-center gap-3" htmlFor="correction-kind-discharge">
-                  <RadioGroupItem id="correction-kind-discharge" value="DISCHARGE" />Descargo (solo texto)
+                <label className="ex-correction-page__kind-option" htmlFor="correction-kind-discharge">
+                  {/* hrl-nativo: radio del mismo grupo; onChange solo se dispara si cambia la selección. */}
+                  <input type="radio" data-slot="radio-group-item" className="ex-correction-radio" name="correction-kind" id="correction-kind-discharge" value="DISCHARGE" checked={state.kind === 'DISCHARGE'} disabled={busy}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      if (value === 'CORRECTION' || value === 'DISCHARGE') {
+                        setFormError(null)
+                        setServerErrorStep(null)
+                        state.setKind(value)
+                      }
+                    }} />Descargo (solo texto)
                 </label>
-              </RadioGroup>
-              <p id="correction-kind-help" className="m-0 text-sm text-muted-foreground">Descargo: el investigador respondió que la observación no corresponde o ya fue atendida; solo se registra el texto.</p>
-              <p className="m-0 text-xs text-muted-foreground">El tipo de respuesta se elige de nuevo al reabrir el borrador.</p>
+              </Stack>
+              <p id="correction-kind-help" className="ex-correction-muted">Descargo: el investigador respondió que la observación no corresponde o ya fue atendida; solo se registra el texto.</p>
+              <p className="ex-correction-metadata">El tipo de respuesta se elige de nuevo al reabrir el borrador.</p>
             </fieldset>}
-            <section aria-labelledby="correction-step-title" className="space-y-3">
-              <p role="status" className="sr-only">Paso {index + 1} de {total}</p>
+            <Stack as="section" gap={3} aria-labelledby="correction-step-title" className="ex-correction-page__step">
+              <p role="status" className="ex-protocolo-sr-only">Paso {index + 1} de {total}</p>
               <h2 id="correction-step-title" ref={headingRef} tabIndex={-1}
-                className="text-section font-semibold focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+                className="ex-correction-page__title">
                 {CORRECTION_STEP_LABELS[current]}
               </h2>
-              {scope === 'staff' && current === 'selection' && <p className="text-xs text-muted-foreground">Registras una corrección recibida del investigador por correo u otro medio.</p>}
-              {legacyDraft && current === 'selection' && <p className="text-xs text-muted-foreground">Se recuperaron el comentario y los datos compatibles de la edición. Revisa los cambios de datos en el paso Datos.</p>}
+              {scope === 'staff' && current === 'selection' && <p className="ex-correction-metadata">Registras una corrección recibida del investigador por correo u otro medio.</p>}
+              {legacyDraft && current === 'selection' && <p className="ex-correction-metadata">Se recuperaron el comentario y los datos compatibles de la edición. Revisa los cambios de datos en el paso Datos.</p>}
               <div ref={panelRef}>
-                {!applies && <p className="m-0 text-sm text-muted-foreground">No aplica a lo seleccionado</p>}
+                {!applies && <p className="ex-correction-muted">No aplica a lo seleccionado</p>}
                 {current === 'selection' && <CorrectionTasksStep
                   observations={state.observations}
                   kind={state.kind}
@@ -530,7 +542,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                   disabled={busy}
                   onBusyChange={setDraftFilesBusy}
                 />}
-                {current === 'summary' && documentsError && <p role="alert" className="text-sm text-danger-foreground">{documentsError}</p>}
+                {current === 'summary' && documentsError && <p role="alert" className="ex-correction-error">{documentsError}</p>}
                 {current === 'summary' && <CorrectionSummaryStep
                   kind={state.kind}
                   observations={state.selected}
@@ -548,11 +560,11 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                   disabled={busy}
                 />}
               </div>
-            </section>
+            </Stack>
             {formError && <FormAlert>{formError}</FormAlert>}
           </form>
         )}
-      </div>
+      </Stack>
 
       {confirmOpen && <ConfirmDialog
         open={confirmOpen}
@@ -563,26 +575,26 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
         cancelTone="danger"
         tone="brand"
         title={scope === 'mine' ? 'Confirmar envío' : 'Confirmar registro'}
-        description={<div className="space-y-2">
+        description={<div className="ex-correction-page__confirmation">
           {scope === 'mine' ? (
             <>
-              <p>
+              <p className="ex-correction-page__confirmation-text">
                 ¿Confirmas enviar la subsanación de 1 observación?
               </p>
-              <p>Quedará En revisión del comité y no podrás editar este envío.</p>
+              <p className="ex-correction-page__confirmation-text">Quedará En revisión del comité y no podrás editar este envío.</p>
             </>
           ) : (
             <>
-              <p>Se registrará {isDischarge ? 'el descargo' : 'la subsanación'} en nombre del investigador principal, a quien se notificará por correo.</p>
+              <p className="ex-correction-page__confirmation-text">Se registrará {isDischarge ? 'el descargo' : 'la subsanación'} en nombre del investigador principal, a quien se notificará por correo.</p>
               {effectiveResolution === 'ACCEPTED' ? (
                 <>
-                  <p>La observación se marcará como corregida.</p>
-                  {dataRows.length > 0 && <p>Los datos propuestos se aplicarán al protocolo.</p>}
+                  <p className="ex-correction-page__confirmation-text">La observación se marcará como corregida.</p>
+                  {dataRows.length > 0 && <p className="ex-correction-page__confirmation-text">Los datos propuestos se aplicarán al protocolo.</p>}
                 </>
-              ) : <p>Quedará en revisión.</p>}
+              ) : <p className="ex-correction-page__confirmation-text">Quedará en revisión.</p>}
             </>
           )}
-          {uncovered.length > 0 && <p>Aún hay tareas de documentos sin cubrir; el envío se permite igualmente.</p>}
+          {uncovered.length > 0 && <p className="ex-correction-page__confirmation-text">Aún hay tareas de documentos sin cubrir; el envío se permite igualmente.</p>}
         </div>}
       />}
 

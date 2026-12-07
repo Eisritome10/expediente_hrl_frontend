@@ -1,25 +1,21 @@
 import { useId, useState, type ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
-import { cn } from '@/lib/utils'
+import { Button, Icon, cx } from '@hrl/core-ui'
 
 export function ProtocolHistoryCard({ title, summary, children }: { title: string; summary?: string; children: ReactNode }) {
   const [open, setOpen] = useState(true)
   const contentId = useId()
   return (
-    <Card>
-      <CardHeader>
-        <h2 data-slot="card-title" className="section-heading m-0">
-          <Button type="button" variant="ghost" className="h-auto min-h-8 w-full justify-between whitespace-normal px-2 text-left font-semibold" aria-expanded={open} aria-controls={contentId} onClick={() => setOpen((value) => !value)}>
-            <span data-slot="history-title" className="flex min-w-0 flex-wrap items-center gap-2">{title}{summary !== undefined && <span className="font-mono text-xs font-normal tabular-nums text-muted-foreground">{summary}</span>}</span>
-            <span className="flex shrink-0 items-center gap-2 text-xs"><span>{open ? 'Ocultar' : 'Mostrar'}</span><ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-180')} /></span>
+    <section className="ex-surface ex-protocolo-history">
+      <header className="ex-protocolo-history__header">
+        <h2 data-slot="card-title" className="ex-protocolo-history__title">
+          <Button type="button" tone="plain" className="ex-protocolo-history__toggle" aria-expanded={open} aria-controls={contentId} onClick={() => setOpen((value) => !value)}>
+            <span data-slot="history-title" className="ex-protocolo-history__label">{title}{summary !== undefined && <span className="ex-protocolo-history__summary">{summary}</span>}</span>
+            <span className="ex-protocolo-history__action"><span>{open ? 'Ocultar' : 'Mostrar'}</span><Icon name="sh-chevron-down" className={cx('ex-protocolo-history__chevron', open && 'ex-icon--flip')} /></span>
           </Button>
         </h2>
-      </CardHeader>
-      {open && <Separator className="mx-4 data-[orientation=horizontal]:w-auto" />}
-      <CardContent id={contentId} hidden={!open} className={!open ? 'hidden' : undefined}>{children}</CardContent>
-    </Card>
+      </header>
+      {open && <hr className="ex-protocolo-history__separator" />}
+      <div id={contentId} hidden={!open} className="ex-protocolo-history__content">{children}</div>
+    </section>
   )
 }

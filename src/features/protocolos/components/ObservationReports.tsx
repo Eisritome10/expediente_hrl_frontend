@@ -1,6 +1,5 @@
+import { Button, Skeleton, Stack } from '@hrl/core-ui'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { useProtocolFiles } from '@/features/protocolos/hooks/useProtocolFiles'
 import { ProtocolFileRow } from './ProtocolFileRow'
 
@@ -8,10 +7,10 @@ import { ProtocolFileRow } from './ProtocolFileRow'
 export function ObservationReports({ protocolId, reviewIds, scope = 'mine' }: { protocolId: string; reviewIds: string[]; scope?: ProtocolFilesScope }) {
   const query = useProtocolFiles(protocolId, scope)
   const reports = (query.data ?? []).filter((file) => file.kind === 'REVIEW_REPORT' && file.reviewId && reviewIds.includes(file.reviewId))
-  if (query.isPending) return <div role="status" aria-label="Cargando informes del comité"><Skeleton className="h-14 w-full" /></div>
-  if (query.isError) return <div role="alert" className="grid gap-2"><p>No se pudieron cargar los informes del comité.</p><Button type="button" variant="outline" onClick={() => void query.refetch()}>Reintentar informes</Button></div>
+  if (query.isPending) return <div role="status" aria-label="Cargando informes del comité"><Skeleton height={56} /></div>
+  if (query.isError) return <Stack role="alert" className="ex-protocolo-observations__fields"><p className="ex-protocolo-observations__text">No se pudieron cargar los informes del comité.</p><Button type="button" tone="ghost" className="ex-protocolo-observations__action" onClick={() => void query.refetch()}>Reintentar informes</Button></Stack>
   if (!reports.length) return null
-  return <section aria-label="Documentos adjuntos del comité" className="grid gap-3"><h3 className="font-semibold">Documentos adjuntos del comité</h3>
+  return <section aria-label="Documentos adjuntos del comité" className="ex-protocolo-observations__section"><h3 className="ex-protocolo-observations__title">Documentos adjuntos del comité</h3>
     {reports.map((file) => <ProtocolFileRow key={file.id} protocolId={protocolId} scope={scope} file={file} status="FINALIZED" title={`Informe ${file.committee ?? 'del comité'}${!file.current ? ' · Versión anterior' : ''}`} />)}
   </section>
 }

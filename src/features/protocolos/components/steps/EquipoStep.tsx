@@ -1,3 +1,4 @@
+import { Stack } from '@hrl/core-ui'
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useFormContext, useWatch } from 'react-hook-form'
@@ -47,9 +48,9 @@ export function EquipoStep() {
   )
 
   return (
-    <div data-slot="team-step" className="@container min-w-0 space-y-4">
+    <Stack gap={4} data-slot="team-step" className="ex-wizard-catalog">
 
-      <div data-slot="team-fields" className="grid gap-4 @xl:grid-cols-12 [&>*]:min-w-0 @xl:[&>*]:col-span-6 @xl:[&>*:first-child]:col-span-12">
+      <div data-slot="team-fields" className="ex-wizard-team-fields">
         <FormCombobox name="principalInvestigatorId" control={control} label="Investigador principal"
           id="principalInvestigatorId" required options={researcherOptions} loading={researchers.isPending}
           placeholder="Busca al investigador principal"
@@ -70,6 +71,6 @@ export function EquipoStep() {
         <UserFormDialog open={openResearcherDialog} onClose={() => setOpenResearcherDialog(false)} user={null} researcherOnly />,
         document.body,
       )}
-    </div>
+    </Stack>
   )
 }

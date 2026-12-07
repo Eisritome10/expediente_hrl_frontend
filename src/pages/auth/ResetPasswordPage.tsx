@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { LinkButton } from '@/components/shared/LinkButton'
 import { AuthScreen } from '@/components/shared/AuthScreen'
-import { Button } from '@/components/ui/button'
+import { Button, Stack } from '@hrl/core-ui'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useConfirmPasswordReset } from '@/hooks/usePasswordReset'
@@ -38,11 +39,9 @@ function MissingTokenCard() {
       title="Enlace no válido"
       description="Este enlace no incluye un token de recuperación. Solicita uno nuevo para restablecer tu contraseña."
     >
-      <Button asChild variant="outline" className="w-full">
-        <Link to="/recuperar-contrasena">
-          Solicitar un nuevo enlace
-        </Link>
-      </Button>
+      <LinkButton to="/recuperar-contrasena" tone="ghost" className="ex-auth__block">
+        Solicitar un nuevo enlace
+      </LinkButton>
     </AuthScreen>
   )
 }
@@ -76,9 +75,9 @@ function ResetPasswordForm({ token }: { token: string }) {
     <AuthScreen
       title="Restablecer contraseña"
       description="Elige una contraseña nueva para tu cuenta."
-      footer={<Link to="/login" data-slot="auth-recovery" className="text-xs font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">Volver a iniciar sesión</Link>}
+      footer={<Link to="/login" data-slot="auth-recovery" className="ex-link ex-auth__link">Volver a iniciar sesión</Link>}
     >
-      <form data-slot="auth-form" className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <Stack as="form" gap={4} data-slot="auth-form" className="ex-auth__form" onSubmit={handleSubmit(onSubmit)} {...{ noValidate: true }}>
         <FormInput
           control={control}
           name="password"
@@ -103,19 +102,19 @@ function ResetPasswordForm({ token }: { token: string }) {
 
         {formError && (
           <FormAlert>
-            <span data-slot="auth-error-message" className="block">{formError.message}</span>
+            <span data-slot="auth-error-message" className="ex-auth__error-message">{formError.message}</span>
             {formError.showRequestNewLink && (
-              <Link to="/recuperar-contrasena" data-slot="auth-error-link" className="mt-1 inline-block font-medium underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+              <Link to="/recuperar-contrasena" data-slot="auth-error-link" className="ex-link ex-auth__error-link">
                 Solicitar un nuevo enlace
               </Link>
             )}
           </FormAlert>
         )}
 
-        <Button type="submit" loading={isSubmitting} className="w-full">
-          {isSubmitting ? 'Guardando...' : 'Guardar contraseña'}
+        <Button type="submit" tone="cta" loading={isSubmitting} loadingText="Guardando..." className="ex-auth__block">
+          Guardar contraseña
         </Button>
-      </form>
+      </Stack>
     </AuthScreen>
   )
 }

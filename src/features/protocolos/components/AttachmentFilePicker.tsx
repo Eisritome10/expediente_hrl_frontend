@@ -1,8 +1,6 @@
-import { Upload, X } from 'lucide-react'
+import { Button, Icon, IconButton, Grid, Stack, cx } from '@hrl/core-ui'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { FileVisual } from '@/components/shared/FileVisual'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { filterDroppedFiles, formatFileSize, hasFiles } from './protocol-file-rules'
 
 const ATTACHMENT_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
@@ -28,10 +26,10 @@ export function AttachmentFilePicker<T extends { id: string; originalName: strin
   const [rejected, setRejected] = useState<{ name: string; message: string }[]>([])
   const full = files.length >= max
   const surface = pageDragging && !disabled
-    ? `relative z-50 border-primary bg-background ring-primary dropzone-pulse ${isDragging ? 'ring-4' : 'ring-2'}`
+    ? cx('ex-dropzone--pulse', isDragging ? 'ex-protocolo-files__ring--active' : 'ex-protocolo-files__ring')
     : isDragging
-      ? 'border-primary bg-primary/5'
-      : 'border-border bg-muted/40'
+      ? 'ex-protocolo-files__dragging'
+      : 'ex-protocolo-files__idle'
 
   function handleFiles(selected: File[]) {
     if (disabled || selected.length === 0) return
@@ -115,6 +113,7 @@ export function AttachmentFilePicker<T extends { id: string; originalName: strin
     }
   }, [])
 
+  // hrl-nativo: superficie de arrastre HTML5 con rol, teclado y eventos de div.
   return <div
     role="group"
     aria-label="Documentos adjuntos"
@@ -124,12 +123,12 @@ export function AttachmentFilePicker<T extends { id: string; originalName: strin
     onDragEnd={handleDragEnd}
     onDragOver={handleDragOver}
     onDrop={handleDrop}
-    className={cn(
-      'border-2 border-dashed motion-safe:transition-colors motion-reduce:transition-none',
+    className={cx(
+      'ex-protocolo-files__drop-border',
       surface,
     )}
   >
-    <div
+    <Stack direction="row" align="center" gap={3}
       role="button"
       tabIndex={disabled || full ? -1 : 0}
       aria-label="Seleccionar archivos adjuntos"
@@ -140,49 +139,47 @@ export function AttachmentFilePicker<T extends { id: string; originalName: strin
         openFilePicker()
       }}
       onKeyDown={handleKeyDown}
-      className={cn(
-        'flex min-h-11 cursor-pointer items-center gap-3 p-4 text-sm',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-        disabled && 'cursor-not-allowed opacity-60',
+      className={cx(
+        'ex-protocolo-files__drop',
+        disabled && 'ex-protocolo-files__disabled',
       )}
     >
-      <Upload aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-      <div className="min-w-0">
-        <p className="font-medium">Arrastra archivos aquí o haz clic para seleccionar</p>
-        <p id={descriptionId} className="text-xs text-muted-foreground">{description}</p>
+      <Icon name="sh-upload" size={20} className="ex-protocolo-files__upload" />
+      <div className="ex-protocolo-files__min">
+        <p className="ex-protocolo-files__label">Arrastra archivos aquí o haz clic para seleccionar</p>
+        <p id={descriptionId} className="ex-protocolo-files__meta">{description}</p>
       </div>
-      <span className="ml-auto shrink-0 font-mono text-xs tabular-nums">{files.length} de {max}</span>
+      <span className="ex-protocolo-files__count">{files.length} de {max}</span>
+      {/* hrl-nativo: input file oculto con accept, ref y reseteo nativos. */}
       <input
         ref={inputRef}
         type="file"
         multiple
         accept={ATTACHMENT_ACCEPT}
-        className="sr-only"
+        className="ex-protocolo-files__sr"
         tabIndex={-1}
         aria-hidden="true"
         disabled={disabled}
         onChange={handleInputChange}
       />
-    </div>
-    <p aria-live="polite" className="sr-only">{announcement}</p>
-    {rejected.length > 0 && <ul role="status" className="space-y-1 px-3 pb-2 text-xs text-danger-foreground">
+    </Stack>
+    <p aria-live="polite" className="ex-protocolo-files__sr">{announcement}</p>
+    {rejected.length > 0 && <ul role="status" className="ex-protocolo-files__rejections">
       {rejected.map((item, index) => <li key={`${item.name}-${index}`}>{item.name}: {item.message}</li>)}
     </ul>}
-    {files.length > 0 && <ul role="list" className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3 p-3 pt-0">
-      {files.map(({ file, documentName }) => <li key={file.id} className="relative min-w-0">
-        <button type="button"
-          className="flex min-h-11 w-full flex-col items-center gap-2 border border-border bg-background p-3 text-center hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    {files.length > 0 && <Grid as="ul" min={120} gap={3} role="list" className="ex-protocolo-files__gallery">
+      {files.map(({ file, documentName }) => <li key={file.id} className="ex-protocolo-files__item">
+        <Button type="button" tone="plain"
+          className="ex-protocolo-files__tile"
           aria-label={`Abrir ${file.originalName}`} title={file.originalName} disabled={busy}
           onClick={() => onOpen(file)}>
-          <FileVisual name={file.originalName} className="w-full max-w-24 p-3" />
-          <span className="w-full truncate text-xs">{documentName}</span>
-          <span className="text-xs text-muted-foreground">{formatFileSize(file.sizeBytes)}</span>
-        </button>
-        <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1 min-h-9 min-w-9 text-danger-foreground"
-          aria-label={`Quitar adjunto ${documentName}`} disabled={busy} onClick={() => onRemove(file)}>
-          <X aria-hidden="true" />
+          <FileVisual name={file.originalName} className="ex-protocolo-files__visual" />
+          <span className="ex-protocolo-files__caption">{documentName}</span>
+          <span className="ex-protocolo-files__meta">{formatFileSize(file.sizeBytes)}</span>
         </Button>
+        <IconButton data-slot="button" type="button" icon="sh-close" className="ex-protocolo-files__remove"
+          aria-label={`Quitar adjunto ${documentName}`} disabled={busy} onClick={() => onRemove(file)} />
       </li>)}
-    </ul>}
+    </Grid>}
   </div>
 }

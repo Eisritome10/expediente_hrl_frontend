@@ -1,9 +1,9 @@
-import { useId, useState, type ReactNode } from 'react'
-import { CalendarIcon } from 'lucide-react'
-import { DatePicker } from '@/components/shared/date-picker'
-import { Field, FieldLabel, FieldError } from '@/components/ui/field'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useState, type ReactNode } from 'react'
+import { Icon, Input, SegmentedControl, Stack } from '@hrl/core-ui'
+import { FormKitControl } from '@/components/shared/form/FormInput'
 import { parseIsoDate } from '@/lib/iso-date'
+
+const dateControlRef = (_element: HTMLElement | null) => {}
 
 export interface DateRangeValue {
   from: string
@@ -36,7 +36,6 @@ export function DateRangeFilter({ value, onChange, action, onValidityChange, all
   /** Acción de la página (p. ej. "Descargar reporte"), alineada junto al control de periodo. */
   action?: ReactNode
 }) {
-  const id = useId()
   const [draft, setDraft] = useState(value)
   const [preset, setPreset] = useState<Preset>(() => resolvePreset(value))
   const complete = Boolean(draft.from && draft.to)
@@ -86,43 +85,30 @@ export function DateRangeFilter({ value, onChange, action, onValidityChange, all
     : invalid ? 'Ingresa un rango de fechas válido.' : undefined
 
   return (
-    <div data-slot="date-range-filter" className="flex w-full min-w-0 flex-col gap-3">
-      <div data-slot="date-range-actions" className="flex min-w-0 flex-wrap items-end justify-between gap-3">
-        <ToggleGroup type="single" value={preset} onValueChange={(next) => {
-          if (next) selectPreset(next as Preset)
-        }} aria-label="Periodo del reporte" variant="outline" spacing={1}
-          className="max-w-full flex-wrap max-sm:w-full">
-          {[
-            ...(allowAll ? [{ value: 'all' as const, label: 'Todos' }] : []),
+    <Stack gap={3} data-slot="date-range-filter" className="ex-date-range">
+      <Stack direction="row" wrap align="end" justify="between" gap={3} data-slot="date-range-actions">
+        <SegmentedControl label="Periodo del reporte" value={preset} onChange={(next) => selectPreset(next as Preset)}
+          className="ex-date-range__presets" options={[
+            ...(allowAll ? [{ value: 'all', label: 'Todos' }] : []),
             { value: 'month', label: 'Mes actual' },
             { value: 'quarter', label: 'Trimestre actual' },
             { value: 'year', label: `Año ${new Date().getFullYear()}` },
             { value: 'custom', label: 'Personalizado' },
-          ].map((option) => (
-            <ToggleGroupItem key={option.value} value={option.value} type="button"
-              className="h-8 text-xs max-sm:flex-auto">
-              {option.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          ]} />
         {action}
-      </div>
+      </Stack>
       {preset === 'custom' && (
-        <div data-slot="date-range-custom" className="flex min-w-0 flex-wrap items-start gap-2"
-          role="group" aria-label="Rango de fechas personalizado">
-          <CalendarIcon aria-hidden="true" className="mt-7 size-4 shrink-0 text-muted-foreground" />
-          <Field className="min-w-48 flex-1 gap-1.5">
-            <FieldLabel htmlFor={`${id}-from`} className="text-xs font-medium">Desde</FieldLabel>
-            <DatePicker id={`${id}-from`} value={draft.from} onChange={(date) => update('from', date)} />
-          </Field>
-          <Field className="min-w-48 flex-1 gap-1.5" data-invalid={Boolean(error)}>
-            <FieldLabel htmlFor={`${id}-to`} className="text-xs font-medium">Hasta</FieldLabel>
-            <DatePicker id={`${id}-to`} value={draft.to} onChange={(date) => update('to', date)}
-              aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} />
-            {error && <FieldError id={`${id}-error`} className="text-xs">{error}</FieldError>}
-          </Field>
-        </div>
+        <Stack direction="row" wrap align="start" gap={2} data-slot="date-range-custom"
+          className="ex-date-range__custom" role="group" aria-label="Rango de fechas personalizado">
+          <Icon name="sh-calendar" className="ex-date-range__icon" />
+          <FormKitControl controlRef={dateControlRef} attributes={{ 'data-slot': 'date-picker-trigger' }}>
+            <Input kind="date" label="Desde" value={draft.from} onChange={(event) => update('from', event.target.value)} />
+          </FormKitControl>
+          <FormKitControl controlRef={dateControlRef} attributes={{ 'data-slot': 'date-picker-trigger' }}>
+            <Input kind="date" label="Hasta" value={draft.to} error={error} onChange={(event) => update('to', event.target.value)} />
+          </FormKitControl>
+        </Stack>
       )}
-    </div>
+    </Stack>
   )
 }

@@ -1,6 +1,4 @@
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Button, Grid, Alert, Skeleton } from '@hrl/core-ui'
 import { ProtocolFileRow } from '@/features/protocolos/components/ProtocolFileRow'
 import { ProtocolFileTile } from '@/features/protocolos/components/ProtocolFileTile'
 import { useProtocolFiles } from '@/features/protocolos/hooks/useProtocolFiles'
@@ -26,19 +24,19 @@ export function ResearcherProtocolFiles({ protocolId, attachedDocuments, status 
   const rowFiles = current.filter((file) => file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT')
   const reportFiles = current.filter((file) => file.kind !== 'PROTOCOL' && file.kind !== 'ATTACHMENT')
   function tiles(items: ProtocolFile[]) {
-    return <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">{items.map((file) => <li key={file.id}>
+    return <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0 ex-protocolo-expediente--sm-grid-cols-2">{items.map((file) => <li key={file.id}>
       <ProtocolFileTile protocolId={protocolId} scope="mine" file={file} status={status} title={fileTitle(file)} />
-    </li>)}</ul>
+    </li>)}</Grid>
   }
-  if (query.isPending) return <div role="status" aria-label="Cargando archivos" className="grid gap-3"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div>
-  if (query.isError) return <Alert variant="destructive"><AlertDescription>{getProtocolErrorMessage(query.error)}<Button variant="ghost" onClick={() => void query.refetch()}>Reintentar archivos</Button></AlertDescription></Alert>
-  return <div className="grid gap-4">{current.length ? <div className="grid gap-3">
-    {rowFiles.length > 0 && <ul className="m-0 grid list-none gap-3 p-0">{rowFiles.map((file) => <li key={file.id}>
+  if (query.isPending) return <Grid as="div" gap={3} columns={1} role="status" aria-label="Cargando archivos"><Skeleton height={64} width="100%" /><Skeleton height={64} width="100%" /></Grid>
+  if (query.isError) return <div data-slot="alert"><Alert tone="error"><span data-slot="alert-description">{getProtocolErrorMessage(query.error)}<Button className="ex-protocolo-expediente__action" data-slot="button" tone="plain" onClick={() => void query.refetch()}>Reintentar archivos</Button></span></Alert></div>
+  return <Grid as="div" gap={4} columns={1}>{current.length ? <Grid as="div" gap={3} columns={1}>
+    {rowFiles.length > 0 && <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0">{rowFiles.map((file) => <li key={file.id}>
       <ProtocolFileRow protocolId={protocolId} scope="mine" file={file} status={status} title={fileTitle(file)} showVersion />
-    </li>)}</ul>}
+    </li>)}</Grid>}
     {reportFiles.length > 0 && tiles(reportFiles)}
-  </div> : <p className="py-4 text-sm text-muted-foreground">Todavía no hay archivos vigentes registrados. Los documentos aparecerán aquí cuando la oficina o el comité los adjunten.</p>}
-    {missingAttachments.length > 0 && <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">{missingAttachments.map(({ documentName }) => <li key={documentName} className="grid min-w-0 gap-1 bg-muted p-3"><p className="break-words text-sm font-medium">{documentNameUpperCase(documentName)}</p><p className="text-sm text-muted-foreground">Sin archivo</p></li>)}</ul>}
-    {previous.length > 0 && <details className="border-t border-border pt-4"><summary className="cursor-pointer py-2 font-medium focus-visible:outline-2 focus-visible:outline-ring">Versiones anteriores ({previous.length})</summary>{tiles(previous)}</details>}
-  </div>
+  </Grid> : <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--py-4 ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Todavía no hay archivos vigentes registrados. Los documentos aparecerán aquí cuando la oficina o el comité los adjunten.</p>}
+    {missingAttachments.length > 0 && <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0 ex-protocolo-expediente--sm-grid-cols-2">{missingAttachments.map(({ documentName }) => <Grid as="li" gap={1} columns={1} key={documentName} className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--bg-muted ex-protocolo-expediente--p-3"><p className="ex-protocolo-expediente__reset ex-protocolo-expediente--break-words ex-protocolo-expediente--text-sm ex-protocolo-expediente--font-medium">{documentNameUpperCase(documentName)}</p><p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin archivo</p></Grid>)}</Grid>}
+    {previous.length > 0 && <details className="ex-protocolo-expediente--border-t ex-protocolo-expediente--border-border ex-protocolo-expediente--pt-4"><summary className="ex-protocolo-expediente__summary ex-protocolo-expediente--cursor-pointer ex-protocolo-expediente--py-2 ex-protocolo-expediente--font-medium ex-protocolo-expediente--focus-visible-outline-2 ex-protocolo-expediente--focus-visible-outline-ring">Versiones anteriores ({previous.length})</summary>{tiles(previous)}</details>}
+  </Grid>
 }

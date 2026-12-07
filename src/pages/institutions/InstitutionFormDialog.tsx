@@ -4,9 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { notify } from '@/lib/notify'
 import { createInstitutionFaculty } from '@/api/institutions'
-import { Button } from '@/components/ui/button'
+import { Button, Grid, Stack, cx } from '@hrl/core-ui'
 import { FormDialog } from '@/components/shared/FormDialog'
-import { cn } from '@/lib/utils'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { RadioCardGroup, type RadioCardOption } from '@/components/shared/RadioCardGroup'
@@ -32,10 +31,9 @@ export function InstitutionFormDialog({
     <FormDialog
       variant="sheet"
       size="md"
-      className="has-[[data-university=true]]:sm:max-w-5xl"
-      bodyClassName="flex flex-col overflow-hidden"
+      bodyClassName="ex-admin__institution-body"
       onEscapeKeyDown={(event) => {
-        // Radix escucha Escape en captura, antes del onKeyDown del editor.
+        // El diálogo escucha Escape en captura, antes del onKeyDown del editor.
         if (document.activeElement?.closest('[data-faculty-editing]')) event.preventDefault()
       }}
       onClose={onClose}
@@ -113,9 +111,9 @@ export function InstitutionFormFields({ institution, onClose }: { institution: I
 
   return (
     <FormProvider {...methods}>
-      <form data-slot="institution-form" data-university={isUniversity} className="flex min-h-0 flex-1 flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div data-slot="institution-form-grid" className={cn('grid min-h-0 min-w-0 flex-1 items-start gap-4 overflow-y-auto', isUniversity && 'min-[761px]:grid-cols-2')}>
-          <div data-slot="institution-form-fields" className="grid min-w-0 gap-4">
+      <Stack as="form" gap={4} data-slot="institution-form" data-university={isUniversity} className="ex-admin__form ex-admin__institution-form" onSubmit={handleSubmit(onSubmit)} {...{ noValidate: true }}>
+        <Grid data-slot="institution-form-grid" className={cx('ex-admin__institution-grid', isUniversity && 'ex-admin__institution-grid--university')}>
+          <Grid columns={1} data-slot="institution-form-fields" className="ex-admin__institution-fields">
             <FormInput name="name" id="name" label="Nombre" required autoFocus placeholder="Hospital Rebagliati" />
             <FormInput name="abbreviation" id="abbreviation" label="Abreviatura" placeholder="opcional" />
 
@@ -126,7 +124,7 @@ export function InstitutionFormFields({ institution, onClose }: { institution: I
                 <RadioCardGroup legend="Tipo de institución" value={field.value} onChange={field.onChange} options={typeOptions} />
               )}
             />
-          </div>
+          </Grid>
           {isUniversity && (
             <UniversityFacultiesEditor
               institutionId={institution?.type === 'UNIVERSITY' ? institution.id : null}
@@ -134,18 +132,18 @@ export function InstitutionFormFields({ institution, onClose }: { institution: I
               onDraftsChange={setFacultyDrafts}
             />
           )}
-          {formError && <div data-slot="institution-form-error" className="col-span-full"><FormAlert>{formError}</FormAlert></div>}
-        </div>
+          {formError && <div data-slot="institution-form-error" className="ex-admin__institution-error"><FormAlert>{formError}</FormAlert></div>}
+        </Grid>
 
-        <div data-slot="institution-form-actions" className="mt-1 flex shrink-0 flex-wrap justify-end gap-2 pt-4">
-          <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>
+        <Stack direction="row" wrap justify="end" gap={2} data-slot="institution-form-actions" className="ex-admin__form-actions ex-admin__institution-actions">
+          <Button data-slot="button" data-form-dismiss type="button" tone="plain" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" loading={isSubmitting}>
+          <Button data-slot="button" type="submit" loading={isSubmitting} loadingText="Guardar">
             Guardar
           </Button>
-        </div>
-      </form>
+        </Stack>
+      </Stack>
     </FormProvider>
   )
 }

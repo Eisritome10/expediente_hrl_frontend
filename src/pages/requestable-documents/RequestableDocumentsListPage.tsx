@@ -1,10 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, Button, Stack } from '@hrl/core-ui'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
@@ -47,12 +45,12 @@ export function RequestableDocumentsListPage() {
     setDeletingRequestableDocument(null)
   }
 
-  const empty = <div data-slot="requestable-document-list-empty" className="flex flex-col items-start gap-3 text-left">
-    <strong data-slot="requestable-document-list-empty-title" className="text-sm font-semibold">{hasCriteria ? 'No se encontraron documentos solicitables para esa búsqueda.' : 'Aún no hay documentos solicitables registrados.'}</strong>
+  const empty = <Stack gap={3} align="start" data-slot="requestable-document-list-empty" className="ex-admin__empty">
+    <strong data-slot="requestable-document-list-empty-title" className="ex-admin__empty-title">{hasCriteria ? 'No se encontraron documentos solicitables para esa búsqueda.' : 'Aún no hay documentos solicitables registrados.'}</strong>
     {!hasCriteria && (
-      <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar el primero</Button>
+      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar el primero</Button>
     )}
-  </div>
+  </Stack>
 
   const columns: ColumnDef<RequestableDocument>[] = [
     { accessorKey: 'name', meta: { label: 'Nombre' } },
@@ -65,18 +63,18 @@ export function RequestableDocumentsListPage() {
       id: 'actions', meta: { label: 'Acciones', align: 'right' },
       cell: ({ row: { original: requestableDocument } }) => (
         <DataTableRowActions label={`Acciones de ${requestableDocument.name}`} actions={[
-          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(requestableDocument) },
-          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingRequestableDocument(requestableDocument) },
+          { label: 'Editar', icon: 'sh-pencil', onSelect: () => openEditDialog(requestableDocument) },
+          { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => setDeletingRequestableDocument(requestableDocument) },
         ]} />
       ),
     },
   ]
 
   return (
-    <div data-slot="requestable-document-list" className="flex min-w-0 flex-col gap-3 [&_button]:min-h-11 [&_input]:min-h-11 [&_[data-slot=entity-card]_h3]:line-clamp-none">
-      <div className="flex justify-end">
+    <Stack gap={3} data-slot="requestable-document-list" className="ex-admin__page ex-admin__touch">
+      <Stack direction="row" justify="end" className="ex-admin__new-row">
         <NewEntityButton shortLabel="Nuevo" label="Nuevo documento solicitable" onClick={openCreateDialog} />
-      </div>
+      </Stack>
       <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
         searchLabel="Buscar documento solicitable" placeholder="Buscar por nombre de documento solicitable..." />
       {isDesktop ? (
@@ -104,7 +102,7 @@ export function RequestableDocumentsListPage() {
           )
         }
       />
-    </div>
+    </Stack>
   )
 }
 
@@ -118,9 +116,9 @@ function DesktopRequestableDocuments({ search, columns, onEdit, empty }: {
   return <>
     <ListHeading total={list.meta?.total} />
     {list.isError ? (
-      <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de documentos solicitables. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+      <Alert tone="error">No se pudo cargar la lista de documentos solicitables. Verifica tu conexión e intenta nuevamente.</Alert>
     ) : (
-      <div className="[&_[data-slot=card-header]]:hidden" onClickCapture={(event) => {
+      <div className="ex-admin__table" onClickCapture={(event) => {
         // Focus the clicked row so the dialog can restore focus when it closes.
         const target = event.target
         if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
@@ -150,8 +148,8 @@ function MobileRequestableDocuments({ search, onEdit, onDelete, empty }: {
       renderItem={(requestableDocument) => (
         <EntityCard kind="Nombre del documento solicitable" title={requestableDocument.name} onOpen={() => onEdit(requestableDocument)}
           actionsLabel={`Acciones de ${requestableDocument.name}`} actions={[
-            { label: 'Editar', icon: Pencil, onSelect: () => onEdit(requestableDocument) },
-            { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(requestableDocument) },
+            { label: 'Editar', icon: 'sh-pencil', onSelect: () => onEdit(requestableDocument) },
+            { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => onDelete(requestableDocument) },
           ]} details={[
             { label: 'Estado', value: requestableDocument.active ? 'Activo' : 'Inactivo' },
             { label: 'Orden', value: String(requestableDocument.order) },

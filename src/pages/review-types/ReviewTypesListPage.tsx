@@ -1,10 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, Button, Stack } from '@hrl/core-ui'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
@@ -47,12 +45,12 @@ export function ReviewTypesListPage() {
     setDeletingReviewType(null)
   }
 
-  const empty = <div data-slot="review-type-list-empty" className="flex flex-col items-start gap-3 text-left">
-    <strong data-slot="review-type-list-empty-title" className="text-sm font-semibold">{hasCriteria ? 'No se encontraron tipos de revisión para esa búsqueda.' : 'Aún no hay tipos de revisión registrados.'}</strong>
+  const empty = <Stack gap={3} align="start" data-slot="review-type-list-empty" className="ex-admin__empty">
+    <strong data-slot="review-type-list-empty-title" className="ex-admin__empty-title">{hasCriteria ? 'No se encontraron tipos de revisión para esa búsqueda.' : 'Aún no hay tipos de revisión registrados.'}</strong>
     {!hasCriteria && (
-      <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar el primero</Button>
+      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar el primero</Button>
     )}
-  </div>
+  </Stack>
 
   const columns: ColumnDef<ReviewType>[] = [
     { accessorKey: 'name', meta: { label: 'Nombre del tipo de revisión' } },
@@ -64,18 +62,18 @@ export function ReviewTypesListPage() {
       id: 'actions', meta: { label: 'Acciones', align: 'right' },
       cell: ({ row: { original: reviewType } }) => (
         <DataTableRowActions label={`Acciones de ${reviewType.name}`} actions={[
-          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(reviewType) },
-          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingReviewType(reviewType) },
+          { label: 'Editar', icon: 'sh-pencil', onSelect: () => openEditDialog(reviewType) },
+          { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => setDeletingReviewType(reviewType) },
         ]} />
       ),
     },
   ]
 
   return (
-    <div data-slot="review-type-list" className="flex min-w-0 flex-col gap-3 [&_[data-slot=entity-card]_h3]:line-clamp-none">
-      <div className="flex justify-end">
+    <Stack gap={3} data-slot="review-type-list" className="ex-admin__page">
+      <Stack direction="row" justify="end" className="ex-admin__new-row">
         <NewEntityButton shortLabel="Nuevo" label="Nuevo tipo de revisión" onClick={openCreateDialog} />
-      </div>
+      </Stack>
       <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
         searchLabel="Buscar tipo de revisión" placeholder="Buscar por nombre de tipo de revisión..." />
       {isDesktop ? (
@@ -103,7 +101,7 @@ export function ReviewTypesListPage() {
           )
         }
       />
-    </div>
+    </Stack>
   )
 }
 
@@ -117,9 +115,9 @@ function DesktopReviewTypes({ search, columns, onEdit, empty }: {
   return <>
     <ListHeading total={list.meta?.total} />
     {list.isError ? (
-      <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de tipos de revisión. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+      <Alert tone="error">No se pudo cargar la lista de tipos de revisión. Verifica tu conexión e intenta nuevamente.</Alert>
     ) : (
-      <div className="[&_[data-slot=card-header]]:hidden" onClickCapture={(event) => {
+      <div className="ex-admin__table" onClickCapture={(event) => {
         // Focus the clicked row so the dialog can restore focus when it closes.
         const target = event.target
         if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
@@ -149,8 +147,8 @@ function MobileReviewTypes({ search, onEdit, onDelete, empty }: {
       renderItem={(reviewType) => (
         <EntityCard kind="Nombre del tipo de revisión" title={reviewType.name} onOpen={() => onEdit(reviewType)}
           actionsLabel={`Acciones de ${reviewType.name}`} actions={[
-            { label: 'Editar', icon: Pencil, onSelect: () => onEdit(reviewType) },
-            { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(reviewType) },
+            { label: 'Editar', icon: 'sh-pencil', onSelect: () => onEdit(reviewType) },
+            { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => onDelete(reviewType) },
           ]} details={[
             { label: 'Descripción', value: reviewType.description || '—', wide: true },
           ]} />

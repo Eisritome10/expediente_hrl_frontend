@@ -24,7 +24,7 @@ export function LineasInvestigacionFields() {
 
   return (
     <>
-      <div data-slot="research-line-fields" className="grid gap-4 @xl:grid-cols-12 [&>*]:min-w-0 @xl:[&>*]:col-span-6">
+      <div data-slot="research-line-fields" className="ex-wizard-research-line-fields">
         <FormCombobox name="hrlResearchLineId" control={control} label="Línea de investigación HRL"
           id="hrlResearchLineId" required options={hrlOptions} loading={lineasHrl.isPending}
           placeholder="Selecciona la línea HRL" onCreateNew={user?.role === 'SUPERADMIN' ? () => setOpenResearchLineDialog('HRL') : undefined} />

@@ -1,6 +1,5 @@
+import { Button, Icon, Stack } from '@hrl/core-ui'
 import { useEffect, useRef, useState } from 'react'
-import { Download } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { notify } from '@/lib/notify'
 import type { ProtocolDraftFile } from '@/types/entities'
 import { FileViewButton } from './FilePreviewButton'
@@ -37,11 +36,11 @@ export function DraftFileActions({ file, load }: { file: ProtocolDraftFile; load
     }
   }
 
-  return <div className="flex flex-wrap items-center gap-2">
+  return <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-files__actions">
     <FileViewButton key={`${file.id}-${file.updatedAt}`} name={file.originalName} load={load} />
-    <Button type="button" variant="ghost" className="min-h-11" loading={downloading} disabled={downloading}
+    <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action" loading={downloading} loadingText="Descargar" disabled={downloading}
       onClick={() => void download()} aria-label={`Descargar ${file.originalName}`}>
-      <Download aria-hidden="true" />Descargar
+      <Icon name="sh-export" />Descargar
     </Button>
-  </div>
+  </Stack>
 }

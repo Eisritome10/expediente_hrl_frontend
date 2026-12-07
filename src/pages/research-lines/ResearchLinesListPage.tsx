@@ -1,10 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, Button, Stack } from '@hrl/core-ui'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
@@ -52,12 +50,12 @@ export function ResearchLinesListPage() {
     setDeletingResearchLine(null)
   }
 
-  const empty = <div data-slot="research-line-list-empty" className="flex flex-col items-start gap-3 text-left">
-    <strong data-slot="research-line-list-empty-title" className="text-sm font-semibold">{hasCriteria ? 'No se encontraron líneas de investigación con los filtros aplicados.' : 'Aún no hay líneas de investigación registradas.'}</strong>
+  const empty = <Stack gap={3} align="start" data-slot="research-line-list-empty" className="ex-admin__empty">
+    <strong data-slot="research-line-list-empty-title" className="ex-admin__empty-title">{hasCriteria ? 'No se encontraron líneas de investigación con los filtros aplicados.' : 'Aún no hay líneas de investigación registradas.'}</strong>
     {!hasCriteria && (
-      <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar la primera</Button>
+      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar la primera</Button>
     )}
-  </div>
+  </Stack>
 
   const columns: ColumnDef<ResearchLine>[] = [
     { accessorKey: 'name', meta: { label: 'Nombre' } },
@@ -71,18 +69,18 @@ export function ResearchLinesListPage() {
       id: 'actions', meta: { label: 'Acciones', align: 'right' },
       cell: ({ row: { original: researchLine } }) => (
         <DataTableRowActions label={`Acciones de ${researchLine.name}`} actions={[
-          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(researchLine) },
-          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingResearchLine(researchLine) },
+          { label: 'Editar', icon: 'sh-pencil', onSelect: () => openEditDialog(researchLine) },
+          { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => setDeletingResearchLine(researchLine) },
         ]} />
       ),
     },
   ]
 
   return (
-    <div data-slot="research-line-list" className="flex min-w-0 flex-col gap-3 [&_[data-slot=entity-card]_h3]:line-clamp-none">
-      <div className="flex justify-end">
+    <Stack gap={3} data-slot="research-line-list" className="ex-admin__page">
+      <Stack direction="row" justify="end" className="ex-admin__new-row">
         <NewEntityButton shortLabel="Nueva" label="Nueva línea" onClick={openCreateDialog} />
-      </div>
+      </Stack>
       <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
         searchLabel="Buscar línea de investigación" placeholder="Buscar por nombre o tipo..."
         filters={<SingleSelectListFilter<LineType> value={selectedType} onApply={setSelectedType}
@@ -115,7 +113,7 @@ export function ResearchLinesListPage() {
           )
         }
       />
-    </div>
+    </Stack>
   )
 }
 
@@ -131,9 +129,9 @@ function DesktopResearchLines({ filters, columns, onEdit, empty }: {
   return <>
     <ListHeading total={list.meta?.total} />
     {list.isError ? (
-      <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de líneas de investigación. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+      <Alert tone="error">No se pudo cargar la lista de líneas de investigación. Verifica tu conexión e intenta nuevamente.</Alert>
     ) : (
-      <div className="[&_[data-slot=card-header]]:hidden" onClickCapture={(event) => {
+      <div className="ex-admin__table" onClickCapture={(event) => {
         const target = event.target
         if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
           target.closest('tr')?.focus()
@@ -162,8 +160,8 @@ function MobileResearchLines({ filters, onEdit, onDelete, empty }: {
       renderItem={(researchLine) => (
         <EntityCard kind="Nombre" title={researchLine.name} onOpen={() => onEdit(researchLine)}
           actionsLabel={`Acciones de ${researchLine.name}`} actions={[
-            { label: 'Editar', icon: Pencil, onSelect: () => onEdit(researchLine) },
-            { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(researchLine) },
+            { label: 'Editar', icon: 'sh-pencil', onSelect: () => onEdit(researchLine) },
+            { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => onDelete(researchLine) },
           ]} details={[
             { label: 'Tipo', wide: true, value: <StatusBadge tone={researchLine.type === 'HRL' ? 'neutral' : 'info'}>{lineTypeLabels[researchLine.type]}</StatusBadge> },
           ]} />

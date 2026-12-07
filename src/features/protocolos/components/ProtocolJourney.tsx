@@ -1,7 +1,5 @@
 import { PROTOCOL_STAGE_CONFIG } from './protocol-status'
-import { Check, Info, TriangleAlert } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { cn } from '@/lib/utils'
+import { Icon, Grid, Stack, cx } from '@hrl/core-ui'
 import { buildJourney, formatJourneyStageDate, type JourneyStage, type JourneyProtocol, type JourneyAudience } from '@/features/protocolos/components/protocol-journey'
 
 /** Recorrido del protocolo en cuatro etapas: lo ya completado, dónde está ahora y dónde termina. */
@@ -9,15 +7,15 @@ export function ProtocolJourney({ protocol, isPrincipal, audience = 'researcher'
   const journey = buildJourney(protocol, isPrincipal, audience)
   const stepNumber = journey.currentIndex + 1
   return (
-    <section aria-labelledby="journey-title" className="grid min-w-0 gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="journey-title" className="m-0 text-sm font-semibold">{audience === 'staff' ? 'Estado del protocolo' : 'Estado de tu protocolo'}</h2>
-        <span data-slot="journey-meta" className="font-mono text-xs tabular-nums text-muted-foreground">
+    <Grid as="section" columns={1} gap={4} aria-labelledby="journey-title" className="ex-protocolo-journey">
+      <Stack direction="row" wrap align="center" justify="between" gap={2}>
+        <h2 id="journey-title" className="ex-protocolo-journey__heading">{audience === 'staff' ? 'Estado del protocolo' : 'Estado de tu protocolo'}</h2>
+        <span data-slot="journey-meta" className="ex-protocolo-status__meta">
           {journey.concluded ? 'Las 4 etapas completadas' : `Etapa ${stepNumber} de ${journey.stages.length}`}
         </span>
-      </div>
-      <div className="grid gap-4">
-        <ol data-slot="journey-stages" aria-label={audience === 'staff' ? 'Seguimiento del protocolo' : 'Seguimiento de tu protocolo'} className="m-0 grid list-none grid-cols-2 gap-2 p-0 md:grid-cols-4">
+      </Stack>
+      <Grid columns={1} gap={4}>
+        <ol data-slot="journey-stages" aria-label={audience === 'staff' ? 'Seguimiento del protocolo' : 'Seguimiento de tu protocolo'} className="ex-protocolo-journey__stages">
           {journey.stages.map((stage, index) => {
             const attention = journey.needsAction && stage.state === 'current'
             return (
@@ -25,41 +23,42 @@ export function ProtocolJourney({ protocol, isPrincipal, audience = 'researcher'
                 data-slot="journey-stage"
                 key={stage.id}
                 aria-current={!journey.concluded && stage.state === 'current' ? 'step' : undefined}
-                className={cn(
-                  'grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] content-start gap-x-2 gap-y-1 p-3 text-left',
-                  stage.state === 'done' && 'bg-success-soft text-success-foreground',
-                  stage.state === 'current' && 'bg-warning-soft text-warning-foreground',
-                  stage.state === 'upcoming' && 'bg-background text-muted-foreground',
+                className={cx(
+                  'ex-protocolo-journey__stage',
+                  stage.state === 'done' && 'ex-protocolo-status--done',
+                  stage.state === 'current' && 'ex-protocolo-status--current',
+                  stage.state === 'upcoming' && 'ex-protocolo-status--upcoming',
                 )}
               >
-                <span data-slot="journey-stage-number" className={cn(
-                  'row-span-2 flex size-6 items-center justify-center font-mono text-xs tabular-nums',
-                  stage.state === 'done' && 'bg-success-soft text-success-foreground',
+                <span data-slot="journey-stage-number" className={cx(
+                  'ex-protocolo-journey__number',
+                  stage.state === 'done' && 'ex-protocolo-status--done',
                 )}>
-                  {stage.state === 'done' ? <Check aria-hidden="true" className="size-4" /> : String(index + 1).padStart(2, '0')}
+                  {stage.state === 'done' ? <Icon name="sh-check" size={16} /> : String(index + 1).padStart(2, '0')}
                 </span>
-                <span data-slot="journey-stage-title" className="text-sm font-semibold [overflow-wrap:anywhere]" title={stage.title}>{['Registro', 'Revisión CIC', 'Revisión CIEI', 'Finalizado'][index]}</span>
-                <span data-slot="journey-stage-status" className={cn('font-mono text-xs tabular-nums [overflow-wrap:anywhere]', attention && 'font-semibold text-danger-foreground')}>{stageStatusLabel(stage, attention)}</span>
+                <span data-slot="journey-stage-title" className="ex-protocolo-journey__title" title={stage.title}>{['Registro', 'Revisión CIC', 'Revisión CIEI', 'Finalizado'][index]}</span>
+                <span data-slot="journey-stage-status" className={cx('ex-protocolo-journey__status', attention && 'ex-protocolo-status--attention')}>{stageStatusLabel(stage, attention)}</span>
               </li>
             )
           })}
         </ol>
         <div aria-live="polite">
-          <Alert role="status" className={cn(
-            PROTOCOL_STAGE_CONFIG[protocol.stage].tone === 'neutral' && 'bg-muted text-muted-foreground',
-            PROTOCOL_STAGE_CONFIG[protocol.stage].tone === 'info' && 'bg-info-soft text-info-foreground',
-            PROTOCOL_STAGE_CONFIG[protocol.stage].tone === 'danger' && 'bg-danger-soft text-danger-foreground',
-            PROTOCOL_STAGE_CONFIG[protocol.stage].tone === 'success' && 'bg-success-soft text-success-foreground',
+          {/* hrl-nativo: Alert no permite conservar role status en peligro ni el icono condicional y el tono neutro. */}
+          <Stack direction="row" gap={3} role="status" className={cx('ex-protocolo-journey__notice',
+            PROTOCOL_STAGE_CONFIG[protocol.stage].tone === 'neutral' && 'ex-protocolo-status--neutral',
+            PROTOCOL_STAGE_CONFIG[protocol.stage].tone === 'info' && 'ex-protocolo-status--info',
+            PROTOCOL_STAGE_CONFIG[protocol.stage].tone === 'danger' && 'ex-protocolo-status--danger',
+            PROTOCOL_STAGE_CONFIG[protocol.stage].tone === 'success' && 'ex-protocolo-status--done',
           )}>
-            {journey.needsAction ? <TriangleAlert aria-hidden="true" /> : <Info aria-hidden="true" />}
-            <AlertTitle role="heading" aria-level={3} className="line-clamp-none text-sm font-semibold">{journey.headline}</AlertTitle>
-            <AlertDescription className="block text-xs text-inherit">
-              <span data-slot="journey-detail" className="block">{journey.detail}</span>
-            </AlertDescription>
-          </Alert>
+            <Icon name={journey.needsAction ? 'sh-warn' : 'sh-info'} size={18} />
+            <Grid columns={1} gap={1} className="ex-protocolo-status__min">
+              <span role="heading" aria-level={3} className="ex-protocolo-journey__headline">{journey.headline}</span>
+              <span data-slot="journey-detail" className="ex-protocolo-journey__detail">{journey.detail}</span>
+            </Grid>
+          </Stack>
         </div>
-      </div>
-    </section>
+      </Grid>
+    </Grid>
   )
 }
 

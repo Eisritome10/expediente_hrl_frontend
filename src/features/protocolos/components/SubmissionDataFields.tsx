@@ -1,8 +1,5 @@
 import { Combobox, type ComboboxOption } from '@/components/shared/Combobox'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
+import { Stack } from '@hrl/core-ui'
 import type { ResearchLineOptions } from '@/types/entities'
 import {
   EDITABLE_FIELD_GROUPS,
@@ -46,11 +43,13 @@ export function SubmissionDataFields({
   function renderTextControl(field: ProtocolEditableField) {
     const value = typeof draft[field] === 'string' ? draft[field] : ''
     if (field === 'title' || field === 'studyDesign') {
-      return <Textarea id={`${idPrefix}-${field}`} rows={3} maxLength={EDITABLE_TEXT_MAX_LENGTH[field]}
+      // hrl-nativo: el kit no ofrece textarea con id y maxLength.
+      return <textarea className="ex-textarea" id={`${idPrefix}-${field}`} rows={3} maxLength={EDITABLE_TEXT_MAX_LENGTH[field]}
         value={value} disabled={fieldDisabled(field)}
         onChange={(event) => onChange(field, event.target.value)} />
     }
-    return <Input id={`${idPrefix}-${field}`} value={value} disabled={fieldDisabled(field)}
+    // hrl-nativo: Input del kit no reenvía el id asociado a la etiqueta existente.
+    return <input className="hrl-field__control ex-protocolo-submission__text-control" id={`${idPrefix}-${field}`} value={value} disabled={fieldDisabled(field)}
       onChange={(event) => onChange(field, event.target.value)} />
   }
 
@@ -71,15 +70,16 @@ export function SubmissionDataFields({
     const help = requiresClinicalHistory
       ? 'Requiere que el protocolo use historias clínicas.'
       : field === 'requiresClinicalHistoryReview' ? REVIEW_NOTICE : null
-    return <div className="grid min-w-0 gap-1.5">
-      <div className="flex min-h-8 items-center gap-2">
-        <Switch id={controlId} checked={!requiresClinicalHistory && draft[field] === true} disabled={fieldDisabled(field)}
+    return <Stack gap={2} className="ex-protocolo-submission__field">
+      <Stack direction="row" align="center" gap={2}>
+        {/* hrl-nativo: Switch del kit no reenvía id, disabled ni aria-describedby. */}
+        <button type="button" role="switch" className="ex-protocolo-submission__switch" id={controlId} aria-checked={!requiresClinicalHistory && draft[field] === true} disabled={fieldDisabled(field)}
           aria-describedby={help ? `${controlId}-help` : undefined}
-          onCheckedChange={(checked) => onChange(field, checked)} />
-        <Label htmlFor={controlId}>{EDITABLE_FIELD_LABELS[field]}</Label>
-      </div>
-      {help && <p id={`${controlId}-help`} className="text-sm text-muted-foreground">{help}</p>}
-    </div>
+          onClick={() => onChange(field, !(!requiresClinicalHistory && draft[field] === true))} />
+        <label className="ex-form-label" htmlFor={controlId}>{EDITABLE_FIELD_LABELS[field]}</label>
+      </Stack>
+      {help && <p id={`${controlId}-help`} className="ex-protocolo-submission__help">{help}</p>}
+    </Stack>
   }
 
   function renderField(field: ProtocolEditableField) {
@@ -89,26 +89,26 @@ export function SubmissionDataFields({
       : kind === 'line'
         ? renderLineControl(field)
         : renderBooleanControl(field)
-    const label = <Label htmlFor={`${idPrefix}-${field}`}>{EDITABLE_FIELD_LABELS[field]}</Label>
+    const label = <label className="ex-form-label" htmlFor={`${idPrefix}-${field}`}>{EDITABLE_FIELD_LABELS[field]}</label>
 
-    return <div key={field}
+    return <Stack gap={2} key={field}
       className={kind === 'text' && (field === 'title' || field === 'studyDesign')
-        ? 'grid min-w-0 gap-1.5 sm:col-span-2'
-        : 'grid min-w-0 gap-1.5'}>
+        ? 'ex-protocolo-submission__long-field'
+        : 'ex-protocolo-submission__field'}>
       {kind === 'boolean' ? control : <>{label}{control}</>}
-    </div>
+    </Stack>
   }
 
-  return <fieldset aria-label="Datos del protocolo a corregir" className="grid min-w-0 gap-4">
+  return <Stack as="fieldset" gap={4} aria-label="Datos del protocolo a corregir" className="ex-protocolo-submission__fields">
     {EDITABLE_FIELD_GROUPS.map((group) => {
       const groupFields = group.fields.filter((field) => fields.includes(field))
       if (groupFields.length === 0) return null
-      return <div key={group.label} className="grid min-w-0 gap-3">
-        <h3 className="text-section font-semibold">{group.label}</h3>
-        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+      return <Stack gap={3} key={group.label} className="ex-protocolo-submission__field-group">
+        <h3 className="ex-protocolo-submission__group-heading">{group.label}</h3>
+        <div className="ex-protocolo-submission__field-grid">
           {groupFields.map(renderField)}
         </div>
-      </div>
+      </Stack>
     })}
-  </fieldset>
+  </Stack>
 }

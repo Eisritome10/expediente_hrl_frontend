@@ -1,39 +1,38 @@
 import { formatDateOnly } from '@/lib/date-format'
 import type { JSX } from 'react'
 import { Link } from 'react-router-dom'
-import { User } from 'lucide-react'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Icon, Skeleton, Stack } from '@hrl/core-ui'
 import { ProtocolCommitteeBadge } from '@/features/protocolos/components/ProtocolCommitteeBadge'
 import { ProtocolStatusBadge } from '@/features/protocolos/components/ProtocolStatusBadge'
 import type { Protocol } from '@/types/entities'
 
-const cardClassName = 'flex min-w-0 scroll-mt-32 flex-col gap-1.5 rounded-none border border-border bg-card p-3.5 transition-colors hover:border-foreground/30 active:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2'
+const cardClassName = 'ex-protocolo-card'
 
 export function ProtocolCard({ protocol }: { protocol: Protocol }): JSX.Element {
   const receptionDate = formatDateOnly(protocol.receptionDate)
 
   return (
     <Link data-slot="protocol-card" to={`/protocolos/${protocol.id}`} className={cardClassName}>
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-mono tabular-nums text-xs text-muted-foreground">{protocol.expedientNumber}</span>
+      <Stack direction="row" align="center" justify="between" gap={2} className="ex-protocolo-card-row">
+        <Stack direction="row" align="center" gap={2} className="ex-protocolo-card-heading">
+          <span className="ex-protocolo-card-number">{protocol.expedientNumber}</span>
           <ProtocolCommitteeBadge currentCommittee={protocol.currentCommittee} />
-        </div>
-        <div className="shrink-0"><ProtocolStatusBadge stage={protocol.stage} /></div>
-      </div>
-      <h3 className="line-clamp-2 break-words text-sm font-semibold leading-snug text-foreground">{protocol.title}</h3>
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <User aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate text-xs text-muted-foreground">
-            <span className="sr-only">Investigador principal: </span>
+        </Stack>
+        <div className="ex-protocolo-no-shrink"><ProtocolStatusBadge stage={protocol.stage} /></div>
+      </Stack>
+      <h3 className="ex-protocolo-card-title">{protocol.title}</h3>
+      <Stack direction="row" align="center" justify="between" gap={2} className="ex-protocolo-card-row">
+        <Stack direction="row" align="center" gap={1} className="ex-protocolo-card-person">
+          <Icon name="sh-profile" className="ex-protocolo-card-icon" />
+          <span className="ex-protocolo-card-investigator">
+            <span className="ex-protocolo-sr-only">Investigador principal: </span>
             {protocol.principalInvestigator.firstName} {protocol.principalInvestigator.lastName}
           </span>
-        </div>
-        <time dateTime={protocol.receptionDate} className="shrink-0 font-mono tabular-nums text-xs text-muted-foreground">
-          <span className="sr-only">Recepción: </span>{receptionDate}
+        </Stack>
+        <time dateTime={protocol.receptionDate} className="ex-protocolo-card-date">
+          <span className="ex-protocolo-sr-only">Recepción: </span>{receptionDate}
         </time>
-      </div>
+      </Stack>
     </Link>
   )
 }
@@ -41,21 +40,21 @@ export function ProtocolCard({ protocol }: { protocol: Protocol }): JSX.Element 
 export function ProtocolCardSkeleton(): JSX.Element {
   return (
     <div data-slot="protocol-card-skeleton" aria-hidden="true" className={cardClassName}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-5 w-10" />
-        </div>
-        <Skeleton className="h-5 w-20 shrink-0" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-3/4" />
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <Skeleton className="h-4 w-2/5" />
-        <Skeleton className="h-4 w-20 shrink-0" />
-      </div>
+      <Stack direction="row" align="center" justify="between" gap={2} className="ex-protocolo-card-row">
+        <Stack direction="row" align="center" gap={2} className="ex-protocolo-card-heading">
+          <Skeleton height="var(--space-4)" width="calc(var(--space-6) * 2.5)" />
+          <Skeleton height="var(--space-5)" width="calc(var(--space-5) * 2)" />
+        </Stack>
+        <Skeleton height="var(--space-5)" width="calc(var(--space-6) * 2.5)" />
+      </Stack>
+      <Stack gap={1} className="ex-protocolo-card-lines">
+        <Skeleton height="var(--space-4)" width="100%" />
+        <Skeleton height="var(--space-4)" width="75%" />
+      </Stack>
+      <Stack direction="row" align="center" justify="between" gap={2} className="ex-protocolo-card-row">
+        <Skeleton height="var(--space-4)" width="40%" />
+        <Skeleton height="var(--space-4)" width="calc(var(--space-6) * 2.5)" />
+      </Stack>
     </div>
   )
 }

@@ -1,11 +1,8 @@
-import { useRef } from 'react'
-import { MoreHorizontal, type LucideIcon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, IconButton, type IconName } from '@hrl/core-ui'
 
 export interface RowAction {
   label: string
-  icon?: LucideIcon
+  icon?: IconName
   onSelect(): void
   destructive?: boolean
   disabled?: boolean
@@ -17,33 +14,14 @@ export interface DataTableRowActionsProps {
 }
 
 export function DataTableRowActions({ label, actions }: DataTableRowActionsProps) {
-  const pendingAction = useRef<(() => void) | null>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
   if (actions.length === 0) return null
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button ref={triggerRef} type="button" variant="ghost" size="icon" aria-label={label}>
-          <MoreHorizontal aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
-        const action = pendingAction.current
-        pendingAction.current = null
-        if (!action) return
-        event.preventDefault()
-        triggerRef.current?.focus()
-        action()
-      }}>
-        {actions.map(({ label: actionLabel, icon: Icon, onSelect, destructive, disabled }, index) => (
-          <DropdownMenuItem key={`${actionLabel}-${index}`} disabled={disabled}
-            variant={destructive ? 'destructive' : 'default'} onSelect={() => { pendingAction.current = onSelect }}>
-            {Icon && <Icon aria-hidden="true" />}
-            {actionLabel}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
+  return <DropdownMenu label={label}
+    trigger={<IconButton icon="sh-more" aria-label={label} />}
+    items={actions.map(({ label: actionLabel, icon, onSelect, destructive, disabled }, index) => ({
+      id: `${actionLabel}-${index}`, label: actionLabel,
+      icon,
+      tone: destructive ? 'danger' : undefined, disabled,
+      // El kit cierra y devuelve el foco al disparador después de onSelect.
+      onSelect: () => { setTimeout(onSelect, 0) },
+    }))} />
 }

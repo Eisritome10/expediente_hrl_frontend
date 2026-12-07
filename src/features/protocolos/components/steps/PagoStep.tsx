@@ -1,8 +1,5 @@
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Input } from '@/components/ui/input'
+import { Alert, Stack } from '@hrl/core-ui'
 import { useContext, useId, useMemo, useState } from 'react'
-import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
-import { Switch } from '@/components/ui/switch'
 import { useAuth } from '@/hooks/useAuth'
 import { ProtocolEditingContext } from '@/features/protocolos/components/steps/editing-context'
 import { createPortal } from 'react-dom'
@@ -64,20 +61,21 @@ export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: b
   }
 
   return (
-    <div data-slot="payment-step" className="@container min-w-0 space-y-4">
-      <div data-slot="payment-fields" className="grid gap-4 @xl:grid-cols-12 [&>*]:min-w-0 @xl:[&>*]:col-span-6 @xl:[&>*:only-child]:col-span-12">
+    <Stack gap={4} data-slot="payment-step" className="ex-wizard-catalog">
+      <div data-slot="payment-fields" className="ex-wizard-common-fields">
         <Controller name="reviewPurpose" control={control} render={({ field, fieldState }) => (
-          <Field className="gap-1.5" data-invalid={Boolean(fieldState.error)}>
-            <FieldLabel htmlFor="reviewPurpose" className="text-xs font-medium">
-              Propósito de revisión<span data-slot="form-required" aria-hidden="true" className="text-destructive"> *</span>
-            </FieldLabel>
-            <Input {...field} id="reviewPurpose" list="proposito-revision-options" required aria-required="true"
+          <Stack gap={2} data-slot="field" className="ex-form-field" data-invalid={Boolean(fieldState.error)}>
+            <label data-slot="field-label" htmlFor="reviewPurpose" className="ex-form-label">
+              Propósito de revisión<span data-slot="form-required" aria-hidden="true" className="ex-wizard-required"> *</span>
+            </label>
+            {/* hrl-nativo: Input no reenvía ref, id, onBlur ni maxLength. */}
+            <input {...field} id="reviewPurpose" list="proposito-revision-options" required aria-required="true"
               placeholder="Ej. TITULO PROFESIONAL DE MEDICO CIRUJANO"
               aria-invalid={fieldState.error ? true : undefined}
               aria-describedby={fieldState.error ? 'reviewPurpose-error' : undefined}
-              value={field.value ?? ''} className="h-8" />
-            {fieldState.error && <FieldError id="reviewPurpose-error" className="text-xs">{fieldState.error.message}</FieldError>}
-          </Field>
+              value={field.value ?? ''} className="ex-wizard-input" />
+            {fieldState.error && <p role="alert" data-slot="field-error" id="reviewPurpose-error" className="ex-wizard-error">{fieldState.error.message}</p>}
+          </Stack>
         )} />
 
         <FormCombobox name="modalityId" control={control} label="Modalidad" id="modalityId" required
@@ -91,17 +89,19 @@ export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: b
       </datalist>
 
       <Controller name="isAgreement" control={control} render={({ field }) => (
-        <Field className="gap-1.5">
-          <div data-slot="form-toggle-control" className="flex min-h-8 items-center gap-2">
-            <Switch ref={field.ref} id={`${switchId}-isAgreement`} name={field.name}
-              onBlur={field.onBlur} checked={isAgreement} onCheckedChange={handleConvenioChange}
-              aria-describedby={`${switchId}-isAgreement-description`} />
-            <FieldLabel htmlFor={`${switchId}-isAgreement`} className="text-xs font-medium">Es convenio</FieldLabel>
-          </div>
-          <FieldDescription id={`${switchId}-isAgreement-description`} className="text-xs text-muted-foreground">
+        <Stack gap={2} data-slot="field" className="ex-form-field">
+          <Stack direction="row" align="center" gap={2} data-slot="form-toggle-control" className="ex-wizard-toggle">
+            {/* hrl-nativo: Switch no reenvía ref, id, name ni onBlur. */}
+            <button type="button" role="switch" ref={field.ref} id={`${switchId}-isAgreement`} name={field.name}
+              className="ex-wizard-institutional__switch" onBlur={field.onBlur} aria-checked={isAgreement}
+              onClick={() => handleConvenioChange(!isAgreement)}
+              aria-describedby={`${switchId}-isAgreement-description`}><span aria-hidden="true" className="ex-wizard-institutional__thumb" /></button>
+            <label data-slot="field-label" htmlFor={`${switchId}-isAgreement`} className="ex-form-label">Es convenio</label>
+          </Stack>
+          <p data-slot="field-description" id={`${switchId}-isAgreement-description`} className="ex-wizard-hint">
             Los protocolos de convenio no pagan revisión.
-          </FieldDescription>
-        </Field>
+          </p>
+        </Stack>
       )} />
 
       {isAgreement && (
@@ -111,14 +111,12 @@ export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: b
       )}
 
       {exonerado ? (
-        <Alert role="status" className="bg-success-soft text-success-foreground">
-          <AlertDescription className="block text-success-foreground">
-            Exonerado del pago de revisión (S/ 0.00)
-            {isAmendment ? ': las enmiendas no pagan revisión.' : ': los protocolos de convenio no pagan revisión.'}
-          </AlertDescription>
+        <Alert tone="success">
+          Exonerado del pago de revisión (S/ 0.00)
+          {isAmendment ? ': las enmiendas no pagan revisión.' : ': los protocolos de convenio no pagan revisión.'}
         </Alert>
       ) : (
-        <div data-slot="review-payment-fields" className="grid gap-4 @xl:grid-cols-12 [&>*]:min-w-0 @xl:[&>*:nth-child(1)]:col-span-3 @xl:[&>*:nth-child(2)]:col-span-4 @xl:[&>*:nth-child(3)]:col-span-5 [&_input]:font-mono [&_input]:tabular-nums">
+        <div data-slot="review-payment-fields" className="ex-wizard-payment-fields">
           <FormInput name="reviewPayment" control={control} label="Pago de revisión (S/)" id="reviewPayment"
             type="number" readOnly tabIndex={-1} placeholder="Según la modalidad"
             hint={modalityFee === undefined ? 'Selecciona la modalidad para establecer el monto.' : 'Lo establece la modalidad; no se edita.'} />
@@ -131,7 +129,7 @@ export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: b
               { value: 'TRANSFERENCIA', label: 'Transferencia' },
             ]} />
 
-          <div data-slot="payment-receipt" className="min-w-0 [&_input]:font-mono [&_input]:tabular-nums [&_input]:uppercase">
+          <div data-slot="payment-receipt" className="ex-wizard-receipt">
             <FormInput name="reviewReceipt" control={control} id="reviewReceipt" required
               label={isTransfer ? 'N° de transferencia' : 'N° de comprobante'}
               placeholder={isTransfer ? 'Número de operación' : 'B001-00001234'}
@@ -148,6 +146,6 @@ export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: b
         <AgreementFormDialog open={openAgreementDialog} onClose={() => setOpenAgreementDialog(false)} agreement={null} />,
         document.body,
       )}
-    </div>
+    </Stack>
   )
 }

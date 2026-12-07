@@ -1,0 +1,17 @@
+.ex-form-control .hrl-field__control,
+.ex-form-control .hrl-field__wrap { min-block-size: var(--touch-target); }
+.ex-form-toggle--required .hrl-tema__texto strong::after {
+  content: ' *';
+  color: var(--danger-text);
+}
+@media (max-width: 639px) {
+  .ex-form-control .hrl-field__control,
+  .ex-form-control .hrl-field__wrap,
+  .ex-form-control .hrl-field__ver,
+  .ex-form-control .hrl-tema,
+  .ex-form-control .hrl-check { min-block-size: max(var(--touch-target-lg), calc(var(--space-6) + var(--space-3))); }
+  .ex-form-control .hrl-field__ver { min-inline-size: max(var(--touch-target-lg), calc(var(--space-6) + var(--space-3))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-form-field .ex-textarea { transition: none; }
+}

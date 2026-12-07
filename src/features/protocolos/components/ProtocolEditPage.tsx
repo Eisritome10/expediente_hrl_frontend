@@ -1,14 +1,11 @@
 import { useState, type ComponentType, type JSX } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FormProvider, type Path, type SubmitErrorHandler } from 'react-hook-form'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Alert, Button, Icon, Skeleton, Stack } from '@hrl/core-ui'
 import { FocusLayout } from '@/components/layout/FocusLayout'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormStepper } from '@/components/shared/form-stepper'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/hooks/useAuth'
 import { useProtocolCorrectionForm } from '@/features/protocolos/hooks/useProtocolCorrectionForm'
 import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
@@ -70,39 +67,39 @@ export function ProtocolEditPage({ committee = false }: { committee?: boolean })
       : [{ label: 'Protocolos', to: '/protocolos' }, { label: 'Detalle' }]}
       onExit={backToDetail}>
       {isPending ? (
-        <div data-slot="protocol-edit-loading" className="space-y-4" aria-busy="true">
-          <h1 data-slot="protocol-edit-title" className="text-[14px] font-semibold">Editar protocolo</h1>
-          <p data-slot="protocol-edit-help" className="text-2xs text-muted-foreground">Prepara las correcciones de los documentos y datos del expediente.</p>
-          <Skeleton className="h-4 w-1/3" />
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-4 w-1/2" />
-        </div>
+        <Stack data-slot="protocol-edit-loading" gap={4} className="ex-wizard-edit" aria-busy="true">
+          <h1 data-slot="protocol-edit-title" className="ex-wizard-edit__title">Editar protocolo</h1>
+          <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">Prepara las correcciones de los documentos y datos del expediente.</p>
+          <Skeleton height="var(--space-4)" width="33.333%" />
+          <Skeleton height="var(--space-4)" width="66.667%" />
+          <Skeleton height="var(--space-4)" width="50%" />
+        </Stack>
       ) : isError ? (
-        <div data-slot="protocol-edit-error" className="flex flex-col items-start gap-4">
-          <Alert variant="destructive"><AlertDescription>{getProtocolErrorMessage(error)}</AlertDescription></Alert>
-          <Button type="button" variant="ghost" onClick={backToDetail}>
+        <Stack data-slot="protocol-edit-error" gap={4} align="start" className="ex-wizard-edit">
+          <Alert tone="error">{getProtocolErrorMessage(error)}</Alert>
+          <Button data-slot="button" className="ex-wizard-action" type="button" tone="plain" onClick={backToDetail}>
             Volver al detalle
           </Button>
-        </div>
+        </Stack>
       ) : !isObserved ? (
-        <div data-slot="protocol-edit-unobserved" className="space-y-4">
-          <h1 data-slot="protocol-edit-title" className="text-[14px] font-semibold">
-            Editar protocolo{protocol ? <> <span data-slot="protocol-edit-expedient" className="font-mono tabular-nums">{protocol.expedientNumber}</span></> : ''}
+        <Stack data-slot="protocol-edit-unobserved" gap={4} className="ex-wizard-edit">
+          <h1 data-slot="protocol-edit-title" className="ex-wizard-edit__title">
+            Editar protocolo{protocol ? <> <span data-slot="protocol-edit-expedient" className="ex-wizard-code">{protocol.expedientNumber}</span></> : ''}
           </h1>
-          <p data-slot="protocol-edit-help" className="text-2xs text-muted-foreground">Prepara las correcciones de los documentos y datos del expediente.</p>
-          <p data-slot="protocol-edit-rule" className="text-sm text-muted-foreground">
+          <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">Prepara las correcciones de los documentos y datos del expediente.</p>
+          <p data-slot="protocol-edit-rule" className="ex-wizard-edit__rule">
             Solo se puede corregir un protocolo que esté observado por el Comité de Investigación Científica (CIC) o el Comité de Ética en Investigación.
           </p>
-          <Button type="button" variant="ghost" onClick={backToDetail}>
+          <Button data-slot="button" className="ex-wizard-action" type="button" tone="plain" onClick={backToDetail}>
             Volver al detalle
           </Button>
-        </div>
+        </Stack>
       ) : (
-        <div data-slot="protocol-edit-forbidden" className="space-y-4">
-          <h1 data-slot="protocol-edit-title" className="text-[14px] font-semibold">Sin acceso a la corrección</h1>
-          <p data-slot="protocol-edit-help" className="text-2xs text-muted-foreground">La observación pertenece a otro comité.</p>
-          <Button type="button" variant="ghost" onClick={backToDetail}>Volver al detalle</Button>
-        </div>
+        <Stack data-slot="protocol-edit-forbidden" gap={4} className="ex-wizard-edit">
+          <h1 data-slot="protocol-edit-title" className="ex-wizard-edit__title">Sin acceso a la corrección</h1>
+          <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">La observación pertenece a otro comité.</p>
+          <Button data-slot="button" className="ex-wizard-action" type="button" tone="plain" onClick={backToDetail}>Volver al detalle</Button>
+        </Stack>
       )}
     </FocusLayout>
   )
@@ -198,40 +195,38 @@ function ProtocolEditForm({
             }}
           />}
           footer={
-            <div data-slot="protocol-edit-actions" className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 sm:gap-3 [&_button]:gap-1 [&_button]:px-2 [&_button]:text-xs sm:[&_button]:gap-2 sm:[&_button]:px-4 sm:[&_button]:text-sm">
-              <Button type="button" variant="outline" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0} className="bg-warning text-committee-ciei-foreground hover:bg-warning hover:text-committee-ciei-foreground hover:opacity-90">
-                <ChevronLeft aria-hidden="true" />
+            <Stack direction="row" wrap align="center" justify="center" gap={2} data-slot="protocol-edit-actions" className="ex-wizard-edit__actions">
+              <Button data-slot="button" type="button" tone="ghost" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0} className="ex-wizard-edit__previous">
+                <Icon name="sh-chevron" className="ex-icon--back" />
                 Anterior
               </Button>
-              <div data-slot="protocol-edit-save-actions" className="contents">
+              <div data-slot="protocol-edit-save-actions" className="ex-wizard-edit__save-actions">
                 {stepIndex < EDIT_STEPS.length - 1 && (
-                  <Button type="button" variant="ghost" onClick={() => goToStep(stepIndex + 1)}>
-                    Siguiente <ChevronRight aria-hidden="true" />
+                  <Button data-slot="button" type="button" tone="plain" onClick={() => goToStep(stepIndex + 1)}>
+                    Siguiente <Icon name="sh-chevron" />
                   </Button>
                 )}
-                <Button type="button" loading={methods.formState.isSubmitting} onClick={saveAndReturn}>
+                <Button data-slot="button" type="button" loading={methods.formState.isSubmitting} loadingText="Guardar y volver" onClick={saveAndReturn}>
                   Guardar y volver
                 </Button>
               </div>
-            </div>
+            </Stack>
           }
         >
-          <form data-slot="protocol-edit-form" onSubmit={(e) => e.preventDefault()} noValidate className="space-y-4">
-            <div data-slot="protocol-edit-heading" className="space-y-1">
-              <h1 data-slot="protocol-edit-title" className="text-[14px] font-semibold">
-                Corregir documentos y datos <span data-slot="protocol-edit-expedient" className="font-mono tabular-nums">{protocol.expedientNumber}</span>
+          <form data-slot="protocol-edit-form" onSubmit={(e) => e.preventDefault()} noValidate className="ex-wizard-edit ex-wizard-edit__form">
+            <Stack gap={1} data-slot="protocol-edit-heading">
+              <h1 data-slot="protocol-edit-title" className="ex-wizard-edit__title">
+                Corregir documentos y datos <span data-slot="protocol-edit-expedient" className="ex-wizard-code">{protocol.expedientNumber}</span>
               </h1>
-              <p data-slot="protocol-edit-help" className="text-2xs text-muted-foreground">Prepara las correcciones de los documentos y datos del expediente.</p>
-            </div>
-            <Alert role="status" className="bg-info-soft text-info-foreground">
-              <AlertDescription className="text-inherit">
+              <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">Prepara las correcciones de los documentos y datos del expediente.</p>
+            </Stack>
+            <Alert tone="info">
                 Los cambios aún no se envían: «Guardar y volver» abre el asistente de subsanación con tu comentario y los datos del protocolo. Revisa los cambios en el paso Datos; solo se envían los campos modificados.
-              </AlertDescription>
             </Alert>
 
             {EDIT_STEPS.map(({ id, label, Component }, index) => (
               <div key={id} hidden={index !== stepIndex}>
-                <h2 data-slot="protocol-edit-step-title" className="mb-3 text-section font-semibold">{label}</h2>
+                <h2 data-slot="protocol-edit-step-title" className="ex-wizard-edit__step-title">{label}</h2>
                 <Component />
               </div>
             ))}

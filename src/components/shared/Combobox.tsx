@@ -1,10 +1,6 @@
-import { useId, useRef, useState, type AriaAttributes, type Ref } from 'react'
-import { Check, ChevronDown, Plus, X } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
-import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { cn } from '@/lib/utils'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type AriaAttributes, type Ref } from 'react'
+import { Badge, Button, Dialog, Icon, IconButton, Input, Stack, cx } from '@hrl/core-ui'
+import { SharedDialogBody } from '@/components/shared/SharedDialogBody'
 
 export interface ComboboxOption {
   id: string
@@ -46,9 +42,11 @@ export function ComboboxControl({
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const search = useRef<HTMLInputElement>(null)
+  const [active, setActive] = useState<string | null>(null)
+  const search = useRef<HTMLDivElement>(null)
   const pendingCreate = useRef<(() => void) | null>(null)
   const valueId = useId()
+  const listId = useId()
   const selected = value.map((id) => options.find((option) => option.id === id))
     .filter((option): option is ComboboxOption => Boolean(option))
   const blocked = disabled || loading
@@ -57,145 +55,141 @@ export function ComboboxControl({
   const filtered = options.filter((option) => (
     !term || normalize(option.label).includes(term) || normalize(option.meta ?? '').includes(term)
   ))
+  const current = blocked ? undefined : filtered.find((option) => option.id === active) ?? filtered[0]
+  const activeId = current ? `${listId}-${filtered.indexOf(current)}` : undefined
+  const close = () => setOpen(false)
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const input = search.current?.querySelector('input')
+    // Input no reenvía ref ni los atributos ARIA al control real.
+    input?.setAttribute('role', 'combobox')
+    input?.setAttribute('aria-label', 'Buscar...')
+    input?.setAttribute('aria-expanded', 'true')
+    input?.setAttribute('aria-autocomplete', 'list')
+    input?.setAttribute('aria-controls', listId)
+    if (activeId) input?.setAttribute('aria-activedescendant', activeId)
+    else input?.removeAttribute('aria-activedescendant')
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' })
+  }, [open, listId, activeId])
+
+  useEffect(() => {
+    if (open || !pendingCreate.current) return
+    const create = pendingCreate.current
+    pendingCreate.current = null
+    // SharedDialogBody restaura el foco en su limpieza antes de abrir el alta.
+    setTimeout(create, 0)
+  }, [open])
 
   function remove(id: string) {
     if (!blocked) onChange(value.filter((item) => item !== id))
   }
-
-  const chips = () => selected.map((option) => (
-    <Badge key={option.id} variant="secondary" className="max-w-full gap-1 py-1">
-      <span data-slot="combobox-chip-label" className="min-w-0 truncate">{option.label}</span>
-      <button data-slot="combobox-chip-remove" type="button" aria-label={`Quitar ${option.label}`}
-        disabled={blocked} onClick={() => remove(option.id)}
-        onKeyDown={(event) => { if (event.key === 'Enter') event.stopPropagation() }}
-        className="inline-flex size-5 shrink-0 items-center justify-center hover:bg-accent focus-visible:outline-ring focus-visible:outline-2 disabled:opacity-50">
-        <X aria-hidden="true" className="size-3" />
-      </button>
-    </Badge>
-  ))
-
+  function select(option: ComboboxOption) {
+    if (blocked) return
+    onChange(multiple ? (value.includes(option.id) ? value.filter((id) => id !== option.id) : [...value, option.id]) : [option.id])
+    if (!multiple) close()
+  }
   const trigger = (
-    <DialogTrigger asChild>
-      <Button {...aria} id={id} ref={ref} type="button" variant={multiple ? 'ghost' : 'outline'}
-        role="combobox" data-combobox-trigger data-combobox-value-id={valueId}
-        aria-expanded={open} aria-haspopup="dialog" disabled={disabled}
-        aria-invalid={aria['aria-invalid'] ?? (error ? true : undefined)}
-        aria-label={aria['aria-label'] ?? (multiple ? (label ? `Agregar ${label}` : placeholder)
-          : label ? `${label}: ${selected[0]?.label ?? placeholder}` : undefined)}
-        aria-describedby={[aria['aria-describedby'], valueId].filter(Boolean).join(' ')}
-        className={cn('h-8 min-w-0 font-normal aria-invalid:bg-danger-soft aria-invalid:text-danger-foreground', multiple ? 'shrink-0 focus-visible:outline-none' : 'w-full justify-between focus-visible:outline-offset-[-2px] focus:outline-solid focus:outline-2 focus:outline-ring focus:outline-offset-[-2px] data-[state=open]:outline-solid data-[state=open]:outline-2 data-[state=open]:outline-ring data-[state=open]:outline-offset-[-2px]')}
-      >
-        {multiple ? <><Plus aria-hidden="true" className="size-4" />{selected.length ? 'Agregar' : placeholder}</> : (
-          <><span data-slot="combobox-value" id={valueId}
-            className={cn('truncate', !selected.length && 'text-muted-foreground')}>
-            {selected[0]?.label ?? placeholder}
-          </span><ChevronDown aria-hidden="true" className="size-4 shrink-0 opacity-50" /></>
-        )}
-      </Button>
-    </DialogTrigger>
+    <Button {...aria} id={id} ref={ref} type="button" tone={multiple ? 'plain' : 'ghost'}
+      role="combobox" data-combobox-trigger data-combobox-value-id={valueId}
+      aria-expanded={open} aria-haspopup="dialog" disabled={disabled}
+      aria-invalid={aria['aria-invalid'] ?? (error ? true : undefined)}
+      aria-label={aria['aria-label'] ?? (multiple ? (label ? `Agregar ${label}` : placeholder)
+        : label ? `${label}: ${selected[0]?.label ?? placeholder}` : undefined)}
+      aria-describedby={[aria['aria-describedby'], valueId].filter(Boolean).join(' ')}
+      className={cx('ex-combobox-trigger', multiple && 'ex-combobox-trigger--multiple')}
+      onClick={() => { setQuery(''); setActive(null); setOpen(true) }}>
+      {multiple ? <><Icon name="sh-plus" size={16} />{selected.length ? 'Agregar' : placeholder}</> : <>
+        <span data-slot="combobox-value" id={valueId} className="ex-combobox-value" data-placeholder={!selected.length || undefined}>
+          {selected[0]?.label ?? placeholder}
+        </span><Icon name="sh-chevron-down" size={16} />
+      </>}
+    </Button>
   )
-
-  return (
-    <Dialog open={open} onOpenChange={(next) => {
-      if (next && disabled) return
-      if (next) setQuery('')
-      setOpen(next)
-    }}>
-      {multiple ? (
-        <div data-slot="multi-combobox" aria-invalid={aria['aria-invalid'] ?? (error ? true : undefined)} className="flex min-h-8 min-w-0 bg-muted flex-wrap items-center gap-1 px-2 py-1 aria-invalid:bg-danger-soft! aria-invalid:text-danger-foreground! focus-within:outline-solid focus-within:outline-2 focus-within:outline-ring focus-within:outline-offset-[-2px] has-[[aria-expanded=true]]:outline-solid has-[[aria-expanded=true]]:outline-2 has-[[aria-expanded=true]]:outline-ring has-[[aria-expanded=true]]:outline-offset-[-2px]">
-          {chips()}
-          {trigger}
-          <span data-slot="combobox-value" id={valueId} className="sr-only">
-            {selected.length ? selected.map((option) => option.label).join(', ') : placeholder}
-          </span>
-        </div>
-      ) : trigger}
-      <DialogContent aria-describedby={undefined} showCloseButton={false}
-        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0"
-        onClick={(event) => event.stopPropagation()}
-        onSubmit={(event) => { event.preventDefault(); event.stopPropagation() }}
-        onKeyDown={(event) => {
-          // El portal sigue dentro del árbol React del formulario consumidor.
-          if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault()
-          event.stopPropagation()
-        }}
-        onEscapeKeyDown={(event) => event.stopPropagation()}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          search.current?.focus()
-        }}
-        onCloseAutoFocus={() => {
-          const create = pendingCreate.current
-          pendingCreate.current = null
-          // Radix restaura primero el campo; el diálogo de alta recuerda ese foco.
-          if (create) queueMicrotask(create)
-        }}>
-        <DialogHeader className="shrink-0 p-4 pr-14">
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <DialogClose asChild>
-          <Button data-form-dismiss type="button" variant="ghost" size="icon" aria-label="Cerrar" className="absolute top-2 right-2">
-            <X aria-hidden="true" />
-          </Button>
-        </DialogClose>
-        <Command shouldFilter={false} label={title} className="h-auto min-h-0 flex-1">
-          <CommandInput ref={search} placeholder="Buscar..." aria-label="Buscar..." value={query} onValueChange={setQuery} disabled={disabled} />
-          {!multiple && selected.length > 0 && (
-            <div data-slot="combobox-selection" className="flex items-center gap-2 bg-muted p-2">
-              <span data-slot="combobox-selected-label" className="min-w-0 flex-1 truncate text-sm">{selected[0].label}</span>
-              <Button type="button" variant="ghost" size="sm" disabled={blocked} onClick={() => remove(selected[0].id)}
-                onKeyDown={(event) => { if (event.key === 'Enter') event.stopPropagation() }}>
-                <X aria-hidden="true" className="size-3" />Quitar
-              </Button>
+  return <>
+    {multiple ? <Stack direction="row" wrap align="center" gap={1} data-slot="multi-combobox"
+      aria-invalid={aria['aria-invalid'] ?? (error ? true : undefined)} className="ex-combobox-chips">
+      {selected.map((option) => <Badge key={option.id} tone="none" label={
+        <Stack direction="row" align="center" gap={1} className="ex-combobox-chip">
+          <span data-slot="combobox-chip-label" className="ex-combobox-chip-label">{option.label}</span>
+          <IconButton data-slot="combobox-chip-remove" icon="sh-close" aria-label={`Quitar ${option.label}`}
+            disabled={blocked} onClick={() => remove(option.id)}
+            onKeyDown={(event) => { if (event.key === 'Enter') event.stopPropagation() }} />
+        </Stack>
+      } />)}
+      {trigger}
+      <span data-slot="combobox-value" id={valueId} className="hrl-oculto-visual">
+        {selected.length ? selected.map((option) => option.label).join(', ') : placeholder}
+      </span>
+    </Stack> : trigger}
+    {open && <div className="ex-form-dialog-host" onClick={(event) => event.stopPropagation()}
+      onSubmit={(event) => { event.preventDefault(); event.stopPropagation() }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault()
+        event.stopPropagation()
+      }}>
+      <Dialog title={title} onClose={close} maxWidth="calc(var(--space-6) * 18)">
+        <SharedDialogBody onClose={close} describedBy={null} className="ex-combobox-dialog">
+          <Stack gap={3}>
+            {/* hrl-nativo: puente ARIA y teclado al input real; el kit no tiene combobox. */}
+            <div ref={search} onKeyDown={(event) => {
+              if (!(event.target instanceof HTMLInputElement) || event.nativeEvent.isComposing || blocked) return
+              const index = current ? filtered.indexOf(current) : -1
+              let next = index
+              if (event.key === 'ArrowDown') next = Math.min(index + 1, filtered.length - 1)
+              else if (event.key === 'ArrowUp') next = Math.max(index - 1, 0)
+              else if (event.key === 'Home') next = 0
+              else if (event.key === 'End') next = filtered.length - 1
+              else if (event.key === 'Enter') { event.preventDefault(); if (current) select(current); return }
+              else return
+              event.preventDefault()
+              setActive(filtered[next]?.id ?? null)
+            }}>
+              <Input autoFocus label="Buscar..." labelHidden searchIcon placeholder="Buscar..." value={query}
+                onChange={(event) => { setQuery(event.target.value); setActive(null) }} disabled={disabled} />
             </div>
-          )}
-          <CommandList className="h-[min(18rem,45dvh)] max-h-[45dvh] min-h-0 overscroll-contain" label={label ?? 'Disponibles'} aria-busy={loading} aria-disabled={blocked}
-            aria-multiselectable={multiple || undefined}>
-            {!loading && <CommandGroup heading={multiple ? 'Disponibles' : undefined}>
-              {filtered.map((option) => (
-                <CommandItem key={option.id} value={option.id} disabled={blocked}
-                  aria-checked={value.includes(option.id)}
-                  onSelect={() => {
-                    if (blocked) return
-                    onChange(multiple ? (value.includes(option.id) ? value.filter((id) => id !== option.id) : [...value, option.id]) : [option.id])
-                    if (!multiple) setOpen(false)
-                  }}>
-                  <span data-slot="combobox-option-text" className="min-w-0 flex-1">
-                    <span data-slot="combobox-option-label" className="block break-words">{option.label}</span>
-                    {option.meta && <span data-slot="combobox-option-meta" className="block break-words text-xs text-muted-foreground">{option.meta}</span>}
-                  </span>
-                  {value.includes(option.id) && <Check aria-hidden="true" className="size-4 shrink-0" />}
-                </CommandItem>
-              ))}
-            </CommandGroup>}
-            <div data-slot="combobox-status" role="status" className={cn('text-center text-sm text-muted-foreground', (loading || !filtered.length) && 'p-4')}>
-              {loading ? 'Cargando...' : filtered.length === 0 ? emptyMessage : ''}
+            {!multiple && selected.length > 0 && <Stack direction="row" align="center" gap={2}
+              data-slot="combobox-selection" className="ex-combobox-selection">
+              <span data-slot="combobox-selected-label" className="ex-combobox-value">{selected[0].label}</span>
+              <Button tone="plain" size="sm" icon="sh-close" disabled={blocked} onClick={() => remove(selected[0].id)}
+                onKeyDown={(event) => { if (event.key === 'Enter') event.stopPropagation() }}>Quitar</Button>
+            </Stack>}
+            {multiple && <p className="ex-combobox-heading">Disponibles</p>}
+            {/* hrl-nativo: el kit no ofrece listbox ni opciones con foco virtual. */}
+            <div id={listId} role="listbox" aria-label={label ?? 'Disponibles'} aria-busy={loading}
+              aria-disabled={blocked} aria-multiselectable={multiple || undefined} className="ex-combobox-options">
+              {!loading && filtered.map((option, index) => <Stack key={option.id} direction="row" align="center" gap={2}
+                id={`${listId}-${index}`} role="option" aria-selected={current?.id === option.id}
+                aria-checked={value.includes(option.id)} aria-disabled={blocked || undefined}
+                className="ex-combobox-option" onMouseDown={(event) => event.preventDefault()} onClick={() => select(option)}>
+                <span data-slot="combobox-option-text" className="ex-combobox-option-text">
+                  <span data-slot="combobox-option-label" className="ex-combobox-option-label">{option.label}</span>
+                  {option.meta && <span data-slot="combobox-option-meta" className="ex-combobox-meta">{option.meta}</span>}
+                </span>
+                {value.includes(option.id) && <Icon name="sh-check" size={16} />}
+              </Stack>)}
+              <div data-slot="combobox-status" role="status" className="ex-combobox-status">
+                {loading ? 'Cargando...' : filtered.length === 0 ? emptyMessage : ''}
+              </div>
             </div>
-          </CommandList>
-        </Command>
-        {(onCreateNew || multiple) && (
-          <div data-slot="combobox-footer" className="flex shrink-0 flex-wrap items-center gap-2 p-3">
-            {onCreateNew && (
-              <Button type="button" variant="ghost" size="sm" disabled={blocked}
+            {(onCreateNew || multiple) && <Stack direction="row" wrap align="center" gap={2}
+              data-slot="combobox-footer" className="ex-combobox-footer">
+              {onCreateNew && <Button tone="plain" size="sm" icon="sh-plus" disabled={blocked}
                 aria-label={label ? `Crear nuevo ${label}` : 'Crear nuevo'} onClick={() => {
                   if (blocked) return
                   pendingCreate.current = onCreateNew
-                  setOpen(false)
-                }}>
-                <Plus aria-hidden="true" className="size-4" />Crear nuevo
-              </Button>
-            )}
-            {multiple && <>
-              <span data-slot="combobox-selection-heading" className="text-xs text-muted-foreground">
-                Seleccionados (<span data-slot="combobox-count" className="font-mono tabular-nums">{selected.length}</span>)
-              </span>
-              <DialogClose asChild>
-                <Button type="button" size="sm" className="ml-auto">Listo</Button>
-              </DialogClose>
-            </>}
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
-  )
+                  close()
+                }}>Crear nuevo</Button>}
+              {multiple && <>
+                <span data-slot="combobox-selection-heading" className="ex-combobox-heading">
+                  Seleccionados (<span data-slot="combobox-count" className="ex-combobox-count">{selected.length}</span>)
+                </span>
+                <Button size="sm" className="ex-combobox-done" onClick={close}>Listo</Button>
+              </>}
+            </Stack>}
+          </Stack>
+        </SharedDialogBody>
+      </Dialog>
+    </div>}
+  </>
 }

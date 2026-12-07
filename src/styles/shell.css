@@ -1,0 +1,55 @@
+/* Shell and its routed content share the kit header gutters. */
+.ex-shell { min-width: 0; }
+.ex-shell .hrl-sidebar__pie > span:has(> [aria-haspopup]) { flex: 1; min-width: 0; }
+.ex-shell .hrl-cuenta { min-width: 0; }
+@media (min-width: 900px) {
+  .ex-shell .hrl-shell--plegado .hrl-sidebar__pie > span:has(> [aria-haspopup]) { flex: 0 0 auto; align-self: center; }
+}
+.ex-shell--detail .hrl-pagehead h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; padding: 0; }
+.ex-shell-page { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; margin-inline: var(--hrl-borde, var(--space-5)); padding-block-end: var(--space-5); }
+.ex-shell--no-notif .hrl-bell { display: none; }
+.hrl-notif-row:not(:has(> span:nth-child(3))) .ex-notif-unread { display: none; }
+.ex-shell-notification-link { display: inline-flex; align-items: center; min-height: 44px; margin-inline-start: var(--space-2); overflow-wrap: anywhere; }
+.ex-shell .hrl-pagehead__franja { flex-wrap: wrap; min-width: 0; }
+.ex-shell .hrl-pagehead__franja > * { min-width: 0; max-width: 100%; }
+.ex-shell .hrl-migas a { display: inline-flex; align-items: center; min-height: 44px; }
+.ex-page-header { min-width: 0; }
+.ex-page-header-heading { flex: 1; min-width: 0; }
+.ex-page-header-title { margin: 0; padding: 0; font-size: var(--text-xl); font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.ex-page-header-actions { min-width: 0; max-width: 100%; }
+.ex-page-header-actions:has(> div:empty) { display: none; }
+.ex-page-header-breadcrumbs { min-width: 0; }
+.ex-page-header-crumbs { display: flex; align-items: center; gap: var(--space-2); list-style: none; margin: 0; padding: 0; font-size: var(--text-xs); }
+.ex-page-header-crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-page-header-crumb a { display: inline-flex; align-items: center; min-height: 44px; color: var(--primary); }
+.ex-command.hrl-stack, .ex-command-result.hrl-stack { gap: 0; }
+.ex-command-search { align-items: center; min-width: 0; padding: var(--space-2); border-bottom: thin solid var(--border); }
+.ex-command-input { box-sizing: border-box; flex: 1; width: 100%; min-width: 0; min-height: 44px; padding: var(--space-2); border: 0; background: var(--background); color: var(--foreground); font: inherit; }
+.ex-command-input:focus-visible, .ex-shell-notification-link:focus-visible, .ex-page-header-crumb a:focus-visible { outline: thin solid var(--ring); outline-offset: var(--space-1); }
+.ex-command-shortcut, .ex-command-enter { flex-shrink: 0; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--muted-foreground); }
+.ex-command-list { max-height: min(50vh, 24rem); overflow-y: auto; overscroll-behavior: contain; }
+.ex-command-heading { margin: 0; padding: var(--space-3) var(--space-2); font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--muted-foreground); }
+.ex-command-option { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-2); border-radius: var(--radius); cursor: pointer; }
+.ex-command-option[aria-selected='true'] { background: var(--muted); }
+.ex-command-option > svg { flex-shrink: 0; }
+.ex-command-result { flex: 1; min-width: 0; }
+.ex-command-label, .ex-command-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-command-label--mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ex-command-hint, .ex-command-status, .ex-command-help { font-size: var(--text-xs); color: var(--muted-foreground); }
+.ex-command-enter { visibility: hidden; }
+.ex-command-option[aria-selected='true'] .ex-command-enter { visibility: visible; }
+.ex-command-status p, .ex-command-help { margin: 0; padding: var(--space-3); }
+.ex-command-help { border-top: thin solid var(--border); }
+@media (max-width: 720px) {
+  .ex-shell-page { margin-inline: var(--hrl-borde, var(--space-3)); }
+}
+@media (max-width: 767px) {
+  .ex-shell--own-search .hrl-barra-boton--primario { display: none; }
+}
+@media (max-width: 639px) {
+  .ex-page-header-heading { flex-basis: 100%; }
+  .ex-page-header-actions { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-shell-page, .ex-command-option { animation: none; transition: none; }
+}

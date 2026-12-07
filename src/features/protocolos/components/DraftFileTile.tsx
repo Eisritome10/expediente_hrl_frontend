@@ -1,6 +1,5 @@
-import { Pencil, X } from 'lucide-react'
+import { Button, Icon, Stack } from '@hrl/core-ui'
 import { FileVisual } from '@/components/shared/FileVisual'
-import { Button } from '@/components/ui/button'
 import type { ProtocolDraftFile } from '@/types/entities'
 import { DraftFileActions } from './DraftFileActions'
 import { formatFileSize } from './protocol-file-rules'
@@ -15,23 +14,23 @@ export function DraftFileTile({ file, removeLabel, busy, hint, load, onEdit, onR
   onEdit: () => void
   onRemove: () => void
 }) {
-  return <div className="flex min-w-0 items-start gap-3 bg-muted/40 p-3" aria-live="polite">
+  return <Stack direction="row" align="start" gap={3} className="ex-protocolo-files__file" aria-live="polite">
     <FileVisual name={file.originalName} />
-    <div className="grid min-w-0 flex-1 gap-1">
-      <p className="font-medium [overflow-wrap:anywhere]">{file.originalName}</p>
-      <p className="text-xs text-muted-foreground">{formatFileSize(file.sizeBytes)}</p>
-      {hint && <p className="text-xs">{hint}</p>}
+    <Stack gap={1} className="ex-protocolo-files__body">
+      <p className="ex-protocolo-files__name">{file.originalName}</p>
+      <p className="ex-protocolo-files__meta">{formatFileSize(file.sizeBytes)}</p>
+      {hint && <p className="ex-protocolo-files__small">{hint}</p>}
       <DraftFileActions file={file} load={load} />
-    </div>
-    <div className="flex flex-col gap-2 sm:flex-row">
-      <Button type="button" variant="ghost" className="min-h-11" aria-label={`Editar ${file.originalName}`}
+    </Stack>
+    <Stack gap={2} className="ex-protocolo-files__edit">
+      <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action" aria-label={`Editar ${file.originalName}`}
         disabled={busy} onClick={onEdit}>
-        <Pencil aria-hidden="true" />Editar
+        <Icon name="sh-pencil" />Editar
       </Button>
-      <Button type="button" variant="ghost" className="min-h-11 text-danger-foreground" aria-label={removeLabel}
+      <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action ex-protocolo-files__danger" aria-label={removeLabel}
         disabled={busy} onClick={onRemove}>
-        <X aria-hidden="true" />Quitar
+        <Icon name="sh-close" />Quitar
       </Button>
-    </div>
-  </div>
+    </Stack>
+  </Stack>
 }

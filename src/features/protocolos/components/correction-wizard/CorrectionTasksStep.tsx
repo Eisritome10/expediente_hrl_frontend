@@ -1,17 +1,14 @@
 import { useId } from 'react'
-import { FilePlus, MessageSquare, Pencil, RefreshCw } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Icon, Stack, cx, type IconName } from '@hrl/core-ui'
 import { dischargeSelectionEligible, type CorrectionKind } from '../correction-wizard-steps'
-import { cn } from '@/lib/utils'
 import { COMMITTEE_COLOR_CLASSES } from '../committee-colors'
 import { groupWizardObservations, wizardChangeSections, type ChangeSection, type WizardObservation } from '../correction-wizard-tasks'
 
-const TASK_ICONS: Record<ChangeSection['kind'], typeof Pencil> = {
-  FIELDS: Pencil,
-  REPLACE: RefreshCw,
-  ADD: FilePlus,
-  GENERAL: MessageSquare,
+const TASK_ICONS: Record<ChangeSection['kind'], IconName> = {
+  FIELDS: 'sh-pencil',
+  REPLACE: 'sh-refresh',
+  ADD: 'sh-plus',
+  GENERAL: 'sh-inbox',
 }
 
 function droppedLabel(count: number): string {
@@ -29,19 +26,17 @@ export function CorrectionTasksStep({ observations, selectedIds, onChange, dropp
 }) {
   const baseId = useId()
   const groups = groupWizardObservations(observations)
-  return <div className="grid min-w-0 gap-3">
-    {droppedCount > 0 && <Alert variant="default">
-      <AlertDescription>{droppedLabel(droppedCount)}</AlertDescription>
-    </Alert>}
-    <fieldset className="grid min-w-0 gap-3">
-      <legend className="mb-1 text-sm font-semibold">Observación que vas a corregir</legend>
-      <p className="m-0 text-sm text-muted-foreground">Elige una observación para esta subsanación.</p>
-      <RadioGroup value={groups.find((group) => group.memberIds.some((id) => selectedIds.includes(id)))?.id ?? ''} onValueChange={(id) => {
-        const group = groups.find((group) => group.id === id)
-        if (group && (kind !== 'DISCHARGE' || dischargeSelectionEligible(group.observations))) onChange(group.memberIds)
-      }} disabled={disabled}>
+  return <Stack gap={3} className="ex-correction-selection">
+    {/* hrl-nativo: Alert informativo del kit fija status; se conserva el role alert original. */}
+    {droppedCount > 0 && <Stack gap={1} role="alert" data-slot="alert" className="ex-correction-notice">
+      <span data-slot="alert-description">{droppedLabel(droppedCount)}</span>
+    </Stack>}
+    <fieldset className="ex-correction-fieldset">
+      <legend className="ex-correction-legend">Observación que vas a corregir</legend>
+      <p className="ex-correction-muted">Elige una observación para esta subsanación.</p>
+      <Stack gap={3} role="radiogroup" data-slot="radio-group" aria-disabled={disabled}>
         {observations.length === 0
-          ? <p className="m-0 text-sm text-muted-foreground">No hay observaciones pendientes para subsanar.</p>
+          ? <p className="ex-correction-muted">No hay observaciones pendientes para subsanar.</p>
           : groups.map((observation, index) => {
             const ineligible = kind === 'DISCHARGE' && !dischargeSelectionEligible(observation.observations)
             const radioId = `${baseId}-${index}`
@@ -51,45 +46,51 @@ export function CorrectionTasksStep({ observations, selectedIds, onChange, dropp
             return <label
               key={observation.id}
               htmlFor={radioId}
-              className={cn(
-                'relative grid min-w-0 cursor-pointer gap-2 border border-border bg-muted py-3 pl-4 pr-3 min-h-11 before:absolute before:inset-y-0 before:left-0 before:w-[3px]',
-                isSelected ? 'before:bg-primary' : 'before:bg-border',
-                (disabled || ineligible) && 'cursor-not-allowed opacity-50',
+              className={cx(
+                'ex-correction-observation ex-correction-observation--selectable',
+                isSelected && 'ex-correction-observation--selected',
+                (disabled || ineligible) && 'ex-correction-observation--disabled',
               )}
             >
-              <span className="flex min-w-0 flex-wrap items-center gap-2">
-                <RadioGroupItem
+              <Stack as="span" gap={2} direction="row" wrap align="center" className="ex-correction-observation__tags">
+                {/* hrl-nativo: el kit no tiene radio; conserva id, disabled y aria-describedby. */}
+                <input type="radio" data-slot="radio-group-item" name={`${baseId}-observation`} checked={isSelected} className="ex-correction-radio"
                   id={radioId}
                   value={observation.id}
+                  onChange={(event) => {
+                    const id = event.target.value
+                    const group = groups.find((group) => group.id === id)
+                    if (group && (kind !== 'DISCHARGE' || dischargeSelectionEligible(group.observations))) onChange(group.memberIds)
+                  }}
                   disabled={disabled || ineligible}
                   aria-describedby={`${textId} ${tasksId}`}
                 />
-                <span className={cn(COMMITTEE_COLOR_CLASSES[observation.committee as keyof typeof COMMITTEE_COLOR_CLASSES] ?? '', 'px-2 py-1 font-mono text-xs')}>
+                <span className={cx(COMMITTEE_COLOR_CLASSES[observation.committee as keyof typeof COMMITTEE_COLOR_CLASSES] ?? '', 'ex-correction-observation__committee')}>
                   {observation.committee}
                 </span>
-                <span className="bg-background px-2 py-1 text-xs font-semibold">{observation.typeName ?? 'General'}</span>
-              </span>
-              <p id={textId} className="m-0 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{observation.text}</p>
-              {ineligible && <p className="m-0 text-sm text-muted-foreground">El descargo solo admite observaciones creadas o rechazadas; todas las integrantes del grupo deben cumplirlo.</p>}
-              <div id={tasksId} className="grid min-w-0 gap-2">
-                <p className="m-0 text-xs font-semibold">Qué vas a corregir</p>
+                <span className="ex-correction-observation__type">{observation.typeName ?? 'General'}</span>
+              </Stack>
+              <p id={textId} className="ex-correction-observation__text">{observation.text}</p>
+              {ineligible && <p className="ex-correction-muted">El descargo solo admite observaciones creadas o rechazadas; todas las integrantes del grupo deben cumplirlo.</p>}
+              <Stack as="div" gap={2} id={tasksId} className="ex-correction-section">
+                <p className="ex-correction-task__heading">Qué vas a corregir</p>
                 {wizardChangeSections(observation).map((section) => {
-                  const Icon = TASK_ICONS[section.kind]
-                  return <div key={section.kind} className="grid min-w-0 gap-1">
-                    <p className="m-0 text-xs font-semibold">{section.title}</p>
-                    <ul className="m-0 grid list-none gap-1 p-0">
-                      {section.items.map((item, itemIndex) => <li key={`${section.kind}-${itemIndex}`} className="flex min-w-0 items-start gap-2 text-xs">
-                        <Icon aria-hidden="true" className="size-4 shrink-0" />
-                        <span className="min-w-0 [overflow-wrap:anywhere]">{item}</span>
-                      </li>)}
-                    </ul>
-                  </div>
+                  const icon = TASK_ICONS[section.kind]
+                  return <Stack as="div" gap={1} key={section.kind} className="ex-correction-task">
+                    <p className="ex-correction-task__heading">{section.title}</p>
+                    <Stack as="ul" gap={1} className="ex-correction-task__items">
+                      {section.items.map((item, itemIndex) => <Stack as="li" gap={2} direction="row" align="start" key={`${section.kind}-${itemIndex}`} className="ex-correction-task__item">
+                        <Icon name={icon} size={16} aria-hidden="true" className="ex-correction-task__icon" />
+                        <span className="ex-correction-task__text">{item}</span>
+                      </Stack>)}
+                    </Stack>
+                  </Stack>
                 })}
-              </div>
+              </Stack>
             </label>
           })}
-      </RadioGroup>
+      </Stack>
     </fieldset>
-    <p role="status" className="m-0 text-sm font-medium">{selectedIds.length > 0 ? '1 observación elegida.' : 'Aún no elegiste ninguna observación.'}</p>
-  </div>
+    <p role="status" className="ex-correction-selection__status">{selectedIds.length > 0 ? '1 observación elegida.' : 'Aún no elegiste ninguna observación.'}</p>
+  </Stack>
 }

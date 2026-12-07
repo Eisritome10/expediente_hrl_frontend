@@ -1,6 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
-import { Textarea } from '@/components/ui/textarea'
+import { Button, Stack } from '@hrl/core-ui'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useRegisterCorrection, useSubmitDischarge } from '../hooks/useProtocolFiles'
@@ -26,12 +25,13 @@ export function DischargeDialog({ protocolId, observationId, staff = false, onCl
     } catch (failure) { setError(getProtocolErrorMessage(failure)) }
     finally { sending.current = false }
   }
-  return <FormDialog title={staff ? 'Registrar descargo recibido' : 'Presentar descargo'} description="Úsalo si consideras que la observación no corresponde o ya fue atendida; el comité lo revisará." onClose={onClose} dismissible={!busy} footer={<div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" className="min-h-11" disabled={busy} onClick={onClose}>Cancelar</Button><Button type="submit" form={id} className="min-h-11" loading={busy} disabled={busy}>Enviar descargo</Button></div>}>
-    <form id={id} noValidate className="grid gap-3" onSubmit={event => { event.preventDefault(); void submit() }}>
+  return <FormDialog title={staff ? 'Registrar descargo recibido' : 'Presentar descargo'} description="Úsalo si consideras que la observación no corresponde o ya fue atendida; el comité lo revisará." onClose={onClose} dismissible={!busy} footer={<Stack direction="row" wrap justify="end" gap={2}><Button type="button" tone="plain" className="ex-protocolo-review__action" disabled={busy} onClick={onClose}>Cancelar</Button><Button type="submit" form={id} className="ex-protocolo-review__action" loading={busy} loadingText="Enviar descargo" disabled={busy}>Enviar descargo</Button></Stack>}>
+    <form className="ex-protocolo-review__discharge" id={id} noValidate onSubmit={event => { event.preventDefault(); void submit() }}>
       {error && <FormAlert>{error}</FormAlert>}
-      <label htmlFor={`${id}-detail`} className="font-semibold">Detalle del descargo</label>
-      <Textarea id={`${id}-detail`} value={detail} onChange={event => setDetail(event.target.value)} required maxLength={2000} rows={6} disabled={busy} aria-describedby={`${id}-count`} />
-      <p id={`${id}-count`} className="text-xs text-muted-foreground">{detail.length}/2000 caracteres</p>
+      <label htmlFor={`${id}-detail`} className="ex-form-label">Detalle del descargo</label>
+      {/* hrl-nativo: el kit no ofrece textarea con id y contador asociado. */}
+      <textarea className="ex-textarea" id={`${id}-detail`} value={detail} onChange={event => setDetail(event.target.value)} required maxLength={2000} rows={6} disabled={busy} aria-describedby={`${id}-count`} />
+      <p id={`${id}-count`} className="ex-protocolo-review__hint">{detail.length}/2000 caracteres</p>
     </form>
   </FormDialog>
 }

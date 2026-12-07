@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button } from '@/components/ui/button'
+import { Button, Grid, Stack } from '@hrl/core-ui'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { useCreateDestination, useUpdateDestination } from '@/hooks/useDestinations'
@@ -63,17 +63,17 @@ function DestinationFormFields({ destination, onClose }: { destination: Destinat
 
   return (
     <FormProvider {...methods}>
-      <form data-slot="catalog-form" className="grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <Grid as="form" columns={1} gap={4} data-slot="catalog-form" className="ex-admin__form" onSubmit={handleSubmit(onSubmit)} {...{ noValidate: true }}>
         <FormInput name="description" label="Descripción" required autoFocus placeholder="Comité de Ética" />
         <FormInput name="departmentHead" label="Jefe de departamento" placeholder="Dr. Juan Pérez" />
 
         {formError && <FormAlert>{formError}</FormAlert>}
 
-        <div data-slot="catalog-form-actions" className="mt-1 flex flex-wrap justify-end gap-2 pt-4">
-          <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" loading={isSubmitting}>Guardar</Button>
-        </div>
-      </form>
+        <Stack direction="row" wrap justify="end" gap={2} data-slot="catalog-form-actions" className="ex-admin__form-actions">
+          <Button data-slot="button" data-form-dismiss type="button" tone="plain" onClick={onClose}>Cancelar</Button>
+          <Button data-slot="button" type="submit" loading={isSubmitting} loadingText="Guardar">Guardar</Button>
+        </Stack>
+      </Grid>
     </FormProvider>
   )
 }

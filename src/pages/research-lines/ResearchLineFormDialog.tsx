@@ -1,10 +1,10 @@
 import { useId, useState } from 'react'
 import { FormProvider, useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button } from '@/components/ui/button'
+import { Button, Grid, Stack } from '@hrl/core-ui'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormInput } from '@/components/shared/form/FormInput'
-import { Field, FieldLabel, FieldError } from '@/components/ui/field'
+import { FormControlMessages } from '@/components/shared/form/FormInput'
 import { Combobox, type ComboboxOption } from '@/components/shared/Combobox'
 import { useCreateResearchLine, useUpdateResearchLine } from '@/hooks/useResearchLines'
 import { researchLineFormSchema, type ResearchLineFormValues } from '@/schemas/research-line.schema'
@@ -80,11 +80,11 @@ function ResearchLineFormFields({
 
   return (
     <FormProvider {...methods}>
-      <form data-slot="catalog-form" className="grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <Grid as="form" columns={1} gap={4} data-slot="catalog-form" className="ex-admin__form" onSubmit={handleSubmit(onSubmit)} {...{ noValidate: true }}>
         <FormInput name="name" label="Nombre" required autoFocus
           placeholder="Inteligencia Artificial" />
         <Controller name="type" control={control} render={({ field, fieldState }) => (
-          <Field className="gap-1.5" data-invalid={Boolean(fieldState.error)} onBlur={(event) => {
+          <div data-slot="field" className="ex-form-field" data-invalid={Boolean(fieldState.error)} onBlur={(event) => {
             if (!event.currentTarget.contains(event.target)) return
             const trigger = event.currentTarget.querySelector('[data-combobox-trigger]')
             // El foco del popover pertenece al control aunque esté en un portal.
@@ -92,24 +92,25 @@ function ResearchLineFormFields({
             if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
             field.onBlur()
           }}>
-            <FieldLabel id={`${typeId}-label`} htmlFor={typeId} className="text-xs font-medium">Tipo
-              <span data-slot="form-required" aria-hidden="true" className="text-destructive"> *</span>
-            </FieldLabel>
+            {/* hrl-nativo: etiqueta del control compuesto Combobox. */}
+            <label data-slot="field-label" id={`${typeId}-label`} htmlFor={typeId} className="ex-form-label">Tipo
+              <span data-slot="form-required" aria-hidden="true" className="ex-form-required"> *</span>
+            </label>
             <Combobox id={typeId} ref={field.ref} options={typeOptions} value={field.value} onChange={field.onChange}
               label="tipo de línea" error={fieldState.error?.message} aria-labelledby={`${typeId}-label`}
               aria-required aria-invalid={Boolean(fieldState.error)}
               aria-describedby={fieldState.error ? `${typeId}-error` : undefined} />
-            {fieldState.error && <FieldError id={`${typeId}-error`} className="text-xs">{fieldState.error.message}</FieldError>}
-          </Field>
+            <FormControlMessages id={typeId} error={fieldState.error?.message} />
+          </div>
         )} />
 
         {formError && <FormAlert>{formError}</FormAlert>}
 
-        <div data-slot="catalog-form-actions" className="mt-1 flex flex-wrap justify-end gap-2 pt-4">
-          <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" loading={isSubmitting}>Guardar</Button>
-        </div>
-      </form>
+        <Stack direction="row" wrap justify="end" gap={2} data-slot="catalog-form-actions" className="ex-admin__form-actions">
+          <Button data-slot="button" data-form-dismiss type="button" tone="plain" onClick={onClose}>Cancelar</Button>
+          <Button data-slot="button" type="submit" loading={isSubmitting} loadingText="Guardar">Guardar</Button>
+        </Stack>
+      </Grid>
     </FormProvider>
   )
 }

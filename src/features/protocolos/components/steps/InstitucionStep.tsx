@@ -1,8 +1,8 @@
+import { Stack } from '@hrl/core-ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
-import { Field, FieldLabel, FieldError, FieldDescription } from '@/components/ui/field'
 import { Combobox, type ComboboxOption } from '@/components/shared/Combobox'
 import { FormCombobox } from '@/components/shared/form'
 import { useInstitutionFaculties, useInstitutionsList } from '@/hooks/useInstitutions'
@@ -41,11 +41,11 @@ export function InstitucionStep() {
   }))
 
   return (
-    <div data-slot="institution-step" className="@container min-w-0 space-y-4">
+    <Stack gap={4} data-slot="institution-step" className="ex-wizard-catalog">
 
-      <div data-slot="institution-fields" className="grid gap-4 @xl:grid-cols-12 [&>*]:min-w-0 @xl:[&>*]:col-span-6 @xl:[&>*:only-child]:col-span-12">
+      <div data-slot="institution-fields" className="ex-wizard-institution-fields">
         <Controller name="institutionId" control={control} render={({ field, fieldState }) => (
-          <Field className="gap-1.5" data-invalid={Boolean(fieldState.error)} onBlur={(event) => {
+          <div className="ex-form-field" data-invalid={Boolean(fieldState.error)} onBlur={(event) => {
             if (!event.currentTarget.contains(event.target)) return
             const trigger = event.currentTarget.querySelector('[data-combobox-trigger]')
             // La apertura mueve el foco al portal; sus eventos también burbujean aquí.
@@ -53,9 +53,9 @@ export function InstitucionStep() {
             if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
             field.onBlur()
           }}>
-            <FieldLabel id="institutionId-label" htmlFor="institutionId" className="text-xs font-medium">
+            <label id="institutionId-label" htmlFor="institutionId" className="ex-form-label">
               Institución
-            </FieldLabel>
+            </label>
             <Combobox id="institutionId" ref={field.ref} options={institutionOptions} value={field.value}
               aria-labelledby="institutionId-label"
               aria-invalid={fieldState.error ? true : undefined}
@@ -72,14 +72,14 @@ export function InstitucionStep() {
               placeholder="Selecciona la institución (opcional)" label="institución"
               onCreateNew={canCreateCatalog ? () => setOpenInstitutionDialog(true) : undefined} />
             {fieldState.error && (
-              <FieldError id="institutionId-error" className="text-xs">{fieldState.error.message}</FieldError>
+              <p role="alert" id="institutionId-error" className="ex-wizard-error">{fieldState.error.message}</p>
             )}
             {selectedInstitution && !facultadEnabled && (
-              <FieldDescription id="institutionId-hint" className="text-xs text-muted-foreground">
+              <p id="institutionId-hint" className="ex-wizard-hint">
                 Solo las universidades tienen facultades, así que no aplica seleccionar una.
-              </FieldDescription>
+              </p>
             )}
-          </Field>
+          </div>
         )} />
 
         {facultadEnabled && (
@@ -95,6 +95,6 @@ export function InstitucionStep() {
         <InstitutionFormDialog open={openInstitutionDialog} onClose={() => setOpenInstitutionDialog(false)} institution={null} />,
         document.body,
       )}
-    </div>
+    </Stack>
   )
 }

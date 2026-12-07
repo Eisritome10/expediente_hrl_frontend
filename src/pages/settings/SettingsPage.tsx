@@ -2,14 +2,7 @@ import { ignoreNonUserBlur } from '@/lib/field-blur'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Check } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
-import { COMMITTEE_COLOR_CLASSES } from '@/features/protocolos/components/committee-colors'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Alert, Avatar, Badge, Button, Grid, Icon, Stack, Tabs } from '@hrl/core-ui'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useAuth } from '@/hooks/useAuth'
@@ -37,24 +30,20 @@ export function SettingsPage() {
   const [active, setActive] = useState('cuenta')
 
   return (
-    <Tabs value={active} onBlurCapture={ignoreNonUserBlur} onValueChange={setActive} className="mx-auto w-full max-w-2xl gap-6">
+    <Stack gap={5} className="ex-admin__settings" onBlurCapture={ignoreNonUserBlur}>
       <div data-slot="settings-sections" role="group" aria-label="Secciones de ajustes">
-        <TabsList>
-          <TabsTrigger value="cuenta">Cuenta</TabsTrigger>
-          <TabsTrigger value="contrasena">Contraseña</TabsTrigger>
-          <TabsTrigger value="correo">Correo</TabsTrigger>
-        </TabsList>
+        <Tabs tabs={[{ key: 'cuenta', label: 'Cuenta' }, { key: 'contrasena', label: 'Contraseña' }, { key: 'correo', label: 'Correo' }]} active={active} onChange={setActive} />
       </div>
-      <TabsContent value="cuenta" forceMount className="data-[state=inactive]:hidden">
+      <div hidden={active !== 'cuenta'}>
         <AccountCard />
-      </TabsContent>
-      <TabsContent value="contrasena" forceMount className="data-[state=inactive]:hidden">
+      </div>
+      <div hidden={active !== 'contrasena'}>
         <PasswordCard />
-      </TabsContent>
-      <TabsContent value="correo" forceMount className="data-[state=inactive]:hidden">
+      </div>
+      <div hidden={active !== 'correo'}>
         <EmailCard />
-      </TabsContent>
-    </Tabs>
+      </div>
+    </Stack>
   )
 }
 
@@ -67,50 +56,42 @@ function AccountCard() {
   const email = isLoading ? 'Cargando…' : (profile?.email ?? user?.email ?? '—')
 
   return (
-    <section data-slot="settings-section">
-      <Card>
-        <CardHeader>
-          <h2 data-slot="settings-title" className="text-title font-semibold">Cuenta</h2>
-          <p data-slot="settings-help" className="text-xs text-muted-foreground">Estos datos los administra el sistema. Para corregirlos, contacta al administrador.</p>
-        </CardHeader>
-        <CardContent>
-          <div data-slot="settings-fields" className="flex flex-col gap-4">
-            <dl data-slot="settings-details" className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-4">
-              <div data-slot="settings-detail" className="flex min-w-0 flex-col gap-1">
-                <dt data-slot="settings-label" className="font-mono text-xs font-medium tracking-wide text-muted-foreground uppercase">Nombre completo</dt>
-                <dd data-slot="settings-value" className="min-w-0 text-sm [overflow-wrap:anywhere]">
-                  <div data-slot="settings-name" className="flex min-w-0 items-center gap-2">
-                    <Avatar size="sm" aria-hidden="true">
-                      <AvatarFallback>
-                        {fullName.replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join('').toUpperCase() || '?'}
-                      </AvatarFallback>
-                    </Avatar>
-                    {fullName}
-                  </div>
-                </dd>
-              </div>
-              <div data-slot="settings-detail" className="flex min-w-0 flex-col gap-1">
-                <dt data-slot="settings-label" className="font-mono text-xs font-medium tracking-wide text-muted-foreground uppercase">Correo electrónico</dt>
-                <dd data-slot="settings-value" className="min-w-0 text-sm [overflow-wrap:anywhere]">{email}</dd>
-              </div>
-              <div data-slot="settings-detail" className="flex min-w-0 flex-col gap-1">
-                <dt data-slot="settings-label" className="font-mono text-xs font-medium tracking-wide text-muted-foreground uppercase">Rol</dt>
-                <dd data-slot="settings-value" className="min-w-0 text-sm [overflow-wrap:anywhere]">
-                  <Badge className={role === 'CIC' || role === 'CIEI' ? COMMITTEE_COLOR_CLASSES[role] : undefined}>{role === null ? 'Investigador' : role ? ROLE_LABELS[role] : '—'}</Badge>
-                </dd>
-              </div>
-            </dl>
+    <section data-slot="settings-section" className="ex-surface ex-admin__settings-section">
+      <Stack gap={2} className="ex-admin__settings-header">
+        <h2 data-slot="settings-title" className="ex-admin__settings-title">Cuenta</h2>
+        <p data-slot="settings-help" className="ex-admin__settings-help">Estos datos los administra el sistema. Para corregirlos, contacta al administrador.</p>
+      </Stack>
+      <div>
+        <Stack gap={4} data-slot="settings-fields" className="ex-admin__settings-fields">
+          <Grid as="dl" min={240} gap={4} data-slot="settings-details" className="ex-admin__settings-details">
+            <Stack gap={1} data-slot="settings-detail" className="ex-admin__settings-detail">
+              <dt data-slot="settings-label" className="ex-admin__settings-label">Nombre completo</dt>
+              <dd data-slot="settings-value" className="ex-admin__settings-value">
+                <Stack direction="row" align="center" gap={2} data-slot="settings-name" className="ex-admin__settings-name">
+                  <Avatar size="sm" name={fullName} />
+                  {fullName}
+                </Stack>
+              </dd>
+            </Stack>
+            <Stack gap={1} data-slot="settings-detail" className="ex-admin__settings-detail">
+              <dt data-slot="settings-label" className="ex-admin__settings-label">Correo electrónico</dt>
+              <dd data-slot="settings-value" className="ex-admin__settings-value">{email}</dd>
+            </Stack>
+            <Stack gap={1} data-slot="settings-detail" className="ex-admin__settings-detail">
+              <dt data-slot="settings-label" className="ex-admin__settings-label">Rol</dt>
+              <dd data-slot="settings-value" className="ex-admin__settings-value">
+                <Badge tone={role === 'CIC' ? 'info' : role === 'CIEI' ? 'warn' : 'none'} label={role === null ? 'Investigador' : role ? ROLE_LABELS[role] : '—'} />
+              </dd>
+            </Stack>
+          </Grid>
 
-            {isError && (
-              <Alert role="status" className="bg-warning-soft text-warning-foreground">
-                <AlertDescription className="block text-warning-foreground">
-                  No se pudieron cargar los datos de tu cuenta; se muestra la información de la sesión.
-                </AlertDescription>
-              </Alert>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+          {isError && (
+            <Alert tone="warning">
+                No se pudieron cargar los datos de tu cuenta; se muestra la información de la sesión.
+            </Alert>
+          )}
+        </Stack>
+      </div>
     </section>
   )
 }
@@ -155,71 +136,69 @@ function PasswordCard() {
   }
 
   return (
-    <section data-slot="settings-section">
-      <Card>
-        <CardHeader>
-          <h2 data-slot="settings-title" className="text-title font-semibold">Contraseña</h2>
-          <p data-slot="settings-help" className="text-xs text-muted-foreground">Ingresa tu contraseña actual y elige una nueva para tu cuenta.</p>
-        </CardHeader>
-        <CardContent>
-          <form data-slot="settings-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-            <div data-slot="settings-fields" className="flex flex-col gap-4">
-              <FormInput
-                control={control}
-                name="currentPassword"
-                label="Contraseña actual"
-                id="currentPassword"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
+    <section data-slot="settings-section" className="ex-surface ex-admin__settings-section">
+      <Stack gap={2} className="ex-admin__settings-header">
+        <h2 data-slot="settings-title" className="ex-admin__settings-title">Contraseña</h2>
+        <p data-slot="settings-help" className="ex-admin__settings-help">Ingresa tu contraseña actual y elige una nueva para tu cuenta.</p>
+      </Stack>
+      <div>
+        <form data-slot="settings-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <Stack gap={4} data-slot="settings-fields" className="ex-admin__settings-fields">
+            <FormInput
+              control={control}
+              name="currentPassword"
+              label="Contraseña actual"
+              id="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
 
-              <FormInput
-                control={control}
-                name="newPassword"
-                label="Contraseña nueva"
-                id="newPassword"
-                type="password"
-                autoComplete="new-password"
-                hint={STRONG_PASSWORD_MESSAGE}
-                required
-              />
+            <FormInput
+              control={control}
+              name="newPassword"
+              label="Contraseña nueva"
+              id="newPassword"
+              type="password"
+              autoComplete="new-password"
+              hint={STRONG_PASSWORD_MESSAGE}
+              required
+            />
 
-              {newPassword.length > 0 && (
-                <ul data-slot="settings-requirements" className="flex list-none flex-wrap gap-x-3 gap-y-1 text-xs" aria-label="Requisitos de la contraseña">
-                  {passwordRequirements.map((requirement) => (
-                    <li
-                      key={requirement.label}
-                      data-slot="settings-requirement"
-                      className="flex items-center gap-1 text-muted-foreground data-[met=true]:text-success-foreground"
-                      data-met={requirement.met}
-                    >
-                      {requirement.met ? <Check aria-hidden="true" className="size-[13px] shrink-0" /> : <span aria-hidden>•</span>}
-                      {requirement.label}
-                    </li>
-                  ))}
-                </ul>
-              )}
+            {newPassword.length > 0 && (
+              <Stack as="ul" direction="row" wrap gap={1} data-slot="settings-requirements" className="ex-admin__settings-requirements" aria-label="Requisitos de la contraseña">
+                {passwordRequirements.map((requirement) => (
+                  <Stack as="li" direction="row" align="center" gap={1}
+                    key={requirement.label}
+                    data-slot="settings-requirement"
+                    className="ex-admin__settings-requirement"
+                    data-met={requirement.met}
+                  >
+                    {requirement.met ? <Icon name="sh-check" size={13} /> : <span aria-hidden>•</span>}
+                    {requirement.label}
+                  </Stack>
+                ))}
+              </Stack>
+            )}
 
-              <FormInput
-                control={control}
-                name="confirmPassword"
-                label="Confirmar contraseña nueva"
-                id="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                required
-              />
+            <FormInput
+              control={control}
+              name="confirmPassword"
+              label="Confirmar contraseña nueva"
+              id="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              required
+            />
 
-              {formError && <FormAlert>{formError}</FormAlert>}
+            {formError && <FormAlert>{formError}</FormAlert>}
 
-              <Button type="submit" loading={isSubmitting} className="mt-1 self-start">
-                {isSubmitting ? 'Guardando...' : 'Cambiar contraseña'}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+            <Button type="submit" loading={isSubmitting} loadingText="Guardando..." className="ex-admin__settings-submit">
+              {isSubmitting ? 'Guardando...' : 'Cambiar contraseña'}
+            </Button>
+          </Stack>
+        </form>
+      </div>
     </section>
   )
 }
@@ -251,44 +230,40 @@ function EmailCard() {
   }
 
   return (
-    <section data-slot="settings-section">
-      <Card>
-        <CardHeader>
-          <h2 data-slot="settings-title" className="text-title font-semibold">Correo electrónico</h2>
-          <p data-slot="settings-help" className="text-xs text-muted-foreground">El cambio se confirma desde el correo nuevo: te enviaremos un enlace y tu cuenta seguirá igual hasta que lo abras.</p>
-        </CardHeader>
-        <CardContent>
-          <form data-slot="settings-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-            <div data-slot="settings-fields" className="flex flex-col gap-4">
-              <FormInput
-                control={control}
-                name="email"
-                label="Correo nuevo"
-                id="email"
-                type="email"
-                autoComplete="email"
-                hint="Debe ser un correo al que tengas acceso: ahí llegará el enlace de confirmación."
-                required
-              />
+    <section data-slot="settings-section" className="ex-surface ex-admin__settings-section">
+      <Stack gap={2} className="ex-admin__settings-header">
+        <h2 data-slot="settings-title" className="ex-admin__settings-title">Correo electrónico</h2>
+        <p data-slot="settings-help" className="ex-admin__settings-help">El cambio se confirma desde el correo nuevo: te enviaremos un enlace y tu cuenta seguirá igual hasta que lo abras.</p>
+      </Stack>
+      <div>
+        <form data-slot="settings-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <Stack gap={4} data-slot="settings-fields" className="ex-admin__settings-fields">
+            <FormInput
+              control={control}
+              name="email"
+              label="Correo nuevo"
+              id="email"
+              type="email"
+              autoComplete="email"
+              hint="Debe ser un correo al que tengas acceso: ahí llegará el enlace de confirmación."
+              required
+            />
 
-              {sentTo && (
-                <Alert role="status" className="bg-success-soft text-success-foreground">
-                  <AlertDescription className="block text-success-foreground">
-                    Te enviamos un enlace de confirmación a{' '}
-                    <span data-slot="settings-email" className="font-medium [overflow-wrap:anywhere]">{sentTo}</span>. El cambio se aplicará cuando lo confirmes.
-                  </AlertDescription>
-                </Alert>
-              )}
+            {sentTo && (
+              <Alert tone="success">
+                  Te enviamos un enlace de confirmación a{' '}
+                  <span data-slot="settings-email" className="ex-admin__settings-email">{sentTo}</span>. El cambio se aplicará cuando lo confirmes.
+              </Alert>
+            )}
 
-              {formError && <FormAlert>{formError}</FormAlert>}
+            {formError && <FormAlert>{formError}</FormAlert>}
 
-              <Button type="submit" loading={isSubmitting} className="mt-1 self-start">
-                {isSubmitting ? 'Enviando...' : 'Solicitar cambio de correo'}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+            <Button type="submit" loading={isSubmitting} loadingText="Enviando..." className="ex-admin__settings-submit">
+              {isSubmitting ? 'Enviando...' : 'Solicitar cambio de correo'}
+            </Button>
+          </Stack>
+        </form>
+      </div>
     </section>
   )
 }
