@@ -10,6 +10,72 @@
   list-style: none;
 }
 
+/* Expediente, versiones e historial de envíos (T23). */
+.ex-protocolo-expediente--min-w-0 { min-width: 0; }
+.ex-protocolo-expediente--bg-muted { background: var(--muted); }
+.ex-protocolo-expediente--p-3 { padding: var(--space-3); }
+@media (min-width: 640px) { .ex-protocolo-expediente--sm-p-4 { padding: var(--space-4); } }
+.ex-protocolo-expediente--break-words { overflow-wrap: anywhere; }
+.ex-protocolo-expediente--text-sm { font-size: var(--text-sm); }
+.ex-protocolo-expediente--font-medium { font-weight: var(--weight-medium); }
+.ex-protocolo-expediente--text-muted-foreground { color: var(--muted-foreground); }
+.ex-protocolo-expediente--text-xs { font-size: var(--text-xs); }
+.ex-protocolo-expediente--text-danger-foreground { color: var(--destructive-text); }
+.ex-protocolo-expediente--font-semibold { font-weight: var(--weight-semibold); }
+.ex-protocolo-expediente--flex-col { flex-direction: column; }
+@media (min-width: 640px) { .ex-protocolo-expediente--sm-flex-row { flex-direction: row; } }
+@media (min-width: 640px) { .ex-protocolo-expediente--sm-flex-wrap { flex-wrap: wrap; } }
+.ex-protocolo-expediente--min-h-11 { min-height: 44px; }
+.ex-protocolo-expediente--w-full { width: 100%; }
+@media (min-width: 640px) { .ex-protocolo-expediente--sm-w-auto { width: auto; } }
+.ex-protocolo-expediente--m-0 { margin: 0; }
+.ex-protocolo-expediente--list-none { list-style: none; }
+.ex-protocolo-expediente--p-0 { padding: 0; }
+.ex-protocolo-expediente--my-6 { margin-block: var(--space-6); }
+.ex-protocolo-expediente--items-start { align-items: flex-start; }
+.ex-protocolo-expediente--flex-1 { flex: 1; }
+.ex-protocolo-expediente--items-center { align-items: center; }
+.ex-protocolo-expediente--shrink-0 { flex-shrink: 0; }
+.ex-protocolo-expediente--font-mono { font-family: var(--font-mono); }
+@media (min-width: 640px) { .ex-protocolo-expediente--sm-justify-center { justify-content: center; } }
+@media (min-width: 640px) { .ex-protocolo-expediente--sm-grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (min-width: 1024px) { .ex-protocolo-expediente--lg-grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+.ex-protocolo-expediente--py-4 { padding-block: var(--space-4); }
+.ex-protocolo-expediente--border-t { border-top: 1px solid var(--border); }
+.ex-protocolo-expediente--border-border { border-color: var(--border); }
+.ex-protocolo-expediente--pt-4 { padding-top: var(--space-4); }
+.ex-protocolo-expediente--cursor-pointer { cursor: pointer; }
+.ex-protocolo-expediente--py-2 { padding-block: var(--space-2); }
+.ex-protocolo-expediente--focus-visible-outline-2:focus-visible { outline-width: 2px; }
+.ex-protocolo-expediente--focus-visible-outline-ring:focus-visible { outline-color: var(--ring); }
+.ex-protocolo-expediente--flex-wrap { flex-wrap: wrap; }
+.ex-protocolo-expediente--h-auto { height: auto; }
+.ex-protocolo-expediente--max-w-full { max-width: 100%; }
+.ex-protocolo-expediente--justify-start { justify-content: flex-start; }
+.ex-protocolo-expediente--whitespace-normal { white-space: normal; }
+.ex-protocolo-expediente--text-left { text-align: left; }
+.ex-protocolo-expediente--overflow-wrap-anywhere { overflow-wrap: anywhere; }
+.ex-protocolo-expediente--pt-3 { padding-top: var(--space-3); }
+.ex-protocolo-expediente--whitespace-pre-wrap { white-space: pre-wrap; }
+.ex-protocolo-expediente--border-l-2 { border-left: 2px solid var(--border); }
+.ex-protocolo-expediente--p-4 { padding: var(--space-4); }
+.ex-protocolo-expediente--justify-self-start { justify-self: start; }
+.ex-protocolo-expediente--justify-end { justify-content: flex-end; }
+.ex-protocolo-expediente--mt-1 { margin-top: var(--space-1); }
+.ex-protocolo-expediente--mb-2 { margin-bottom: var(--space-2); }
+:where(.ex-protocolo-expediente__reset) { margin: 0; padding: 0; list-style: none; }
+h3.ex-protocolo-expediente__reset,
+h4.ex-protocolo-expediente__reset,
+h5.ex-protocolo-expediente__reset { font-size: inherit; }
+.ex-protocolo-expediente__action.hrl-btn { min-height: 44px; }
+.ex-protocolo-expediente__input { box-sizing: border-box; width: 100%; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); color: var(--foreground); font: inherit; }
+.ex-protocolo-expediente__input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.ex-protocolo-expediente__input[aria-invalid="true"] { border-color: var(--destructive-text); }
+.ex-protocolo-expediente__fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ex-protocolo-expediente__selection .hrl-check { min-height: 44px !important; align-items: flex-start !important; width: 100%; overflow-wrap: anywhere; }
+.ex-protocolo-expediente__notice { padding: var(--space-3) var(--space-4); background: var(--info-soft); color: var(--info-text); font-size: var(--text-sm); }
+.ex-protocolo-expediente__summary { min-height: 44px; box-sizing: border-box; }
+
 .ex-protocolo-files__min,
 .ex-protocolo-files__slot,
 .ex-protocolo-files__body,

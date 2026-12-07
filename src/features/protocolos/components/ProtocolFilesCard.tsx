@@ -1,10 +1,7 @@
+import { Button, Stack, Grid, Alert, Skeleton } from '@hrl/core-ui'
 import { useState } from 'react'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
 import { FileVisual } from '@/components/shared/FileVisual'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import { FileDropZone } from '@/features/protocolos/components/FileDropZone'
 import { SingleFileSlot } from '@/features/protocolos/components/SingleFileSlot'
 import { DocumentVersionHistory } from '@/features/protocolos/components/DocumentVersionHistory'
@@ -50,9 +47,9 @@ function EmptyAttachmentSlot({ documentName, disabled, onUpload }: {
 }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  return <div className="grid min-w-0 gap-2 bg-muted p-3 sm:p-4">
-    <span className="break-words text-sm font-medium">{documentName}</span>
-    <span className="text-sm text-muted-foreground">Sin archivo</span>
+  return <Grid as="div" gap={2} columns={1} className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--bg-muted ex-protocolo-expediente--p-3 ex-protocolo-expediente--sm-p-4">
+    <span className="ex-protocolo-expediente--break-words ex-protocolo-expediente--text-sm ex-protocolo-expediente--font-medium">{documentName}</span>
+    <span className="ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin archivo</span>
     <FileDropZone
       slot="attachment"
       multiple={false}
@@ -70,9 +67,9 @@ function EmptyAttachmentSlot({ documentName, disabled, onUpload }: {
           .finally(() => setSaving(false))
       }}
     />
-    {saving && <p className="text-xs text-muted-foreground">Guardando…</p>}
-    {error && <p role="alert" className="text-xs text-danger-foreground">{error}</p>}
-  </div>
+    {saving && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-muted-foreground">Guardando…</p>}
+    {error && <p role="alert" className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-danger-foreground">{error}</p>}
+  </Grid>
 }
 
 export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status, canUpload }: ProtocolFilesCardProps) {
@@ -155,31 +152,31 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
   }
 
   return <ProtocolHistoryCard title="Archivos del protocolo">
-    {filesQuery.isPending ? <div role="status" aria-label="Cargando archivos" className="space-y-3"><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></div>
-      : filesQuery.isError ? <Alert variant="destructive"><AlertDescription>{getProtocolErrorMessage(filesQuery.error)}<Button type="button" variant="ghost" onClick={() => void filesQuery.refetch()}>Reintentar archivos</Button></AlertDescription></Alert>
-        : <div className="space-y-6">
-          {!filesQuery.data?.length && <p className="text-sm text-muted-foreground">Todavía no hay archivos registrados.</p>}
-          <section className="space-y-3" aria-label="Protocolo vigente">
-            <h3 className="font-semibold">Protocolo vigente</h3>
-            {protocol ? <ProtocolFileRow protocolId={protocolId} scope={scope} file={protocol} status={status} title="Protocolo" /> : <p className="text-sm text-muted-foreground">Sin archivo del protocolo.</p>}
-            {editable && !protocol && <div className="space-y-2">
+    {filesQuery.isPending ? <Stack as="div" gap={3} role="status" aria-label="Cargando archivos"><Skeleton height={64} width="100%" /><Skeleton height={64} width="100%" /></Stack>
+      : filesQuery.isError ? <div data-slot="alert"><Alert tone="error"><span data-slot="alert-description">{getProtocolErrorMessage(filesQuery.error)}<Button className="ex-protocolo-expediente__action" data-slot="button" type="button" tone="plain" onClick={() => void filesQuery.refetch()}>Reintentar archivos</Button></span></Alert></div>
+        : <Stack as="div" gap={6}>
+          {!filesQuery.data?.length && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Todavía no hay archivos registrados.</p>}
+          <Stack as="section" gap={3} aria-label="Protocolo vigente">
+            <h3 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Protocolo vigente</h3>
+            {protocol ? <ProtocolFileRow protocolId={protocolId} scope={scope} file={protocol} status={status} title="Protocolo" /> : <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin archivo del protocolo.</p>}
+            {editable && !protocol && <Stack as="div" gap={2}>
               <SingleFileSlot slot="protocol" label="Adjuntar protocolo" description="PDF o DOCX, hasta 20 MB."
                 value={pendingProtocol ? { kind: 'local', file: pendingProtocol } : null}
                 disabled={protocolUpload.isPending} onFiles={([file]) => {
                   if (file) setPendingProtocol(file)
                 }} onRemove={() => setPendingProtocol(null)} removeText="Quitar" />
-              {pendingProtocol && <div className="space-y-2">
-                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                  <Button type="button" className="min-h-11 w-full sm:w-auto" disabled={protocolUpload.isPending} onClick={() => void saveProtocol()}>{protocolUpload.isPending ? 'Guardando…' : 'Guardar cambios'}</Button>
-                  <Button type="button" variant="ghost" className="min-h-11 w-full sm:w-auto" disabled={protocolUpload.isPending} onClick={() => setPendingProtocol(null)}>Cancelar</Button>
-                </div>
-              </div>}
-            </div>}
-          </section>
-          <section className="space-y-3" aria-label="Documentos adjuntos">
-            <h3 className="font-semibold">Documentos adjuntos</h3>
-            {!attachments.length && <p className="text-sm text-muted-foreground">Sin documentos adjuntos declarados.</p>}
-            {attachments.length > 0 && <ul className="m-0 grid list-none gap-3 p-0">
+              {pendingProtocol && <Stack as="div" gap={2}>
+                <Stack as="div" gap={2} className="ex-protocolo-expediente--flex-col ex-protocolo-expediente--sm-flex-row ex-protocolo-expediente--sm-flex-wrap">
+                  <Button data-slot="button" type="button" className="ex-protocolo-expediente__action ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--w-full ex-protocolo-expediente--sm-w-auto" disabled={protocolUpload.isPending} onClick={() => void saveProtocol()}>{protocolUpload.isPending ? 'Guardando…' : 'Guardar cambios'}</Button>
+                  <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-expediente__action ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--w-full ex-protocolo-expediente--sm-w-auto" disabled={protocolUpload.isPending} onClick={() => setPendingProtocol(null)}>Cancelar</Button>
+                </Stack>
+              </Stack>}
+            </Stack>}
+          </Stack>
+          <Stack as="section" gap={3} aria-label="Documentos adjuntos">
+            <h3 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Documentos adjuntos</h3>
+            {!attachments.length && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin documentos adjuntos declarados.</p>}
+            {attachments.length > 0 && <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0">
               {attachments.map(({ documentName, file }) => <li key={documentName}>
                 {file
                   ? <ProtocolFileRow protocolId={protocolId} scope={scope} file={file} status={status} title={documentNameUpperCase(documentName)} />
@@ -189,54 +186,55 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
                       disabled={attachmentBusy}
                       onUpload={(selected) => attachmentUpload.mutateAsync({ name: documentName, file: selected })}
                     />
-                    : <div className="grid min-w-0 gap-1 bg-muted p-3 sm:p-4"><span className="break-words text-sm font-medium">{documentNameUpperCase(documentName)}</span><span className="text-sm text-muted-foreground">Sin archivo</span></div>}
+                    : <Grid as="div" gap={1} columns={1} className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--bg-muted ex-protocolo-expediente--p-3 ex-protocolo-expediente--sm-p-4"><span className="ex-protocolo-expediente--break-words ex-protocolo-expediente--text-sm ex-protocolo-expediente--font-medium">{documentNameUpperCase(documentName)}</span><span className="ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin archivo</span></Grid>}
               </li>)}
-            </ul>}
-            {editable && <div className="my-6">
+            </Grid>}
+            {editable && <div className="ex-protocolo-expediente--my-6">
               <FileDropZone slot="attachment" multiple remainingSlots={remainingAttachmentSlots} disabled={attachmentBusy} onFiles={addAttachmentFiles} />
             </div>}
-            {editable && queue.length > 0 && <ul className="m-0 grid list-none gap-3 p-0">
+            {editable && queue.length > 0 && <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0">
               {queue.map((item) => {
                 const extension = splitFileName(item.file.name).extension
                 const message = attachmentValidationError(item) ?? item.error
-                return <li key={item.id} className="grid min-w-0 gap-2 bg-muted p-3">
-                  <div className="flex min-w-0 items-start gap-3">
+                return <Grid as="li" gap={2} columns={1} key={item.id} className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--bg-muted ex-protocolo-expediente--p-3">
+                  <Stack as="div" gap={3} direction="row" className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--items-start">
                     <FileVisual name={item.file.name} />
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words text-sm font-medium">{item.file.name}</p>
-                      <p className="text-xs text-muted-foreground">{formatFileSize(item.file.size)}</p>
+                    <div className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--flex-1">
+                      <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--break-words ex-protocolo-expediente--text-sm ex-protocolo-expediente--font-medium">{item.file.name}</p>
+                      <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-muted-foreground">{formatFileSize(item.file.size)}</p>
                     </div>
-                    <Button type="button" variant="ghost" className="min-h-11" disabled={attachmentBusy} onClick={() => removeAttachment(item.id)}>Quitar</Button>
-                  </div>
-                  <div className="grid min-w-0 gap-1">
-                    <label htmlFor={`${item.id}-nombre`} className="text-xs font-medium">Nombre del documento</label>
-                    <div className="flex min-w-0 items-center gap-2">
-                      <Input id={`${item.id}-nombre`} className="min-w-0 flex-1" value={item.base} onChange={(event) => updateAttachmentBase(item.id, event.currentTarget.value)} aria-invalid={Boolean(message)} aria-describedby={message ? `${item.id}-error` : undefined} />
-                      <span className="shrink-0 font-mono text-xs text-muted-foreground">{extension || '—'}</span>
-                    </div>
-                  </div>
-                  {message && <p id={`${item.id}-error`} role="alert" className="text-sm text-danger-foreground">{message}</p>}
-                </li>
+                    <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-expediente__action ex-protocolo-expediente--min-h-11" disabled={attachmentBusy} onClick={() => removeAttachment(item.id)}>Quitar</Button>
+                  </Stack>
+                  <Grid as="div" gap={1} columns={1} className="ex-protocolo-expediente--min-w-0">
+                    <label htmlFor={`${item.id}-nombre`} className="ex-protocolo-expediente--text-xs ex-protocolo-expediente--font-medium">Nombre del documento</label>
+                    <Stack as="div" gap={2} direction="row" className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--items-center">
+                      {/* hrl-nativo: Input del kit no reenvia id ni aria-describedby. */}
+                      <input data-slot="input" id={`${item.id}-nombre`} className="ex-protocolo-expediente__input ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--flex-1" value={item.base} onChange={(event) => updateAttachmentBase(item.id, event.currentTarget.value)} aria-invalid={Boolean(message)} aria-describedby={message ? `${item.id}-error` : undefined} />
+                      <span className="ex-protocolo-expediente--shrink-0 ex-protocolo-expediente--font-mono ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-muted-foreground">{extension || '—'}</span>
+                    </Stack>
+                  </Grid>
+                  {message && <p id={`${item.id}-error`} role="alert" className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-danger-foreground">{message}</p>}
+                </Grid>
               })}
-            </ul>}
-            {editable && queue.length > 0 && <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
-              <Button type="button" className="min-h-11 w-full sm:w-auto" disabled={hasAttachmentErrors || attachmentBusy} onClick={() => void uploadAttachments()}>{savingAttachments ? 'Guardando…' : 'Guardar cambios'}</Button>
-              <Button type="button" variant="ghost" className="min-h-11 w-full sm:w-auto" disabled={attachmentBusy} onClick={() => setQueue([])}>Cancelar</Button>
-            </div>}
-          </section>
-          {otherCurrent.length > 0 && <section className="space-y-3" aria-label="Subsanaciones y otros archivos vigentes"><h3 className="font-semibold">Subsanaciones y otros archivos vigentes</h3>
-            <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            </Grid>}
+            {editable && queue.length > 0 && <Stack as="div" gap={2} className="ex-protocolo-expediente--flex-col ex-protocolo-expediente--sm-flex-row ex-protocolo-expediente--sm-flex-wrap ex-protocolo-expediente--sm-justify-center">
+              <Button data-slot="button" type="button" className="ex-protocolo-expediente__action ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--w-full ex-protocolo-expediente--sm-w-auto" disabled={hasAttachmentErrors || attachmentBusy} onClick={() => void uploadAttachments()}>{savingAttachments ? 'Guardando…' : 'Guardar cambios'}</Button>
+              <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-expediente__action ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--w-full ex-protocolo-expediente--sm-w-auto" disabled={attachmentBusy} onClick={() => setQueue([])}>Cancelar</Button>
+            </Stack>}
+          </Stack>
+          {otherCurrent.length > 0 && <Stack as="section" gap={3} aria-label="Subsanaciones y otros archivos vigentes"><h3 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Subsanaciones y otros archivos vigentes</h3>
+            <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0 ex-protocolo-expediente--sm-grid-cols-2 ex-protocolo-expediente--lg-grid-cols-3">
               {otherCurrent.map((file) => <li key={file.id}><ProtocolFileTile protocolId={protocolId} scope={scope} file={file} status={status} title={protocolFileTitle(file)} /></li>)}
-            </ul>
-          </section>}
-          <section className="space-y-3" aria-label="Versiones anteriores">
-            <h3 className="font-semibold">Versiones anteriores</h3>
+            </Grid>
+          </Stack>}
+          <Stack as="section" gap={3} aria-label="Versiones anteriores">
+            <h3 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Versiones anteriores</h3>
             <DocumentVersionHistory protocolId={protocolId} scope={scope} files={filesQuery.data ?? []} />
-            {historyGroups.length === 0 && legacyPrevious.length === 0 && <p className="text-sm text-muted-foreground">Sin versiones anteriores.</p>}
-            {legacyPrevious.length > 0 && <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {historyGroups.length === 0 && legacyPrevious.length === 0 && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin versiones anteriores.</p>}
+            {legacyPrevious.length > 0 && <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0 ex-protocolo-expediente--sm-grid-cols-2 ex-protocolo-expediente--lg-grid-cols-3">
               {legacyPrevious.map((file) => <li key={file.id}><ProtocolFileTile protocolId={protocolId} scope={scope} file={file} status={status} title={protocolFileTitle(file)} /></li>)}
-            </ul>}
-          </section>
-        </div>}
+            </Grid>}
+          </Stack>
+        </Stack>}
   </ProtocolHistoryCard>
 }
