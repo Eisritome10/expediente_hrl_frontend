@@ -155,8 +155,8 @@ export function ReviewEditWizard({ source, review }: { source: ReviewWizardSourc
             return <Stack as="section" key={observation.id} gap={2} className="ex-review-edit__observation"><h4 className="ex-review-edit__heading">Observación {index + 1}</h4>{fields.filter((field) => field.before !== field.after).map((field) => <Stack key={field.label} gap={1} className="ex-review-edit__change"><p className="ex-review-edit__heading">{field.label}</p><p>Antes: {field.before}</p><p>Después: {field.after}</p></Stack>)}</Stack>
           })}
           <p className="ex-review-edit__report">Informe: {source.report?.originalName ?? 'Sin informe'}{file && <> → {file.name}</>}</p>
-          {/* hrl-nativo: label conserva htmlFor; Input no ofrece textarea ni reenvía sus atributos. */}
           <label className="ex-form-label" htmlFor="review-edit-note">Motivo del cambio (se mostrará al investigador)</label>
+          {/* hrl-nativo: Input no ofrece textarea ni reenvía sus atributos. */}
           <textarea className="ex-textarea" id="review-edit-note" required rows={3} maxLength={500} value={editNote} onChange={(event) => setEditNote(event.target.value)} aria-describedby="review-edit-note-count" aria-invalid={showErrors && Boolean(reviewEditStepError('summary', observations, editNote))} />
           <p id="review-edit-note-count" className="ex-review-note">{editNote.length}/500</p>
           <p className="ex-review-summary__notice">Al guardar se notificará por correo al equipo del protocolo. El estado del protocolo no cambia.</p>

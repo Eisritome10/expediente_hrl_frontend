@@ -135,8 +135,8 @@ function AmendmentPicker() {
         Si cambias el protocolo original se reemplazarán los datos del formulario con los de ese protocolo.
       </Alert>
 
-      {/* hrl-nativo: Input no reenvía id para la etiqueta del buscador. */}
       <label htmlFor="amendment-search" className="ex-protocolo-sr-only">Buscar protocolo finalizado</label>
+      {/* hrl-nativo: Input no reenvía id para la etiqueta del buscador. */}
       <input id="amendment-search" value={term} className="ex-wizard-input ex-wizard-code"
         onChange={(event) => {
           setTerm(event.target.value)
