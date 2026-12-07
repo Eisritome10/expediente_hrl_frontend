@@ -13,14 +13,14 @@ Panel de administración para el seguimiento de protocolos de investigación del
 ## Stack técnico
 
 - **Framework:** React 19 + TypeScript, compilado con [Vite](https://vitejs.dev/) 8
-- **Diseño:** primitivas locales shadcn/ui + Radix en `src/components/ui/`, Tailwind CSS 4 con `@tailwindcss/vite`, utilidades `cn()` y composiciones en `src/components/shared/`. `components.json` configura new-york, variables CSS, slate y Lucide; los tokens y preflight están en `src/index.css`. Dirección Swiss UI: esquinas rectas, superficies sin bordes/sombras decorativos, tipografía compacta Geist/Geist Mono, foco visible y tema claro/oscuro (`data-theme`, clave `hrl.theme`). Ver [CLAUDE.md](CLAUDE.md).
+- **Diseño:** `@hrl/core-ui` v2.1.2 y composiciones en `src/components/shared/`, con CSS propio por área importado en `src/styles/app.css`. `main.tsx` carga primero `@hrl/core-ui/tokens.css`. Tema claro/oscuro mediante `data-tema-hrl` y `color-scheme`, con preferencia `hrl.theme`. Ver [CLAUDE.md](CLAUDE.md).
 - **Enrutamiento:** `react-router-dom` v7
 - **Datos remotos:** `@tanstack/react-query` v5 sobre un cliente `fetch` propio (`src/api/client.ts`) con refresco automático de access token y una confirmación global acotada a acciones destructivas (`src/lib/operation-confirmation.ts`)
-- **Formularios:** `react-hook-form` + `zod` v4 (vía `@hookform/resolvers`), adaptadores `Form*` sobre Field y controles locales; fechas con DatePicker / react-day-picker
+- **Formularios:** `react-hook-form` + `zod` v4 (vía `@hookform/resolvers`), adaptadores `Form*` sobre controles del kit y puentes propios (`FormKitControl`); fechas con `Input kind="date"` sobre campos nativos
 - **Tablas:** `@tanstack/react-table` con DataTable, DataTableToolbar, DataTableRowActions y DataTablePagination compartidos
 - **Animación:** [GSAP](https://gsap.com/) (`gsap`, `@gsap/react`) para transiciones de página, modales y pasos del wizard
-- **Notificaciones:** `notify.success` / `notify.error` (`src/lib/notify.ts`) sobre Sonner, con `Toaster` global en `AppProviders`, cierre accesible y actualización por `id`
-- **Iconos:** componentes de `lucide-react`; los botones sin texto llevan `aria-label`
+- **Notificaciones:** `notify.success` / `notify.error` (`src/lib/notify.ts`) mediante una cola propia con un aviso visible a la vez y `NotifyHost` global en `AppProviders`, cierre accesible y actualización por `id`
+- **Iconos:** `Icon name="sh-…"` del kit, con `IconSprite` en `AppProviders`; los botones sin texto llevan `aria-label`
 - **Exportación:** `exceljs` para el reporte Excel de protocolos
 - **Lint:** `oxlint`
 
@@ -85,7 +85,7 @@ Los mensajes de límites, campos obligatorios y errores de subida (incluido 413)
 
 ### Asistente de observación
 
-- **Tarjetas de observaciones (F4)**: `ObservationChangeSummary` recibe `audience` (`researcher` por defecto). El investigador ve «Qué debes cambiar», «Campos a completar», «Archivos a corregir/agregar» y «Subsanar» verde. El personal ve «Cambios solicitados al investigador», «Campos habilitados», «Archivo a corregir», «Archivo nuevo solicitado» y «Esperando al investigador» en ámbar; registra desde la acción global del panel. El fallback general también se adapta al lector. Pruebas en `test/observation-change-labels.test.mjs`. Cabecera con fecha, comité y estado antes de autor/contador, separados por «·»; comité neutro y descripción con `max-w-prose`.
+- **Tarjetas de observaciones (F4)**: `ObservationChangeSummary` recibe `audience` (`researcher` por defecto). El investigador ve «Qué debes cambiar», «Campos a completar», «Archivos a corregir/agregar» y «Subsanar» verde. El personal ve «Cambios solicitados al investigador», «Campos habilitados», «Archivo a corregir», «Archivo nuevo solicitado» y «Esperando al investigador» en ámbar; registra desde la acción global del panel. El fallback general también se adapta al lector. Pruebas en `test/observation-change-labels.test.mjs`. Cabecera con fecha, comité y estado antes de autor/contador, separados por «·»; comité neutro y descripción con `max-width: 65ch` en `src/styles/protocol-observations.css`.
 - **Informe del comité (F4)**: información y acciones en fila en escritorio; acciones debajo en móvil con controles de al menos 44 px. El nombre abre Ver; Ver y Descargar son outline y comparten el ancho móvil; «Más acciones» conserva al menos 44 px; Editar vive en «Más acciones del informe», con los mismos permisos. La vista previa abre directamente con título «Informe del comité», metadatos colapsables y pie con Cerrar y Descargar outline. «Subido por» solo aparece al personal. Las fechas de calendario conservan el día y los instantes se muestran en America/Lima; pruebas en `test/document-display.test.mjs`.
 
 
@@ -143,7 +143,7 @@ Los helpers puros `review-wizard-model.ts`, `review-wizard-steps.ts` y `review-w
 
 ## Componentes de selección (Combobox / MultiCombobox)
 
-Los campos de selección con búsqueda usan `src/components/shared/Combobox.tsx` (selección única) o `MultiCombobox.tsx` (múltiple), construidos sobre Dialog centrado de Radix y Command/cmdk. Ambos muestran un buscador; el múltiple incluye chips removibles y cierra con «Listo». Conservan navegación por teclado, foco y alta anidada mediante `onCreateNew`; deben recibir un `label` descriptivo. Los adaptadores `FormCombobox` / `FormMultiCombobox` los conectan a react-hook-form; `FormSelect` usa Select para opciones fijas sin búsqueda. `FormInput type="date"` usa DatePicker con calendario en español y valor ISO.
+Los campos de selección con búsqueda usan `src/components/shared/Combobox.tsx` (selección única) o `MultiCombobox.tsx` (múltiple), construidos sobre `Dialog` centrado e `Input` del kit, con `SharedDialogBody` para atrapar y restaurar el foco. Ambos muestran un buscador; el múltiple incluye chips removibles y cierra con «Listo». Conservan navegación por teclado, foco y alta anidada mediante `onCreateNew`; deben recibir un `label` descriptivo. Los adaptadores `FormCombobox` / `FormMultiCombobox` los conectan a react-hook-form; `FormSelect` usa `Input kind="select"` del kit para opciones fijas sin búsqueda. `FormInput type="date"` usa `Input kind="date"` del kit sobre un campo nativo, con `FormKitControl` para ref/atributos y valor ISO.
 
 ## Estructura de UI y rutas de código
 
@@ -151,14 +151,14 @@ Los campos de selección con búsqueda usan `src/components/shared/Combobox.tsx`
 
 - Protocolos vive en `src/features/protocolos/{components,schemas,hooks}`. Sus helpers de estado, errores, búsqueda, borradores y correcciones están en `components/`, y los pasos en `components/steps/`. Los clientes siguen en `src/api/protocols.ts` y `protocol-reviews.ts`, los tipos compartidos en `src/types/` y el comprobante en `src/lib/comprobante.ts`.
 - Los demás módulos conservan `src/pages/<recurso>/`, `src/hooks/` y `src/schemas/`. Investigadores solo tiene un helper de errores en `pages/researchers/`; auditoría sigue sin ruta.
-- `src/layouts/AppShellLayout.tsx` compone Sidebar, cabecera, breadcrumbs y contenido centrado `max-w-6xl`. `PageActions` publica acciones en la cabecera. El logo `/icono-hrl.png` y el nombre "Hospital Regional de Loreto · OADI" identifican sidebar y login.
-- Registro (`/protocolos/nuevo`) y edición (`/protocolos/:id/editar`, `/comite/:id/editar`) usan `src/components/layout/FocusLayout.tsx`, fuera de los shells y con las mismas guardas: sin Sidebar ni búsqueda global, con main desplazable y acciones centradas en un pie siempre visible, alineado con el contenido en escritorio. La cabecera ofrece cambio de tema y Salir; el timeline incluye progreso accesible y resplandor del paso actual (sin animación con movimiento reducido).
+- `src/layouts/AppShellLayout.tsx` usa `AppShell` del kit (`brand="OADI"`, `themeKey="hrl.theme"`) para navegación, cabecera y breadcrumbs, con contenido en `.ex-shell-page`. `PageActions`, reexportado del kit en `components/shared/page-header.tsx`, publica acciones en la cabecera.
+- Registro (`/protocolos/nuevo`) y edición (`/protocolos/:id/editar`, `/comite/:id/editar`) usan `src/components/layout/FocusLayout.tsx`, fuera de los shells y con las mismas guardas: sin barra lateral ni búsqueda global, con main desplazable y acciones centradas en un pie siempre visible, alineado con el contenido en escritorio. La cabecera ofrece cambio de tema y Salir; `FormStepper` compone `Steps` del kit y progreso accesible, con estilos en `src/styles/focus.css` y animaciones/transiciones desactivadas con movimiento reducido.
 - El registro usa FormStepper con 6 pasos, sin encabezados de grupo: Tipo de registro · Expediente y líneas · Equipo e institución · Pago y Técnicas e Instrumentos · Documentos adjuntados · Revisión final. Las líneas HRL y Meta 2030 se capturan en Expediente mediante `LineasInvestigacionFields`; `EquipoInstitucionStep` y `PagoTecnicasStep` componen los pasos compartidos con edición. Los botones Editar de la revisión final permiten volver al paso correspondiente y regresar al resumen; los pasos aún no alcanzados permanecen deshabilitados.
-- FormStepper muestra el progreso «Paso X de N · n completados». Los pasos completados tienen check verde; el actual, número amarillo; los pendientes, número neutro; los alcanzados incompletos, círculo discontinuo y «Falta completar». También distingue «Por revisar» y «Con errores» con iconos y texto; un paso activo con error anuncia «Paso actual · Con errores». En escritorio hay conectores verticales y etiquetas de estado; en móvil se muestra además el nombre del paso actual, con etiquetas accesibles para cada botón.
+- FormStepper muestra el progreso «Paso X de N · n completados» y compone `Steps` del kit. Los completados usan `ok` («Completado»); los pendientes, `empty` («Pendiente»); el actual, los incompletos y los que requieren revisión, `partial` («Paso actual», «Falta completar» y «Por revisar»); los errores, `error` («Con errores»). Un paso activo con error anuncia «Paso actual · Con errores». En escritorio los pasos se disponen verticalmente y muestran etiquetas de estado; en móvil se muestra además el nombre del paso actual, con etiquetas accesibles para cada botón.
 - El borrador local se autoguarda con 400 ms de espera; AutosaveBadge informa guardado, pausa o fallo. El formato actual es v3: `protocol-draft.schema.ts` acepta v1/v2/v3 y usa `protocol-draft-migration.ts` para remapear el progreso antiguo a los 6 pasos. Si un borrador v1/v2 estaba en Equipo y le faltan líneas, vuelve a Expediente sin reducir el máximo alcanzado. La migración conserva los índices v3; una versión anterior del frontend puede considerar incompatible el borrador v3.
 - Salir y el breadcrumb Protocolos abren «Salir del registro» con dos acciones: «Descartar y salir» (sin segunda confirmación desde este modal) y «Guardar borrador y salir», que recibe el foco inicial. Para seguir editando se cierra con la X, Esc o clic fuera; el cuerpo incluye esa indicación, los avisos de cambios en otra pestaña y los errores de guardado.
 - La edición usa 4 pasos habilitados: Expediente y líneas · Equipo e institución · Pago y Técnicas e Instrumentos · Documentos adjuntados. El último reúne los adjuntos y la constancia ética histórica cuando corresponde. Los estados siguen la precedencia error → actual → incompleto → completado: `useProtocolCorrectionForm` expone el esquema y `ProtocolEditPage` evalúa los valores con `safeParse`, sin bloquear la navegación. Los pasos montados se ocultan al quedar inactivos; la edición confirma la salida con cambios sin guardar y no tiene autoguardado.
-- Formularios modales compartidos: `FormDialog` compone Dialog/Sheet con tamaños, foco y scroll; `ConfirmDialog` usa AlertDialog. `FormAlert` presenta errores de formulario, Alert avisos de pantalla y Skeleton estados de carga. Los avisos globales usan `notify` sobre Sonner.
+- Formularios modales compartidos: `FormDialog` compone `Dialog` del kit con `SharedDialogBody` y CSS propio para tamaños, variante sheet, foco atrapado y scroll; `ConfirmDialog` usa el mismo puente con semántica de alerta. `FormAlert` presenta errores de formulario, Alert avisos de pantalla y Skeleton estados de carga. Los avisos globales usan `notify` mediante la cola propia y `NotifyHost`.
 
 ## Configuración del entorno
 
@@ -173,6 +173,15 @@ cp .env.example .env
 No existe validación de entorno en build time: si `VITE_API_URL` no está definida, el cliente cae a `http://localhost:3000/api/v1` (`src/api/client.ts`).
 
 ## Instalación
+
+El kit se fija en `git+https://github.com/DevHRL/hrl-core-ui.git#v2.1.2`, pero npm guarda `git+ssh://` en el lockfile. En máquinas sin llave SSH, configura estas reglas HTTPS antes de instalar (como hace el Dockerfile), o utiliza credenciales:
+
+```bash
+git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+git config --global --add url."https://github.com/".insteadOf "git@github.com:"
+```
+
+Si el repositorio del kit pasa a privado, `npm ci` en Docker necesitará un token como secret.
 
 ```bash
 npm install
