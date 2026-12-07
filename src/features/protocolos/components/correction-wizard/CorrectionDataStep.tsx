@@ -1,5 +1,4 @@
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { Alert, Button, Stack } from '@hrl/core-ui'
 import type { ResearchLineOptions } from '@/types/entities'
 import { SubmissionDataFields } from '../SubmissionDataFields'
 import { buildProposedData, validateProposedDraft } from '../protocol-editable-fields'
@@ -21,24 +20,21 @@ export function CorrectionDataStep({ fields, draft, original, onChange, lineOpti
   disabled?: boolean
 }) {
   if (fields.length === 0) {
-    return <p className="m-0 text-sm text-muted-foreground">No hay datos del protocolo disponibles para editar.</p>
+    return <p className="ex-correction-muted">No hay datos del protocolo disponibles para editar.</p>
   }
 
   const proposed = buildProposedData(original, draft, fields)
   const dataError = proposed ? validateProposedDraft(draft, Object.keys(proposed)) : null
 
-  return <div className="grid min-w-0 gap-4">
-    {dataError && <Alert variant="destructive">
-      <AlertDescription>{dataError}</AlertDescription>
-    </Alert>}
-    {lineError && <Alert variant="destructive">
-      <AlertDescription>
-        <p className="m-0">No se pudieron cargar las líneas de investigación.</p>
-        {onRetryLines && <Button type="button" variant="ghost" className="min-h-11" onClick={onRetryLines} disabled={disabled}>
+  return <Stack gap={4} className="ex-correction-data">
+    {dataError && <div data-slot="alert"><Alert tone="error">
+      <span data-slot="alert-description">{dataError}</span>
+    </Alert></div>}
+    {lineError && <div data-slot="alert"><Alert tone="error" action={onRetryLines && <Button data-slot="button" type="button" tone="plain" className="ex-correction-action" onClick={onRetryLines} disabled={disabled}>
           Reintentar
-        </Button>}
-      </AlertDescription>
-    </Alert>}
+        </Button>}>
+      <span data-slot="alert-description">No se pudieron cargar las líneas de investigación.</span>
+    </Alert></div>}
     <SubmissionDataFields
       idPrefix="correction-data"
       fields={fields}
@@ -48,6 +44,6 @@ export function CorrectionDataStep({ fields, draft, original, onChange, lineOpti
       lineLoading={lineLoading}
       disabled={disabled}
     />
-    <p className="m-0 text-sm text-muted-foreground">La edición de datos es opcional. Solo se envían los datos que cambiaste.</p>
-  </div>
+    <p className="ex-correction-muted">La edición de datos es opcional. Solo se envían los datos que cambiaste.</p>
+  </Stack>
 }
