@@ -29,15 +29,7 @@ declare module '@hrl/core-ui' {
   export function IconSprite(): ReactElement
   export const Sprite: typeof IconSprite
   export const ICONS: readonly IconName[]
-  export const ICON_ALIASES: Readonly<{
-    'sh-chevron-abajo': 'sh-chevron-down'; 'sh-plegar': 'sh-sidebar-collapse'
-    'sh-pastilla': 'sh-pill'; 'sh-gota': 'sh-drop'; 'sh-bisturi': 'sh-scalpel'
-    'sh-lavadora': 'sh-washer'; 'sh-cubiertos': 'sh-cutlery'; 'sh-radiografia': 'sh-xray'
-    'sh-llave': 'sh-wrench'; 'sh-bebe': 'sh-baby'; 'sh-enviar': 'sh-send'
-    'sh-remitir': 'sh-share'; 'sh-sello': 'sh-stamp'; 'sh-semaforo': 'sh-traffic-light'
-    'sh-boletin': 'sh-bulletin'; 'sh-bandeja': 'sh-inbox'; 'sh-lapiz': 'sh-pencil'
-    'sh-tijeras': 'sh-scissors'; 'sh-caja': 'sh-box'
-  }>
+  export const ICON_ALIASES: Readonly<Record<string, IconName>>
 
   export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     ref?: Ref<HTMLButtonElement>

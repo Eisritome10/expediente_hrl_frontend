@@ -58,7 +58,7 @@ export function SharedDialogBody({ children, onClose, blocking = false, initialF
       return dialogs[dialogs.length - 1] === dialog
     }
     const inPopover = (target: EventTarget | null) => target instanceof Element
-      && Boolean(target.closest('[data-radix-popper-content-wrapper],[role="listbox"],[role="menu"]'))
+      && Boolean(target.closest('[role="listbox"],[role="menu"]'))
     const keyboard = (event: KeyboardEvent) => {
       if (!isTop() || inPopover(event.target)) return
       if (event.key === 'Escape') {

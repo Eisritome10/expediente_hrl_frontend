@@ -42,7 +42,7 @@ export function ListFiltersPanel<T>({ value, clearedValue, activeCount, onApply,
     const outside = (event: MouseEvent) => {
       const target = event.target
       if (!(target instanceof Element) || panelRef.current?.contains(target) || triggerRef.current?.contains(target)) return
-      if (target.closest('.hrl-portal, [data-radix-popper-content-wrapper], [role="listbox"], .hrl-toast, .ex-notify-host')) return
+      if (target.closest('.hrl-portal, [role="listbox"], .hrl-toast, .ex-notify-host')) return
       setDraft(value)
       setOpen(false)
     }

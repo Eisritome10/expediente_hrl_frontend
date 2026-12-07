@@ -32,11 +32,12 @@ export function ProtocolListFiltersPanel({ value, activeCount, onApply }: {
       {draft.period === 'custom' && (
         <Stack gap={2} role="group" aria-labelledby={`${id}-range-label`} aria-describedby={`${id}-range-description`} className="ex-protocolo-range">
           <span id={`${id}-range-label`} className="ex-protocolo-form-label">Rango de recepción</span>
-          {/* hrl-nativo: Input no reenvía min/max ni aria-label; el calendario del kit no admite rangos. */}
           <Stack direction="row" wrap gap={2} className="ex-protocolo-range-inputs">
+            {/* hrl-nativo: Input no reenvía min/max ni aria-label; el calendario del kit no admite rangos. */}
             <input type="date" className="ex-protocolo-date" aria-label="Fecha inicial" min="1990-01-01"
               max={draft.to || `${new Date().getFullYear() + 10}-12-31`} value={draft.from}
               onChange={(event) => setDraft({ ...draft, from: event.target.value, to: draft.to && event.target.value > draft.to ? '' : draft.to })} />
+            {/* hrl-nativo: Input no reenvía min/max ni aria-label; el calendario del kit no admite rangos. */}
             <input type="date" className="ex-protocolo-date" aria-label="Fecha final" min={draft.from || '1990-01-01'}
               max={`${new Date().getFullYear() + 10}-12-31`} value={draft.to}
               onChange={(event) => setDraft({ ...draft, to: event.target.value })} />
