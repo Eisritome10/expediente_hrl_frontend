@@ -17,6 +17,7 @@
 @import './wizard.css';
 @import './correction.css';
 @import './review.css';
+@import './landing.css';
 
 .ex-notify-host {
   position: fixed;
