@@ -1,8 +1,6 @@
 import { ignoreNonUserBlur } from '@/lib/field-blur'
 import { useId, type ReactNode } from 'react'
-import { Moon, Sun } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Button, HrlLogo, Stack } from '@hrl/core-ui'
 import { useTheme } from '@/lib/theme'
 
 export function AuthScreen({ title, description, children, footer, back }: {
@@ -17,25 +15,23 @@ export function AuthScreen({ title, description, children, footer, back }: {
   const { theme, toggleTheme } = useTheme()
 
   return (
-    <div data-slot="auth-screen" onBlurCapture={ignoreNonUserBlur} className="flex min-h-dvh flex-col bg-background p-4 font-sans text-sm text-foreground sm:p-8">
-      <main data-slot="auth-main" className="my-auto w-full max-w-sm self-center py-4" aria-labelledby={titleId}>
-        {back != null && <div data-slot="auth-back" className="mb-3">{back}</div>}
-        <Card className="gap-6 p-6 text-left">
-          <header data-slot="auth-brand" className="flex items-center gap-3">
-            <img data-slot="auth-logo" src="/icono-hrl.png" alt="" className="size-8 shrink-0 object-contain" />
-            <span data-slot="auth-brand-name" className="min-w-0 flex-1 text-xs font-semibold">Hospital Regional de Loreto · OADI</span>
-            <Button type="button" variant="ghost" size="icon" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro'}>
-              {theme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-            </Button>
-          </header>
-          <div data-slot="auth-heading" className="flex flex-col gap-2">
-            <h1 data-slot="auth-title" id={titleId} className="text-title font-semibold">{title}</h1>
-            {description != null && <p data-slot="auth-description" className="text-xs leading-relaxed text-muted-foreground">{description}</p>}
-          </div>
-          <div data-slot="auth-content" className="flex flex-col gap-4">{children}</div>
-          {footer != null && <div data-slot="auth-footer" className="text-center">{footer}</div>}
-        </Card>
+    <Stack gap={4} data-slot="auth-screen" onBlurCapture={ignoreNonUserBlur} className="ex-auth-screen">
+      <main data-slot="auth-main" className="ex-auth-screen__main" aria-labelledby={titleId}>
+        {back != null && <div data-slot="auth-back" className="ex-auth-screen__back">{back}</div>}
+        <Stack as="section" data-slot="card" gap={5} className="ex-surface ex-auth-screen__card">
+          <Stack as="header" direction="row" align="center" gap={3} data-slot="auth-brand" className="ex-auth-screen__brand">
+            <span data-slot="auth-logo" aria-hidden="true" className="ex-auth-screen__logo"><HrlLogo variant="mark" width="100%" /></span>
+            <span data-slot="auth-brand-name" className="ex-auth-screen__brand-name">Hospital Regional de Loreto · OADI</span>
+            <Button type="button" tone="plain" size="sm" className="ex-auth-screen__theme" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro'}>{theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}</Button>
+          </Stack>
+          <Stack gap={2} data-slot="auth-heading">
+            <h1 data-slot="auth-title" id={titleId} className="ex-auth-screen__title">{title}</h1>
+            {description != null && <p data-slot="auth-description" className="ex-auth-screen__description">{description}</p>}
+          </Stack>
+          <Stack gap={4} data-slot="auth-content">{children}</Stack>
+          {footer != null && <div data-slot="auth-footer" className="ex-auth-screen__footer">{footer}</div>}
+        </Stack>
       </main>
-    </div>
+    </Stack>
   )
 }
