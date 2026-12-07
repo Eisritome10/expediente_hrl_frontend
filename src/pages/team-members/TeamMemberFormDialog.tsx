@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { Button, Grid, Stack } from '@hrl/core-ui'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormInput } from '@/components/shared/form/FormInput'
@@ -40,6 +38,7 @@ function TeamMemberFormFields({ member, onClose }: { member: TeamMember | null; 
   const [serverPreview, setServerPreview] = useState<string | null>(null)
   const [localPreview, setLocalPreview] = useState<string | null>(null)
   const localUrlRef = useRef<string | null>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
   const createMember = useCreateTeamMember()
   const updateMember = useUpdateTeamMember()
 
@@ -123,49 +122,56 @@ function TeamMemberFormFields({ member, onClose }: { member: TeamMember | null; 
 
   return (
     <FormProvider {...methods}>
-      <form data-slot="team-member-form" className="grid gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div className="grid gap-4 sm:grid-cols-[120px_minmax(0,1fr)] sm:items-start">
-          <div className="flex flex-col gap-2">
-            <div className="flex aspect-[4/5] w-full max-w-[120px] items-center justify-center overflow-hidden bg-muted text-[11px] text-muted-foreground">
+      {/* Stack reenvía noValidate al formulario; el .d.ts del kit solo declara atributos de HTMLElement. */}
+      <Stack as="form" gap={4} data-slot="team-member-form" className="ex-admin__form ex-admin__touch" onSubmit={handleSubmit(onSubmit)} {...{ noValidate: true }}>
+        <Grid columns={1} gap={4} className="ex-admin__team-grid">
+          <Stack gap={2}>
+            <div className="ex-admin__team-preview">
               {preview ? (
-                <img src={preview} alt={member?.name ? `Foto de ${member.name}` : 'Vista previa de la foto'} className="h-full w-full object-cover" />
+                <img src={preview} alt={member?.name ? `Foto de ${member.name}` : 'Vista previa de la foto'} className="ex-admin__team-preview-image" />
               ) : (
-                <span className="px-2 text-center">Sin foto</span>
+                <span className="ex-admin__team-no-photo">Sin foto</span>
               )}
             </div>
-            <Field className="gap-1.5">
-              <FieldLabel htmlFor="team-member-photo" className="text-xs font-medium">Foto</FieldLabel>
-              <Input
+            <Stack gap={2} className="ex-form-field">
+              <label htmlFor="team-member-photo" className="ex-form-label ex-admin__small">Foto</label>
+              {/* hrl-nativo: el kit no admite archivos; el botón abre el input conservando sus atributos accesibles. */}
+              <input
+                ref={photoInputRef}
+                tabIndex={-1}
                 id="team-member-photo"
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
-                className="h-8 px-2 py-1 text-xs"
+                className="ex-admin__team-photo-input"
                 onChange={(e) => onPhotoChange(e.target.files?.[0] ?? null)}
                 aria-describedby={errors.photo?.message ? 'team-member-photo-error' : 'team-member-photo-hint'}
                 aria-invalid={errors.photo?.message ? true : undefined}
               />
-              {errors.photo?.message && <FieldError id="team-member-photo-error" className="text-xs">{String(errors.photo.message)}</FieldError>}
-              <FieldDescription id="team-member-photo-hint" className="text-xs text-muted-foreground">JPG, PNG o WebP. Máx. 5 MB.</FieldDescription>
-            </Field>
-          </div>
+              <Button data-slot="button" type="button" tone="ghost" onClick={() => photoInputRef.current?.click()}
+                aria-describedby={errors.photo?.message ? 'team-member-photo-error' : 'team-member-photo-hint'}
+                aria-invalid={errors.photo?.message ? true : undefined}>Foto</Button>
+              {errors.photo?.message && <p id="team-member-photo-error" role="alert" className="ex-form-error ex-admin__team-message">{String(errors.photo.message)}</p>}
+              <p id="team-member-photo-hint" className="ex-form-hint ex-admin__team-message">JPG, PNG o WebP. Máx. 5 MB.</p>
+            </Stack>
+          </Stack>
 
-          <div className="grid gap-4">
+          <Grid columns={1} gap={4}>
             <FormInput name="name" label="Nombre" required autoFocus placeholder="Dra. Ana Pérez" maxLength={120} />
             <FormInput name="position" label="Cargo" required placeholder="Coordinadora de investigación" maxLength={120} />
             <FormSelect name="profile" label="Perfil" required options={TEAM_MEMBER_PROFILES.map((value) => ({ value, label: TEAM_MEMBER_PROFILE_LABELS[value] }))} />
-          </div>
-        </div>
+          </Grid>
+        </Grid>
 
         <FormTextarea name="detail" label="Perfil / detalle" placeholder="Breve descripción (opcional)" rows={4} maxLength={1000} />
         <FormSwitch name="isVisible" label="Mostrar en la página pública" description={isEditing ? 'Controla si esta persona aparece en la web pública.' : 'Las personas nuevas quedan ocultas por defecto.'} />
 
         {formError && <FormAlert>{formError}</FormAlert>}
 
-        <div data-slot="catalog-form-actions" className="mt-1 flex flex-wrap justify-end gap-2 pt-4">
-          <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" loading={isSubmitting}>Guardar</Button>
-        </div>
-      </form>
+        <Stack direction="row" wrap justify="end" gap={2} data-slot="catalog-form-actions" className="ex-admin__form-actions">
+          <Button data-slot="button" data-form-dismiss type="button" tone="plain" onClick={onClose}>Cancelar</Button>
+          <Button data-slot="button" type="submit" loading={isSubmitting} loadingText="Guardar">Guardar</Button>
+        </Stack>
+      </Stack>
     </FormProvider>
   )
 }

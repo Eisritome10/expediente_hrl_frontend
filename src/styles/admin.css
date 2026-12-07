@@ -5,6 +5,88 @@
   min-inline-size: 0;
 }
 
+.ex-admin__small { font-size: var(--text-xs); }
+.ex-admin__wrap { overflow-wrap: anywhere; }
+.ex-admin__audit { inline-size: 100%; max-inline-size: 72rem; margin-inline: auto; }
+.ex-admin__audit .hrl-btn,
+.ex-admin__audit .hrl-select-mini,
+.ex-admin__team-list .hrl-btn { min-block-size: 44px; }
+.ex-admin__audit-field {
+  display: block;
+  max-inline-size: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ex-admin__audit-value {
+  max-block-size: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ex-admin__audit-detail { max-block-size: 24rem; overflow: auto; }
+.ex-admin__audit-detail table { table-layout: fixed; }
+.ex-admin__audit-detail td { vertical-align: top; }
+.ex-admin__audit-detail :is(th, td):first-child { width: 25%; }
+.ex-admin__audit-dates { inline-size: 100%; }
+.ex-admin__audit-date-filter { min-inline-size: 0; flex: 1; }
+.ex-admin__team-grid { align-items: start; min-inline-size: 0; }
+.ex-admin__team-grid > * { min-inline-size: 0; }
+.ex-admin__team-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 5;
+  inline-size: 100%;
+  max-inline-size: 120px;
+  overflow: hidden;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+}
+.ex-admin__team-preview-image { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.ex-admin__team-no-photo { padding-inline: var(--space-2); text-align: center; }
+.ex-admin__team-photo-input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  min-block-size: 0;
+  padding: 0;
+  margin: -1px;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ex-admin__touch .ex-admin__team-photo-input { min-block-size: 0; }
+.ex-admin__team-message { margin: 0; padding: 0; font-size: var(--text-xs); }
+.ex-admin__team-photo { object-fit: cover; background: var(--muted); }
+.ex-admin__team-photo--sm { inline-size: 2.5rem; block-size: 2.5rem; }
+.ex-admin__team-photo--md { inline-size: 4rem; block-size: 4rem; }
+.ex-admin__team-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--muted-foreground);
+}
+/* Los dos primeros elementos de los menús del equipo son subir y bajar.
+   RowAction solo admite el nombre del icono, sin clase de rotación. */
+body:has(.ex-admin__team-list) .hrl-menu[aria-label^='Acciones de '] .hrl-menu__item:first-child > svg { transform: rotate(-90deg); }
+body:has(.ex-admin__team-list) .hrl-menu[aria-label^='Acciones de '] .hrl-menu__item:nth-child(2) > svg { transform: rotate(90deg); }
+
+@media (min-width: 640px) {
+  .ex-admin__audit .hrl-select-mini { width: 12rem !important; }
+  .ex-admin__audit-dates { inline-size: auto; }
+  .ex-admin__audit-date-filter { inline-size: 11rem; }
+  .ex-admin__team-grid.hrl-grid { grid-template-columns: 120px minmax(0, 1fr) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-admin__team-list .hrl-btn,
+  .ex-admin__team-grid .hrl-btn { animation: none; transition: none; }
+}
+
 .ex-admin__page .ex-entity-card__title {
   display: block;
   overflow: visible;
