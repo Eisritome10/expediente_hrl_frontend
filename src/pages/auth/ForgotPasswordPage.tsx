@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { LinkButton } from '@/components/shared/LinkButton'
 import { AuthScreen } from '@/components/shared/AuthScreen'
-import { Button } from '@/components/ui/button'
+import { Button, Stack } from '@hrl/core-ui'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useRequestPasswordReset } from '@/hooks/usePasswordReset'
@@ -77,22 +78,21 @@ export function ForgotPasswordPage() {
 
         <Button
           type="button"
-          variant="ghost"
-          className="w-full"
+          tone="plain"
+          className="ex-auth__block"
           loading={requestReset.isPending}
-          disabled={secondsLeft > 0}
+          loadingText="Reenviar enlace"
+          disabled={secondsLeft > 0 || requestReset.isPending}
           onClick={handleResend}
         >
-          <span data-slot="auth-resend-label" className={secondsLeft > 0 ? 'font-mono tabular-nums' : undefined}>
+          <span data-slot="auth-resend-label" className={secondsLeft > 0 ? 'ex-auth__resend-label' : undefined}>
             {secondsLeft > 0 ? `Puedes reenviar en ${secondsLeft}s` : 'Reenviar enlace'}
           </span>
         </Button>
 
-        <Button asChild variant="outline" className="w-full">
-          <Link to="/login">
-            Volver a iniciar sesión
-          </Link>
-        </Button>
+        <LinkButton to="/login" tone="ghost" className="ex-auth__block">
+          Volver a iniciar sesión
+        </LinkButton>
       </AuthScreen>
     )
   }
@@ -101,9 +101,9 @@ export function ForgotPasswordPage() {
     <AuthScreen
       title="¿Olvidaste tu contraseña?"
       description="Ingresa tu correo electrónico y te enviaremos un enlace para restablecerla."
-      footer={<Link to="/login" data-slot="auth-recovery" className="text-xs font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">Volver a iniciar sesión</Link>}
+      footer={<Link to="/login" data-slot="auth-recovery" className="ex-link ex-auth__link">Volver a iniciar sesión</Link>}
     >
-      <form data-slot="auth-form" className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+      <Stack as="form" gap={4} data-slot="auth-form" className="ex-auth__form" onSubmit={handleSubmit(onSubmit)} {...{ noValidate: true }}>
         <FormInput
           control={control}
           name="email"
@@ -117,10 +117,10 @@ export function ForgotPasswordPage() {
 
         {formError && <FormAlert>{formError}</FormAlert>}
 
-        <Button type="submit" loading={isSubmitting} className="w-full">
-          {isSubmitting ? 'Enviando...' : 'Enviar enlace'}
+        <Button type="submit" tone="cta" loading={isSubmitting} loadingText="Enviando..." className="ex-auth__block">
+          Enviar enlace
         </Button>
-      </form>
+      </Stack>
     </AuthScreen>
   )
 }
