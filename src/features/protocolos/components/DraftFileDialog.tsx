@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { Eye, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Button, Stack, Icon } from '@hrl/core-ui'
 import { FileVisual } from '@/components/shared/FileVisual'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormDialog } from '@/components/shared/FormDialog'
@@ -68,16 +66,16 @@ export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, existi
 
   const footer = (
     <>
-      <Button type="button" variant="destructive" className="min-h-11 w-full sm:mr-auto sm:w-auto sm:min-w-28"
+      <Button data-slot="button" type="button" tone="danger" className="ex-protocolo-file-dialog__button ex-protocolo-file-dialog__remove"
         disabled={saving} onClick={onRemove}>
-        <Trash2 aria-hidden="true" />Eliminar
+        <Icon name="sh-trash" aria-hidden="true" />Eliminar
       </Button>
-      <Button type="button" variant="outline" className="min-h-11 w-full sm:w-auto sm:min-w-28"
+      <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-file-dialog__button"
         disabled={saving} onClick={onCancel}>
         Cancelar
       </Button>
       {showSave && (
-        <Button type="button" className="min-h-11 w-full sm:w-auto sm:min-w-28" loading={saving} onClick={submit}>
+        <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button" loading={saving} loadingText="Guardar" onClick={submit}>
           Guardar
         </Button>
       )}
@@ -90,16 +88,17 @@ export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, existi
     <>
       <FormDialog size="md" dismissible={!saving} title="Documento del borrador" description={description}
         onClose={close} footer={footer}>
-        <div className="grid gap-4">
-          <div className="flex items-start gap-3">
+        <Stack className="ex-protocolo-file-dialog">
+          <Stack className="ex-protocolo-file-dialog__heading">
             <FileVisual name={fileName} />
-            <div className="grid min-w-0 flex-1 gap-2">
-              <label htmlFor={inputId} className="text-sm font-medium">Nombre del documento</label>
-              <div className="flex min-w-0 items-center gap-2">
-                <Input
+            <Stack className="ex-protocolo-file-dialog__field">
+              <label htmlFor={inputId} className="ex-protocolo-file-dialog__label">Nombre del documento</label>
+              <Stack className="ex-protocolo-file-dialog__input-row">
+                {/* hrl-nativo: Input del kit no reenvía id, aria-* ni los atributos de foco. */}
+                <input data-slot="input" className="ex-protocolo-file-dialog__input"
                   id={inputId}
                   value={name}
-                  autoFocus
+                  data-form-autofocus
                   disabled={saving}
                   aria-invalid={validationError !== null}
                   aria-describedby={showValidationError ? errorId : undefined}
@@ -113,31 +112,31 @@ export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, existi
                     submit()
                   }}
                 />
-                <span className="grid h-8 shrink-0 place-items-center bg-muted px-3 font-mono text-sm">{extension || '—'}</span>
-              </div>
-              {showValidationError && <p id={errorId} role="alert" className="text-sm text-danger-foreground">{validationError}</p>}
-              {!unchanged && <p className="text-xs text-muted-foreground">Pulsa Guardar o Enter para aplicar el cambio de nombre.</p>}
-              {kind === 'ATTACHMENT' && <p className="text-xs">Este nombre figurará en la constancia de ética.</p>}
-            </div>
-          </div>
-          <div className="flex flex-col gap-3 bg-muted p-3 sm:flex-row sm:items-center sm:justify-between">
-            <dl className="grid min-w-0 flex-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
-              <dt className="text-muted-foreground">Tipo de documento</dt>
+                <span className="ex-protocolo-file-dialog__extension">{extension || '—'}</span>
+              </Stack>
+              {showValidationError && <p id={errorId} role="alert" className="ex-protocolo-file-dialog__error">{validationError}</p>}
+              {!unchanged && <p className="ex-protocolo-file-dialog__hint">Pulsa Guardar o Enter para aplicar el cambio de nombre.</p>}
+              {kind === 'ATTACHMENT' && <p className="ex-protocolo-file-dialog__small">Este nombre figurará en la constancia de ética.</p>}
+            </Stack>
+          </Stack>
+          <Stack className="ex-protocolo-file-dialog__summary">
+            <dl className="ex-protocolo-file-dialog__metadata">
+              <dt className="ex-protocolo-file-dialog__muted">Tipo de documento</dt>
               <dd>{kind === 'PROTOCOL' ? 'Protocolo' : 'Documento adjunto'}</dd>
-              <dt className="text-muted-foreground">Tipo de archivo</dt>
+              <dt className="ex-protocolo-file-dialog__muted">Tipo de archivo</dt>
               <dd>{fileTypeLabel(fileName)}</dd>
-              <dt className="text-muted-foreground">Tamaño</dt>
+              <dt className="ex-protocolo-file-dialog__muted">Tamaño</dt>
               <dd>{formatFileSize(sizeBytes)}</dd>
             </dl>
             {canView && (
-              <Button type="button" variant="info" className="min-h-11 w-full shrink-0 sm:w-auto" aria-label={`Ver ${fileName}`}
+              <Button data-slot="button" type="button" tone="blue" className="ex-protocolo-file-dialog__button" aria-label={`Ver ${fileName}`}
                 disabled={saving} onClick={() => setViewing(true)}>
-                <Eye aria-hidden="true" />Ver documento
+                <Icon name="sh-eye" aria-hidden="true" />Ver documento
               </Button>
             )}
-          </div>
+          </Stack>
           {error !== null && <FormAlert>{error}</FormAlert>}
-        </div>
+        </Stack>
       </FormDialog>
       {viewing && <FileViewerDialog name={fileName} load={stableLoad} onClose={() => setViewing(false)} />}
     </>

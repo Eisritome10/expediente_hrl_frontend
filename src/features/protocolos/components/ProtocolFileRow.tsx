@@ -1,11 +1,8 @@
-import { useCallback, useRef, useState } from 'react'
-import { Download, EllipsisVertical, Eye, Pencil, Trash2 } from 'lucide-react'
+import { useCallback, useState } from 'react'
 import { downloadProtocolFile, type ProtocolFilesScope } from '@/api/protocol-files'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FileVisual } from '@/components/shared/FileVisual'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Badge, Button, DropdownMenu, Icon, IconButton, Stack, cx, type DropdownItem } from '@hrl/core-ui'
 import { FileViewerDialog } from '@/features/protocolos/components/FileViewerDialog'
 import { ProtocolFileDialog } from '@/features/protocolos/components/ProtocolFileDialog'
 import { canManageProtocolFiles, deleteLabelFor, fileRowActions, formatFileSize, viewerKind } from '@/features/protocolos/components/protocol-file-rules'
@@ -29,8 +26,6 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
   const [open, setOpen] = useState(false)
   const [viewing, setViewing] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const pendingAction = useRef<(() => void) | null>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
   const deleteMutation = useDeleteProtocolFile(protocolId)
   const { download, downloading } = useProtocolFileDownload(protocolId, scope)
   const load = useCallback(() => downloadProtocolFile(protocolId, file.id, scope), [protocolId, file.id, scope])
@@ -69,73 +64,48 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
 
   return (
     <>
-      <div className="flex w-full min-w-0 flex-col gap-3 rounded-none border border-border bg-muted p-3 md:flex-row md:items-center">
-        <button
+      <Stack gap={3} className="ex-protocolo-file-row">
+        <Button data-slot="button" tone="plain"
           type="button"
-          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="ex-protocolo-file-row__open"
           aria-label={`${isReviewReport ? 'Ver' : 'Abrir archivo'} ${file.originalName}`}
           onClick={() => isReviewReport ? setViewing(true) : setOpen(true)}
         >
           <FileVisual name={file.originalName} />
-          <span className="min-w-0 flex-1">
-            {(title || isReviewReport) && <span className="block text-xs text-muted-foreground">{title ?? 'Informe del comité'}</span>}
-            <span className="block text-sm font-medium [overflow-wrap:anywhere]">{file.originalName}</span>
-            <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground sm:text-xs">
-              {showVersion && file.version > 1 && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT') && <Badge className="bg-background text-muted-foreground">v{file.version}</Badge>}
-              <span className="[overflow-wrap:anywhere]">{formatFileSize(file.sizeBytes)} · {formatReviewDate(file.createdAt)}{file.committee ? ` · ${file.committee}` : ''}</span>
+          <span className="ex-protocolo-file-row__name">
+            {(title || isReviewReport) && <span className="ex-protocolo-file-row__caption">{title ?? 'Informe del comité'}</span>}
+            <span className="ex-protocolo-file-row__filename">{file.originalName}</span>
+            <span className="ex-protocolo-file-row__metadata">
+              {showVersion && file.version > 1 && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT') && <Badge label={`v${file.version}`} tone="none" />}
+              <span className="ex-protocolo-file-dialog__wrap">{formatFileSize(file.sizeBytes)} · {formatReviewDate(file.createdAt)}{file.committee ? ` · ${file.committee}` : ''}</span>
             </span>
           </span>
-        </button>
+        </Button>
         {(actions.length > 0 || canEditReview) && <>
-          <div className={isReviewReport ? 'hidden' : 'w-full sm:hidden'}>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button ref={triggerRef} type="button" variant="default" className="min-h-11 w-full justify-center" aria-label={`Opciones de ${file.originalName}`}>
-                  <EllipsisVertical aria-hidden="true" />Opciones
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-56" onCloseAutoFocus={(event) => {
-                const action = pendingAction.current
-                pendingAction.current = null
-                if (!action) return
-                event.preventDefault()
-                triggerRef.current?.focus()
-                action()
-              }}>
-                {canEditReview && <DropdownMenuItem className="min-h-11" onSelect={() => { pendingAction.current = onEditReview ?? null }}>
-                  <Pencil aria-hidden="true" className="text-warning-foreground" />Editar
-                </DropdownMenuItem>}
-                {actions.includes('edit') && <DropdownMenuItem className="min-h-11" onSelect={() => { pendingAction.current = openEdit }}>
-                  <Pencil aria-hidden="true" className="text-warning-foreground" />Editar
-                </DropdownMenuItem>}
-                {actions.includes('view') && <DropdownMenuItem className="min-h-11" onSelect={() => { pendingAction.current = openView }}>
-                  <Eye aria-hidden="true" className="text-info" />Ver
-                </DropdownMenuItem>}
-                {actions.includes('download') && <DropdownMenuItem className="min-h-11" disabled={downloadingFile} onSelect={() => { pendingAction.current = () => void download(file) }}>
-                  <Download aria-hidden="true" className="text-primary" />{downloadingFile ? 'Descargando…' : 'Descargar'}
-                </DropdownMenuItem>}
-                {actions.includes('delete') && deleteLabel !== null && <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => { pendingAction.current = requestDelete }}>
-                  <Trash2 aria-hidden="true" className="text-destructive" />Eliminar
-                </DropdownMenuItem>}
-              </DropdownMenuContent>
-            </DropdownMenu>
+          <div className={cx('ex-protocolo-file-row__mobile', isReviewReport && 'ex-protocolo-file-row__hidden')}>
+            <DropdownMenu label={`Opciones de ${file.originalName}`}
+              trigger={<Button data-slot="button" type="button" icon="sh-more" className="ex-protocolo-file-row__options" aria-label={`Opciones de ${file.originalName}`}>Opciones</Button>}
+              items={[
+                ...(canEditReview ? [{ id: 'review', label: <span className="ex-protocolo-file-row__menu-label">Editar</span>, icon: 'sh-pencil', onSelect: () => { setTimeout(() => onEditReview?.(), 0) } }] : []),
+                ...(actions.includes('edit') ? [{ id: 'edit', label: <span className="ex-protocolo-file-row__menu-label">Editar</span>, icon: 'sh-pencil', onSelect: () => { setTimeout(openEdit, 0) } }] : []),
+                ...(actions.includes('view') ? [{ id: 'view', label: <span className="ex-protocolo-file-row__menu-label">Ver</span>, icon: 'sh-eye', onSelect: () => { setTimeout(openView, 0) } }] : []),
+                ...(actions.includes('download') ? [{ id: 'download', label: <span className="ex-protocolo-file-row__menu-label">{downloadingFile ? 'Descargando…' : 'Descargar'}</span>, icon: 'sh-export', disabled: downloadingFile, onSelect: () => { setTimeout(() => void download(file), 0) } }] : []),
+                ...(actions.includes('delete') && deleteLabel !== null ? [{ id: 'delete', label: <span className="ex-protocolo-file-row__menu-label">Eliminar</span>, icon: 'sh-trash', tone: 'danger', onSelect: () => { setTimeout(requestDelete, 0) } }] : []),
+              ] as DropdownItem[]}
+            />
           </div>
-          <div className={isReviewReport ? 'flex w-full min-w-0 gap-2 md:w-auto md:shrink-0' : 'hidden gap-2 sm:flex sm:flex-wrap'}>
-            {canEditReview && <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" className="min-h-11 min-w-11 shrink-0" size="icon" aria-label="Más acciones del informe"><EllipsisVertical aria-hidden="true" /></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem className="min-h-11" onSelect={onEditReview}><Pencil aria-hidden="true" />Editar</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>}
-            {actions.includes('edit') && <Button type="button" variant="warning" className="min-h-11" aria-label={`Editar ${file.originalName}`} onClick={openEdit}><Pencil aria-hidden="true" />Editar</Button>}
-            {actions.includes('view') && <Button type="button" variant={isReviewReport ? 'outline' : 'info'} className={isReviewReport ? 'min-h-11 flex-1 md:flex-none' : 'min-h-11'} aria-label={`Ver ${file.originalName}`} onClick={openView}><Eye aria-hidden="true" />Ver</Button>}
-            {actions.includes('download') && <Button type="button" variant={isReviewReport ? 'outline' : 'default'} className={isReviewReport ? 'min-h-11 flex-1 md:flex-none' : 'min-h-11'} aria-label={`Descargar ${file.originalName}`} disabled={downloadingFile} onClick={() => void download(file)}><Download aria-hidden="true" />{downloadingFile ? 'Descargando…' : 'Descargar'}</Button>}
-            {actions.includes('delete') && deleteLabel !== null && <Button type="button" variant="destructive" className="min-h-11" aria-label={`Eliminar ${file.originalName}`} onClick={requestDelete}><Trash2 aria-hidden="true" />Eliminar</Button>}
-          </div>
+          <Stack direction="row" gap={2} className={cx('ex-protocolo-file-row__actions', isReviewReport ? 'ex-protocolo-file-row__actions--report' : 'ex-protocolo-file-row__actions--regular')}>
+            {canEditReview && <DropdownMenu label="Más acciones del informe"
+              trigger={<IconButton data-slot="button" icon="sh-more" className="ex-protocolo-file-row__more" aria-label="Más acciones del informe" />}
+              items={[{ id: 'review', label: <span className="ex-protocolo-file-row__menu-label">Editar</span>, icon: 'sh-pencil', onSelect: () => { setTimeout(() => onEditReview?.(), 0) } }]}
+            />}
+            {actions.includes('edit') && <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-file-dialog__action" aria-label={`Editar ${file.originalName}`} onClick={openEdit}><Icon name="sh-pencil" aria-hidden="true" />Editar</Button>}
+            {actions.includes('view') && <Button data-slot="button" type="button" tone={isReviewReport ? 'ghost' : 'blue'} className={cx('ex-protocolo-file-dialog__action', isReviewReport && 'ex-protocolo-file-row__equal')} aria-label={`Ver ${file.originalName}`} onClick={openView}><Icon name="sh-eye" aria-hidden="true" />Ver</Button>}
+            {actions.includes('download') && <Button data-slot="button" type="button" tone={isReviewReport ? 'ghost' : 'cta'} className={cx('ex-protocolo-file-dialog__action', isReviewReport && 'ex-protocolo-file-row__equal')} aria-label={`Descargar ${file.originalName}`} disabled={downloadingFile} onClick={() => void download(file)}><Icon name="sh-export" aria-hidden="true" />{downloadingFile ? 'Descargando…' : 'Descargar'}</Button>}
+            {actions.includes('delete') && deleteLabel !== null && <Button data-slot="button" type="button" tone="danger" className="ex-protocolo-file-dialog__action" aria-label={`Eliminar ${file.originalName}`} onClick={requestDelete}><Icon name="sh-trash" aria-hidden="true" />Eliminar</Button>}
+          </Stack>
         </>}
-      </div>
+      </Stack>
       {open && (
         <ProtocolFileDialog
           protocolId={protocolId}
