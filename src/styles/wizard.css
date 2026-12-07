@@ -279,6 +279,29 @@
 .ex-wizard-exit__discard.hrl-btn:hover { background: var(--destructive-soft); color: var(--danger-text); }
 .ex-wizard-exit__hint { margin: 0; padding: var(--space-3); background: var(--muted); font-size: var(--text-xs); }
 .ex-wizard-edit { min-inline-size: 0; }
+.ex-wizard-page, .ex-wizard-page__panel { min-inline-size: 0; }
+.ex-wizard-page__actions { inline-size: 100%; max-inline-size: 72rem; margin-inline: auto; }
+.ex-wizard-page__actions .hrl-btn, .ex-wizard-page .hrl-btn { min-block-size: 44px; }
+.ex-wizard-page__actions .hrl-btn { max-inline-size: 100%; }
+.ex-wizard-page__continue.hrl-btn { block-size: auto; min-inline-size: 0; white-space: normal; text-align: center; }
+.ex-wizard-page__continue > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.ex-wizard-page__actions svg { flex-shrink: 0; }
+.ex-wizard-page__compact-label { display: inline; }
+.ex-wizard-page__full-label { display: none; }
+.ex-wizard-page__upload-status { margin: 0; padding: var(--space-3); background: var(--warning-soft); color: var(--warning-text); font-size: var(--text-sm); }
+.ex-wizard-page__form > * + * { margin-block-start: var(--space-4); }
+.ex-wizard-page__step-title { margin: 0; padding: 0; font-size: var(--text-md); font-weight: var(--weight-semibold); }
+.ex-wizard-page__step-title:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.ex-wizard-notice .hrl-btn { min-block-size: 44px; }
+.ex-wizard-page [hidden], .ex-wizard-page__actions[hidden], .ex-wizard-notice[hidden] { display: none; }
+@media (min-width: 640px) {
+  .ex-wizard-page__actions { gap: var(--space-3); }
+  .ex-wizard-page__compact-label { display: none; }
+  .ex-wizard-page__full-label { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-wizard-page__actions .hrl-btn, .ex-wizard-notice .hrl-btn { transition: none; }
+}
 .ex-wizard-edit__title, .ex-wizard-edit__help, .ex-wizard-edit__rule, .ex-wizard-edit__step-title { margin: 0; padding: 0; }
 .ex-wizard-edit__title { font-size: var(--text-md); font-weight: var(--weight-semibold); }
 .ex-wizard-edit__help { color: var(--muted-foreground); font-size: var(--text-xs); }

@@ -5,11 +5,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useGSAP } from '@gsap/react'
 import { useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Button, Icon, Stack } from '@hrl/core-ui'
 import { FocusLayout } from '@/components/layout/FocusLayout'
 import { FormStepper } from '@/components/shared/form-stepper'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { AutosaveBadge } from '@/features/protocolos/components/AutosaveBadge'
 import { notify } from '@/lib/notify'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -478,95 +476,100 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         }}
       />}
       footer={
-        <div data-slot="protocol-wizard-actions" className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 sm:gap-3">
-          <Button type="button" variant="outline" onClick={goBack} disabled={registrationBusy || createProtocol.isSuccess || stepIndex === 0} className="bg-warning text-committee-ciei-foreground hover:bg-warning hover:text-committee-ciei-foreground hover:opacity-90">
-            <ChevronLeft aria-hidden="true" />
+        <Stack direction="row" wrap align="center" justify="center" gap={2} data-slot="protocol-wizard-actions" className="ex-wizard-page__actions">
+          <Button data-slot="button" type="button" tone="ghost" onClick={goBack} disabled={registrationBusy || createProtocol.isSuccess || stepIndex === 0} className="ex-wizard-edit__previous">
+            <Icon name="sh-chevron" className="ex-icon--back" />
             Anterior
           </Button>
           {isLastStep ? (
-            <Button type="button" disabled={externalChange !== null || registrationBusy || createProtocol.isSuccess
+            <Button data-slot="button" type="button" disabled={externalChange !== null || registrationBusy || createProtocol.isSuccess
               || checkingRegistration || registeredExpedient.isFetching || reviewingReferences || registeredProtocolId !== null}
               onClick={() => { void openRegistration() }}>
               {uploadingFiles ? 'Subiendo archivos…' : 'Registrar protocolo'}
             </Button>
           ) : (
-            <Button type="button" onClick={goNext} disabled={registrationBusy || createProtocol.isSuccess} className="h-auto min-h-8 min-w-0 max-w-full whitespace-normal text-center">
+            <Button data-slot="button" type="button" onClick={goNext} disabled={registrationBusy || createProtocol.isSuccess} className="ex-wizard-page__continue">
               {returnToSummary ? (
                 <>
-                  <span className="sm:hidden">Guardar</span>
-                  <span className="hidden sm:inline">Guardar y volver al resumen</span>
+                  <span className="ex-wizard-page__compact-label">Guardar</span>
+                  <span className="ex-wizard-page__full-label">Guardar y volver al resumen</span>
                 </>
               ) : (
-                <span>Continuar<span className="hidden sm:inline">: {STEPS[stepIndex + 1].label}</span></span>
+                <span>Continuar<span className="ex-wizard-page__full-label">: {STEPS[stepIndex + 1].label}</span></span>
               )}
-              <ChevronRight aria-hidden="true" />
+              <Icon name="sh-chevron" />
             </Button>
           )}
-        </div>
+        </Stack>
       }
     >
-      <div data-slot="protocol-wizard-content" className="space-y-4">
-        {uploadingFiles && <p role="status" className="bg-warning-soft p-3 text-sm text-warning-foreground">El protocolo se registró. Subiendo archivos, espera a que termine la operación.</p>}
+      <Stack data-slot="protocol-wizard-content" gap={4} className="ex-wizard-page">
+        {uploadingFiles && <p role="status" className="ex-wizard-page__upload-status">El protocolo se registró. Subiendo archivos, espera a que termine la operación.</p>}
         {initial.status === 'invalid' && (
-          <Alert className="bg-warning-soft text-warning-foreground">
-            <AlertDescription className="text-inherit">
+          // hrl-nativo: Alert no reenvía role ni admite títulos y acciones sin anidar regiones live.
+          <Stack role="alert" data-slot="alert" gap={2} className="ex-wizard-notice">
+            <div data-slot="alert-description">
               Este borrador está dañado o es incompatible. Puedes descartarlo o guardar una nueva versión.
-            </AlertDescription>
-          </Alert>
+            </div>
+          </Stack>
         )}
         {referenceNotice && referenceNotice.correction.labels.length > 0 && (
-          <Alert className="bg-warning-soft text-warning-foreground">
-            <AlertTitle>Datos del borrador actualizados</AlertTitle>
-            <AlertDescription className="text-inherit">
+          // hrl-nativo: Alert no reenvía role ni admite títulos y acciones sin anidar regiones live.
+          <Stack role="alert" data-slot="alert" gap={2} className="ex-wizard-notice">
+            <strong data-slot="alert-title">Datos del borrador actualizados</strong>
+            <div data-slot="alert-description">
               {`Se quitaron datos que dejaron de ser válidos: ${referenceNotice.correction.labels.join(', ')}. Vuelve a seleccionarlos.`}
-            </AlertDescription>
-          </Alert>
+            </div>
+          </Stack>
         )}
         {referenceReview.data?.unverified && (
-          <Alert className="bg-warning-soft text-warning-foreground">
-            <AlertTitle>Verificación incompleta</AlertTitle>
-            <AlertDescription className="text-inherit">
+          // hrl-nativo: Alert no reenvía role ni admite títulos y acciones sin anidar regiones live.
+          <Stack role="alert" data-slot="alert" gap={2} className="ex-wizard-notice">
+            <strong data-slot="alert-title">Verificación incompleta</strong>
+            <div data-slot="alert-description">
               No se pudieron verificar algunos datos del borrador. Se conservaron sus valores.
-              <Button type="button" variant="ghost"
+              <Button data-slot="button" type="button" tone="plain"
                 disabled={reviewingReferences || checkingRegistration || createProtocol.isPending || createProtocol.isSuccess}
                 onClick={() => { void referenceReview.refetch({ cancelRefetch: false }) }}>
                 Reintentar
               </Button>
-            </AlertDescription>
-          </Alert>
+            </div>
+          </Stack>
         )}
         {storageFailed && (
-          <Alert className="bg-warning-soft text-warning-foreground">
-            <AlertTitle>Almacenamiento no disponible</AlertTitle>
-            <AlertDescription className="text-inherit">
+          // hrl-nativo: Alert no reenvía role ni admite títulos y acciones sin anidar regiones live.
+          <Stack role="alert" data-slot="alert" gap={2} className="ex-wizard-notice">
+            <strong data-slot="alert-title">Almacenamiento no disponible</strong>
+            <div data-slot="alert-description">
               No se pudo guardar o eliminar el borrador. Conserva esta pestaña abierta para no perder los datos.
-            </AlertDescription>
-          </Alert>
+            </div>
+          </Stack>
         )}
         {externalChange && (
-          <Alert className="bg-warning-soft text-warning-foreground">
-            <AlertTitle>El borrador cambió en otra pestaña</AlertTitle>
-            <AlertDescription className="text-inherit">
+          // hrl-nativo: Alert no reenvía role ni admite títulos y acciones sin anidar regiones live.
+          <Stack role="alert" data-slot="alert" gap={2} className="ex-wizard-notice">
+            <strong data-slot="alert-title">El borrador cambió en otra pestaña</strong>
+            <div data-slot="alert-description">
               {externalChange === 'removed'
                 ? 'Otra pestaña eliminó el borrador. El guardado automático está pausado.'
                 : 'Otra pestaña actualizó el borrador. El guardado automático está pausado.'}
-              <div data-slot="protocol-draft-conflict-actions" className="flex flex-wrap gap-2">
-                <Button type="button" variant="ghost" disabled={registrationBusy || createProtocol.isSuccess} onClick={onRestart}>
+              <Stack direction="row" wrap gap={2} data-slot="protocol-draft-conflict-actions" className="ex-wizard-page__notice-actions">
+                <Button data-slot="button" type="button" tone="plain" disabled={registrationBusy || createProtocol.isSuccess} onClick={onRestart}>
                   Cargar la otra versión
                 </Button>
-                <Button type="button" variant="ghost" disabled={registrationBusy || createProtocol.isSuccess}
+                <Button data-slot="button" type="button" tone="plain" disabled={registrationBusy || createProtocol.isSuccess}
                   onClick={() => { if (saveNow()) notify.success('Borrador guardado.') }}>
                   Conservar esta versión
                 </Button>
                 {externalChange === 'removed' && (
-                  <Button type="button" variant="ghost" disabled={registrationBusy || createProtocol.isSuccess}
+                  <Button data-slot="button" type="button" tone="plain" disabled={registrationBusy || createProtocol.isSuccess}
                     onClick={() => { if (discard()) onRestart() }}>
                     Empezar de cero
                   </Button>
                 )}
-              </div>
-            </AlertDescription>
-          </Alert>
+              </Stack>
+            </div>
+          </Stack>
         )}
 
         {!createProtocol.isPending && !createProtocol.isSuccess && <ProtocolWizardExpedientNotice
@@ -583,21 +586,21 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
             onSubmit={(event) => event.preventDefault()}
             onKeyDown={handleStepEnter}
             noValidate
-            className="space-y-4"
+            className="ex-wizard-page__form"
           >
-            <section data-slot="protocol-wizard-panel" className="space-y-3" aria-labelledby="protocol-step-title">
+            <Stack as="section" gap={3} data-slot="protocol-wizard-panel" className="ex-wizard-page__panel" aria-labelledby="protocol-step-title">
               <h2 data-slot="protocol-step-title" ref={headingRef} tabIndex={-1} id="protocol-step-title"
-                className="text-section font-semibold focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">{currentStep.label}</h2>
+                className="ex-wizard-page__step-title">{currentStep.label}</h2>
               <div data-slot="protocol-wizard-step-body" ref={panelRef}>{currentStep.key === 'documentos'
                 ? <ProtocoloDocumentosStep wizardFiles={wizardFiles} />
                 : currentStep.key === 'resumen'
                   ? <ResumenStep files={wizardFiles.files} loadDraftFile={wizardFiles.loadFile} onEditStep={(key) => goToStep(STEPS.findIndex((step) => step.key === key), true)} />
                   : STEP_RENDERERS[currentStep.key]()}</div>
-            </section>
+            </Stack>
             {formError && <FormAlert>{formError}</FormAlert>}
           </form>
         </FormProvider>
-      </div>
+      </Stack>
 
       {exitOpen && <ProtocolWizardExitDialog
         externalChange={externalChange}
@@ -619,15 +622,16 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         title="Descartar borrador"
         confirmLabel="Descartar y salir"
         cancelTone="danger"
-        description={<div data-slot="protocol-discard-description" className="space-y-3">
+        description={<Stack gap={3} data-slot="protocol-discard-description">
           Se eliminará el borrador y volverás a la lista de protocolos. Esta acción no se puede deshacer.
           {externalChange && (
-            <Alert className="bg-warning-soft text-warning-foreground">
-              <AlertDescription className="text-inherit">El borrador cambió en otra pestaña. También se eliminará esa versión.</AlertDescription>
-            </Alert>
+            // hrl-nativo: Alert no reenvía role; conservar alert sin anidar regiones status.
+            <Stack role="alert" data-slot="alert" gap={2} className="ex-wizard-notice">
+              <div data-slot="alert-description">El borrador cambió en otra pestaña. También se eliminará esa versión.</div>
+            </Stack>
           )}
           {exitError && <FormAlert>{exitError}</FormAlert>}
-        </div>}
+        </Stack>}
       />}
 
       {confirmOpen && (registrationBusy || (!registeredProtocolId && !externalChange
@@ -644,13 +648,13 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
           isAmendment ? (
             <>
               ¿Confirmas registrar la enmienda del protocolo original{' '}
-              <strong data-slot="protocol-confirm-original" className="font-mono tabular-nums">N° {originalProtocol?.expedientNumber ?? 'seleccionado'}</strong>? Revisa los datos del resumen antes
+              <strong data-slot="protocol-confirm-original" className="ex-wizard-code">N° {originalProtocol?.expedientNumber ?? 'seleccionado'}</strong>? Revisa los datos del resumen antes
               de continuar. Una vez registrada no se puede editar.
             </>
           ) : (
             <>
               ¿Confirmas registrar el protocolo{' '}
-              <strong data-slot="protocol-confirm-expedient" className="font-mono tabular-nums">
+              <strong data-slot="protocol-confirm-expedient" className="ex-wizard-code">
                 {expedientNumber || 'sin número de expediente'}
               </strong>
               ? Revisa los
