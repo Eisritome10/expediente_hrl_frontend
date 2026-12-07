@@ -1,0 +1,50 @@
+.ex-admin__page,
+.ex-admin__new-row,
+.ex-admin__table,
+.ex-admin__form {
+  min-inline-size: 0;
+}
+
+.ex-admin__page .ex-entity-card__title {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+
+.ex-admin__empty {
+  text-align: start;
+}
+
+.ex-admin__empty-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.ex-admin__table [data-slot='card-header'] {
+  display: none;
+}
+
+.ex-admin__form {
+  margin: 0;
+  padding: 0;
+}
+
+.ex-admin__form-actions {
+  margin-block-start: var(--space-1);
+  padding-block-start: var(--space-4);
+}
+
+.ex-admin__muted {
+  color: var(--subtle-foreground);
+  font-size: var(--text-xs);
+}
+
+.ex-admin__mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-admin__empty .hrl-btn,
+.ex-admin__form-actions .hrl-btn {
+  min-block-size: 44px;
+}

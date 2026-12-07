@@ -1,10 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, Button, Stack } from '@hrl/core-ui'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
@@ -47,35 +45,35 @@ export function ModalitiesListPage() {
     setDeletingModality(null)
   }
 
-  const empty = <div data-slot="modality-list-empty" className="flex flex-col items-start gap-3 text-left">
-    <strong data-slot="modality-list-empty-title" className="text-sm font-semibold">{hasCriteria ? 'No se encontraron modalidades para esa búsqueda.' : 'Aún no hay modalidades registradas.'}</strong>
+  const empty = <Stack gap={3} align="start" data-slot="modality-list-empty" className="ex-admin__empty">
+    <strong data-slot="modality-list-empty-title" className="ex-admin__empty-title">{hasCriteria ? 'No se encontraron modalidades para esa búsqueda.' : 'Aún no hay modalidades registradas.'}</strong>
     {!hasCriteria && (
-      <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar la primera</Button>
+      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar la primera</Button>
     )}
-  </div>
+  </Stack>
 
   const columns: ColumnDef<Modality>[] = [
     { accessorKey: 'name', meta: { label: 'Nombre' } },
     {
-      accessorKey: 'fee', meta: { label: 'Costo', mono: true, className: 'text-xs text-muted-foreground' },
+      accessorKey: 'fee', meta: { label: 'Costo', mono: true, className: 'ex-admin__muted' },
       cell: ({ row }) => row.original.fee.toFixed(2),
     },
     {
       id: 'actions', meta: { label: 'Acciones', align: 'right' },
       cell: ({ row: { original: modality } }) => (
         <DataTableRowActions label={`Acciones de ${modality.name}`} actions={[
-          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(modality) },
-          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingModality(modality) },
+          { label: 'Editar', icon: 'sh-pencil', onSelect: () => openEditDialog(modality) },
+          { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => setDeletingModality(modality) },
         ]} />
       ),
     },
   ]
 
   return (
-    <div data-slot="modality-list" className="flex min-w-0 flex-col gap-3 [&_[data-slot=entity-card]_h3]:line-clamp-none">
-      <div className="flex justify-end">
+    <Stack gap={3} data-slot="modality-list" className="ex-admin__page">
+      <Stack direction="row" justify="end" className="ex-admin__new-row">
         <NewEntityButton shortLabel="Nueva" label="Nueva modalidad" onClick={openCreateDialog} />
-      </div>
+      </Stack>
       <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
         searchLabel="Buscar modalidad" placeholder="Buscar por nombre..." />
       {isDesktop ? (
@@ -102,7 +100,7 @@ export function ModalitiesListPage() {
           )
         }
       />
-    </div>
+    </Stack>
   )
 }
 
@@ -116,9 +114,9 @@ function DesktopModalities({ search, columns, onEdit, empty }: {
   return <>
     <ListHeading total={list.meta?.total} />
     {list.isError ? (
-      <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de modalidades. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+      <Alert tone="error">No se pudo cargar la lista de modalidades. Verifica tu conexión e intenta nuevamente.</Alert>
     ) : (
-      <div className="[&_[data-slot=card-header]]:hidden" onClickCapture={(event) => {
+      <div className="ex-admin__table" onClickCapture={(event) => {
         // Focus the clicked row so the dialog can restore focus when it closes.
         const target = event.target
         if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
@@ -148,10 +146,10 @@ function MobileModalities({ search, onEdit, onDelete, empty }: {
       renderItem={(modality) => (
         <EntityCard kind="Nombre" title={modality.name} onOpen={() => onEdit(modality)}
           actionsLabel={`Acciones de ${modality.name}`} actions={[
-            { label: 'Editar', icon: Pencil, onSelect: () => onEdit(modality) },
-            { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(modality) },
+            { label: 'Editar', icon: 'sh-pencil', onSelect: () => onEdit(modality) },
+            { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => onDelete(modality) },
           ]} details={[
-            { label: 'Costo', value: <span className="font-mono tabular-nums text-xs text-muted-foreground">{modality.fee.toFixed(2)}</span> },
+            { label: 'Costo', value: <span className="ex-admin__muted ex-admin__mono">{modality.fee.toFixed(2)}</span> },
           ]} />
       )}
       renderSkeleton={() => <EntityCardSkeleton />}
