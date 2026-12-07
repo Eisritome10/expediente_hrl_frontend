@@ -19,7 +19,6 @@ import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useAllProtocolReviews } from '@/features/protocolos/hooks/useProtocolReviews'
 import { useReviewDraftQuery } from '@/features/protocolos/hooks/useReviewDraft'
 import { canObserveProtocol, reviewCommitteeFor } from '@/features/protocolos/components/review-wizard-model'
-import { ProtocolSummaryHeader } from '@/features/protocolos/components/ProtocolSummaryHeader'
 import { ProtocolJourney } from './ProtocolJourney'
 import { staffJourneyProtocol } from './protocol-journey'
 import { EthicsAssessmentDialog } from '@/features/protocolos/components/EthicsAssessmentDialog'
@@ -200,11 +199,11 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
         </div>
       </PageActions>
 
-      {protocol && <ProtocolSummaryHeader
-        expedientNumber={protocol.expedientNumber}
-        currentCommittee={protocol.currentCommittee}
-        stage={protocol.stage}
-      />}
+      {protocol && (
+        <header className="min-w-0 border-b border-border pb-5">
+          <h2 className="text-xl font-semibold leading-snug [overflow-wrap:anywhere]">Protocolo <span className="font-mono tabular-nums">N° {protocol.expedientNumber}</span></h2>
+        </header>
+      )}
 
       {protocol && <ProtocolJourney protocol={staffJourneyProtocol(protocol, reviewsData?.data ?? protocol.reviews ?? [])} audience="staff" />}
 
