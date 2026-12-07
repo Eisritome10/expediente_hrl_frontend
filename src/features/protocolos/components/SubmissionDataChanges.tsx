@@ -1,4 +1,5 @@
 import type { CorrectionSubmission, SubmissionDataState } from '@/types/entities'
+import { Stack } from '@hrl/core-ui'
 import {
   EDITABLE_FIELD_LABELS,
   formatDataValue,
@@ -21,23 +22,23 @@ export function SubmissionDataChanges({
 
   const stateLabel = DATA_STATE_LABELS[submission.dataState]
 
-  return <section aria-label="Cambios propuestos a los datos del protocolo" className="grid min-w-0 gap-2">
-    {stateLabel && <p className="m-0 w-fit bg-background px-2 py-1 text-xs font-semibold">{stateLabel}</p>}
-    <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
+  return <Stack as="section" gap={2} aria-label="Cambios propuestos a los datos del protocolo" className="ex-protocolo-submission__changes">
+    {stateLabel && <p className="ex-protocolo-submission__state">{stateLabel}</p>}
+    <Stack as="ul" gap={2} className="ex-protocolo-submission__change-list">
       {submission.dataChanges.map((change, index) => {
         const label = change.field in EDITABLE_FIELD_LABELS
           ? EDITABLE_FIELD_LABELS[change.field as ProtocolEditableField]
           : change.field
-        return <li key={`${change.field}-${index}`} className="grid min-w-0 gap-1">
-          <p className="m-0 text-sm font-semibold [overflow-wrap:anywhere]">{label}</p>
-          <p className="m-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            Antes: <span className="line-through">{formatDataValue(change.field, change.previous, submission.researchLineNames)}</span>
+        return <Stack as="li" gap={1} key={`${change.field}-${index}`} className="ex-protocolo-submission__change">
+          <p className="ex-protocolo-submission__change-label">{label}</p>
+          <p className="ex-protocolo-submission__previous">
+            Antes: <span className="ex-protocolo-submission__previous-value">{formatDataValue(change.field, change.previous, submission.researchLineNames)}</span>
           </p>
-          <p className="m-0 text-sm [overflow-wrap:anywhere]">
+          <p className="ex-protocolo-submission__next">
             Después: {formatDataValue(change.field, change.next, submission.researchLineNames)}
           </p>
-        </li>
+        </Stack>
       })}
-    </ul>
-  </section>
+    </Stack>
+  </Stack>
 }
