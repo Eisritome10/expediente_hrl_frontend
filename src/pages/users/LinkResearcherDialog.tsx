@@ -105,7 +105,7 @@ function LinkResearcherFormFields({ user, onClose }: { user: User; onClose: () =
     <FormProvider {...methods}>
       <form data-slot="link-researcher-form" className="ex-admin__form ex-admin__user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
         <Stack data-slot="link-researcher-fields" gap={4} className="ex-admin__user-fields ex-admin__touch">
-          <div data-slot="alert" role="status"><Alert tone="info">
+          <div data-slot="alert"><Alert tone="info">
             <span data-slot="alert-description">
               Se creará un investigador asociado a la cuenta <strong>{user.username}</strong> ({user.fullName});
               se mantienen su rol, correo y nombre actuales; no se genera ni envía ninguna contraseña nueva.

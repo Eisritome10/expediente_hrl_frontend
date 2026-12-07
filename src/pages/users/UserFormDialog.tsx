@@ -195,7 +195,7 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
           <FormInput name="email" label="Correo electrónico" hint="Será también el usuario con el que inicia sesión." error={errors.email?.message} required id="email" type="email" placeholder="jperez@ejemplo.com" />
           <FormInput name="phone" label="Teléfono" error={errors.phone?.message} id="phone" maxLength={9} inputMode="numeric" placeholder="9 dígitos (opcional)" />
 
-          <div data-slot="alert" role="status"><Alert tone="info">
+          <div data-slot="alert"><Alert tone="info">
             <span data-slot="alert-description">
               Se enviará una contraseña temporal por correo, que deberá cambiar en su primer ingreso.
             </span>
