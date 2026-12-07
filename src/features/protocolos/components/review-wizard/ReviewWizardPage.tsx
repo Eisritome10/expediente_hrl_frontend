@@ -1,13 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Alert, Button, Icon, Skeleton, Stack } from '@hrl/core-ui'
 import { FocusLayout } from '@/components/layout/FocusLayout'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormStepper } from '@/components/shared/form-stepper'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { downloadReviewDraftReport } from '@/api/review-drafts'
 import { useObservationTypes } from '@/hooks/useObservationTypes'
 import { useAvailableRequestableDocuments } from '@/hooks/useRequestableDocuments'
@@ -51,21 +48,21 @@ function WizardStatusScreen({ status, backTo, editing }: {
   const navigate = useNavigate()
   return <FocusLayout breadcrumbs={[{ label: 'Protocolos', to: backTo }, { label: editing ? 'Editar dictamen' : 'Observar' }]}
     onNavigateCrumb={(to) => navigate(to)} onExit={() => navigate(backTo)}>
-    <div data-slot="review-wizard-status" className="space-y-4">
-      {status === 'loading' ? <Skeleton role="status" className="h-40 w-full"><span className="sr-only">Cargando…</span></Skeleton> : <>
-        {status === 'error' && <Alert variant="destructive">
-          <AlertTitle>{editing ? 'No se pudo cargar el dictamen' : 'No se pudo cargar la observación'}</AlertTitle>
-          <AlertDescription>Intenta nuevamente en unos minutos.</AlertDescription>
+    <Stack data-slot="review-wizard-status" gap={4}>
+      {status === 'loading' ? <div role="status" data-slot="skeleton"><span className="ex-protocolo-sr-only">Cargando…</span><Skeleton height="10rem" /></div> : <>
+        {status === 'error' && <Alert tone="error" title={editing ? 'No se pudo cargar el dictamen' : 'No se pudo cargar la observación'}>
+          Intenta nuevamente en unos minutos.
         </Alert>}
-        {status === 'not-found' && <Alert variant="destructive"><AlertTitle>Protocolo no encontrado</AlertTitle></Alert>}
-        {status === 'not-editable' && <Alert><AlertTitle>No se puede editar este dictamen</AlertTitle><AlertDescription>El dictamen no existe, no tiene observaciones pendientes o no tienes permiso para editarlo.</AlertDescription></Alert>}
-        {status === 'not-available' && <Alert>
-          <AlertTitle>Observación no disponible</AlertTitle>
-          <AlertDescription>Este protocolo no admite observaciones en este momento o no tienes permiso para registrarlas.</AlertDescription>
-        </Alert>}
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => navigate(backTo)}>Volver</Button>
+        {status === 'not-found' && <Alert tone="error" title="Protocolo no encontrado" />}
+        {/* hrl-nativo: los avisos informativos del kit usan status; se conserva alert. */}
+        {status === 'not-editable' && <div role="alert" data-slot="alert" className="ex-review-page__notice"><div data-slot="alert-title">No se puede editar este dictamen</div><div data-slot="alert-description">El dictamen no existe, no tiene observaciones pendientes o no tienes permiso para editarlo.</div></div>}
+        {status === 'not-available' && <div role="alert" data-slot="alert" className="ex-review-page__notice">
+          <div data-slot="alert-title">Observación no disponible</div>
+          <div data-slot="alert-description">Este protocolo no admite observaciones en este momento o no tienes permiso para registrarlas.</div>
+        </div>}
+        <Button type="button" tone="ghost" className="ex-review-action" onClick={() => navigate(backTo)}>Volver</Button>
       </>}
-    </div>
+    </Stack>
   </FocusLayout>
 }
 
@@ -284,42 +281,41 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
         const step = REVIEW_STEP_ORDER.find((step) => step === id)
         if (step && REVIEW_STEP_ORDER.indexOf(step) <= maxIndex) goTo(step)
       }} />}
-    footer={<div data-slot="review-wizard-actions" className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 sm:gap-3">
-      <Button type="button" variant="outline" disabled={locked || prev === null} onClick={() => { if (prev) goTo(prev) }}
-        className="min-h-11">
-        <ChevronLeft aria-hidden="true" />Anterior
+    footer={<Stack direction="row" wrap align="center" justify="center" gap={2} data-slot="review-wizard-actions" className="ex-review-page__actions">
+      <Button type="button" tone="ghost" disabled={locked || prev === null} onClick={() => { if (prev) goTo(prev) }}
+        className="ex-review-page__action">
+        <Icon name="sh-chevron" className="ex-icon--back" />Anterior
       </Button>
       {next !== null && <Button type="button" disabled={locked} onClick={handleNext}
-        className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal text-center">
-        <span>Continuar: {REVIEW_STEP_LABELS[next]}</span><ChevronRight aria-hidden="true" />
+        className="ex-review-page__action">
+        <span>Continuar: {REVIEW_STEP_LABELS[next]}</span><Icon name="sh-chevron" />
       </Button>}
-      {current === 'summary' && <Button type="button" variant="default" className="min-h-11" loading={submitting}
+      {current === 'summary' && <Button type="button" tone="cta" className="ex-review-page__action" loading={submitting} loadingText="Revisar y registrar"
         disabled={locked} onClick={openSubmit}>Revisar y registrar</Button>}
-    </div>}>
-    <div data-slot="review-wizard-content" className="space-y-4" onKeyDown={handleKeyDown}>
-      {types.isError || (!state.hydrated && state.draftQuery.isError) ? <Alert variant="destructive">
-        <AlertTitle>No se pudo cargar el borrador o los tipos de observación</AlertTitle>
-        <AlertDescription>
-          <p>Intenta nuevamente para continuar con tu borrador.</p>
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => {
+    </Stack>}>
+    <Stack data-slot="review-wizard-content" gap={4} onKeyDown={handleKeyDown}>
+      {types.isError || (!state.hydrated && state.draftQuery.isError) ? <Alert tone="error"
+        title="No se pudo cargar el borrador o los tipos de observación"
+        action={<Button type="button" tone="ghost" className="ex-review-action" onClick={() => {
             if (types.isError) void types.refetch()
             if (state.draftQuery.isError) void state.draftQuery.refetch()
-          }}>Reintentar</Button>
-        </AlertDescription>
-      </Alert> : !state.hydrated ? <Skeleton role="status" className="h-40 w-full"><span className="sr-only">Cargando borrador…</span></Skeleton> : <form
-        data-slot="review-wizard-form" noValidate onSubmit={(event) => event.preventDefault()} className="space-y-4">
-        {state.saveFailed && <Alert className="bg-warning-soft text-warning-foreground">
-          <AlertTitle>No se pudo guardar el borrador</AlertTitle>
-          <AlertDescription className="text-inherit">Se reintentará al seguir editando. Conserva esta pestaña abierta para no perder los cambios.</AlertDescription>
-        </Alert>}
-        {suggestions.isError && <Alert>
-          <AlertDescription>No se pudieron cargar los documentos frecuentes. Puedes escribir sus nombres en «Otro documento».</AlertDescription>
-        </Alert>}
-        <section aria-labelledby="review-step-title" className="space-y-3">
-          <p role="status" className="sr-only">Paso {index + 1} de {REVIEW_STEP_ORDER.length}</p>
+          }}>Reintentar</Button>}>
+        Intenta nuevamente para continuar con tu borrador.
+      </Alert> : !state.hydrated ? <div role="status" data-slot="skeleton"><span className="ex-protocolo-sr-only">Cargando borrador…</span><Skeleton height="10rem" /></div> : <form
+        data-slot="review-wizard-form" noValidate onSubmit={(event) => event.preventDefault()} className="ex-review-page__form">
+        {/* hrl-nativo: se conserva role alert en los avisos no destructivos. */}
+        {state.saveFailed && <div role="alert" data-slot="alert" className="ex-review-page__notice ex-review-page__save-warning">
+          <div data-slot="alert-title">No se pudo guardar el borrador</div>
+          <div data-slot="alert-description">Se reintentará al seguir editando. Conserva esta pestaña abierta para no perder los cambios.</div>
+        </div>}
+        {suggestions.isError && <div role="alert" data-slot="alert" className="ex-review-page__notice">
+          <div data-slot="alert-description">No se pudieron cargar los documentos frecuentes. Puedes escribir sus nombres en «Otro documento».</div>
+        </div>}
+        <Stack as="section" gap={3} aria-labelledby="review-step-title">
+          <p role="status" className="ex-protocolo-sr-only">Paso {index + 1} de {REVIEW_STEP_ORDER.length}</p>
           <h2 id="review-step-title" ref={headingRef} tabIndex={-1}
-            className="text-section font-semibold focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">{REVIEW_STEP_LABELS[current]}</h2>
-          <fieldset disabled={locked} inert={locked} className="min-w-0 space-y-4">
+            className="ex-review-page__title">{REVIEW_STEP_LABELS[current]}</h2>
+          <fieldset disabled={locked} inert={locked} className="ex-review-page__fieldset">
             {current === 'observations' && <ReviewObservationsStep committee={source.committee} observations={state.observations} observationTypes={types.data ?? []}
               showErrors={showErrors} expandedCount={expandedCount}
               onUpdate={state.updateObservation} />}
@@ -332,16 +328,16 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
             {current === 'summary' && <ReviewSummaryStep observations={state.observations} observationTypes={types.data ?? []}
               documents={source.documents} report={state.report} expandedCount={expandedCount} onEdit={goTo} />}
           </fieldset>
-        </section>
+        </Stack>
         {formError && <FormAlert>{formError}</FormAlert>}
       </form>}
-    </div>
+    </Stack>
     {confirmOpen && <ConfirmDialog open onClose={() => { if (!submitLock.current) setConfirmOpen(false) }}
       onConfirm={() => { void confirmSubmit() }} loading={submitting} title="Confirmar registro de observaciones"
-      confirmLabel="Registrar observaciones" tone="brand" description={<div className="space-y-2">
+      confirmLabel="Registrar observaciones" tone="brand" description={<Stack gap={2} className="ex-review-page__confirmation">
         <p>Se registrarán {expandedCount} observaciones del comité {source.committee}.</p>
         <p>Se notificará al equipo investigador con las observaciones y el informe adjunto, si lo agregaste.</p>
-      </div>} />}
+      </Stack>} />}
     {exitOpen && <ReviewWizardExitDialog saving={exiting} error={exitError} onClose={() => { if (!exitLock.current) setExitOpen(false) }}
       onSave={() => { void leave(false) }} onDiscard={() => { void leave(true) }} />}
   </FocusLayout>
