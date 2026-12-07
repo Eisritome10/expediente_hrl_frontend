@@ -43,10 +43,6 @@
   .hrl-modal:has(> .hrl-modal__body > .ex-dialog-body) > .hrl-modal__foot button,
   .ex-dialog-actions button { min-height: 44px; }
 }
-@media (min-width: 640px) {
-  /* Temporal: InstitutionFormDialog pasa has-[[data-university=true]]:sm:max-w-5xl. */
-  .hrl-modal:has(> .hrl-modal__body > .ex-sheet-marker [data-university='true']) { width: min(64rem, 100%); }
-}
 @media (prefers-reduced-motion: reduce) {
   .hrl-modal-overlay:has(> .hrl-modal > .hrl-modal__body > .ex-dialog-body),
   .hrl-modal:has(> .hrl-modal__body > .ex-dialog-body),

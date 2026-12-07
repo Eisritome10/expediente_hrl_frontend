@@ -1,11 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, Button, Stack } from '@hrl/core-ui'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { useQuerySearch } from '@/hooks/useQuerySearch'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
@@ -55,14 +53,14 @@ export function InstitutionsListPage({ routedFormOpen = false }: { routedFormOpe
     setDeletingInstitution(null)
   }
 
-  const empty = <div data-slot="institution-list-empty" className="flex flex-col items-start gap-3 text-left">
-    <strong data-slot="institution-list-empty-title" className="text-sm font-semibold">{hasCriteria
+  const empty = <Stack gap={3} align="start" data-slot="institution-list-empty" className="ex-admin__empty">
+    <strong data-slot="institution-list-empty-title" className="ex-admin__empty-title">{hasCriteria
       ? 'No se encontraron instituciones con los filtros aplicados.'
       : 'Aún no hay instituciones registradas.'}</strong>
     {!hasCriteria && (
-      <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar la primera</Button>
+      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar la primera</Button>
     )}
-  </div>
+  </Stack>
 
   const columns: ColumnDef<Institution>[] = [
     { accessorKey: 'name', meta: { label: 'Nombre' } },
@@ -82,18 +80,18 @@ export function InstitutionsListPage({ routedFormOpen = false }: { routedFormOpe
       id: 'actions', meta: { label: 'Acciones', align: 'right' },
       cell: ({ row: { original: institution } }) => (
         <DataTableRowActions label={`Acciones de ${institution.name}`} actions={[
-          { label: 'Editar', icon: Pencil, onSelect: () => openEditDialog(institution) },
-          { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => setDeletingInstitution(institution) },
+          { label: 'Editar', icon: 'sh-pencil', onSelect: () => openEditDialog(institution) },
+          { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => setDeletingInstitution(institution) },
         ]} />
       ),
     },
   ]
 
   return (
-    <div data-slot="institution-list" className="flex min-w-0 flex-col gap-3 [&_[data-slot=entity-card]_h3]:line-clamp-none">
-      <div className="flex justify-end">
+    <Stack gap={3} data-slot="institution-list" className="ex-admin__page">
+      <Stack direction="row" justify="end" className="ex-admin__new-row">
         <NewEntityButton shortLabel="Nueva" label="Nueva institución" onClick={openCreateDialog} />
-      </div>
+      </Stack>
       <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
         searchLabel="Buscar institución" placeholder="Buscar por nombre o abreviatura..."
         filters={<SingleSelectListFilter<InstitutionType> value={selectedType} onApply={setSelectedType}
@@ -118,7 +116,7 @@ export function InstitutionsListPage({ routedFormOpen = false }: { routedFormOpe
             ¿Seguro que deseas eliminar <strong>{deletingInstitution.name}</strong>? Esta acción no se puede deshacer.
           </>
         )} />
-    </div>
+    </Stack>
   )
 }
 
@@ -134,9 +132,9 @@ function DesktopInstitutions({ filters, columns, onEdit, empty }: {
   return <>
     <ListHeading total={list.meta?.total} />
     {list.isError ? (
-      <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de instituciones. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+      <Alert tone="error">No se pudo cargar la lista de instituciones. Verifica tu conexión e intenta nuevamente.</Alert>
     ) : (
-      <div className="[&_[data-slot=card-header]]:hidden" onClickCapture={(event) => {
+      <div className="ex-admin__table" onClickCapture={(event) => {
         const target = event.target
         if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
           target.closest('tr')?.focus()
@@ -165,8 +163,8 @@ function MobileInstitutions({ filters, onEdit, onDelete, empty }: {
       renderItem={(institution) => (
         <EntityCard kind="Nombre" title={institution.name} onOpen={() => onEdit(institution)}
           actionsLabel={`Acciones de ${institution.name}`} actions={[
-            { label: 'Editar', icon: Pencil, onSelect: () => onEdit(institution) },
-            { label: 'Eliminar', icon: Trash2, destructive: true, onSelect: () => onDelete(institution) },
+            { label: 'Editar', icon: 'sh-pencil', onSelect: () => onEdit(institution) },
+            { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => onDelete(institution) },
           ]} details={[
             { label: 'Abreviatura', value: institution.abbreviation ?? '-', wide: true },
             { label: 'Tipo', wide: true, value: <StatusBadge tone={institution.type === 'UNIVERSITY' ? 'success' : institution.type === 'HOSPITAL' ? 'info' : 'neutral'}>{INSTITUTION_TYPE_LABELS[institution.type]}</StatusBadge> },

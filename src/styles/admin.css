@@ -54,3 +54,124 @@
 .ex-admin__touch [data-slot='form-toggle-control'] {
   min-block-size: 44px;
 }
+
+.ex-admin__institution-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ex-admin__institution-form {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.ex-admin__institution-grid.hrl-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  align-items: start;
+  overflow-y: auto;
+}
+
+.ex-admin__institution-fields,
+.ex-admin__faculty-content {
+  min-inline-size: 0;
+}
+
+.ex-admin__institution-error { grid-column: 1 / -1; }
+.ex-admin__institution-actions { flex-shrink: 0; }
+
+.ex-admin__faculties {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: var(--space-4);
+  background: var(--background);
+}
+
+.ex-admin__faculty-title,
+.ex-admin__faculty-hint,
+.ex-admin__faculty-empty {
+  margin: 0;
+  padding: 0;
+}
+
+.ex-admin__faculty-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.ex-admin__faculty-hint {
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+
+.ex-admin__faculty-empty {
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+}
+
+.ex-admin__faculty-add-field { flex: 1 1 10rem; min-inline-size: 0; }
+.ex-admin__faculty-input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: thin solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+.ex-admin__faculty-input::placeholder { color: var(--subtle-foreground); }
+.ex-admin__faculty-input:focus { border-color: var(--brand); }
+.ex-admin__faculty-input:focus-visible {
+  outline: thin solid var(--ring);
+  outline-offset: var(--space-1);
+}
+.ex-admin__faculty-input[aria-invalid='true'] {
+  border-color: var(--danger);
+  background: var(--destructive-soft);
+}
+.ex-admin__faculty-input:disabled {
+  background: var(--muted);
+  color: var(--subtle-foreground);
+  cursor: not-allowed;
+}
+.ex-admin__faculty-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: 16rem;
+  min-inline-size: 0;
+  overflow-y: auto;
+}
+.ex-admin__faculty-item {
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.ex-admin__faculty-edit { inline-size: 100%; min-inline-size: 0; padding-block: var(--space-2); }
+.ex-admin__faculty-name { min-inline-size: 0; flex: 1 1 6rem; overflow-wrap: anywhere; }
+.ex-admin__faculties .hrl-btn,
+.ex-admin__faculties .hrl-iconbtn { min-block-size: 44px; }
+.ex-admin__faculties .hrl-iconbtn { min-inline-size: 44px; }
+.ex-admin__faculties .ex-admin__faculty-danger,
+.ex-admin__faculties .ex-admin__faculty-danger:hover { color: var(--destructive); }
+
+@media (min-width: 640px) {
+  .hrl-modal:has(> .hrl-modal__body > .ex-form-dialog--md .ex-admin__institution-form[data-university='true']) {
+    width: min(64rem, 100%);
+  }
+}
+
+@media (min-width: 761px) {
+  .ex-admin__institution-grid--university.hrl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
