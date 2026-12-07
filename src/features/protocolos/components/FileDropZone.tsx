@@ -1,6 +1,5 @@
-import { Upload } from 'lucide-react'
+import { Icon, Stack, cx } from '@hrl/core-ui'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { cn } from '@/lib/utils'
 import { filterDroppedFiles, hasFiles } from './protocol-file-rules'
 
 const DEFAULT_DESCRIPTION = 'Arrastra archivos aquí o haz clic para seleccionar'
@@ -29,10 +28,10 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
   const describedBy = description ? descriptionId : textId
   const accept = slot === 'protocol' ? '.pdf,.docx' : '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
   const surface = pageDragging && !disabled
-    ? `relative z-50 border-primary bg-background ring-primary dropzone-pulse ${isDragging ? 'ring-4' : 'ring-2'}`
+    ? cx('ex-dropzone--pulse', isDragging ? 'ex-protocolo-files__ring--active' : 'ex-protocolo-files__ring')
     : isDragging
-      ? 'border-primary bg-primary/5'
-      : 'border-border bg-muted/40'
+      ? 'ex-protocolo-files__dragging'
+      : 'ex-protocolo-files__idle'
 
   function handleFiles(files: File[]) {
     if (disabled || files.length === 0) return
@@ -117,8 +116,8 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
   }, [])
 
   return (
-    <div className="grid gap-2">
-      <div
+    <Stack gap={2} className="ex-protocolo-files__zone">
+      <Stack direction="row" align="center" gap={3}
         role="button"
         tabIndex={disabled ? -1 : 0}
         aria-label={label ?? (multiple ? 'Seleccionar archivos' : 'Seleccionar archivo')}
@@ -134,23 +133,22 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
         onDragEnd={handleDragEnd}
         onDragOver={handleDragOver}
         onDrop={handleDrop}
-        className={cn(
-          'flex min-h-11 cursor-pointer items-center gap-3 border-2 border-dashed p-4 text-sm',
-          'motion-safe:transition-colors motion-reduce:transition-none',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        className={cx(
+          'ex-protocolo-files__drop ex-protocolo-files__drop-border',
           surface,
-          disabled && 'cursor-not-allowed opacity-60',
+          disabled && 'ex-protocolo-files__disabled',
         )}
       >
-        <Upload aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-        <div className="min-w-0">
-          <p id={textId} className="font-medium">{prompt}</p>
-          {description && <p id={descriptionId} className="text-xs text-muted-foreground">{description}</p>}
+        <Icon name="sh-upload" size={20} className="ex-protocolo-files__upload" />
+        <div className="ex-protocolo-files__min">
+          <p id={textId} className="ex-protocolo-files__label">{prompt}</p>
+          {description && <p id={descriptionId} className="ex-protocolo-files__meta">{description}</p>}
         </div>
+        {/* hrl-nativo: input file oculto con accept, ref y reseteo nativos. */}
         <input
           ref={inputRef}
           type="file"
-          className="sr-only"
+          className="ex-protocolo-files__sr"
           tabIndex={-1}
           aria-hidden="true"
           multiple={multiple}
@@ -158,21 +156,21 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
           disabled={disabled}
           onChange={handleInputChange}
         />
-      </div>
+      </Stack>
       <div
         role="status"
         aria-live="polite"
-        className={rejected.length > 0 ? 'space-y-1 text-xs text-danger-foreground' : 'sr-only'}
+        className={rejected.length > 0 ? 'ex-protocolo-files__errors' : 'ex-protocolo-files__sr'}
       >
         {announcement && <p>{announcement}</p>}
         {rejected.length > 0 && (
-          <ul role="alert" className="space-y-1">
+          <ul role="alert" className="ex-protocolo-files__messages">
             {rejected.map((item, index) => (
               <li key={`${item.name}-${index}`}>{item.name}: {item.message}</li>
             ))}
           </ul>
         )}
       </div>
-    </div>
+    </Stack>
   )
 }

@@ -1,13 +1,15 @@
-import { useCallback, useState, type ComponentProps } from 'react'
-import { Eye } from 'lucide-react'
+import { Button, Icon, cx } from '@hrl/core-ui'
+import { useCallback, useState } from 'react'
 import { downloadProtocolFile, type ProtocolFilesScope } from '@/api/protocol-files'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import type { ProtocolFile } from '@/types/entities'
 import { FileViewerDialog } from './FileViewerDialog'
 import { viewerKind } from './protocol-file-rules'
 
-type ButtonVariant = ComponentProps<typeof Button>['variant']
+type ButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'warning' | 'info' | 'link' | null
+const buttonTones = {
+  default: 'cta', destructive: 'danger', outline: 'ghost', secondary: 'ghost',
+  ghost: 'plain', warning: 'ghost', info: 'blue', link: 'link',
+} as const
 
 /** El archivo privado solo se descarga cuando el usuario solicita verlo. */
 export function FilePreviewButton({ protocolId, scope, file, variant = 'ghost', className }: {
@@ -34,7 +36,7 @@ export function FileViewButton({ name, load, variant = 'ghost', className, file,
   const [open, setOpen] = useState(false)
   if (viewerKind(name) === null) return null
   return <>
-    <Button type="button" variant={variant} className={cn('min-h-11', className)} onClick={() => setOpen(true)} aria-label={`Ver ${name}`}><Eye aria-hidden="true" />{label}</Button>
+    <Button data-slot="button" type="button" tone={buttonTones[variant ?? 'default']} className={cx('ex-protocolo-files__action', className)} onClick={() => setOpen(true)} aria-label={`Ver ${name}`}><Icon name="sh-eye" />{label}</Button>
     {open && <FileViewerDialog name={name} title={file ? 'Informe del comité' : undefined} file={file} showUploadedBy={showUploadedBy} load={load} onClose={() => setOpen(false)} />}
   </>
 }

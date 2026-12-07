@@ -1,6 +1,5 @@
+import { Button, Icon, Stack } from '@hrl/core-ui'
 import { useCallback, useEffect, useRef } from 'react'
-import { Download } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { FileViewButton } from './FilePreviewButton'
 
 export function LocalFileActions({ file }: { file: File }) {
@@ -22,8 +21,8 @@ export function LocalFileActions({ file }: { file: File }) {
     const timer = window.setTimeout(() => { URL.revokeObjectURL(url); resources.current.delete(url) }, 1000)
     resources.current.set(url, timer)
   }
-  return <div className="flex flex-wrap items-center gap-2">
+  return <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-files__actions">
     <FileViewButton key={`${file.name}-${file.lastModified}`} name={file.name} load={load} />
-    <Button type="button" variant="ghost" className="min-h-11" onClick={download} aria-label={`Descargar ${file.name}`}><Download aria-hidden="true" />Descargar</Button>
-  </div>
+    <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action" onClick={download} aria-label={`Descargar ${file.name}`}><Icon name="sh-export" />Descargar</Button>
+  </Stack>
 }

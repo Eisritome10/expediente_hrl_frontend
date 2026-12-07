@@ -1,7 +1,6 @@
+import { Button, Icon, Stack } from '@hrl/core-ui'
 import { useEffect, useRef, useState } from 'react'
-import { Download, Pencil, X } from 'lucide-react'
 import { FileVisual } from '@/components/shared/FileVisual'
-import { Button } from '@/components/ui/button'
 import { notify } from '@/lib/notify'
 import { FileDropZone } from './FileDropZone'
 import { FileViewButton } from './FilePreviewButton'
@@ -60,13 +59,13 @@ function RemoteFileActions({ name, load }: { name: string; load: () => Promise<B
     }
   }
 
-  return <div className="flex flex-wrap items-center gap-2">
+  return <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-files__actions">
     <FileViewButton name={name} load={load} />
-    <Button type="button" variant="ghost" className="min-h-11" loading={downloading} disabled={downloading}
+    <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action" loading={downloading} loadingText="Descargar" disabled={downloading}
       onClick={() => void download()} aria-label={`Descargar ${name}`}>
-      <Download aria-hidden="true" />Descargar
+      <Icon name="sh-export" />Descargar
     </Button>
-  </div>
+  </Stack>
 }
 
 /** Un archivo por sección: zona de carga vacía o tarjeta del archivo seleccionado. */
@@ -76,34 +75,34 @@ export function SingleFileSlot({ slot, label, description, limitMessage, value, 
   const name = value?.kind === 'local' ? value.file.name : value?.name ?? ''
   const sizeBytes = value?.kind === 'local' ? value.file.size : value?.sizeBytes ?? 0
 
-  return <section aria-label={label} aria-busy={uploading} className="min-w-0 space-y-2">
+  return <Stack as="section" gap={2} aria-label={label} aria-busy={uploading} className="ex-protocolo-files__slot">
     {value === null ? <FileDropZone slot={slot} multiple={false} remainingSlots={1} disabled={inactive}
       label={label} description={description} limitMessage={limitMessage} onFiles={onFiles} />
-      : <div className="flex min-w-0 items-start gap-3 bg-muted/40 p-3">
+      : <Stack direction="row" align="start" gap={3} className="ex-protocolo-files__file">
         <FileVisual name={name} />
-        <div className="grid min-w-0 flex-1 gap-1">
-          <p className="font-medium [overflow-wrap:anywhere]">{name}</p>
-          <p className="text-xs text-muted-foreground">{formatFileSize(sizeBytes)}</p>
-          {hint && <p className="text-xs">{hint}</p>}
-          <fieldset disabled={inactive} aria-label={`Acciones de ${name}`} className="min-w-0">
+        <Stack gap={1} className="ex-protocolo-files__body">
+          <p className="ex-protocolo-files__name">{name}</p>
+          <p className="ex-protocolo-files__meta">{formatFileSize(sizeBytes)}</p>
+          {hint && <p className="ex-protocolo-files__small">{hint}</p>}
+          <fieldset disabled={inactive} aria-label={`Acciones de ${name}`} className="ex-protocolo-files__min">
             {value.kind === 'local' ? <LocalFileActions file={value.file} />
               : <RemoteFileActions key={name} name={value.name} load={value.load} />}
           </fieldset>
-        </div>
-        {(onEdit || onRemove) && <div className="flex flex-col gap-2 sm:flex-row">
-          {onEdit && <Button type="button" variant="ghost" className="min-h-11" aria-label={`Editar ${name}`}
+        </Stack>
+        {(onEdit || onRemove) && <Stack gap={2} className="ex-protocolo-files__edit">
+          {onEdit && <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action" aria-label={`Editar ${name}`}
             disabled={inactive} onClick={onEdit}>
-            <Pencil aria-hidden="true" />Editar
+            <Icon name="sh-pencil" />Editar
           </Button>}
-          {onRemove && <Button type="button" variant="ghost" className="min-h-11 text-danger-foreground"
+          {onRemove && <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action ex-protocolo-files__danger"
             aria-label={removeLabel ?? `Quitar ${name}`} disabled={inactive} onClick={onRemove}>
-            <X aria-hidden="true" />{removeText}
+            <Icon name="sh-close" />{removeText}
           </Button>}
-        </div>}
-      </div>}
-    <div aria-live="polite" className="space-y-1 text-xs">
-      {uploading && <p className="text-muted-foreground">Subiendo archivo…</p>}
-      {error && <p className="text-danger-foreground">{error}</p>}
+        </Stack>}
+      </Stack>}
+    <div aria-live="polite" className="ex-protocolo-files__feedback">
+      {uploading && <p className="ex-protocolo-files__muted">Subiendo archivo…</p>}
+      {error && <p className="ex-protocolo-files__danger">{error}</p>}
     </div>
-  </section>
+  </Stack>
 }

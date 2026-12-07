@@ -11,6 +11,7 @@
 @import './dialogs.css';
 @import './protocol-lists.css';
 @import './protocol-status.css';
+@import './protocol-files.css';
 
 .ex-notify-host {
   position: fixed;
