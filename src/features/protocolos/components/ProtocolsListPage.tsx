@@ -1,12 +1,8 @@
+import { Alert, Button, Icon, Switch, Tabs, Stack, Grid } from '@hrl/core-ui'
 import { formatDateOnly } from '@/lib/date-format'
 import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Download } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Switch } from '@/components/ui/switch'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDashboardReport } from '@/hooks/useDashboardStats'
 import { useDownloadTask } from '@/hooks/useDownloadTask'
 import { useListSearch } from '@/hooks/useListSearch'
@@ -40,14 +36,14 @@ const columns: ColumnDef<Protocol>[] = [
   {
     accessorKey: 'expedientNumber', meta: { label: 'N° Expediente', mono: true },
     cell: ({ row: { original: protocol } }) => (
-      <Link data-slot="protocol-expedient-link" className="font-mono tabular-nums hover:underline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2" to={`/protocolos/${protocol.id}`}>
+      <Link data-slot="protocol-expedient-link" className="ex-protocolo-link" to={`/protocolos/${protocol.id}`}>
         {protocol.expedientNumber}
       </Link>
     ),
   },
   {
     accessorKey: 'title', meta: { label: 'Título' },
-    cell: ({ row: { original: protocol } }) => <span data-slot="protocol-title" className="block max-w-80 truncate">{protocol.title}</span>,
+    cell: ({ row: { original: protocol } }) => <span data-slot="protocol-title" className="ex-protocolo-title-truncated">{protocol.title}</span>,
   },
   { accessorKey: 'stage', meta: { label: 'Estado' }, cell: ({ row }) => <ProtocolStatusBadge stage={row.original.stage} /> },
   { accessorKey: 'currentCommittee', meta: { label: 'Comité' }, cell: ({ row }) => <ProtocolCommitteeBadge currentCommittee={row.original.currentCommittee} /> },
@@ -65,31 +61,55 @@ function NewProtocolButton() {
 
 export function ProtocolsListPage() {
   const { user } = useAuth()
+  const tabsId = useId()
   const [params, setParams] = useSearchParams()
   const canManageDrafts = [user?.role, ...(user?.roles ?? [])].some((role) => role === 'SUPERADMIN' || role === 'ADMIN')
   const drafts = useProtocolDrafts(canManageDrafts ? user?.id : undefined)
   const view = canManageDrafts && params.get('vista') === 'borradores' ? 'borradores' : 'registrados'
-  return <>
-    <Tabs value={view} onValueChange={(next) => {
-      const query = new URLSearchParams(params)
-      if (next === 'borradores') query.set('vista', next)
-      else query.delete('vista')
-      setParams(query)
-      window.scrollTo({ top: 0 })
-    }} className="gap-3">
-      <div data-slot="protocol-list-actions" className="flex items-center justify-between gap-2">
-        {canManageDrafts && <TabsList aria-label="Vista de protocolos">
-          <TabsTrigger value="registrados">Registrados</TabsTrigger>
-          <TabsTrigger value="borradores">Borradores (<span data-slot="protocol-draft-count" className="font-mono tabular-nums">{drafts.result.drafts.length + drafts.result.invalid.length}</span>)</TabsTrigger>
-        </TabsList>}
-        <NewProtocolButton />
-      </div>
-      <TabsContent value="registrados"><ProtocolsListContent /></TabsContent>
-      {canManageDrafts && user && <TabsContent value="borradores" className="grid gap-5">
-        <ProtocolDraftsView key={user.id} userId={user.id} {...drafts} />
-      </TabsContent>}
-    </Tabs>
-  </>
+  return <Stack gap={3} className="ex-protocolo-content">
+    <Stack direction="row" align="center" justify="between" gap={2} data-slot="protocol-list-actions" className="ex-protocolo-actions">
+      {canManageDrafts && <div className="ex-protocolo-tabs" ref={(element) => {
+        const list = element?.querySelector('.hrl-tabs')
+        if (!list) return
+        list.setAttribute('role', 'tablist')
+        list.setAttribute('aria-label', 'Vista de protocolos')
+        const buttons = Array.from(list.querySelectorAll<HTMLButtonElement>('button'))
+        buttons.forEach((button, index) => {
+          const key = index === 0 ? 'registrados' : 'borradores'
+          button.setAttribute('role', 'tab')
+          button.setAttribute('aria-selected', String(key === view))
+          button.setAttribute('aria-controls', `${tabsId}-panel-${key}`)
+          button.id = `${tabsId}-tab-${key}`
+          button.tabIndex = key === view ? 0 : -1
+          button.onkeydown = (event) => {
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+              : event.key === 'ArrowRight' ? (index + 1) % buttons.length
+              : event.key === 'ArrowLeft' ? (index + buttons.length - 1) % buttons.length : null
+            if (next === null) return
+            event.preventDefault()
+            buttons[next].click()
+            buttons[next].focus()
+          }
+        })
+      }}>
+        <Tabs active={view} tabs={[
+          { key: 'registrados', label: 'Registrados' },
+          { key: 'borradores', label: <>Borradores (<span data-slot="protocol-draft-count" className="ex-protocolo-number">{drafts.result.drafts.length + drafts.result.invalid.length}</span>)</> },
+        ]} onChange={(next) => {
+          const query = new URLSearchParams(params)
+          if (next === 'borradores') query.set('vista', next)
+          else query.delete('vista')
+          setParams(query)
+          window.scrollTo({ top: 0 })
+        }} />
+      </div>}
+      <NewProtocolButton />
+    </Stack>
+    {view === 'registrados' && <div id={`${tabsId}-panel-registrados`} role={canManageDrafts ? 'tabpanel' : undefined} tabIndex={canManageDrafts ? 0 : undefined} aria-labelledby={canManageDrafts ? `${tabsId}-tab-registrados` : undefined}><ProtocolsListContent /></div>}
+    {view === 'borradores' && canManageDrafts && user && <Grid columns={1} gap={5} id={`${tabsId}-panel-borradores`} role="tabpanel" tabIndex={0} aria-labelledby={`${tabsId}-tab-borradores`}>
+      <ProtocolDraftsView key={user.id} userId={user.id} {...drafts} />
+    </Grid>}
+  </Stack>
 }
 
 function ProtocolsListContent() {
@@ -98,7 +118,6 @@ function ProtocolsListContent() {
   const roles = [user?.role, ...(user?.roles ?? [])]
   const showReviewedSwitch = canIncludeReviewed(roles)
   const includeReviewed = showReviewedSwitch && params.get('revisados') === '1'
-  const reviewedSwitchId = useId()
   const isDesktop = useIsDesktop()
   const searchRef = useRef<HTMLInputElement>(null)
   useSlashFocus(searchRef)
@@ -130,12 +149,12 @@ function ProtocolsListContent() {
   }, [fetchNextPage])
   useResetScrollOnChange(JSON.stringify(queryFilters))
 
-  const empty = <div data-slot="protocol-list-empty" className="flex flex-col items-start gap-3 text-left">
-    <p data-slot="protocol-list-empty-message" className="m-0">{hasCriteria
+  const empty = <Stack align="start" gap={3} data-slot="protocol-list-empty" className="ex-protocolo-empty-actions">
+    <p data-slot="protocol-list-empty-message" className="ex-protocolo-paragraph">{hasCriteria
       ? 'No se encontraron protocolos con los filtros aplicados.'
       : 'Aún no hay protocolos registrados.'}</p>
-    {!hasCriteria && <Button variant="ghost" onClick={() => navigate('/protocolos/nuevo')}>Registrar el primero</Button>}
-  </div>
+    {!hasCriteria && <Button type="button" className="ex-protocolo-button" tone="plain" onClick={() => navigate('/protocolos/nuevo')}>Registrar el primero</Button>}
+  </Stack>
 
   async function handleDownload() {
     setDownloadError('')
@@ -155,37 +174,34 @@ function ProtocolsListContent() {
   }
 
   return (
-    <div data-slot="protocol-list-content" className="flex min-w-0 flex-col gap-3">
+    <Stack gap={3} data-slot="protocol-list-content" className="ex-protocolo-content">
       <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
         searchLabel="Buscar protocolo" placeholder="Buscar expediente, título o investigador..."
         filters={<ProtocolListFiltersPanel value={filters} activeCount={activeFilterChips(filters).length} onApply={setFilters} />}
         chips={activeFilterChips(filters)} onRemoveChip={(key) => setFilters(removeProtocolFilter(filters, key))} />
-      {showReviewedSwitch && <label htmlFor={reviewedSwitchId} className="flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-none text-sm">
-        <Switch id={reviewedSwitchId} checked={includeReviewed} onCheckedChange={(checked) => {
+      {showReviewedSwitch && <Switch label="Incluir ya revisados por mí" description="" className="ex-protocolo-reviewed" checked={includeReviewed} onChange={(checked) => {
           setParams((current) => {
             const query = new URLSearchParams(current)
             if (checked) query.set('revisados', '1')
             else query.delete('revisados')
             return query
           })
-        }} />
-        Incluir ya revisados por mí
-      </label>}
-      {(downloadError || report.isError) && <Alert variant="destructive"><AlertDescription>{downloadError || 'No se pudo cargar el periodo de protocolos.'}</AlertDescription></Alert>}
+        }} />}
+      {(downloadError || report.isError) && <Alert tone="error">{downloadError || 'No se pudo cargar el periodo de protocolos.'}</Alert>}
       <ListHeading total={total} action={
-        <div data-slot="protocol-report-action" className="flex min-w-0 flex-col items-start gap-1">
-          <Button variant="outline" size="sm" aria-label="Exportar Excel" title="Exporta los resultados filtrados actuales" aria-describedby={reportHintId} onClick={handleDownload}
+        <Stack align="start" gap={1} data-slot="protocol-report-action" className="ex-protocolo-report-action">
+          <Button type="button" className="ex-protocolo-button" tone="ghost" size="sm" aria-label="Exportar Excel" title="Exporta los resultados filtrados actuales" aria-describedby={reportHintId} onClick={handleDownload}
             disabled={report.isFetching || report.isError || !report.data}>
-            <Download aria-hidden="true" /><span className="sm:hidden">Excel</span><span className="hidden sm:inline">Exportar Excel</span>
+            <Icon name="sh-export" /><span className="ex-protocolo-mobile-label">Excel</span><span className="ex-protocolo-desktop-label">Exportar Excel</span>
           </Button>
-          <p id={reportHintId} data-slot="protocol-report-hint" className="sr-only">Exporta los resultados filtrados actuales</p>
-        </div>
+          <p id={reportHintId} data-slot="protocol-report-hint" className="ex-protocolo-sr-only">Exporta los resultados filtrados actuales</p>
+        </Stack>
       } />
 
       {isDesktop ? paged.isError ? (
-        <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de protocolos. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+        <Alert tone="error">No se pudo cargar la lista de protocolos. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
-        <div className="[&_[data-slot=card-header]]:sr-only">
+        <div className="ex-protocolo-table">
           <DataTable title="Protocolos" columns={columns} data={paged.items} getRowId={(protocol) => protocol.id}
             loading={paged.isPending} loadingRows={8} empty={empty}
             onRowClick={(protocol) => navigate(`/protocolos/${protocol.id}`)}
@@ -199,6 +215,6 @@ function ProtocolsListContent() {
         errorMessage="No se pudo cargar la lista de protocolos. Verifica tu conexión e intenta nuevamente."
         nextErrorMessage="No se pudieron cargar más protocolos."
         empty={empty} />}
-    </div>
+    </Stack>
   )
 }
