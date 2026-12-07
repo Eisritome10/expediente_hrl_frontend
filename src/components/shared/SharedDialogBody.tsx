@@ -1,6 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { cx } from '@hrl/core-ui'
 
+let dialogOpenCount = 0
+let originalOverflow: string | null = null
+
 interface SharedDialogBodyProps {
   children: ReactNode
   onClose?: () => void
@@ -35,7 +38,8 @@ export function SharedDialogBody({ children, onClose, blocking = false, initialF
     const body = root.current
     const dialog = body?.closest<HTMLElement>('[role="dialog"],[role="alertdialog"]')
     if (!body || !dialog) return
-    const overflow = document.body.style.overflow
+    if (dialogOpenCount === 0) originalOverflow = document.body.style.overflow
+    dialogOpenCount++
     document.body.style.overflow = 'hidden'
     const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>(
       'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
@@ -105,7 +109,8 @@ export function SharedDialogBody({ children, onClose, blocking = false, initialF
       document.removeEventListener('keydown', stopKitEscape)
       document.removeEventListener('mousedown', outside, true)
       document.removeEventListener('focusin', keepFocus)
-      document.body.style.overflow = overflow
+      dialogOpenCount--
+      if (dialogOpenCount === 0) document.body.style.overflow = originalOverflow ?? ''
       queueMicrotask(() => { if (!mounted.current && previous?.isConnected) previous.focus() })
     }
   }, [alert, initialFocus, previous])
