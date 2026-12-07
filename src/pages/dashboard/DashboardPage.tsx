@@ -1,8 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { FlaskConical, Users } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Alert, Grid, Icon, Skeleton, Stack } from '@hrl/core-ui'
 import { StatCard } from '@/components/dashboard/StatCard'
 import { PageActions } from '@/components/shared/page-header'
 import {
@@ -63,20 +60,20 @@ export function DashboardPage() {
   const observedPercent = totalCount > 0 ? Math.round((observedCount / totalCount) * 100) : 0
 
   return (
-    <div data-slot="dashboard" className="mx-auto grid w-full max-w-6xl gap-3">
+    <Stack data-slot="dashboard" className="ex-dashboard" gap={3}>
       <PageActions>
         <DateRangeFilter allowAll value={range} onChange={setRange} />
       </PageActions>
-      <section data-slot="dashboard-kpis" aria-label="Resumen general" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <Grid as="section" data-slot="dashboard-kpis" aria-label="Resumen general" className="ex-dashboard__kpis" gap={3}>
         <StatCard
           label="Total de Protocolos de Investigación"
-          value={report.isPending ? <Skeleton className="h-6 w-8" />
+          value={report.isPending ? <Skeleton height="1.5rem" width="2rem" />
             : report.isError ? 'No disponible' : totalCount.toLocaleString('es-PE')}
           tone={report.isError ? 'muted' : 'neutral'}
           info={'Protocolos de investigación registrados en el periodo seleccionado, sin importar en qué paso del proceso estén.'}
           note={report.data
             ? quarterGrowthNote(report.data.quarterGrowth.current, report.data.quarterGrowth.previous)
-            : <FlaskConical size={22} aria-hidden="true" />}
+            : <Icon name="sh-flask" size={22} aria-hidden="true" />}
           trend={report.data
             ? quarterGrowthTrend(report.data.quarterGrowth.current, report.data.quarterGrowth.previous).points
             : undefined}
@@ -84,13 +81,13 @@ export function DashboardPage() {
 
         <StatCard
           label="Comunidad Científica"
-          value={researcherStats.isPending ? <Skeleton className="h-6 w-8" />
+          value={researcherStats.isPending ? <Skeleton height="1.5rem" width="2rem" />
             : researcherStats.isError ? 'No disponible' : researcherStats.data?.total.toLocaleString('es-PE') ?? '—'}
           tone={researcherStats.isError ? 'muted' : 'neutral'}
           info={'Investigadores activos con cuenta en el sistema, sean o no principales de un protocolo.'}
           note={researcherStats.data
             ? quarterGrowthNote(researcherStats.data.quarterGrowth.current, researcherStats.data.quarterGrowth.previous)
-            : <Users size={22} aria-hidden="true" />}
+            : <Icon name="sh-people" size={22} aria-hidden="true" />}
           trend={researcherStats.data
             ? quarterGrowthTrend(researcherStats.data.quarterGrowth.current, researcherStats.data.quarterGrowth.previous).points
             : undefined}
@@ -98,7 +95,7 @@ export function DashboardPage() {
 
         <StatCard
           label="Instituciones Aliadas"
-          value={institutionStats.isPending ? <Skeleton className="h-6 w-8" />
+          value={institutionStats.isPending ? <Skeleton height="1.5rem" width="2rem" />
             : institutionStats.isError ? 'No disponible' : institutionStats.data?.total.toLocaleString('es-PE') ?? '—'}
           tone={institutionStats.isError ? 'muted' : 'neutral'}
           info={'Instituciones externas registradas en el catálogo (hospitales, universidades y otras), con las que se vinculan los protocolos.'}
@@ -107,7 +104,7 @@ export function DashboardPage() {
 
         <StatCard
           label="Total de Protocolos Aprobados por Ambos Comités"
-          value={report.isPending ? <Skeleton className="h-6 w-8" />
+          value={report.isPending ? <Skeleton height="1.5rem" width="2rem" />
             : report.isError ? 'No disponible' : finalizedCount.toLocaleString('es-PE')}
           percent={report.data && totalCount > 0 ? finalizedPercent : undefined}
           tone={report.isError ? 'muted' : 'success'}
@@ -117,44 +114,44 @@ export function DashboardPage() {
 
         <StatCard
           label="Cantidad de Protocolos que fueron Observados"
-          value={report.isPending ? <Skeleton className="h-6 w-8" />
+          value={report.isPending ? <Skeleton height="1.5rem" width="2rem" />
             : report.isError ? 'No disponible' : observedCount.toLocaleString('es-PE')}
           percent={report.data && totalCount > 0 ? observedPercent : undefined}
           tone={report.isError ? 'muted' : 'warning'}
           info={'Protocolos que recibieron al menos una observación del CIC o del CIEI, ya corregida o aún pendiente.'}
           note={report.data ? `${observedPercent}% necesitó alguna corrección` : undefined}
         />
-      </section>
+      </Grid>
 
       <section aria-label="Estadísticas de protocolos">
-        <Card className="gap-2 py-3">
-          <CardHeader className="gap-1 px-3 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-3">
-            <h2 data-slot="dashboard-title" className="text-section font-semibold">Distribución de protocolos</h2>
-            <p data-slot="dashboard-help" className="text-xs text-muted-foreground">
-              Por comité actual (CIC y CIEI), porcentajes sobre el total del periodo, {range.all ? 'todas las fechas' : <span data-slot="dashboard-dates" className="font-mono tabular-nums">{`entre ${report.data?.from ?? '...'} y ${report.data?.to ?? '...'}`}</span>}
+        <Stack as="section" className="ex-surface ex-dashboard__distribution" gap={2}>
+          <Stack className="ex-dashboard__header" gap={1}>
+            <h2 data-slot="dashboard-title" className="ex-dashboard__title">Distribución de protocolos</h2>
+            <p data-slot="dashboard-help" className="ex-dashboard__help">
+              Por comité actual (CIC y CIEI), porcentajes sobre el total del periodo, {range.all ? 'todas las fechas' : <span data-slot="dashboard-dates" className="ex-dashboard__mono">{`entre ${report.data?.from ?? '...'} y ${report.data?.to ?? '...'}`}</span>}
             </p>
-          </CardHeader>
-          <CardContent className="grid gap-3 px-3">
+          </Stack>
+          <Stack gap={3}>
             {report.isError && (
-              <Alert variant="destructive">
-                <AlertDescription>No se pudieron cargar las estadísticas de protocolos.</AlertDescription>
+              <Alert tone="error">
+                No se pudieron cargar las estadísticas de protocolos.
               </Alert>
             )}
 
             {report.isPending ? (
-              <Skeleton className="h-56 w-full" />
+              <Skeleton height="14rem" />
             ) : report.data ? (
-              report.data.total === 0 ? <div data-slot="dashboard-empty" className="py-8 text-sm font-semibold text-muted-foreground">No hay protocolos en este periodo.</div> :
-              <Suspense fallback={<Skeleton className="h-56 w-full" />}>
+              report.data.total === 0 ? <div data-slot="dashboard-empty" className="ex-dashboard__empty">No hay protocolos en este periodo.</div> :
+              <Suspense fallback={<Skeleton height="14rem" />}>
                 <ProtocolStatusOverview
                   byStatus={report.data.byStatus}
                   total={report.data.total}
                 />
               </Suspense>
             ) : null}
-          </CardContent>
-        </Card>
+          </Stack>
+        </Stack>
       </section>
-    </div>
+    </Stack>
   )
 }
