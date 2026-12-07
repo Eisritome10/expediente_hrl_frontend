@@ -59,6 +59,7 @@ function ShellContent({ mode }: { mode: ShellMode }) {
     ? getResearcherBreadcrumbs(pathname)
     : getBreadcrumbs(pathname), [mode, pathname])
   const title = crumbs.at(-1)?.label
+  const detailRoute = title === 'Detalle' || title === 'Nueva institución' || title === 'Editar institución'
 
   const notifications: ShellNotification[] = notificationsEnabled ? (myNotifications ?? []).map((notification) => {
     const unread = !notification.read && !readIds.has(notification.id)
@@ -97,7 +98,7 @@ function ShellContent({ mode }: { mode: ShellMode }) {
 
   return (
     // hrl-nativo: contenedor de captura de migas y referencia de animación del shell.
-    <div ref={shellRef} data-slot="app-shell" className={cx('ex-shell', viewHasOwnSearch(pathname, search) && 'ex-shell--own-search', !notificationsEnabled && 'ex-shell--no-notif')}
+    <div ref={shellRef} data-slot="app-shell" className={cx('ex-shell', detailRoute && 'ex-shell--detail', viewHasOwnSearch(pathname, search) && 'ex-shell--own-search', !notificationsEnabled && 'ex-shell--no-notif')}
       onClickCapture={(event) => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return
         const link = event.target.closest('.hrl-migas a[href^="/"]')
@@ -106,7 +107,7 @@ function ShellContent({ mode }: { mode: ShellMode }) {
       }}>
       <AppShell brand="OADI" themeKey="hrl.theme" navItems={navItems} collapsibleGroups={collapsibleGroups}
         active={active} onSelect={onSelect} title={title ?? ''}
-        breadcrumbs={crumbs.slice(0, -1).map((crumb) => ({ label: crumb.label, href: crumb.to }))}
+        breadcrumbs={(detailRoute ? crumbs : crumbs.slice(0, -1)).map((crumb, index) => ({ label: crumb.label, href: detailRoute && index === crumbs.length - 1 ? undefined : crumb.to }))}
         user={{ name: accountName, role: accountRoles || undefined, email: user?.email ?? undefined }}
         accountItems={[
           { id: 'settings', label: 'Ajustes', icon: 'sh-gear', onSelect: () => { void navigate(NAV_SETTINGS.to) } },

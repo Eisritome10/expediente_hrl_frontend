@@ -34,6 +34,7 @@
 .ex-data-table-toolbar__search { position: relative; min-width: 0; }
 .ex-data-table-toolbar__icon { position: absolute; inset-inline-start: var(--space-3); top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted-foreground); }
 .ex-data-table-toolbar__input { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--touch-target-lg); padding: var(--space-2) var(--space-3) var(--space-2) calc(var(--space-4) + var(--space-5)); border: thin solid var(--border); border-radius: var(--radius); background: var(--muted); color: var(--foreground); font: inherit; }
+.hrl-nuevo .ex-data-table-toolbar__input.hrl-field__input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .ex-data-table-toolbar__actions, .ex-data-table-toolbar__actions > * { min-width: 0; }
 @media (min-width: 640px) {
   .ex-data-table-toolbar__actions { flex-direction: row; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; }

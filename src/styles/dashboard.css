@@ -28,8 +28,8 @@
 .ex-stat { position: relative; min-width: 0; }
 .ex-stat .hrl-stat { height: 100%; box-sizing: border-box; }
 .ex-stat .hrl-stat__label { white-space: normal; overflow-wrap: anywhere; }
-.ex-stat .hrl-stat__label--info { flex-wrap: wrap; }
-.ex-stat .hrl-infotip__boton { min-width: 44px; min-height: 44px; }
+.ex-stat .hrl-infotip__boton::before { inset: calc((20px - 44px) / 2); }
+.ex-stat .hrl-infotip { flex: 0 0 auto; }
 .ex-stat--muted .hrl-stat__value { font-size: var(--text-sm); }
 .ex-stat--warning .hrl-stat { padding-bottom: calc(var(--space-5) + var(--space-4)); }
 .ex-stat__warning { display: block; padding: var(--space-1) var(--space-4); color: var(--warning-fg); position: absolute; bottom: var(--space-1); right: 0; pointer-events: none; }
