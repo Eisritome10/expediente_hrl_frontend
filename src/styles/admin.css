@@ -48,3 +48,9 @@
 .ex-admin__form-actions .hrl-btn {
   min-block-size: 44px;
 }
+
+.ex-admin__touch input,
+.ex-admin__touch button,
+.ex-admin__touch [data-slot='form-toggle-control'] {
+  min-block-size: 44px;
+}
