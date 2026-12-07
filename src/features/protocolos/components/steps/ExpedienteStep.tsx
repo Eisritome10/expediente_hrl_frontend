@@ -4,11 +4,7 @@ import { ProtocolEditingContext } from '@/features/protocolos/components/steps/e
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Controller, useFormContext } from 'react-hook-form'
-import { Card } from '@/components/ui/card'
-import { Field, FieldLabel, FieldError } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Stack } from '@hrl/core-ui'
 import { FormInput, FormTextarea, FormMultiCombobox } from '@/components/shared/form'
 import type { ComboboxOption } from '@/components/shared/MultiCombobox'
 import { useDestinationsList } from '@/hooks/useDestinations'
@@ -77,64 +73,64 @@ export function ExpedienteStep() {
   const executionLocation = hospitalRegional?.name ?? 'HOSPITAL REGIONAL DE LORETO'
 
   return (
-    <div data-slot="expediente-step" className="@container">
-      <Card className="block space-y-3.5 p-4">
-        <div data-slot="expediente-header" className="grid items-start gap-3 @xl:grid-cols-12">
+    <div data-slot="expediente-step" className="ex-wizard-expediente">
+      <Stack as="section" gap={3} className="ex-surface ex-wizard-expediente__surface">
+        <div data-slot="expediente-header" className="ex-wizard-expediente-header">
           <Controller name="expedientNumber" control={control} render={({ field, fieldState }) => (
-            <Field className="gap-1.5 @xl:col-span-3" data-invalid={Boolean(fieldState.error)}>
-              <FieldLabel htmlFor="expedientNumber" className="text-xs font-medium">
-                N° de expediente<span data-slot="form-required" aria-hidden="true" className="text-destructive"> *</span>
-              </FieldLabel>
-              <Input {...field} id="expedientNumber" required autoFocus maxLength={10}
-                placeholder="542/2026" className="h-8 font-mono tabular-nums"
+            <div className="ex-form-field ex-wizard-expediente__number" data-invalid={Boolean(fieldState.error)}>
+              <label htmlFor="expedientNumber" className="ex-form-label">
+                N° de expediente<span data-slot="form-required" aria-hidden="true" className="ex-wizard-required"> *</span>
+              </label>
+              {/* hrl-nativo: Input no reenvía ref, id, onBlur ni maxLength. */}
+              <input {...field} id="expedientNumber" required autoFocus maxLength={10}
+                placeholder="542/2026" className="ex-wizard-input ex-wizard-code"
                 aria-required="true" aria-invalid={Boolean(fieldState.error)}
                 aria-describedby={fieldState.error ? 'expedientNumber-error' : undefined}
                 onChange={(event) => field.onChange(formatExpedientNumber(event.target.value))} />
-              <FieldError id="expedientNumber-error">{fieldState.error?.message}</FieldError>
-            </Field>
+              {fieldState.error && <p role="alert" id="expedientNumber-error" className="ex-wizard-error">{fieldState.error.message}</p>}
+            </div>
           )} />
-          <div data-slot="expediente-reception-date" className="min-w-0 @xl:col-span-3 [&_button]:font-mono [&_button]:tabular-nums">
+          <div data-slot="expediente-reception-date" className="ex-wizard-expediente-reception-date">
             <FormInput name="receptionDate" label="Fecha de recepción" id="receptionDate" type="date" required />
           </div>
           <Controller name="isInstitutional" control={control} render={({ field }) => (
-            <Field className="gap-1.5 @xl:col-span-6 @xl:pt-[22px]">
-              <div data-slot="institutional-control" className="flex min-h-8 items-center gap-2">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span data-slot="institutional-tooltip-trigger" className="inline-flex">
-                      <Switch ref={field.ref} name={field.name} id="isInstitutional" checked={isInstitutional}
-                        disabled={field.disabled} onBlur={field.onBlur}
-                        onCheckedChange={handleInstitucionalChange}
-                        aria-describedby="isInstitutional-description" />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-72">{institutionalDescription}</TooltipContent>
-                </Tooltip>
-                <FieldLabel htmlFor="isInstitutional" className="text-xs font-medium">Proyecto institucional</FieldLabel>
-              </div>
-              <span data-slot="institutional-description" id="isInstitutional-description" className="sr-only">
+            <div className="ex-form-field ex-wizard-institutional">
+              <Stack direction="row" align="center" wrap gap={2} data-slot="institutional-control" className="ex-wizard-institutional-control">
+                {/* hrl-nativo: Tooltip omite controles habilitados; se conserva la ayuda sin añadir otro control. */}
+                <span data-slot="institutional-tooltip-trigger" className="ex-wizard-institutional__trigger">
+                  {/* hrl-nativo: Switch no reenvía ref, id, disabled ni eventos de foco. */}
+                  <button type="button" role="switch" ref={field.ref} name={field.name} id="isInstitutional" aria-checked={isInstitutional}
+                    className="ex-wizard-institutional__switch"
+                    disabled={field.disabled} onBlur={field.onBlur}
+                    onClick={() => handleInstitucionalChange(!isInstitutional)}
+                    aria-describedby="isInstitutional-description"><span className="ex-wizard-institutional__thumb" /></button>
+                  <span role="tooltip" className="ex-wizard-institutional__tip">{institutionalDescription}</span>
+                </span>
+                <label htmlFor="isInstitutional" className="ex-form-label">Proyecto institucional</label>
+              </Stack>
+              <span data-slot="institutional-description" id="isInstitutional-description" className="ex-protocolo-sr-only">
                 {institutionalDescription}
               </span>
-            </Field>
+            </div>
           )} />
         </div>
 
         {isInstitutional ? (
-          <div data-slot="execution-location" className="truncate bg-muted px-3 py-2 text-xs"
+          <div data-slot="execution-location" className="ex-wizard-execution-location"
             title={`Lugar de ejecución: ${executionLocation}`}>
-            Lugar de ejecución: <strong data-slot="execution-location-name" className="font-medium">{executionLocation}</strong>
+            Lugar de ejecución: <strong data-slot="execution-location-name" className="ex-wizard-expediente__location-name">{executionLocation}</strong>
           </div>
         ) : (
           <FormInput name="executionLocation" label="Lugar de ejecución" id="executionLocation"
             placeholder="Nombre de la institución externa" required />
         )}
 
-        <div data-slot="expediente-study-fields" className="grid gap-3 @xl:grid-cols-12 [&_textarea]:min-h-[72px]">
-          <div data-slot="expediente-title" className="min-w-0 @xl:col-span-6">
+        <div data-slot="expediente-study-fields" className="ex-wizard-expediente-study-fields">
+          <div data-slot="expediente-title" className="ex-wizard-expediente__study-field">
             <FormTextarea name="title" label="Título del proyecto" id="title"
               placeholder="Título completo del proyecto de investigación" rows={3} required />
           </div>
-          <div data-slot="expediente-study-design" className="min-w-0 @xl:col-span-6">
+          <div data-slot="expediente-study-design" className="ex-wizard-expediente__study-field">
             <FormTextarea name="studyDesign" label="Diseño del estudio" id="studyDesign"
               placeholder="Ej: CUANTITATIVO, OBSERVACIONAL, TRANSVERSAL Y PROSPECTIVO..." rows={3} required />
           </div>
@@ -147,7 +143,7 @@ export function ExpedienteStep() {
         )}
 
         <LineasInvestigacionFields />
-      </Card>
+      </Stack>
 
       {openDestinationDialog && createPortal(
         <DestinationFormDialog open={openDestinationDialog} onClose={() => setOpenDestinationDialog(false)} destination={null} />,
