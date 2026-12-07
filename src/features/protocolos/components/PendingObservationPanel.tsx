@@ -1,8 +1,5 @@
+import { Alert, Button, Skeleton, Stack, Tabs } from '@hrl/core-ui'
 import { useId, useState } from 'react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatReviewDate } from './protocol-review-labels'
 import { pendingReviews } from './pending-reviews'
 import { ProtocolHistoryCard } from './ProtocolHistoryCard'
@@ -52,26 +49,53 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
   const unavailable = error && reviews.length === 0
   const summary = loading || unavailable ? undefined
     : `${pendingCount} ${pendingCount === 1 ? 'pendiente' : 'pendientes'} · ${resolvedCount} ${resolvedCount === 1 ? 'resuelta' : 'resueltas'}`
+  const activeTab = chosenTab ?? (pendingCount > 0 ? 'pending' : 'history')
+  const tabKeys = ['pending', 'resolved', 'history']
   const timeline = <ProtocolReviewTimeline reviews={reviews} corrections={corrections} resolvedGroups={Array.from(groups.values())} />
 
   return <ProtocolHistoryCard title="Observaciones" summary={summary}>
-    {error && <Alert variant="destructive"><AlertDescription>No se pudieron cargar los dictámenes. Actualiza la página para intentarlo nuevamente.</AlertDescription></Alert>}
-    {loading ? <div aria-busy="true" aria-label="Cargando observaciones"><Skeleton className="h-24 w-full" /></div>
+    {error && <Alert tone="error">No se pudieron cargar los dictámenes. Actualiza la página para intentarlo nuevamente.</Alert>}
+    {loading ? <div aria-busy="true" aria-label="Cargando observaciones"><Skeleton height={96} /></div>
       : unavailable ? corrections.length > 0 && timeline
-        : <Tabs value={chosenTab ?? (pendingCount > 0 ? 'pending' : 'history')} onValueChange={setChosenTab} className="min-w-0 gap-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <TabsList aria-label="Observaciones" className="h-auto max-w-full flex-wrap justify-start gap-1 p-1 group-data-[orientation=horizontal]/tabs:h-auto">
-              <TabsTrigger value="pending" className="h-8 flex-none px-3 text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:font-semibold dark:data-[state=active]:bg-background dark:data-[state=active]:text-foreground">Pendientes</TabsTrigger>
-              <TabsTrigger value="resolved" className="h-8 flex-none px-3 text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:font-semibold dark:data-[state=active]:bg-background dark:data-[state=active]:text-foreground">Resueltas</TabsTrigger>
-              <TabsTrigger value="history" className="h-8 flex-none px-3 text-muted-foreground data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:font-semibold dark:data-[state=active]:bg-background dark:data-[state=active]:text-foreground">Todo el historial</TabsTrigger>
-            </TabsList>
-            {onRegisterCorrection && !loading && !error && <div className="flex min-w-0 flex-col gap-2 sm:items-end">
-              <Button type="button" variant="outline" className="h-auto min-h-11 w-full whitespace-normal sm:w-auto" aria-label="Registrar subsanación recibida" aria-describedby={`${titleId}-register-help`} onClick={onRegisterCorrection}>Registrar subsanación recibida</Button>
-              <p id={`${titleId}-register-help`} className="m-0 text-xs text-muted-foreground">Registra la subsanación que el investigador entregó por otro medio.</p>
-            </div>}
-          </div>
-          <TabsContent value="pending" forceMount className="min-w-0 data-[state=inactive]:hidden">
-            {pendingCount === 0 ? <p className="bg-muted p-4 text-sm text-muted-foreground">No hay observaciones pendientes.</p> : <ul className="m-0 grid list-none gap-3 p-0">
+        : <Stack gap={4} className="ex-protocolo-observations__tabs-content">
+          <Stack className="ex-protocolo-observations__toolbar">
+            <div className="ex-protocolo-observations__tabs" ref={(element) => {
+              const list = element?.querySelector('.hrl-tabs')
+              if (!list) return
+              list.setAttribute('role', 'tablist')
+              list.setAttribute('aria-label', 'Observaciones')
+              const buttons = Array.from(list.querySelectorAll<HTMLButtonElement>('button'))
+              buttons.forEach((button, index) => {
+                const key = tabKeys[index]
+                button.setAttribute('role', 'tab')
+                button.setAttribute('aria-selected', String(key === activeTab))
+                button.setAttribute('aria-controls', `${titleId}-panel-${key}`)
+                button.id = `${titleId}-tab-${key}`
+                button.tabIndex = key === activeTab ? 0 : -1
+                button.onkeydown = (event) => {
+                  const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+                    : event.key === 'ArrowRight' ? (index + 1) % buttons.length
+                    : event.key === 'ArrowLeft' ? (index + buttons.length - 1) % buttons.length : null
+                  if (next === null) return
+                  event.preventDefault()
+                  buttons[next].click()
+                  buttons[next].focus()
+                }
+              })
+            }}>
+              <Tabs active={activeTab} onChange={setChosenTab} tabs={[
+                { key: 'pending', label: 'Pendientes' },
+                { key: 'resolved', label: 'Resueltas' },
+                { key: 'history', label: 'Todo el historial' },
+              ]} />
+            </div>
+            {onRegisterCorrection && !loading && !error && <Stack className="ex-protocolo-observations__register">
+              <Button type="button" tone="ghost" className="ex-protocolo-observations__responsive-action" aria-label="Registrar subsanación recibida" aria-describedby={`${titleId}-register-help`} onClick={onRegisterCorrection}>Registrar subsanación recibida</Button>
+              <p id={`${titleId}-register-help`} className="ex-protocolo-observations__hint">Registra la subsanación que el investigador entregó por otro medio.</p>
+            </Stack>}
+          </Stack>
+          <div role="tabpanel" tabIndex={0} id={`${titleId}-panel-pending`} aria-labelledby={`${titleId}-tab-pending`} hidden={activeTab !== 'pending'} className="ex-protocolo-observations__panel">
+            {pendingCount === 0 ? <p className="ex-protocolo-observations__empty">No hay observaciones pendientes.</p> : <ul className="ex-protocolo-observations__groups">
               {pendingGroups.map((group) => <li key={group.review.id}>
                 <ObservationGroup
                   audience="staff"
@@ -88,9 +112,9 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
                 />
               </li>)}
             </ul>}
-          </TabsContent>
-          <TabsContent value="resolved" forceMount className="min-w-0 data-[state=inactive]:hidden">
-            {resolved.length === 0 ? <p className="bg-muted p-4 text-sm text-muted-foreground">Aún no hay observaciones resueltas.</p> : <ul className="m-0 grid list-none gap-3 p-0">
+          </div>
+          <div role="tabpanel" tabIndex={0} id={`${titleId}-panel-resolved`} aria-labelledby={`${titleId}-tab-resolved`} hidden={activeTab !== 'resolved'} className="ex-protocolo-observations__panel">
+            {resolved.length === 0 ? <p className="ex-protocolo-observations__empty">Aún no hay observaciones resueltas.</p> : <ul className="ex-protocolo-observations__groups">
               {Array.from(groups, ([key, group]) => {
                 // Se conserva la agrupación por corrección y dentro de ella cada dictamen
                 // vuelve a ser un sub-colapsable con sus observaciones resueltas.
@@ -100,7 +124,7 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
                   entry.items.push({ observation: item.observation, index: item.index })
                   byReview.set(item.review.id, entry)
                 }
-                return <li key={key} className="grid min-w-0 gap-3">
+                return <li key={key} className="ex-protocolo-observations__section">
                   {Array.from(byReview.values(), ({ review, items }) => <ObservationGroup
                     audience="staff"
                     key={review.id}
@@ -114,17 +138,17 @@ export function PendingObservationPanel({ reviews, corrections, status, currentC
                     onCorrect={onCorrect}
                     itemIdPrefix={`${titleId}-resolved-${key}`}
                   />)}
-                  {group.correction && <div className="grid min-w-0 gap-2 bg-muted p-3">
-                    <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{group.correction.comment.trim() ? group.correction.comment : 'Sin comentario.'}</p>
-                    <p className="font-mono text-xs">{formatReviewDate(group.correction.createdAt)}</p>
-                  </div>}
+                  {group.correction && <Stack className="ex-protocolo-observations__correction">
+                    <p className="ex-protocolo-observations__text">{group.correction.comment.trim() ? group.correction.comment : 'Sin comentario.'}</p>
+                    <p className="ex-protocolo-observations__timestamp">{formatReviewDate(group.correction.createdAt)}</p>
+                  </Stack>}
                 </li>
               })}
             </ul>}
-          </TabsContent>
-          <TabsContent value="history" forceMount className="min-w-0 data-[state=inactive]:hidden">
-            {reviews.length > 0 || corrections.length > 0 ? timeline : <p className="bg-muted p-4 text-sm text-muted-foreground">{emptyHistory}</p>}
-          </TabsContent>
-        </Tabs>}
+          </div>
+          <div role="tabpanel" tabIndex={0} id={`${titleId}-panel-history`} aria-labelledby={`${titleId}-tab-history`} hidden={activeTab !== 'history'} className="ex-protocolo-observations__panel">
+            {reviews.length > 0 || corrections.length > 0 ? timeline : <p className="ex-protocolo-observations__empty">{emptyHistory}</p>}
+          </div>
+        </Stack>}
   </ProtocolHistoryCard>
 }

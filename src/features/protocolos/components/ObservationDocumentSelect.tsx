@@ -1,7 +1,8 @@
+import { Stack } from '@hrl/core-ui'
 import type { ObservationLink } from './observation-document-link'
 
-const CONTROL_CLASS = 'h-auto min-h-11 w-full min-w-0 bg-muted px-3 py-2 text-sm outline-none transition-colors focus:outline-solid focus:outline-2 focus:outline-ring focus:outline-offset-[-2px] disabled:cursor-not-allowed disabled:opacity-50'
-const LABEL_CLASS = 'text-xs font-medium'
+const CONTROL_CLASS = 'ex-protocolo-observations__document-select'
+const LABEL_CLASS = 'ex-protocolo-observations__document-label'
 
 /** Selector controlado del documento relacionado con una observación. */
 export function ObservationDocumentSelect({
@@ -27,8 +28,10 @@ export function ObservationDocumentSelect({
     else onChange({ mode: 'GENERAL', fileId: '' })
   }
 
-  return <div className="grid min-w-0 gap-1.5">
+  return <Stack className="ex-protocolo-observations__document-field">
+    {/* hrl-nativo: el label conserva htmlFor para el id del select. */}
     <label htmlFor={id} className={LABEL_CLASS}>Documento relacionado</label>
+    {/* hrl-nativo: Input no reenvía id; se conservan el vínculo con label y los optgroup. */}
     <select id={id} className={CONTROL_CLASS} value={selectValue} disabled={disabled || loading}
       onChange={(event) => change(event.target.value)}>
       <option value="GENERAL">General (sin documento)</option>
@@ -37,7 +40,7 @@ export function ObservationDocumentSelect({
         {documents.map((document) => <option key={document.id} value={`FILE:${document.id}`}>{document.label}</option>)}
       </optgroup>}
     </select>
-    {loading ? <p className="m-0 text-xs text-muted-foreground">Cargando documentos…</p>
-      : documents.length === 0 ? <p className="m-0 text-xs text-muted-foreground">El protocolo no tiene documentos vigentes para vincular.</p> : null}
-  </div>
+    {loading ? <p className="ex-protocolo-observations__hint">Cargando documentos…</p>
+      : documents.length === 0 ? <p className="ex-protocolo-observations__hint">El protocolo no tiene documentos vigentes para vincular.</p> : null}
+  </Stack>
 }
