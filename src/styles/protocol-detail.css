@@ -1,0 +1,115 @@
+.ex-protocolo-detail {
+  width: 100%;
+  max-width: calc(var(--space-6) * 36);
+  min-width: 0;
+  margin-inline: auto;
+  font-size: var(--text-sm);
+}
+.ex-protocolo-detail--researcher { max-width: calc(var(--space-6) * 32); }
+.ex-protocolo-detail > *,
+.ex-protocolo-detail__card,
+.ex-protocolo-detail__surface,
+.ex-protocolo-detail__heading-group,
+.ex-protocolo-detail__row,
+.ex-protocolo-detail__loading,
+.ex-protocolo-detail__files,
+.ex-protocolo-detail__history,
+.ex-protocolo-detail__files-header { min-width: 0; }
+.ex-protocolo-detail__header { min-width: 0; padding-bottom: var(--space-5); border-bottom: 1px solid var(--border); }
+.ex-protocolo-detail__title {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.ex-protocolo-detail__number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ex-protocolo-detail__actions { min-width: 0; max-width: 100%; margin-inline-start: auto; }
+.ex-protocolo-detail__actions > .hrl-btn,
+.ex-protocolo-detail__button {
+  height: auto;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.ex-protocolo-detail__back { min-width: 44px; min-height: 44px; }
+.ex-protocolo-detail__back > svg { transform: rotate(180deg); }
+.ex-protocolo-detail > .hrl-grid,
+.ex-protocolo-detail > .hrl-stack { min-width: 0; }
+.ex-protocolo-detail__card-header,
+.ex-protocolo-detail__body { padding: var(--space-4); }
+.ex-protocolo-detail__subtitle {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.ex-protocolo-detail__subtitle--accent { position: relative; padding-inline-start: 11px; }
+.ex-protocolo-detail__subtitle--accent::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: .125em;
+  bottom: .125em;
+  width: 3px;
+  background: var(--primary);
+}
+.ex-protocolo-detail__researcher-data { display: grid; min-width: 0; gap: var(--space-3); }
+.ex-protocolo-detail__help,
+.ex-protocolo-detail__empty-help,
+.ex-protocolo-detail__description {
+  margin: 0;
+  padding: 0;
+  color: var(--muted-foreground);
+}
+.ex-protocolo-detail__help,
+.ex-protocolo-detail__description { font-size: var(--text-xs); }
+.ex-protocolo-detail__description { padding-inline: var(--space-2); }
+.ex-protocolo-detail__empty-help { max-width: 65ch; }
+.ex-protocolo-detail__empty { padding-block: var(--space-6); }
+.ex-protocolo-detail__sections { display: grid; min-width: 0; gap: var(--space-5); }
+.ex-protocolo-detail__section { container: protocol / inline-size; min-width: 0; }
+.ex-protocolo-detail__row { align-content: start; }
+.ex-protocolo-detail__list {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: 0;
+}
+.ex-protocolo-detail__label {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--muted-foreground);
+  text-transform: uppercase;
+}
+.ex-protocolo-detail__value,
+.ex-protocolo-detail__researcher-value { min-width: 0; margin: 0; padding: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.ex-protocolo-detail__download { min-width: 0; justify-items: start; }
+.ex-protocolo-detail__documents { margin: 0; padding: 0 0 0 var(--space-4); list-style: disc; }
+.ex-protocolo-detail__amendment { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-decoration: underline; text-underline-offset: var(--space-1); overflow-wrap: anywhere; }
+.ex-protocolo-detail__amendment:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.ex-protocolo-detail__researcher-list { display: grid; min-width: 0; gap: var(--space-3); margin: 0; padding: 0; }
+.ex-protocolo-detail__researcher-list > div { min-width: 0; }
+.ex-protocolo-detail__researcher-label { margin: 0; padding: 0; font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--muted-foreground); }
+.ex-protocolo-detail__researcher-value { white-space: pre-wrap; }
+.ex-protocolo-detail__status { margin: 0; padding: 0; }
+.ex-protocolo-detail .ex-protocolo-history__content[hidden] { display: none; }
+@container protocol (min-width: 360px) {
+  .ex-protocolo-detail__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container protocol (min-width: 800px) {
+  .ex-protocolo-detail__list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 640px) {
+  .ex-protocolo-detail__researcher-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .ex-protocolo-detail__sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ex-protocolo-detail__section--wide { grid-column: 1 / -1; }
+}

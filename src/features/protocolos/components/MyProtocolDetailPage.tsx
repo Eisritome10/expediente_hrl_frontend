@@ -4,10 +4,7 @@ import { ObservationReports } from './ObservationReports'
 import { initialProtocolTab, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
 import { useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Download } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Alert, Button, Grid, Icon, Skeleton, Stack } from '@hrl/core-ui'
 import { PageActions } from '@/components/shared/page-header'
 import { useDownloadMyCertificate } from '@/features/protocolos/hooks/useDownloadMyCertificate'
 import { useMyProtocol } from '@/features/protocolos/hooks/useProtocols'
@@ -26,14 +23,14 @@ export function MyProtocolDetailPage() {
   const query = useMyProtocol(id ?? null)
   const isNotLinked = query.error instanceof ApiError && query.error.body?.code === 'RESEARCHER_ACCOUNT_NOT_LINKED'
   const isNotFound = query.error instanceof ApiError && query.error.status === 404
-  return <div data-slot="researcher-protocol-detail" className="mx-auto grid w-full max-w-5xl min-w-0 gap-5 text-sm">
-    <PageActions><Button variant="ghost" onClick={() => navigate('/mis-protocolos')}><ArrowLeft aria-hidden="true" />Mis protocolos</Button></PageActions>
-    {isNotLinked ? <div className="grid gap-2 py-8"><h2 className="font-semibold">Tu cuenta aún no está vinculada a un investigador</h2><p className="max-w-prose text-muted-foreground">Comunícate con la oficina de investigación para que vinculen tu cuenta.</p></div>
-      : isNotFound ? <div className="grid gap-2 py-8"><h2 className="font-semibold">No encontramos este protocolo</h2><p className="text-muted-foreground">El protocolo no existe o no está asociado a tu cuenta.</p></div>
-        : query.isError ? <Alert variant="destructive"><AlertDescription>No se pudo cargar el protocolo.<Button variant="ghost" onClick={() => void query.refetch()}>Reintentar</Button></AlertDescription></Alert>
-          : query.isPending || !query.data ? <div role="status" aria-label="Cargando protocolo" className="grid gap-4"><Skeleton className="h-10 w-2/3" /><Skeleton className="h-48 w-full" /><Skeleton className="h-32 w-full" /></div>
+  return <Grid columns={1} gap={5} data-slot="researcher-protocol-detail" className="ex-protocolo-detail ex-protocolo-detail--researcher">
+    <PageActions><Button tone="plain" className="ex-protocolo-detail__button" onClick={() => navigate('/mis-protocolos')}><Icon name="sh-arrow-right" className="ex-icon--back" />Mis protocolos</Button></PageActions>
+    {isNotLinked ? <Grid columns={1} gap={2} className="ex-protocolo-detail__empty"><h2 className="ex-protocolo-detail__subtitle">Tu cuenta aún no está vinculada a un investigador</h2><p className="ex-protocolo-detail__empty-help">Comunícate con la oficina de investigación para que vinculen tu cuenta.</p></Grid>
+      : isNotFound ? <Grid columns={1} gap={2} className="ex-protocolo-detail__empty"><h2 className="ex-protocolo-detail__subtitle">No encontramos este protocolo</h2><p className="ex-protocolo-detail__help">El protocolo no existe o no está asociado a tu cuenta.</p></Grid>
+        : query.isError ? <Alert tone="error" action={<Button tone="plain" className="ex-protocolo-detail__button" onClick={() => void query.refetch()}>Reintentar</Button>}>No se pudo cargar el protocolo.</Alert>
+          : query.isPending || !query.data ? <Grid columns={1} gap={4} role="status" aria-label="Cargando protocolo" className="ex-protocolo-detail__loading"><Skeleton height="calc(var(--space-5) + var(--space-4))" width="66.667%" /><Skeleton height="calc(var(--space-6) * 6)" /><Skeleton height="calc(var(--space-6) * 4)" /></Grid>
             : <ResearcherProtocolContent key={query.data.id} protocol={query.data} />}
-  </div>
+  </Grid>
 }
 
 function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolDetail }) {
@@ -52,30 +49,31 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
   const canSubmit = isPrincipal && count > 0
   const observationProps = { protocolId: protocol.id, expedientNumber: protocol.expedientNumber, submissions: submissions.data ?? [], reviews: protocol.reviews }
   return <>
-    <header className="min-w-0 border-b border-border pb-5">
-      <h2 className="text-xl font-semibold leading-snug [overflow-wrap:anywhere]">Protocolo <span className="font-mono tabular-nums">N° {protocol.expedientNumber}</span></h2>
+    <header className="ex-protocolo-detail__header">
+      <h2 className="ex-protocolo-detail__title">Protocolo <span className="ex-protocolo-detail__number">N° {protocol.expedientNumber}</span></h2>
     </header>
     <ProtocolJourney protocol={protocol} isPrincipal={isPrincipal} />
-    {canSubmit && draft.data?.exists && <Alert><AlertDescription><p>Tienes un borrador de subsanación guardado.</p><Button variant="outline" onClick={() => navigate(`/mis-protocolos/${protocol.id}/subsanar`)}>Continuar borrador de subsanación</Button></AlertDescription></Alert>}
+    {canSubmit && draft.data?.exists && <Alert action={<Button tone="ghost" className="ex-protocolo-detail__button" onClick={() => navigate(`/mis-protocolos/${protocol.id}/subsanar`)}>Continuar borrador de subsanación</Button>}>Tienes un borrador de subsanación guardado.</Alert>}
     <ProtocolDetailTabs value={tab} onChange={setTab} count={count}
       information={<>
-        <section aria-label="Datos del protocolo" className="grid gap-3"><h3 className="font-semibold">Datos del protocolo</h3>
-          <dl className="grid gap-3 sm:grid-cols-2">
-            {Object.entries({ 'Título': protocol.title, 'Diseño del estudio': protocol.editableValues.studyDesign, 'Lugar de ejecución': protocol.editableValues.executionLocation, 'Línea HRL': protocol.editableValues.hrlResearchLine.name, 'Línea Meta 2030': protocol.editableValues.meta2030ResearchLine.name, 'Investigador principal': `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}` }).map(([label, value]) => <div key={label}><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{value || '—'}</dd></div>)}
+        <section aria-label="Datos del protocolo" className="ex-protocolo-detail__researcher-data">
+          <h3 className="ex-protocolo-detail__subtitle">Datos del protocolo</h3>
+          <dl className="ex-protocolo-detail__researcher-list">
+            {Object.entries({ 'Título': protocol.title, 'Diseño del estudio': protocol.editableValues.studyDesign, 'Lugar de ejecución': protocol.editableValues.executionLocation, 'Línea HRL': protocol.editableValues.hrlResearchLine.name, 'Línea Meta 2030': protocol.editableValues.meta2030ResearchLine.name, 'Investigador principal': `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}` }).map(([label, value]) => <div key={label}><dt className="ex-protocolo-detail__researcher-label">{label}</dt><dd className="ex-protocolo-detail__researcher-value">{value || '—'}</dd></div>)}
           </dl>
         </section>
-        <section aria-labelledby="researcher-files-title" className="grid gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3"><h3 id="researcher-files-title" className="font-semibold">Archivos del protocolo</h3>{protocol.status === 'FINALIZED' && <Button variant="outline" className="min-h-11" onClick={() => download(protocol)}><Download aria-hidden="true" />Descargar constancia CIEI</Button>}</div>
+        <Stack as="section" gap={4} aria-labelledby="researcher-files-title" className="ex-protocolo-detail__files">
+          <Stack direction="row" wrap align="center" justify="between" gap={3} className="ex-protocolo-detail__files-header"><h3 id="researcher-files-title" className="ex-protocolo-detail__subtitle">Archivos del protocolo</h3>{protocol.status === 'FINALIZED' && <Button tone="ghost" className="ex-protocolo-detail__button" onClick={() => download(protocol)}><Icon name="sh-export" />Descargar constancia CIEI</Button>}</Stack>
           <ResearcherProtocolFiles protocolId={protocol.id} attachedDocuments={protocol.attachedDocuments} />
-        </section>
+        </Stack>
       </>}
       observations={<ProtocolObservations {...observationProps} onCorrect={isPrincipal ? observationId => navigate(`/mis-protocolos/${protocol.id}/subsanar?observacion=${encodeURIComponent(observationId)}`) : undefined} />}
       history={<>
         <ProtocolObservations {...observationProps} history />
         <ObservationReports protocolId={protocol.id} reviewIds={protocol.reviews.map(review => review.id)} />
-        <section aria-label="Historial de respuestas" className="grid gap-4"><h3 className="font-semibold">Historial de subsanaciones y descargos</h3>
+        <Stack as="section" gap={4} aria-label="Historial de respuestas" className="ex-protocolo-detail__history"><h3 className="ex-protocolo-detail__subtitle">Historial de subsanaciones y descargos</h3>
           <CorrectionSubmissionsList protocolId={protocol.id} scope="mine" submissions={submissions.data} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} />
-        </section>
+        </Stack>
       </>} />
   </>
 }

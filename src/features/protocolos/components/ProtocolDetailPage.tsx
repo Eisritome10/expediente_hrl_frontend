@@ -2,15 +2,9 @@ import { formatDateOnly } from '@/lib/date-format'
 import { RECEIPT_TYPE_LABELS } from '@/lib/comprobante'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
-import { ArrowLeft, Check, ChevronDown, Download, TriangleAlert } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Alert, Button, Grid, Icon, IconButton, Skeleton, Stack, cx } from '@hrl/core-ui'
 import { PageActions } from '@/components/shared/page-header'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { Separator } from '@/components/ui/separator'
-import { cn } from '@/lib/utils'
 import { notify } from '@/lib/notify'
 import { downloadProtocolEthicsCertificate } from '@/api/protocols'
 import { useDownloadTask } from '@/hooks/useDownloadTask'
@@ -39,37 +33,38 @@ import { ApiError } from '@/types/common'
 
 function Row({ label, value, mono = false }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
-    <div data-slot="protocol-detail-row" className="grid min-w-0 content-start gap-1">
-      <dt data-slot="protocol-detail-label" className="font-mono text-2xs font-medium tracking-wide text-muted-foreground uppercase">{label}</dt>
-      <dd data-slot="protocol-detail-value" className={cn('m-0 text-sm [overflow-wrap:anywhere]', mono && 'font-mono tabular-nums')}>{value || '—'}</dd>
-    </div>
+    <Grid columns={1} gap={1} data-slot="protocol-detail-row" className="ex-protocolo-detail__row">
+      <dt data-slot="protocol-detail-label" className="ex-protocolo-detail__label">{label}</dt>
+      <dd data-slot="protocol-detail-value" className={cx('ex-protocolo-detail__value', mono && 'ex-protocolo-detail__number')}>{value || '—'}</dd>
+    </Grid>
   )
 }
 
 function DetailCard({ title, subtitle, meta, children }: { title: string; subtitle?: string; meta?: ReactNode; children?: ReactNode }) {
   return (
-    <section data-slot="protocol-detail-card" className="@container/protocol min-w-0">
-      <Card>
-        <CardHeader className="flex flex-wrap items-start justify-between gap-3">
-          <div data-slot="protocol-detail-heading-group" className="grid min-w-0 gap-1">
-            <h2 data-slot="protocol-detail-title" className="section-heading text-section font-semibold">{title}</h2>
-            {subtitle && <p data-slot="protocol-detail-help" className="text-xs text-muted-foreground">{subtitle}</p>}
-          </div>
+    <section data-slot="protocol-detail-card" className="ex-protocolo-detail__card">
+      {/* hrl-nativo: Card no reenvía los atributos y encabezados de esta composición. */}
+      <section className="ex-surface ex-protocolo-detail__surface">
+        <Stack as="header" direction="row" wrap justify="between" align="start" gap={3} className="ex-protocolo-detail__card-header">
+          <Grid columns={1} gap={1} data-slot="protocol-detail-heading-group" className="ex-protocolo-detail__heading-group">
+            <h2 data-slot="protocol-detail-title" className="ex-protocolo-detail__subtitle ex-protocolo-detail__subtitle--accent">{title}</h2>
+            {subtitle && <p data-slot="protocol-detail-help" className="ex-protocolo-detail__help">{subtitle}</p>}
+          </Grid>
           {meta}
-        </CardHeader>
-        <Separator className="mx-4 data-[orientation=horizontal]:w-auto" />
-        {children && <CardContent>{children}</CardContent>}
-      </Card>
+        </Stack>
+        <hr className="ex-protocolo-history__separator" />
+        {children && <div className="ex-protocolo-detail__body">{children}</div>}
+      </section>
     </section>
   )
 }
 
 function DetailSection({ title, className, children }: { title: string; className?: string; children: ReactNode }) {
   return (
-    <section data-slot="protocol-detail-section" className={cn('@container/protocol grid min-w-0 content-start gap-3', className)}>
-      <h3 data-slot="protocol-detail-heading" className="section-heading text-section font-semibold">{title}</h3>
-      <dl data-slot="protocol-detail-list" className="grid min-w-0 gap-x-4 gap-y-3 @min-[360px]/protocol:grid-cols-2 @min-[800px]/protocol:grid-cols-3">{children}</dl>
-    </section>
+    <Stack as="section" gap={3} data-slot="protocol-detail-section" className={cx('ex-protocolo-detail__section', className)}>
+      <h3 data-slot="protocol-detail-heading" className="ex-protocolo-detail__subtitle ex-protocolo-detail__subtitle--accent">{title}</h3>
+      <dl data-slot="protocol-detail-list" className="ex-protocolo-detail__list">{children}</dl>
+    </Stack>
   )
 }
 
@@ -177,47 +172,45 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
   })()
 
   return (
-    <div data-slot="protocol-detail" className="mx-auto grid w-full max-w-6xl min-w-0 gap-5 text-sm">
+    <Grid columns={1} gap={5} data-slot="protocol-detail" className="ex-protocolo-detail">
       <PageActions>
-        <Button variant="ghost" size="icon" onClick={() => navigate(committee ? '/comite/protocolos' : '/protocolos')} aria-label="Volver a protocolos">
-          <ArrowLeft aria-hidden="true" />
-        </Button>
-        <div data-slot="protocol-layout" className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 [&>button]:h-auto [&>button]:min-h-11 [&>button]:max-w-full [&>button]:whitespace-normal [&>button]:text-left">
+        <IconButton icon="sh-arrow-right" className="ex-protocolo-detail__back" onClick={() => navigate(committee ? '/comite/protocolos' : '/protocolos')} aria-label="Volver a protocolos" />
+        <Stack direction="row" wrap align="center" justify="end" gap={2} data-slot="protocol-layout" className="ex-protocolo-detail__actions">
           {protocol && canAssessEthics && missingEthics && !loadingReviews && !reviewsError && (
-            <Button variant="secondary" onClick={() => setEthicsDialogOpen(true)}>Realizar evaluación ética</Button>
+            <Button tone="ghost" onClick={() => setEthicsDialogOpen(true)}>Realizar evaluación ética</Button>
           )}
           {protocol && canObserve && (
             <>
-              <Button variant="destructive" onClick={() => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/observar`)}><TriangleAlert aria-hidden="true" />{reviewDraft.data?.exists ? 'Continuar observación' : 'Observar'}</Button>
+              <Button tone="danger" onClick={() => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/observar`)}><Icon name="sh-warn" />{reviewDraft.data?.exists ? 'Continuar observación' : 'Observar'}</Button>
               {reviewDraft.data?.exists && <StatusBadge tone="neutral">Borrador</StatusBadge>}
-              {!isObserved && <Button onClick={() => setReviewAction('approve')}><Check aria-hidden="true" />Aprobar</Button>}
+              {!isObserved && <Button onClick={() => setReviewAction('approve')}><Icon name="sh-check" />Aprobar</Button>}
             </>
           )}
           {protocol && isFinalized && !committee && (
-            <Button variant="secondary" onClick={handleDownloadCertificate}><Download aria-hidden="true" />Descargar constancia CIEI</Button>
+            <Button tone="ghost" onClick={handleDownloadCertificate}><Icon name="sh-export" />Descargar constancia CIEI</Button>
           )}
-        </div>
+        </Stack>
       </PageActions>
 
       {protocol && (
-        <header className="min-w-0 border-b border-border pb-5">
-          <h2 className="text-xl font-semibold leading-snug [overflow-wrap:anywhere]">Protocolo <span className="font-mono tabular-nums">N° {protocol.expedientNumber}</span></h2>
+        <header className="ex-protocolo-detail__header">
+          <h2 className="ex-protocolo-detail__title">Protocolo <span className="ex-protocolo-detail__number">N° {protocol.expedientNumber}</span></h2>
         </header>
       )}
 
       {protocol && <ProtocolJourney protocol={staffJourneyProtocol(protocol, reviewsData?.data ?? protocol.reviews ?? [])} audience="staff" />}
 
       {isError && (
-        <Alert variant="destructive"><AlertDescription>No se pudo cargar el protocolo. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+        <Alert tone="error">No se pudo cargar el protocolo. Verifica tu conexión e intenta nuevamente.</Alert>
       )}
 
       {isPending && (
         <DetailCard title="Protocolo">
-          <div data-slot="protocol-layout" className="grid min-w-0 gap-3" aria-busy="true" aria-label="Cargando protocolo">
-            <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
+          <Grid columns={1} gap={3} data-slot="protocol-layout" className="ex-protocolo-detail__loading" aria-busy="true" aria-label="Cargando protocolo">
+            <Skeleton height="var(--space-4)" width="33.333%" />
+            <Skeleton height="var(--space-4)" width="66.667%" />
+            <Skeleton height="var(--space-4)" width="50%" />
+          </Grid>
         </DetailCard>
       )}
 
@@ -225,31 +218,32 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
         <>
           <ProtocolDetailTabs value={tab ?? initialProtocolTab(protocol.status, targetObservation)} onChange={setTab}
             count={partitionObservations(protocolObservationItems(reviewsData?.data ?? [])).active.length}
-            observations={loadingReviews ? <p role="status">Cargando observaciones…</p> : reviewsError ? <Alert variant="destructive"><AlertDescription>No se pudieron cargar las observaciones.</AlertDescription></Alert> : <ProtocolReviewReportsProvider protocolId={protocol.id} scope="staff" status={protocol.status} reviews={reviewsData?.data ?? []}>
+            observations={loadingReviews ? <p role="status" className="ex-protocolo-detail__status">Cargando observaciones…</p> : reviewsError ? <Alert tone="error">No se pudieron cargar las observaciones.</Alert> : <ProtocolReviewReportsProvider protocolId={protocol.id} scope="staff" status={protocol.status} reviews={reviewsData?.data ?? []}>
               {reports => <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []} staff reports={reports} canRegister={canRegister} registrableIds={correctableObservationIds} onCorrect={observationId => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/subsanar?observacion=${encodeURIComponent(observationId)}`)} />}
             </ProtocolReviewReportsProvider>}
             information={<>
-          <Card>
-            <CardHeader>
-              <h2 data-slot="card-title" className="section-heading m-0">
-                <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-between whitespace-normal px-2 text-left font-semibold" aria-expanded={dataOpen} aria-controls={dataContentId} onClick={() => setDataOpen((value) => !value)}>
-                  <span className="flex min-w-0 flex-wrap items-center gap-2">Datos del protocolo</span>
-                  <span className="flex shrink-0 items-center gap-2 text-xs"><span>{dataOpen ? 'Ocultar' : 'Mostrar'}</span><ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 transition-transform motion-reduce:transition-none', dataOpen && 'rotate-180')} /></span>
+          {/* hrl-nativo: Card no reenvía los atributos y encabezados de esta composición. */}
+          <section className="ex-surface ex-protocolo-detail__surface">
+            <header className="ex-protocolo-history__header">
+              <h2 data-slot="card-title" className="ex-protocolo-history__title">
+                <Button type="button" tone="plain" className="ex-protocolo-history__toggle" aria-expanded={dataOpen} aria-controls={dataContentId} onClick={() => setDataOpen((value) => !value)}>
+                  <span className="ex-protocolo-history__label">Datos del protocolo</span>
+                  <span className="ex-protocolo-history__action"><span>{dataOpen ? 'Ocultar' : 'Mostrar'}</span><Icon name="sh-chevron-down" className={cx('ex-protocolo-history__chevron', dataOpen && 'ex-icon--flip')} /></span>
                 </Button>
               </h2>
-              <p className="px-2 text-xs text-muted-foreground">Expediente, evaluación, equipo, institución y pago.</p>
-            </CardHeader>
-            {dataOpen && <Separator className="mx-4 data-[orientation=horizontal]:w-auto" />}
-            <CardContent id={dataContentId} hidden={!dataOpen} className={cn('min-w-0', !dataOpen && 'hidden')}>
-              <div data-slot="protocol-detail-sections" className="grid min-w-0 gap-6 lg:grid-cols-2">
-                <DetailSection title="Expediente" className="lg:col-span-2">
+              <p className="ex-protocolo-detail__description">Expediente, evaluación, equipo, institución y pago.</p>
+            </header>
+            {dataOpen && <hr className="ex-protocolo-history__separator" />}
+            <div id={dataContentId} hidden={!dataOpen} className="ex-protocolo-history__content">
+              <div data-slot="protocol-detail-sections" className="ex-protocolo-detail__sections">
+                <DetailSection title="Expediente" className="ex-protocolo-detail__section--wide">
                   <Row label="Título" value={protocol.title} />
                   <Row label="Diseño del estudio" value={protocol.studyDesign} />
                   <Row label="Lugar de ejecución" value={protocol.executionLocation} />
                   <Row label="Fecha de recepción" mono value={formatDateOnly(protocol.receptionDate)} />
                   <Row label="Institucional" value={protocol.isInstitutional ? 'Sí' : 'No'} />
                 </DetailSection>
-                <DetailSection title="Evaluación ética" className="lg:col-span-2">
+                <DetailSection title="Evaluación ética" className="ex-protocolo-detail__section--wide">
                   {protocol.usesClinicalHistory && (
                     <Row label="Certificado de buenas prácticas" value={protocol.goodPracticesCertificate ? 'Sí' : 'No'} />
                   )}
@@ -263,17 +257,17 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                       />
                       <Row label="Fecha de emisión" mono value={formatDateOnly(ethicsCertificate.issuedAt)} />
                       <Row label="Vigencia hasta" mono value={formatDateOnly(ethicsCertificate.expiresAt)} />
-                      <div data-slot="protocol-layout" className="grid min-w-0 justify-items-start gap-2">
+                      <Grid columns={1} gap={2} data-slot="protocol-layout" className="ex-protocolo-detail__download">
                         <Button
-                          variant="secondary"
+                          tone="ghost"
                           onClick={handleDownloadCertificate}
                           size="sm"
-                          className="h-auto min-h-11 max-w-full whitespace-normal text-left"
+                          className="ex-protocolo-detail__button"
                         >
-                          <Download aria-hidden="true" />
+                          <Icon name="sh-export" />
                           Descargar constancia en PDF
                         </Button>
-                      </div>
+                      </Grid>
                     </>
                   ) : (
                     // Datos históricos: ya no se piden al registrar, pero los protocolos antiguos pueden tenerlos.
@@ -290,7 +284,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                     <Row
                       label="Documentos adjuntados"
                       value={
-                        <ul data-slot="protocol-documents" className="list-disc pl-4">
+                        <ul data-slot="protocol-documents" className="ex-protocolo-detail__documents">
                           {protocol.attachedDocuments.map((document) => <li key={document}>{document}</li>)}
                         </ul>
                       }
@@ -341,7 +335,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                     <Row
                       label="Enmienda de" mono
                       value={
-                        <Link to={`/protocolos/${protocol.originalProtocol.id}`} data-slot="protocol-amendment-link" className="font-mono tabular-nums underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2">
+                        <Link to={`/protocolos/${protocol.originalProtocol.id}`} data-slot="protocol-amendment-link" className="ex-protocolo-detail__amendment">
                           {protocol.originalProtocol.expedientNumber}
                         </Link>
                       }
@@ -368,8 +362,8 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                   )}
                 </DetailSection>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
           <ProtocolFilesCard key={protocol.id} protocolId={protocol.id} scope="staff" attachedDocuments={protocol.attachedDocuments} status={protocol.status} canUpload={canManage && !isFinalized} />
           </>}
@@ -395,6 +389,6 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
 
         </>
       )}
-    </div>
+    </Grid>
   )
 }

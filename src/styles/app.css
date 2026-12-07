@@ -13,6 +13,7 @@
 @import './protocol-status.css';
 @import './protocol-files.css';
 @import './protocol-observations.css';
+@import './protocol-detail.css';
 
 .ex-notify-host {
   position: fixed;
