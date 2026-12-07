@@ -28,7 +28,7 @@ if (typeof window !== 'undefined') {
 }
 
 const controls = 'input, textarea, select, button[role="combobox"], button[role="switch"], button[role="checkbox"], button[role="radio"], [data-slot="select-trigger"], [data-slot="date-picker-trigger"], [data-combobox-trigger], button[data-slot="combobox-chip-remove"]'
-const dismiss = '[data-form-dismiss], [data-slot="dialog-close"], [data-slot="sheet-close"], [data-slot="dialog-overlay"], [data-slot="sheet-overlay"], a[href]'
+const dismiss = '.hrl-modal__cerrar, [data-form-dismiss], [data-slot="dialog-close"], [data-slot="sheet-close"], [data-slot="dialog-overlay"], [data-slot="sheet-overlay"], a[href]'
 
 export function ignoreNonUserBlur(event: FocusEvent) {
   const target = event.target
@@ -37,7 +37,7 @@ export function ignoreNonUserBlur(event: FocusEvent) {
   if (document.activeElement === target
     || focusedAt.get(target) === interaction
     || (lastInteraction === 'key' && lastKey === 'Escape')
-    || (destination instanceof Element && destination.closest(dismiss))) {
+    || (destination instanceof Element && (destination.closest(dismiss) || destination.matches('.hrl-modal-overlay')))) {
     event.stopPropagation()
   }
 }

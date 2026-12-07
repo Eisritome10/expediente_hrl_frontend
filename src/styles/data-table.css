@@ -1,0 +1,52 @@
+/* La cabecera y el cursor ceden ante las utilidades de los llamadores. */
+@layer components {
+  .ex-data-table__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+  .ex-data-table tr[data-clickable], .ex-data-table__clickable { cursor: pointer; }
+}
+.ex-data-table { min-width: 0; overflow: hidden; }
+.ex-data-table__title { margin: 0; padding: 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.ex-data-table__total, .ex-data-table-pagination__range { color: var(--muted-foreground); font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: var(--text-sm); }
+.ex-data-table__desktop, .ex-data-table .hrl-table-wrap { min-width: 0; overflow-x: auto; }
+.ex-data-table .hrl-table { width: 100%; border-collapse: collapse; }
+.ex-data-table__cell { display: block; }
+.ex-data-table__mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ex-data-table__left { text-align: left; }
+.ex-data-table__right { text-align: right; }
+.ex-data-table tr[data-clickable]:focus-visible, .ex-data-table__clickable:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.ex-data-table__cards { min-width: 0; }
+.ex-data-table__card, .ex-data-table__loading { padding: var(--space-4); }
+.ex-data-table__card + .ex-data-table__card { margin-top: var(--space-1); }
+.ex-data-table__card:hover { background: var(--muted); }
+.ex-data-table__fields { margin: 0; padding: 0; }
+.ex-data-table__field { min-width: 0; }
+.ex-data-table__label { margin: 0 0 var(--space-1); padding: 0; font-family: var(--font-mono); font-size: var(--text-xs); text-transform: uppercase; color: var(--muted-foreground); }
+.ex-data-table__value { margin: 0; padding: 0; min-width: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.ex-data-table__value:empty::before { content: '—'; }
+.ex-data-table__actions { margin-top: var(--space-3); padding-top: var(--space-3); }
+.ex-data-table__actions:empty { display: none; }
+.ex-data-table__empty { padding: var(--space-5); text-align: center; font-size: var(--text-sm); color: var(--muted-foreground); }
+.ex-data-table__footer { padding: var(--space-3) var(--space-4); }
+.ex-data-table-pagination__range { margin: 0; padding: 0; }
+.ex-data-table-pagination .hrl-pag__counter { display: none; }
+.ex-data-table-pagination .hrl-pag { padding: 0; border: 0; flex-wrap: wrap; }
+.ex-status-badge { display: inline-flex; vertical-align: middle; }
+.ex-data-table-toolbar.hrl-grid { min-width: 0; grid-template-columns: minmax(0, 1fr) !important; }
+.ex-data-table-toolbar__search { position: relative; min-width: 0; }
+.ex-data-table-toolbar__icon { position: absolute; inset-inline-start: var(--space-3); top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted-foreground); }
+.ex-data-table-toolbar__input { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--touch-target-lg); padding: var(--space-2) var(--space-3) var(--space-2) calc(var(--space-4) + var(--space-5)); border: thin solid var(--border); border-radius: var(--radius); background: var(--muted); color: var(--foreground); font: inherit; }
+.ex-data-table-toolbar__actions, .ex-data-table-toolbar__actions > * { min-width: 0; }
+@media (min-width: 640px) {
+  .ex-data-table-toolbar__actions { flex-direction: row; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; }
+}
+@media (min-width: 1280px) {
+  .ex-data-table-toolbar--search.hrl-grid { grid-template-columns: minmax(0, 1fr) minmax(max-content, 1fr) !important; align-items: end; }
+  .ex-data-table-toolbar--search .ex-data-table-toolbar__search { grid-column: 1; }
+  .ex-data-table-toolbar--search .ex-data-table-toolbar__actions { grid-column: 2; flex-wrap: nowrap; }
+}
+@media (max-width: 640px) {
+  .ex-data-table :is(button, input, select), .ex-data-table-toolbar :is(button, input, select) { min-height: var(--touch-target-lg); }
+  .ex-data-table .hrl-iconbtn, .ex-data-table .hrl-pag__btn { min-width: var(--touch-target-lg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-data-table *, .ex-data-table-toolbar *, .ex-data-table-pagination * { animation: none !important; transition: none !important; }
+}

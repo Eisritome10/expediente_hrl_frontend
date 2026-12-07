@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
+import { useRef, type ReactNode } from 'react'
+import { Button, Dialog, Stack } from '@hrl/core-ui'
+import { SharedDialogBody } from './SharedDialogBody'
 
 export interface ConfirmDialogProps {
   open: boolean
@@ -26,44 +26,20 @@ export function ConfirmDialog({
 
 function OpenConfirmDialog({ onClose, onConfirm, title, description, confirmLabel,
   cancelLabel, cancelTone, loading, tone }: Omit<ConfirmDialogProps, 'open'>) {
-  const [previous] = useState(() => document.activeElement instanceof HTMLElement ? document.activeElement : null)
-  const content = useRef<HTMLDivElement>(null)
-  const mounted = useRef(false)
-  const cancel = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-      queueMicrotask(() => {
-        if (!mounted.current && previous?.isConnected) previous.focus()
-      })
-    }
-  }, [previous])
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const hasDescription = description !== undefined && description !== null
-
   return (
-    <AlertDialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <AlertDialogContent ref={content}
-        {...(!hasDescription ? { 'aria-describedby': undefined } : {})}
-        onCloseAutoFocus={(event) => {
-        event.preventDefault()
-        if (!content.current?.isConnected && previous?.isConnected) previous.focus()
-      }} onOpenAutoFocus={(event) => {
-        event.preventDefault()
-        if (!content.current?.contains(document.activeElement)) cancel.current?.focus()
-      }}>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          {hasDescription && <AlertDialogDescription asChild><div>{description}</div></AlertDialogDescription>}
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <Button ref={cancel} type="button" variant={cancelTone === 'danger' ? 'destructive' : 'ghost'} onClick={onClose}>{cancelLabel}</Button>
-          <Button type="button" variant={tone === 'danger' ? 'destructive' : 'default'} loading={loading} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <div className="ex-form-dialog-host" onSubmit={(event) => event.stopPropagation()}>
+      <Dialog title={title} onClose={onClose} closeButton={false} maxWidth="32rem" footer={
+        <Stack direction="row" wrap justify="end" gap={2} className="ex-dialog-actions">
+          <Button ref={cancelRef} tone={cancelTone === 'danger' ? 'danger' : 'plain'} onClick={onClose}>{cancelLabel}</Button>
+          <Button tone={tone === 'danger' ? 'danger' : 'cta'} loading={loading} loadingText={confirmLabel} onClick={onConfirm}>{confirmLabel}</Button>
+        </Stack>
+      }>
+        <SharedDialogBody alert onClose={onClose} initialFocus={cancelRef} describedBy={hasDescription ? undefined : null}>
+          {description}
+        </SharedDialogBody>
+      </Dialog>
+    </div>
   )
 }
-

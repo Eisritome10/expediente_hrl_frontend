@@ -1,8 +1,6 @@
 import { useId, type TextareaHTMLAttributes } from 'react'
 import { useController, type FieldValues } from 'react-hook-form'
-import type { FormControlProps } from '@/components/shared/form/FormInput'
-import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
-import { Textarea } from '@/components/ui/textarea'
+import { FormControlMessages, type FormControlProps } from './FormInput'
 
 export type FormTextareaProps<T extends FieldValues> = FormControlProps<T> & Pick<
   TextareaHTMLAttributes<HTMLTextAreaElement>,
@@ -18,15 +16,16 @@ export function FormTextarea<T extends FieldValues>(props: FormTextareaProps<T>)
   const describedBy = [message && `${id}-error`, help && `${id}-hint`].filter(Boolean).join(' ') || undefined
 
   return (
-    <Field className="gap-1.5" data-invalid={Boolean(message)} data-disabled={field.disabled}>
-      <FieldLabel htmlFor={id} className="text-xs font-medium">
-        {label}{required && <span data-slot="form-required" className="text-destructive" aria-hidden="true"> *</span>}
-      </FieldLabel>
-      <Textarea
+    <div className="ex-form-field" data-invalid={Boolean(message)} data-disabled={field.disabled}>
+      <label htmlFor={id} className="ex-form-label">
+        {label}{required && <span data-slot="form-required" className="ex-form-required" aria-hidden="true"> *</span>}
+      </label>
+      {/* hrl-nativo: el kit no ofrece textarea. */}
+      <textarea
         {...field}
         ref={controlRef}
         id={id}
-        className="min-h-8"
+        className="ex-textarea"
         value={String(field.value ?? '')}
         rows={rows}
         maxLength={maxLength}
@@ -34,6 +33,7 @@ export function FormTextarea<T extends FieldValues>(props: FormTextareaProps<T>)
         placeholder={placeholder}
         autoComplete={autoComplete}
         autoFocus={autoFocus}
+        data-form-autofocus={autoFocus || undefined}
         readOnly={readOnly}
         inputMode={inputMode}
         required={required}
@@ -41,8 +41,7 @@ export function FormTextarea<T extends FieldValues>(props: FormTextareaProps<T>)
         aria-invalid={message ? true : undefined}
         aria-describedby={describedBy}
       />
-      <FieldError id={`${id}-error`} className="text-xs">{message}</FieldError>
-      {help && <FieldDescription id={`${id}-hint`} className="text-xs text-muted-foreground">{help}</FieldDescription>}
-    </Field>
+      <FormControlMessages id={id} error={message} hint={help} />
+    </div>
   )
 }
