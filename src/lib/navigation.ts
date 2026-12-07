@@ -1,7 +1,7 @@
-import { LayoutDashboard, ArrowLeftRight, FileText, Award, Settings, Building2, UserRoundCog, Send, FlaskConical, Handshake, ListChecks, ChartNoAxesCombined, Users, type LucideIcon } from 'lucide-react'
+import type { IconName } from '@hrl/core-ui'
 import type { UserRole } from '@/types/auth'
 
-export type NavIcon = LucideIcon
+export type NavIcon = IconName
 
 export type NavGroupId = 'daily' | 'people' | 'catalogs'
 
@@ -30,32 +30,32 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'catalogs', title: 'Catálogos', collapsible: true },
 ]
 
-export const NAV_HOME: NavDestination = { label: 'Inicio', to: '/', icon: LayoutDashboard, group: null, keywords: ['dashboard', 'resumen'] }
+export const NAV_HOME: NavDestination = { label: 'Inicio', to: '/', icon: 'sh-home', group: null, keywords: ['dashboard', 'resumen'] }
 
-export const NAV_MODE_RESEARCHER: NavDestination = { label: 'Modo investigador', to: '/mis-protocolos', icon: ArrowLeftRight, group: null }
+export const NAV_MODE_RESEARCHER: NavDestination = { label: 'Modo investigador', to: '/mis-protocolos', icon: 'sh-swap', group: null }
 
-export const NAV_MODE_ADMIN: NavDestination = { label: 'Modo administrativo', to: '/', icon: ArrowLeftRight, group: null }
+export const NAV_MODE_ADMIN: NavDestination = { label: 'Modo administrativo', to: '/', icon: 'sh-swap', group: null }
 
 export const NAV_RESEARCHER_DESTINATIONS: NavDestination[] = [
-  { label: 'Mis protocolos', to: '/mis-protocolos', icon: FileText, group: null },
-  { label: 'Mis constancias', to: '/mis-constancias', icon: Award, group: null },
+  { label: 'Mis protocolos', to: '/mis-protocolos', icon: 'sh-doc', group: null },
+  { label: 'Mis constancias', to: '/mis-constancias', icon: 'sh-stamp', group: null },
 ]
 
 /** Ajustes de la cuenta: no va en el menú lateral, se llega desde el menú de usuario y el header del investigador. */
-export const NAV_SETTINGS: NavDestination = { label: 'Ajustes', to: '/ajustes', icon: Settings, group: null, keywords: ['cuenta', 'contrasena', 'correo', 'perfil'] }
+export const NAV_SETTINGS: NavDestination = { label: 'Ajustes', to: '/ajustes', icon: 'sh-gear', group: null, keywords: ['cuenta', 'contrasena', 'correo', 'perfil'] }
 
 export const NAV_DESTINATIONS: NavDestination[] = [
-  { label: 'Protocolos', to: '/protocolos', icon: FileText, group: 'daily', keywords: ['expediente', 'dictamen', 'revision'] },
-  { label: 'Instituciones', to: '/instituciones', icon: Building2, group: 'people', keywords: ['universidad', 'hospital', 'facultad', 'facultades'], roles: ['SUPERADMIN'] },
-  { label: 'Usuarios', to: '/usuarios', icon: UserRoundCog, group: 'people', keywords: ['cuentas', 'roles', 'acceso'], roles: ['SUPERADMIN'] },
-  { label: 'Equipo público', to: '/equipo-publico', icon: Users, group: 'people', keywords: ['equipo', 'publico', 'foto', 'desarrolladores', 'oadi', 'web'], roles: ['SUPERADMIN'] },
-  { label: 'Destinos', to: '/destinos', icon: Send, group: 'catalogs', roles: ['SUPERADMIN'] },
-  { label: 'Modalidades', to: '/modalidades', icon: FlaskConical, group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'], roles: ['SUPERADMIN'] },
-  { label: 'Convenios', to: '/convenios', icon: Handshake, group: 'catalogs', keywords: ['exoneracion'], roles: ['SUPERADMIN'] },
-  { label: 'Tipos de observación', to: '/tipos-observacion', icon: ListChecks, group: 'catalogs', roles: ['SUPERADMIN'] },
-  { label: 'Documentos solicitables', to: '/documentos-solicitables', icon: FileText, group: 'catalogs', keywords: ['consentimiento', 'documento', 'observacion'], roles: ['SUPERADMIN', 'ADMIN'] },
-  { label: 'Tipos de revisión', to: '/tipos-revision', icon: Award, group: 'catalogs', keywords: ['revision', 'completa', 'expedita'], roles: ['SUPERADMIN'] },
-  { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: ChartNoAxesCombined, group: 'catalogs', keywords: ['meta 2030', 'hrl'], roles: ['SUPERADMIN'] },
+  { label: 'Protocolos', to: '/protocolos', icon: 'sh-doc', group: 'daily', keywords: ['expediente', 'dictamen', 'revision'] },
+  { label: 'Instituciones', to: '/instituciones', icon: 'sh-door', group: 'people', keywords: ['universidad', 'hospital', 'facultad', 'facultades'], roles: ['SUPERADMIN'] },
+  { label: 'Usuarios', to: '/usuarios', icon: 'sh-profile', group: 'people', keywords: ['cuentas', 'roles', 'acceso'], roles: ['SUPERADMIN'] },
+  { label: 'Equipo público', to: '/equipo-publico', icon: 'sh-people', group: 'people', keywords: ['equipo', 'publico', 'foto', 'desarrolladores', 'oadi', 'web'], roles: ['SUPERADMIN'] },
+  { label: 'Destinos', to: '/destinos', icon: 'sh-send', group: 'catalogs', roles: ['SUPERADMIN'] },
+  { label: 'Modalidades', to: '/modalidades', icon: 'sh-flask', group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'], roles: ['SUPERADMIN'] },
+  { label: 'Convenios', to: '/convenios', icon: 'sh-swap', group: 'catalogs', keywords: ['exoneracion'], roles: ['SUPERADMIN'] },
+  { label: 'Tipos de observación', to: '/tipos-observacion', icon: 'sh-lines', group: 'catalogs', roles: ['SUPERADMIN'] },
+  { label: 'Documentos solicitables', to: '/documentos-solicitables', icon: 'sh-doc', group: 'catalogs', keywords: ['consentimiento', 'documento', 'observacion'], roles: ['SUPERADMIN', 'ADMIN'] },
+  { label: 'Tipos de revisión', to: '/tipos-revision', icon: 'sh-stamp', group: 'catalogs', keywords: ['revision', 'completa', 'expedita'], roles: ['SUPERADMIN'] },
+  { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: 'sh-chart', group: 'catalogs', keywords: ['meta 2030', 'hrl'], roles: ['SUPERADMIN'] },
 ]
 
 export function destinationsOf(group: NavGroupId, userRole?: UserRole | null): NavDestination[] {
