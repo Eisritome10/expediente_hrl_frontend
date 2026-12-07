@@ -16,6 +16,7 @@
 @import './protocol-detail.css';
 @import './wizard.css';
 @import './correction.css';
+@import './review.css';
 
 .ex-notify-host {
   position: fixed;

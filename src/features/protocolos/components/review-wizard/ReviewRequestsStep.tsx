@@ -1,5 +1,4 @@
 import { useId } from 'react'
-import { FilePlus, RefreshCw } from 'lucide-react'
 import { MultiCombobox } from '@/components/shared/MultiCombobox'
 import { Label } from '@/components/ui/label'
 import { REQUESTED_DOCUMENTS_MAX, requestIssues } from '@/features/protocolos/components/review-wizard-model'
@@ -40,7 +39,7 @@ export function ReviewRequestsStep({ observations, observationTypes, documents, 
       <ReviewRequestSummary observation={observation} typeName={typeName} documents={documents}
         onEditObservation={onEditObservation} />
       <div className="grid min-w-0 gap-4 lg:col-start-1 lg:row-start-1">
-        <ReviewRequestCard icon={RefreshCw} title="Modificar documentos existentes"
+        <ReviewRequestCard icon="sh-refresh" title="Modificar documentos existentes"
           description="El investigador subirá una versión nueva de cada documento"
           checked={observation.modifyDocuments} onCheckedChange={(modifyDocuments) => update({ modifyDocuments })}
           summary={countLabel(documentsCount, 'documento elegido', 'documentos elegidos')}
@@ -52,7 +51,7 @@ export function ReviewRequestsStep({ observations, observationTypes, documents, 
             <p className="m-0 text-xs text-muted-foreground" aria-live="polite">{countLabel(documentsCount, 'documento elegido', 'documentos elegidos')}</p>
           </>}
         </ReviewRequestCard>
-        <ReviewRequestCard icon={FilePlus} title="Agregar documentos nuevos"
+        <ReviewRequestCard icon="sh-plus" title="Agregar documentos nuevos"
           description="Nombra los documentos que el investigador debe subir"
           checked={observation.addDocuments} onCheckedChange={(addDocuments) => update({ addDocuments })}
           summary={countLabel(requestedCount, 'documento nuevo', 'documentos nuevos')}
