@@ -1,9 +1,7 @@
+import { Alert, Button, Grid, Icon, Stack } from '@hrl/core-ui'
 import { useEffect, useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CheckCircle2, Info } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormInput } from '@/components/shared/form/FormInput'
 import { FormAlert } from '@/components/shared/FormAlert'
@@ -105,48 +103,48 @@ function LinkResearcherFormFields({ user, onClose }: { user: User; onClose: () =
 
   return (
     <FormProvider {...methods}>
-      <form data-slot="link-researcher-form" className="[&_input[readonly]]:bg-muted [&_input[readonly]]:text-muted-foreground [&_input[id=dni]]:font-mono [&_input[id=dni]]:tabular-nums" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div data-slot="link-researcher-fields" className="flex flex-col gap-4">
-          <Alert role="status">
-            <AlertDescription className="block">
+      <form data-slot="link-researcher-form" className="ex-admin__form ex-admin__user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack data-slot="link-researcher-fields" gap={4} className="ex-admin__user-fields ex-admin__touch">
+          <div data-slot="alert" role="status"><Alert tone="info">
+            <span data-slot="alert-description">
               Se creará un investigador asociado a la cuenta <strong>{user.username}</strong> ({user.fullName});
               se mantienen su rol, correo y nombre actuales; no se genera ni envía ninguna contraseña nueva.
-            </AlertDescription>
-          </Alert>
+            </span>
+          </Alert></div>
 
           <FormInput name="dni" label="DNI" id="dni" maxLength={8} inputMode="numeric" autoFocus
             placeholder="12345678" hint={dniHint} required
             error={errors.dni?.message ?? (isDuplicate ? dniMessage : undefined)} />
 
           {lookupData && (
-            <div data-slot="link-researcher-success" className="flex items-center gap-2 text-[11px] font-medium text-success-foreground">
-              <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+            <div data-slot="link-researcher-success" className="ex-admin__reniec-success">
+              <Icon name="sh-ok" aria-hidden="true" size={16} />
               <span>Datos obtenidos de RENIEC. Completa el teléfono si lo tienes.</span>
             </div>
           )}
           {isManualFallback && dniMessage && !isLookingUp && (
-            <p data-slot="reniec-warning" role="status" className="m-0 flex items-start gap-2 text-[11px] text-warning-foreground">
-              <Info aria-hidden="true" className="size-4 shrink-0" />
+            <p data-slot="reniec-warning" role="status" className="ex-admin__reniec-warning">
+              <Icon name="sh-info" aria-hidden="true" size={16} />
               <span>{dniMessage}</span>
             </p>
           )}
 
-          <div data-slot="user-name-fields" className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+          <Grid data-slot="user-name-fields" gap={4} className="ex-admin__user-names">
             <FormInput name="firstName" label="Nombres" id="firstName" readOnly={namesLocked}
               placeholder={namesLocked ? 'Se completa con el DNI' : undefined} required />
             <FormInput name="lastName" label="Apellidos" id="lastName" readOnly={namesLocked}
               placeholder={namesLocked ? 'Se completa con el DNI' : undefined} required />
-          </div>
+          </Grid>
 
           <FormInput name="phone" label="Teléfono" id="phone" maxLength={9} placeholder="9 dígitos (opcional)" />
 
           {formError && <FormAlert>{formError}</FormAlert>}
 
-          <div data-slot="catalog-form-actions" className="mt-1 flex flex-wrap justify-end gap-2 pt-4">
-            <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-            <Button type="submit" loading={isSubmitting} disabled={!canSubmit}>Guardar</Button>
-          </div>
-        </div>
+          <Stack data-slot="catalog-form-actions" direction="row" wrap justify="end" gap={2} className="ex-admin__form-actions">
+            <Button data-slot="button" data-form-dismiss type="button" tone="plain" onClick={onClose}>Cancelar</Button>
+            <Button data-slot="button" type="submit" loading={isSubmitting} loadingText="Guardar" disabled={!canSubmit}>Guardar</Button>
+          </Stack>
+        </Stack>
       </form>
     </FormProvider>
   )

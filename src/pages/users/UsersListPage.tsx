@@ -1,12 +1,8 @@
+import { Alert, Button, Badge, Stack } from '@hrl/core-ui'
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
-import { Pencil, Plus, Trash2, UserPlus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { COMMITTEE_COLOR_CLASSES } from '@/features/protocolos/components/committee-colors'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
@@ -60,17 +56,17 @@ export function UsersListPage() {
     setDeletingUser(null)
   }
 
-  const empty = <div data-slot="user-list-empty" className="flex flex-col items-start gap-3 text-left">
-    <strong data-slot="user-list-empty-title" className="text-sm font-semibold">{hasCriteria
+  const empty = <Stack data-slot="user-list-empty" gap={3} align="start" className="ex-admin__empty">
+    <strong data-slot="user-list-empty-title" className="ex-admin__empty-title">{hasCriteria
       ? 'No se encontraron usuarios con los filtros aplicados.'
       : 'Aún no hay usuarios registrados.'}</strong>
     {!hasCriteria && (
-      <Button variant="ghost" onClick={openCreateDialog}><Plus aria-hidden="true" />Registrar el primero</Button>
+      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar el primero</Button>
     )}
-  </div>
+  </Stack>
 
   const columns: ColumnDef<User>[] = [
-    { accessorKey: 'username', meta: { label: 'Usuario', mono: true, className: 'text-xs' } },
+    { accessorKey: 'username', meta: { label: 'Usuario', mono: true, className: 'ex-admin__user-small' } },
     { accessorKey: 'fullName', meta: { label: 'Nombre completo' } },
     { id: 'role', meta: { label: 'Rol' }, cell: ({ row: { original: user } }) => (
       <UserRoles user={user} />
@@ -80,19 +76,19 @@ export function UsersListPage() {
     ) },
     ...(canManageUsers ? [{ id: 'actions', meta: { label: 'Acciones', align: 'right' as const }, cell: ({ row: { original: user } }: { row: { original: User } }) => (
       <DataTableRowActions label={`Acciones de ${user.username}`} actions={[
-        ...(!user.profileId ? [{ label: 'Vincular con perfil', icon: UserPlus, onSelect: () => setLinkingUser(user) }] : []),
-        { label: 'Editar usuario', icon: Pencil, onSelect: () => openEditDialog(user) },
+        ...(!user.profileId ? [{ label: 'Vincular con perfil', icon: 'sh-people' as const, onSelect: () => setLinkingUser(user) }] : []),
+        { label: 'Editar usuario', icon: 'sh-pencil' as const, onSelect: () => openEditDialog(user) },
         ...(!(user.hasProtocols && user.roles?.includes('INVESTIGADOR'))
-          ? [{ label: 'Eliminar usuario', icon: Trash2, destructive: true, onSelect: () => setDeletingUser(user) }] : []),
+          ? [{ label: 'Eliminar usuario', icon: 'sh-trash' as const, destructive: true, onSelect: () => setDeletingUser(user) }] : []),
       ]} />
     ) }] : []),
   ]
 
   return (
-    <div data-slot="user-list" className="flex min-w-0 flex-col gap-3 [&_[data-slot=entity-card]_h3]:line-clamp-none">
-      <div className="flex justify-end">
+    <Stack data-slot="user-list" gap={3} className="ex-admin__page">
+      <Stack direction="row" justify="end" className="ex-admin__new-row">
         <NewEntityButton shortLabel="Nuevo" label="Nuevo usuario" onClick={openCreateDialog} />
-      </div>
+      </Stack>
       <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
         searchLabel="Buscar usuario" placeholder="Buscar por usuario, nombre o correo..."
         filters={<SingleSelectListFilter<UserRole> value={selectedRole} onApply={setSelectedRole}
@@ -117,7 +113,7 @@ export function UsersListPage() {
             deshacer.
           </>
         )} />
-    </div>
+    </Stack>
   )
 }
 
@@ -133,9 +129,9 @@ function DesktopUsers({ filters, columns, onEdit, empty }: {
   return <>
     <ListHeading total={list.meta?.total} />
     {list.isError ? (
-      <Alert variant="destructive"><AlertDescription>No se pudo cargar la lista de usuarios. Verifica tu conexión e intenta nuevamente.</AlertDescription></Alert>
+      <div data-slot="alert"><Alert tone="error"><span data-slot="alert-description">No se pudo cargar la lista de usuarios. Verifica tu conexión e intenta nuevamente.</span></Alert></div>
     ) : (
-      <div className="[&_[data-slot=card-header]]:hidden" onClickCapture={(event) => {
+      <div className="ex-admin__table" onClickCapture={(event) => {
         const target = event.target
         if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
           target.closest('tr')?.focus()
@@ -166,12 +162,12 @@ function MobileUsers({ filters, onEdit, onDelete, empty, canManageUsers, onLink 
       renderItem={(user) => (
         <EntityCard kind="Nombre completo" title={user.fullName} onOpen={canManageUsers ? () => onEdit(user) : undefined}
           actionsLabel={`Acciones de ${user.username}`} actions={canManageUsers ? [
-            ...(!user.profileId ? [{ label: 'Vincular con perfil', icon: UserPlus, onSelect: () => onLink(user) }] : []),
-            { label: 'Editar usuario', icon: Pencil, onSelect: () => onEdit(user) },
+            ...(!user.profileId ? [{ label: 'Vincular con perfil', icon: 'sh-people' as const, onSelect: () => onLink(user) }] : []),
+            { label: 'Editar usuario', icon: 'sh-pencil' as const, onSelect: () => onEdit(user) },
             ...(!(user.hasProtocols && user.roles?.includes('INVESTIGADOR'))
-              ? [{ label: 'Eliminar usuario', icon: Trash2, destructive: true, onSelect: () => onDelete(user) }] : []),
+              ? [{ label: 'Eliminar usuario', icon: 'sh-trash' as const, destructive: true, onSelect: () => onDelete(user) }] : []),
           ] : []} details={[
-            { label: 'Usuario', wide: true, value: <span className="font-mono tabular-nums text-xs">{user.username}</span> },
+            { label: 'Usuario', wide: true, value: <span className="ex-admin__mono ex-admin__user-small">{user.username}</span> },
             { label: 'Rol', wide: true, value: <UserRoles user={user} /> },
             { label: 'Estado', value: <StatusBadge tone={user.status === 'ACTIVE' ? 'success' : 'danger'}>{user.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}</StatusBadge> },
           ]} />
@@ -186,11 +182,11 @@ function MobileUsers({ filters, onEdit, onDelete, empty, canManageUsers, onLink 
 
 function UserRoles({ user }: { user: User }) {
   return (
-      <div data-slot="user-roles" className="flex flex-col items-start gap-1">
+      <Stack data-slot="user-roles" gap={1} align="start">
         {(user.roles ?? []).map((role) => role === 'CIC' || role === 'CIEI'
-          ? <Badge key={role} className={COMMITTEE_COLOR_CLASSES[role]}>{USER_ROLE_LABELS[role]}</Badge>
+          ? <span key={role} data-slot="badge"><Badge tone={role === 'CIC' ? 'info' : 'warn'} label={USER_ROLE_LABELS[role]} /></span>
           : <StatusBadge key={role} tone={role === 'SUPERADMIN' ? 'info' : 'neutral'}>{USER_ROLE_LABELS[role]}</StatusBadge>)}
         {!user.roles?.length && <StatusBadge tone="neutral">Sin rol</StatusBadge>}
-      </div>
+      </Stack>
   )
 }

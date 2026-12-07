@@ -114,7 +114,8 @@
 }
 
 .ex-admin__faculty-add-field { flex: 1 1 10rem; min-inline-size: 0; }
-.ex-admin__faculty-input {
+.ex-admin__faculty-input,
+.ex-admin__input {
   box-sizing: border-box;
   inline-size: 100%;
   min-inline-size: 0;
@@ -174,4 +175,72 @@
 
 @media (min-width: 761px) {
   .ex-admin__institution-grid--university.hrl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+.ex-admin__input:focus-visible {
+  outline: thin solid var(--ring);
+  outline-offset: var(--space-1);
+}
+
+.ex-admin__user-form .hrl-field__wrap:has(input[readonly]),
+.ex-admin__user-form .ex-admin__input[readonly] {
+  background: var(--muted);
+}
+
+.ex-admin__user-form input[readonly] {
+  color: var(--muted-foreground);
+}
+
+.ex-admin__user-form .hrl-field__wrap input[readonly] {
+  background: transparent;
+}
+
+.ex-admin__user-form input[id='dni'] {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-admin__user-small { font-size: var(--text-xs); }
+.ex-admin__user-fields { min-inline-size: 0; }
+.ex-admin__user-fields > .hrl-btn { inline-size: 100%; }
+.ex-admin__user-fields .ex-form-hint,
+.ex-admin__user-fields .ex-form-error {
+  margin: 0;
+  padding: 0;
+}
+.ex-admin__user-fields .hrl-tema { min-block-size: 44px; }
+.ex-admin__user-fields .hrl-tema__texto > span:empty { display: none; }
+.ex-admin__user-names.hrl-grid {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.ex-admin__user-names > * { min-inline-size: 0; }
+
+.ex-admin__reniec-success,
+.ex-admin__reniec-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-xs);
+}
+.ex-admin__reniec-success {
+  align-items: center;
+  color: var(--success-text);
+  font-weight: var(--weight-medium);
+}
+.ex-admin__reniec-warning { color: var(--warning-text); }
+.ex-admin__reniec-success > svg,
+.ex-admin__reniec-warning > svg { flex-shrink: 0; }
+.ex-admin__user-loading {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+}
+
+@media (min-width: 640px) {
+  .ex-admin__user-names.hrl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
 }

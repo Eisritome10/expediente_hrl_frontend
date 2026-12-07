@@ -1,17 +1,11 @@
+import { Alert, Button, Grid, Icon, Stack, Skeleton, Switch } from '@hrl/core-ui'
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Info } from 'lucide-react'
-import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { type ComboboxOption } from '@/components/shared/Combobox'
 import { MultiCombobox } from '@/components/shared/MultiCombobox'
-import { FormInput } from '@/components/shared/form/FormInput'
-import { Field, FieldLabel, FieldDescription, FieldError } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
-import { Skeleton } from '@/components/ui/skeleton'
+import { FormInput, FormKitControl } from '@/components/shared/form/FormInput'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { useCreateUser, useUpdateUser } from '@/hooks/useUsers'
 import { useAuth } from '@/hooks/useAuth'
@@ -70,10 +64,10 @@ function FormActions({ onClose, isSubmitting, disabled = false }: {
   disabled?: boolean
 }) {
   return (
-    <div data-slot="catalog-form-actions" className="mt-1 flex flex-wrap justify-end gap-2 pt-4">
-      <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-      <Button type="submit" loading={isSubmitting} disabled={disabled}>Guardar</Button>
-    </div>
+    <Stack data-slot="catalog-form-actions" direction="row" wrap justify="end" gap={2} className="ex-admin__form-actions">
+      <Button data-slot="button" data-form-dismiss type="button" tone="plain" onClick={onClose}>Cancelar</Button>
+      <Button data-slot="button" type="submit" loading={isSubmitting} loadingText="Guardar" disabled={disabled}>Guardar</Button>
+    </Stack>
   )
 }
 
@@ -141,30 +135,30 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
 
   return (
     <FormProvider {...methods}>
-      <form data-slot="user-form" className="[&_input[readonly]]:bg-muted [&_input[readonly]]:text-muted-foreground [&_input[id=dni]]:font-mono [&_input[id=dni]]:tabular-nums" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div data-slot="user-form-fields" className="flex flex-col gap-4">
+      <form data-slot="user-form" className="ex-admin__form ex-admin__user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack data-slot="user-form-fields" gap={4} className="ex-admin__user-fields ex-admin__touch">
           {!researcherOnly && <Controller
             control={control}
             name="roles"
             render={({ field }) => (
-              <Field className="gap-1.5" data-invalid={Boolean(errors.roles)} onBlur={(event) => {
+              <div role="group" data-slot="field" className="ex-form-field" data-invalid={Boolean(errors.roles)} onBlur={(event) => {
                 if (!event.currentTarget.contains(event.target)) return
                 const trigger = event.currentTarget.querySelector('[data-combobox-trigger]')
                 if (trigger?.getAttribute('aria-expanded') === 'true') return
                 if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
                 field.onBlur()
               }}>
-                <FieldLabel id="roles-label" htmlFor="roles" className="text-[11px] font-medium">Roles
-                  <span data-slot="form-required" aria-hidden="true" className="text-destructive"> *</span>
-                </FieldLabel>
+                <label data-slot="field-label" id="roles-label" htmlFor="roles" className="ex-form-label">Roles
+                  <span data-slot="form-required" aria-hidden="true" className="ex-form-required"> *</span>
+                </label>
                 <MultiCombobox id="roles" ref={field.ref} label="roles"
                   aria-labelledby="roles-label" aria-required aria-invalid={errors.roles?.message ? true : undefined}
                   aria-describedby={[errors.roles?.message && 'roles-error', 'roles-hint'].filter(Boolean).join(' ')}
                   options={currentUser?.role === 'ADMIN' ? userRoleComboboxOptions().filter((option) => option.id === 'INVESTIGADOR') : userRoleComboboxOptions()} value={field.value ?? []}
                   onChange={field.onChange} placeholder="Agregar rol" />
-                {errors.roles?.message && <FieldError id="roles-error" className="text-[11px]">{errors.roles.message}</FieldError>}
-                <FieldDescription id="roles-hint" className="text-[11px]">Selecciona uno o más roles.</FieldDescription>
-              </Field>
+                {errors.roles?.message && <p data-slot="field-error" role="alert" id="roles-error" className="ex-form-error">{errors.roles.message}</p>}
+                <p data-slot="field-description" id="roles-hint" className="ex-form-hint">Selecciona uno o más roles.</p>
+              </div>
             )}
           />}
 
@@ -175,19 +169,19 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
             placeholder="12345678" />
 
           {lookupData && (
-            <p data-slot="user-form-success" className="m-0 flex items-center gap-2 text-[11px] font-medium text-success-foreground">
-              <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+            <p data-slot="user-form-success" className="ex-admin__reniec-success">
+              <Icon name="sh-ok" aria-hidden="true" size={16} />
               Datos obtenidos de RENIEC. Completa el correo (obligatorio) y el teléfono si lo tienes.
             </p>
           )}
           {isManualFallback && dniMessage && !isLookingUp && (
-            <p data-slot="reniec-warning" role="status" className="m-0 flex items-start gap-2 text-[11px] text-warning-foreground">
-              <Info aria-hidden="true" className="size-4 shrink-0" />
+            <p data-slot="reniec-warning" role="status" className="ex-admin__reniec-warning">
+              <Icon name="sh-info" aria-hidden="true" size={16} />
               {dniMessage}
             </p>
           )}
 
-          <div data-slot="user-name-fields" className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+          <Grid data-slot="user-name-fields" gap={4} className="ex-admin__user-names">
             <FormInput name="firstName" label="Nombres" error={errors.firstName?.message} required
               id="firstName"
               readOnly={namesLocked}
@@ -196,28 +190,27 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
               id="lastName"
               readOnly={namesLocked}
               placeholder={namesLocked ? 'Se completa con el DNI' : undefined} />
-          </div>
+          </Grid>
 
           <FormInput name="email" label="Correo electrónico" hint="Será también el usuario con el que inicia sesión." error={errors.email?.message} required id="email" type="email" placeholder="jperez@ejemplo.com" />
           <FormInput name="phone" label="Teléfono" error={errors.phone?.message} id="phone" maxLength={9} inputMode="numeric" placeholder="9 dígitos (opcional)" />
 
-          <Alert role="status">
-            <AlertDescription className="block">
+          <div data-slot="alert" role="status"><Alert tone="info">
+            <span data-slot="alert-description">
               Se enviará una contraseña temporal por correo, que deberá cambiar en su primer ingreso.
-            </AlertDescription>
-          </Alert>
-          {!researcherOnly && <Field className="gap-1.5">
-            <div data-slot="user-status-control" className="flex min-h-8 items-center gap-2">
-              <Switch id="status" checked={status === 'ACTIVE'}
-                onCheckedChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
-                aria-describedby="status-description" />
-              <FieldLabel htmlFor="status" className="text-[11px] font-medium">Cuenta activa</FieldLabel>
-            </div>
-            <FieldDescription id="status-description" className="text-[11px]">Permite iniciar sesión en el sistema.</FieldDescription>
-          </Field>}
+            </span>
+          </Alert></div>
+          {!researcherOnly && <div role="group" data-slot="field" className="ex-form-field">
+            <FormKitControl data-slot="user-status-control" controlRef={() => {}}
+              attributes={{ id: 'status', 'data-slot': 'switch', 'aria-label': 'Cuenta activa', 'aria-describedby': 'status-description' }}>
+              <Switch label="Cuenta activa" checked={status === 'ACTIVE'} description={<></>}
+                onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')} />
+            </FormKitControl>
+            <p data-slot="field-description" id="status-description" className="ex-form-hint">Permite iniciar sesión en el sistema.</p>
+          </div>}
           {formError && <FormAlert>{formError}</FormAlert>}
           <FormActions onClose={onClose} isSubmitting={isSubmitting} disabled={!canSubmit} />
-        </div>
+        </Stack>
       </form>
     </FormProvider>
   )
@@ -228,22 +221,22 @@ function UserEditPerson({ user, onClose }: { user: User; onClose: () => void }) 
 
   if (!person.data || person.isError) {
     return (
-      <div data-slot="user-form-fields" className="flex flex-col gap-4">
+      <Stack data-slot="user-form-fields" gap={4} className="ex-admin__user-fields ex-admin__touch">
         {person.isError ? (
           <>
             <FormAlert>{getUserErrorMessage(person.error)}</FormAlert>
-            <Button type="button" variant="ghost" onClick={() => void person.refetch()} loading={person.isFetching}>
+            <Button data-slot="button" type="button" tone="plain" onClick={() => void person.refetch()} loading={person.isFetching} loadingText="Reintentar">
               Reintentar
             </Button>
           </>
         ) : (
-          <div data-slot="user-form-loading" className="flex flex-col gap-2">
-            <p data-slot="user-form-loading-message" role="status" className="m-0 text-[13px] text-muted-foreground">Cargando datos personales…</p>
-            <Skeleton className="h-8 w-full" />
-          </div>
+          <Stack data-slot="user-form-loading" gap={2}>
+            <p data-slot="user-form-loading-message" role="status" className="ex-admin__user-loading">Cargando datos personales…</p>
+            <span data-slot="skeleton"><Skeleton height={32} width="100%" /></span>
+          </Stack>
         )}
-        <Button data-form-dismiss type="button" variant="ghost" onClick={onClose}>Cancelar</Button>
-      </div>
+        <Button data-slot="button" data-form-dismiss type="button" tone="plain" onClick={onClose}>Cancelar</Button>
+      </Stack>
     )
   }
 
@@ -288,54 +281,54 @@ function UserEditPersonFields({ user, person, onClose }: { user: User; person: R
 
   return (
     <FormProvider {...methods}>
-      <form data-slot="user-form" className="[&_input[readonly]]:bg-muted [&_input[readonly]]:text-muted-foreground [&_input[id=dni]]:font-mono [&_input[id=dni]]:tabular-nums" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div data-slot="user-form-fields" className="flex flex-col gap-4">
-          <div data-slot="user-name-fields" className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+      <form data-slot="user-form" className="ex-admin__form ex-admin__user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack data-slot="user-form-fields" gap={4} className="ex-admin__user-fields ex-admin__touch">
+          <Grid data-slot="user-name-fields" gap={4} className="ex-admin__user-names">
             <FormInput name="firstName" label="Nombres" error={errors.firstName?.message} required id="firstName" autoFocus />
             <FormInput name="lastName" label="Apellidos" error={errors.lastName?.message} required id="lastName" />
-          </div>
+          </Grid>
           <FormInput name="phone" label="Teléfono" error={errors.phone?.message} id="phone" maxLength={9} inputMode="numeric" placeholder="9 dígitos (opcional)" />
-          <Field className="gap-1.5">
-            <FieldLabel htmlFor="email" className="text-[11px] font-medium">Correo electrónico</FieldLabel>
-            <Input id="email" type="email" readOnly value={user.email} aria-describedby="email-hint" />
-            <FieldDescription id="email-hint" className="text-[11px]">El usuario cambia su correo desde Ajustes.</FieldDescription>
-          </Field>
+          <div role="group" data-slot="field" className="ex-form-field">
+            <label data-slot="field-label" htmlFor="email" className="ex-form-label">Correo electrónico</label>
+            {/* hrl-nativo: Input del kit no reenvía id ni readOnly. */}
+            <input className="ex-admin__input" id="email" type="email" readOnly value={user.email} aria-describedby="email-hint" />
+            <p data-slot="field-description" id="email-hint" className="ex-form-hint">El usuario cambia su correo desde Ajustes.</p>
+          </div>
           <Controller
             control={control}
             name="roles"
             render={({ field }) => (
-              <Field className="gap-1.5" data-invalid={Boolean(errors.roles)} onBlur={(event) => {
+              <div role="group" data-slot="field" className="ex-form-field" data-invalid={Boolean(errors.roles)} onBlur={(event) => {
                 if (!event.currentTarget.contains(event.target)) return
                 const trigger = event.currentTarget.querySelector('[data-combobox-trigger]')
                 if (trigger?.getAttribute('aria-expanded') === 'true') return
                 if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
                 field.onBlur()
               }}>
-                <FieldLabel id="roles-label" htmlFor="roles" className="text-[11px] font-medium">Roles
-                  <span data-slot="form-required" aria-hidden="true" className="text-destructive"> *</span>
-                </FieldLabel>
+                <label data-slot="field-label" id="roles-label" htmlFor="roles" className="ex-form-label">Roles
+                  <span data-slot="form-required" aria-hidden="true" className="ex-form-required"> *</span>
+                </label>
                 <MultiCombobox id="roles" ref={field.ref} label="roles"
                   aria-labelledby="roles-label" aria-required aria-invalid={errors.roles?.message ? true : undefined}
                   aria-describedby={[errors.roles?.message && 'roles-error', 'roles-hint'].filter(Boolean).join(' ')}
                   options={userRoleComboboxOptions()} value={field.value ?? []}
                   onChange={(roles) => field.onChange(user.roles?.includes('INVESTIGADOR') && !roles.includes('INVESTIGADOR') ? [...roles, 'INVESTIGADOR'] : roles)} placeholder="Agregar rol" />
-                {errors.roles?.message && <FieldError id="roles-error" className="text-[11px]">{errors.roles.message}</FieldError>}
-                <FieldDescription id="roles-hint" className="text-[11px]">Selecciona uno o más roles.</FieldDescription>
-              </Field>
+                {errors.roles?.message && <p data-slot="field-error" role="alert" id="roles-error" className="ex-form-error">{errors.roles.message}</p>}
+                <p data-slot="field-description" id="roles-hint" className="ex-form-hint">Selecciona uno o más roles.</p>
+              </div>
             )}
           />
-          <Field className="gap-1.5">
-            <div data-slot="user-status-control" className="flex min-h-8 items-center gap-2">
-              <Switch id="status" checked={status === 'ACTIVE'}
-                onCheckedChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
-                aria-describedby="status-description" />
-              <FieldLabel htmlFor="status" className="text-[11px] font-medium">Cuenta activa</FieldLabel>
-            </div>
-            <FieldDescription id="status-description" className="text-[11px]">Permite iniciar sesión en el sistema.</FieldDescription>
-          </Field>
+          <div role="group" data-slot="field" className="ex-form-field">
+            <FormKitControl data-slot="user-status-control" controlRef={() => {}}
+              attributes={{ id: 'status', 'data-slot': 'switch', 'aria-label': 'Cuenta activa', 'aria-describedby': 'status-description' }}>
+              <Switch label="Cuenta activa" checked={status === 'ACTIVE'} description={<></>}
+                onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')} />
+            </FormKitControl>
+            <p data-slot="field-description" id="status-description" className="ex-form-hint">Permite iniciar sesión en el sistema.</p>
+          </div>
           {formError && <FormAlert>{formError}</FormAlert>}
           <FormActions onClose={onClose} isSubmitting={isSubmitting} />
-        </div>
+        </Stack>
       </form>
     </FormProvider>
   )
@@ -367,46 +360,45 @@ function UserEditLegacyFields({ user, onClose }: { user: User; onClose: () => vo
 
   return (
     <FormProvider {...methods}>
-      <form data-slot="user-form" className="[&_input[readonly]]:bg-muted [&_input[readonly]]:text-muted-foreground [&_input[id=dni]]:font-mono [&_input[id=dni]]:tabular-nums" onSubmit={handleSubmit(onSubmit)} noValidate>
-        <div data-slot="user-form-fields" className="flex flex-col gap-4">
+      <form data-slot="user-form" className="ex-admin__form ex-admin__user-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+        <Stack data-slot="user-form-fields" gap={4} className="ex-admin__user-fields ex-admin__touch">
           <FormInput name="fullName" label="Nombre completo" error={errors.fullName?.message} required id="fullName" autoFocus placeholder="Juan Pérez" />
           <FormInput name="email" label="Correo electrónico" error={errors.email?.message} required id="email" type="email" placeholder="jperez@ejemplo.com" />
           <Controller
             control={control}
             name="roles"
             render={({ field }) => (
-              <Field className="gap-1.5" data-invalid={Boolean(errors.roles)} onBlur={(event) => {
+              <div role="group" data-slot="field" className="ex-form-field" data-invalid={Boolean(errors.roles)} onBlur={(event) => {
                 if (!event.currentTarget.contains(event.target)) return
                 const trigger = event.currentTarget.querySelector('[data-combobox-trigger]')
                 if (trigger?.getAttribute('aria-expanded') === 'true') return
                 if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
                 field.onBlur()
               }}>
-                <FieldLabel id="roles-label" htmlFor="roles" className="text-[11px] font-medium">Roles
-                  <span data-slot="form-required" aria-hidden="true" className="text-destructive"> *</span>
-                </FieldLabel>
+                <label data-slot="field-label" id="roles-label" htmlFor="roles" className="ex-form-label">Roles
+                  <span data-slot="form-required" aria-hidden="true" className="ex-form-required"> *</span>
+                </label>
                 <MultiCombobox id="roles" ref={field.ref} label="roles"
                   aria-labelledby="roles-label" aria-required aria-invalid={errors.roles?.message ? true : undefined}
                   aria-describedby={[errors.roles?.message && 'roles-error', 'roles-hint'].filter(Boolean).join(' ')}
                   options={userRoleComboboxOptions()} value={field.value ?? []}
                   onChange={(roles) => field.onChange(user.roles?.includes('INVESTIGADOR') && !roles.includes('INVESTIGADOR') ? [...roles, 'INVESTIGADOR'] : roles)} placeholder="Agregar rol" />
-                {errors.roles?.message && <FieldError id="roles-error" className="text-[11px]">{errors.roles.message}</FieldError>}
-                <FieldDescription id="roles-hint" className="text-[11px]">Selecciona uno o más roles.</FieldDescription>
-              </Field>
+                {errors.roles?.message && <p data-slot="field-error" role="alert" id="roles-error" className="ex-form-error">{errors.roles.message}</p>}
+                <p data-slot="field-description" id="roles-hint" className="ex-form-hint">Selecciona uno o más roles.</p>
+              </div>
             )}
           />
-          <Field className="gap-1.5">
-            <div data-slot="user-status-control" className="flex min-h-8 items-center gap-2">
-              <Switch id="status" checked={status === 'ACTIVE'}
-                onCheckedChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')}
-                aria-describedby="status-description" />
-              <FieldLabel htmlFor="status" className="text-[11px] font-medium">Cuenta activa</FieldLabel>
-            </div>
-            <FieldDescription id="status-description" className="text-[11px]">Permite iniciar sesión en el sistema.</FieldDescription>
-          </Field>
+          <div role="group" data-slot="field" className="ex-form-field">
+            <FormKitControl data-slot="user-status-control" controlRef={() => {}}
+              attributes={{ id: 'status', 'data-slot': 'switch', 'aria-label': 'Cuenta activa', 'aria-describedby': 'status-description' }}>
+              <Switch label="Cuenta activa" checked={status === 'ACTIVE'} description={<></>}
+                onChange={(checked) => setValue('status', checked ? 'ACTIVE' : 'INACTIVE')} />
+            </FormKitControl>
+            <p data-slot="field-description" id="status-description" className="ex-form-hint">Permite iniciar sesión en el sistema.</p>
+          </div>
           {formError && <FormAlert>{formError}</FormAlert>}
           <FormActions onClose={onClose} isSubmitting={isSubmitting} />
-        </div>
+        </Stack>
       </form>
     </FormProvider>
   )
