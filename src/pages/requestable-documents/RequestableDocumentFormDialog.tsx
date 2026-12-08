@@ -24,25 +24,39 @@ const requestableDocumentFormSchema = z.object({
 
 type RequestableDocumentFormValues = z.infer<typeof requestableDocumentFormSchema>
 
-export function RequestableDocumentFormDialog({ open, onClose, requestableDocument }: {
+export function RequestableDocumentFormDialog({
+  open,
+  onClose,
+  requestableDocument,
+  variant = 'sheet',
+  onCreated,
+}: {
   open: boolean
   onClose: () => void
   requestableDocument: RequestableDocument | null
+  variant?: 'dialog' | 'sheet'
+  onCreated?: (created: RequestableDocument) => void
 }) {
   if (!open) return null
 
+  const title = requestableDocument
+    ? 'Editar documento solicitable'
+    : variant === 'dialog'
+      ? 'Nuevo tipo de documento'
+      : 'Nuevo documento solicitable'
+
   return (
-    <FormDialog variant="sheet" onClose={onClose}
-      title={requestableDocument ? 'Editar documento solicitable' : 'Nuevo documento solicitable'}>
+    <FormDialog variant={variant} size="md" onClose={onClose} title={title}>
       <RequestableDocumentFormFields key={requestableDocument?.id ?? 'new'}
-        requestableDocument={requestableDocument} onClose={onClose} />
+        requestableDocument={requestableDocument} onClose={onClose} onCreated={onCreated} />
     </FormDialog>
   )
 }
 
-function RequestableDocumentFormFields({ requestableDocument, onClose }: {
+function RequestableDocumentFormFields({ requestableDocument, onClose, onCreated }: {
   requestableDocument: RequestableDocument | null
   onClose: () => void
+  onCreated?: (created: RequestableDocument) => void
 }) {
   const [formError, setFormError] = useState<string | null>(null)
   const createRequestableDocument = useCreateRequestableDocument()
@@ -64,7 +78,8 @@ function RequestableDocumentFormFields({ requestableDocument, onClose }: {
       if (requestableDocument) {
         await updateRequestableDocument.mutateAsync({ id: requestableDocument.id, payload: values })
       } else {
-        await createRequestableDocument.mutateAsync(values)
+        const created = await createRequestableDocument.mutateAsync(values)
+        onCreated?.(created)
       }
       onClose()
     } catch (error) {
@@ -84,7 +99,7 @@ function RequestableDocumentFormFields({ requestableDocument, onClose }: {
         {formError && <FormAlert>{formError}</FormAlert>}
 
         <Stack direction="row" wrap justify="end" gap={2} data-slot="catalog-form-actions" className="ex-admin__form-actions">
-          <Button data-slot="button" data-form-dismiss type="button" tone="plain" onClick={onClose}>Cancelar</Button>
+          <Button data-slot="button" data-form-dismiss type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
           <Button data-slot="button" type="submit" loading={isSubmitting} loadingText="Guardar">Guardar</Button>
         </Stack>
       </Grid>

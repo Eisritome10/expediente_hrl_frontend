@@ -14,21 +14,33 @@ export function AgreementFormDialog({
   open,
   onClose,
   agreement,
+  variant = 'sheet',
+  onCreated,
 }: {
   open: boolean
   onClose: () => void
   agreement: Agreement | null
+  variant?: 'dialog' | 'sheet'
+  onCreated?: (agreement: Agreement) => void
 }) {
   if (!open) return null
 
   return (
-    <FormDialog variant="sheet" onClose={onClose} title={agreement ? 'Editar convenio' : 'Nuevo convenio'}>
-      <AgreementFormFields key={agreement?.id ?? 'new'} agreement={agreement} onClose={onClose} />
+    <FormDialog variant={variant} onClose={onClose} title={agreement ? 'Editar convenio' : 'Nuevo convenio'}>
+      <AgreementFormFields key={agreement?.id ?? 'new'} agreement={agreement} onClose={onClose} onCreated={onCreated} />
     </FormDialog>
   )
 }
 
-function AgreementFormFields({ agreement, onClose }: { agreement: Agreement | null; onClose: () => void }) {
+function AgreementFormFields({
+  agreement,
+  onClose,
+  onCreated,
+}: {
+  agreement: Agreement | null
+  onClose: () => void
+  onCreated?: (agreement: Agreement) => void
+}) {
   const isEditing = Boolean(agreement)
   const [formError, setFormError] = useState<string | null>(null)
   const createAgreement = useCreateAgreement()
@@ -49,7 +61,8 @@ function AgreementFormFields({ agreement, onClose }: { agreement: Agreement | nu
       if (isEditing && agreement) {
         await updateAgreement.mutateAsync({ id: agreement.id, payload: values })
       } else {
-        await createAgreement.mutateAsync(values)
+        const created = await createAgreement.mutateAsync(values)
+        onCreated?.(created)
       }
       onClose()
     } catch (error) {

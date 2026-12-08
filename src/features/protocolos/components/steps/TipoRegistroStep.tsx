@@ -56,8 +56,10 @@ export function TipoRegistroStep() {
 
   return (
     <Stack gap={4} data-slot="registration-type-step" className="ex-wizard-step">
-      <RadioCardGroup legend="Tipo de registro" value={isAmendment ? 'enmienda' : 'nuevo'}
-        onChange={handleChange} options={OPTIONS} />
+      <Stack as="section" gap={3} className="ex-surface ex-wizard-card">
+        <RadioCardGroup legend="Tipo de registro" hideLegend value={isAmendment ? 'enmienda' : 'nuevo'}
+          onChange={handleChange} options={OPTIONS} />
+      </Stack>
 
       {isAmendment && (
         <Stack gap={3} data-slot="amendment-fields" className="ex-wizard-section">
@@ -129,8 +131,8 @@ function AmendmentPicker() {
     original && isEthicsCertificateExpired(original.ethicsCertificate) ? EXPIRED_CERTIFICATE_MESSAGE : null
 
   return (
-    <Stack as="section" gap={3} className="ex-surface ex-wizard-picker">
-      <h3 data-slot="amendment-picker-heading" className="ex-wizard-heading">Enmienda de un protocolo finalizado</h3>
+    <Stack as="section" gap={3} className="ex-surface ex-wizard-card ex-wizard-picker">
+      <h3 data-slot="amendment-picker-heading" className="ex-wizard-heading">Seleccionar protocolo original</h3>
       <Alert tone="warning">
         Si cambias el protocolo original se reemplazarán los datos del formulario con los de ese protocolo.
       </Alert>

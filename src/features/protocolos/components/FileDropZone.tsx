@@ -5,11 +5,13 @@ import { filterDroppedFiles, hasFiles } from './protocol-file-rules'
 const DEFAULT_DESCRIPTION = 'Arrastra archivos aquí o haz clic para seleccionar'
 
 /** Zona de carga con arrastre HTML5 nativo, validación y avisos accesibles. */
-export function FileDropZone({ slot, multiple, remainingSlots, disabled = false, pageDragging = false, label, description, prompt = DEFAULT_DESCRIPTION, limitMessage, onFiles }: {
+export function FileDropZone({ slot, multiple, remainingSlots, disabled = false, uploading = false, uploadingLabel, pageDragging = false, label, description, prompt = DEFAULT_DESCRIPTION, limitMessage, onFiles }: {
   slot: 'protocol' | 'attachment'
   multiple: boolean
   remainingSlots: number
   disabled?: boolean
+  uploading?: boolean
+  uploadingLabel?: string
   pageDragging?: boolean
   label?: string
   prompt?: string
@@ -27,14 +29,15 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
   const [rejected, setRejected] = useState<{ name: string; message: string }[]>([])
   const describedBy = description ? descriptionId : textId
   const accept = slot === 'protocol' ? '.pdf,.docx' : '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
-  const surface = pageDragging && !disabled
+  const isDisabled = disabled || uploading
+  const surface = pageDragging && !isDisabled
     ? cx('ex-dropzone--pulse', isDragging ? 'ex-protocolo-files__ring--active' : 'ex-protocolo-files__ring')
     : isDragging
       ? 'ex-protocolo-files__dragging'
       : 'ex-protocolo-files__idle'
 
   function handleFiles(files: File[]) {
-    if (disabled || files.length === 0) return
+    if (isDisabled || files.length === 0) return
     const { accepted, rejected: rejectedFiles } = filterDroppedFiles(files, slot, remainingSlots, limitMessage)
     setRejected(rejectedFiles)
     const parts: string[] = []
@@ -45,7 +48,7 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
   }
 
   function openFilePicker() {
-    if (disabled) return
+    if (isDisabled) return
     inputRef.current?.click()
   }
 
@@ -57,7 +60,7 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
   }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (disabled) return
+    if (isDisabled) return
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       openFilePicker()
@@ -67,7 +70,7 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
   function handleDragEnter(event: ReactDragEvent<HTMLDivElement>) {
     if (!hasFiles(event.dataTransfer?.types)) return
     event.preventDefault()
-    if (disabled) return
+    if (isDisabled) return
     dragDepth.current += 1
     setIsDragging(true)
     setAnnouncement('Suelta los archivos para adjuntarlos')
@@ -90,7 +93,7 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
   function handleDragOver(event: ReactDragEvent<HTMLDivElement>) {
     if (!hasFiles(event.dataTransfer?.types)) return
     event.preventDefault()
-    event.dataTransfer.dropEffect = disabled ? 'none' : 'copy'
+    event.dataTransfer.dropEffect = isDisabled ? 'none' : 'copy'
   }
 
   function handleDrop(event: ReactDragEvent<HTMLDivElement>) {
@@ -98,7 +101,7 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
     dragDepth.current = 0
     setIsDragging(false)
     setAnnouncement('')
-    if (disabled) return
+    if (isDisabled) return
     handleFiles(Array.from(event.dataTransfer.files))
   }
 
@@ -119,10 +122,11 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
     <Stack gap={2} className="ex-protocolo-files__zone">
       <Stack direction="row" align="center" gap={3}
         role="button"
-        tabIndex={disabled ? -1 : 0}
+        tabIndex={isDisabled ? -1 : 0}
         aria-label={label ?? (multiple ? 'Seleccionar archivos' : 'Seleccionar archivo')}
         aria-describedby={describedBy}
-        aria-disabled={disabled}
+        aria-disabled={isDisabled}
+        aria-busy={uploading || undefined}
         onClick={(event) => {
           if (event.target === inputRef.current) return
           openFilePicker()
@@ -136,12 +140,17 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
         className={cx(
           'ex-protocolo-files__drop ex-protocolo-files__drop-border',
           surface,
-          disabled && 'ex-protocolo-files__disabled',
+          isDisabled && !uploading && 'ex-protocolo-files__disabled',
+          uploading && 'ex-protocolo-files__uploading',
         )}
       >
-        <Icon name="sh-upload" size={20} className="ex-protocolo-files__upload" />
+        {uploading
+          ? <span aria-hidden="true" className="ex-upload-spinner ex-protocolo-files__upload" />
+          : <Icon name="sh-upload" size={20} className="ex-protocolo-files__upload" />}
         <div className="ex-protocolo-files__min">
-          <p id={textId} className="ex-protocolo-files__label">{prompt}</p>
+          <p id={textId} className="ex-protocolo-files__label">
+            {uploading ? (uploadingLabel ?? 'Subiendo archivo…') : prompt}
+          </p>
           {description && <p id={descriptionId} className="ex-protocolo-files__meta">{description}</p>}
         </div>
         {/* hrl-nativo: input file oculto con accept, ref y reseteo nativos. */}
@@ -153,7 +162,7 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
           aria-hidden="true"
           multiple={multiple}
           accept={accept}
-          disabled={disabled}
+          disabled={isDisabled}
           onChange={handleInputChange}
         />
       </Stack>

@@ -218,15 +218,15 @@ body:has(.ex-admin__team-list) .hrl-menu[aria-label^='Acciones de '] .hrl-menu__
 .ex-admin__institution-form {
   flex: 1;
   min-block-size: 0;
+  gap: 0 !important;
 }
 
-.ex-admin__institution-grid.hrl-grid {
-  grid-template-columns: minmax(0, 1fr) !important;
+.ex-admin__institution-grid {
   flex: 1;
   min-block-size: 0;
   min-inline-size: 0;
-  align-items: start;
   overflow-y: auto;
+  padding-block-end: var(--space-3);
 }
 
 .ex-admin__institution-fields,
@@ -234,15 +234,129 @@ body:has(.ex-admin__team-list) .hrl-menu[aria-label^='Acciones de '] .hrl-menu__
   min-inline-size: 0;
 }
 
+.ex-admin__type-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.ex-admin__type-fieldset > legend {
+  margin-block-end: var(--space-2);
+}
+.ex-admin__type-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.ex-admin__type-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--nav-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.ex-admin__type-option:hover:not(:has(input:checked)) {
+  background: var(--row-hover);
+  border-color: var(--input-border);
+}
+.ex-admin__type-option:has(input:checked) {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  color: var(--foreground);
+  font-weight: var(--weight-semibold);
+}
+.ex-admin__type-option:has(input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.ex-admin__type-radio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.ex-admin__type-dot {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--input-border);
+  background: var(--surface);
+  box-sizing: border-box;
+}
+.ex-admin__type-option:has(input:checked) .ex-admin__type-dot {
+  border-width: 4px;
+  border-color: var(--primary);
+}
+.ex-admin__type-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-admin__institution-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+.ex-admin__institution-name,
+.ex-admin__institution-abbr {
+  min-inline-size: 0;
+}
+@media (min-width: 480px) {
+  .ex-admin__institution-identity {
+    grid-template-columns: minmax(0, 1fr) 10rem;
+  }
+}
+@media (max-width: 479px) {
+  .ex-admin__type-options {
+    gap: var(--space-1);
+  }
+  .ex-admin__type-option {
+    padding: var(--space-2);
+    gap: var(--space-1);
+    font-size: var(--text-xs);
+  }
+}
+@media (max-width: 339px) {
+  .ex-admin__type-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ex-admin__type-option {
+    justify-content: flex-start;
+  }
+}
+
 .ex-admin__institution-error { grid-column: 1 / -1; }
-.ex-admin__institution-actions { flex-shrink: 0; }
+.ex-admin__institution-actions {
+  flex-shrink: 0;
+  margin-block-start: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
 
 .ex-admin__faculties {
   min-inline-size: 0;
   margin: 0;
-  border: 0;
-  padding: var(--space-4);
-  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+  background: var(--surface-sunken);
+}
+.ex-admin__faculty-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .ex-admin__faculty-title,
@@ -255,6 +369,7 @@ body:has(.ex-admin__team-list) .hrl-menu[aria-label^='Acciones de '] .hrl-menu__
 .ex-admin__faculty-title {
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
+  color: var(--foreground);
 }
 
 .ex-admin__faculty-hint {
@@ -263,11 +378,21 @@ body:has(.ex-admin__team-list) .hrl-menu[aria-label^='Acciones de '] .hrl-menu__
 }
 
 .ex-admin__faculty-empty {
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   color: var(--muted-foreground);
 }
 
-.ex-admin__faculty-add-field { flex: 1 1 10rem; min-inline-size: 0; }
+.ex-admin__faculty-add {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.ex-admin__faculty-add-field { flex: 1 1 12rem; min-inline-size: 0; }
+.ex-admin__faculty-add-btn.hrl-btn {
+  flex-shrink: 0;
+  min-block-size: 44px;
+}
 .ex-admin__faculty-input,
 .ex-admin__input {
   box-sizing: border-box;
@@ -275,10 +400,10 @@ body:has(.ex-admin__team-list) .hrl-menu[aria-label^='Acciones de '] .hrl-menu__
   min-inline-size: 0;
   min-block-size: 44px;
   margin: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border: thin solid var(--input-border);
   border-radius: var(--radius);
-  background: var(--bg-surface);
+  background: var(--surface);
   color: var(--text-primary);
   font-family: inherit;
   font-size: var(--text-base);
@@ -310,6 +435,8 @@ body:has(.ex-admin__team-list) .hrl-menu[aria-label^='Acciones de '] .hrl-menu__
 .ex-admin__faculty-item {
   min-inline-size: 0;
   padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: var(--surface);
   font-size: var(--text-sm);
 }
@@ -321,14 +448,8 @@ body:has(.ex-admin__team-list) .hrl-menu[aria-label^='Acciones de '] .hrl-menu__
 .ex-admin__faculties .ex-admin__faculty-danger,
 .ex-admin__faculties .ex-admin__faculty-danger:hover { color: var(--destructive); }
 
-@media (min-width: 640px) {
-  .hrl-modal:has(> .hrl-modal__body > .ex-form-dialog--md .ex-admin__institution-form[data-university='true']) {
-    width: min(64rem, 100%);
-  }
-}
-
-@media (min-width: 761px) {
-  .ex-admin__institution-grid--university.hrl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.hrl-modal:has(> .hrl-modal__body > .ex-form-dialog--md .ex-admin__institution-form) {
+  width: min(35rem, 100%);
 }
 
 .ex-admin__input:focus-visible {

@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
-import { Button, Stack, Icon, cx } from '@hrl/core-ui'
+import { Button, Icon, IconButton, cx } from '@hrl/core-ui'
+import { FileVisual } from '@/components/shared/FileVisual'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { formatFileSize, viewableMimeType, viewerKind } from './protocol-file-rules'
@@ -34,6 +35,7 @@ export function FileViewerDialog({ name, title = 'Vista de archivo', file, showU
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [zoom, setZoom] = useState(ZOOM_DEFAULT)
+  const [showDetails, setShowDetails] = useState(false)
   // Alto real del DOCX sin escalar: permite que el wrapper de scroll mida lo
   // que ocupa el contenido ya transformado y no deje espacio en blanco.
   const [docxHeight, setDocxHeight] = useState(0)
@@ -139,6 +141,7 @@ export function FileViewerDialog({ name, title = 'Vista de archivo', file, showU
 
   function handleZoomKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // Atajos locales del visor: no secuestran combinaciones globales ni Esc.
+    if (kind === 'pdf') return
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const target = event.target
     if (target instanceof HTMLElement && (target.isContentEditable
@@ -155,85 +158,105 @@ export function FileViewerDialog({ name, title = 'Vista de archivo', file, showU
     }
   }
 
-  const downloadButton = (
-    <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-file-dialog__action" disabled={!blob} onClick={download} aria-label={`Descargar ${name}`}>
-      <Icon name="sh-export" aria-hidden="true" />Descargar
-    </Button>
-  )
+  return <FormDialog size="xl" className="ex-protocolo-file-viewer-dialog" bodyClassName="ex-protocolo-file-viewer-dialog__body"
+    title={title} onClose={onClose}>
+    <div className="ex-protocolo-file-viewer__shell" onKeyDown={handleZoomKeyDown}>
+      <header className="ex-protocolo-file-viewer__topbar">
+        <div className="ex-protocolo-file-viewer__topbar-left">
+          <IconButton data-slot="button" icon="sh-close" className="ex-protocolo-file-viewer__icon-btn"
+            aria-label="Cerrar visor" title="Cerrar (Esc)" onClick={onClose} />
+          <FileVisual name={name} className="ex-protocolo-file-viewer__file-icon" />
+          <div className="ex-protocolo-file-viewer__title-group">
+            <span className="ex-protocolo-file-viewer__filename" title={name}>{name}</span>
+            {title !== 'Vista de archivo' && <span className="ex-protocolo-file-viewer__subtitle">{title}</span>}
+          </div>
+        </div>
+        {kind !== null && kind !== 'pdf' && !error && (
+          <div role="toolbar" aria-label="Controles de zoom" className="ex-protocolo-file-viewer__toolbar">
+            <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-file-viewer__tool-btn" disabled={zoom <= ZOOM_MIN}
+              onClick={() => setZoom((current) => zoomOut(current))} aria-label="Alejar" title="Alejar (−)">
+              <span aria-hidden="true">−</span>
+            </Button>
+            <span role="status" className="ex-protocolo-file-viewer__zoom">{formatZoom(zoom)}</span>
+            <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-file-viewer__tool-btn" disabled={zoom >= ZOOM_MAX}
+              onClick={() => setZoom((current) => zoomIn(current))} aria-label="Acercar" title="Acercar (+)">
+              <span aria-hidden="true">+</span>
+            </Button>
+            <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-file-viewer__tool-btn" onClick={() => setZoom(ZOOM_DEFAULT)}
+              aria-label="Restablecer zoom al 100%" title="Restablecer (0)">
+              <Icon name="sh-refresh" aria-hidden="true" />
+            </Button>
+          </div>
+        )}
+        <div className="ex-protocolo-file-viewer__topbar-right">
+          {file && (
+            <Button data-slot="button" type="button" tone="plain" className={cx('ex-protocolo-file-viewer__action-btn', showDetails && 'ex-protocolo-file-viewer__action-btn--active')}
+              aria-expanded={showDetails} onClick={() => setShowDetails((current) => !current)}>
+              Metadatos
+            </Button>
+          )}
+          <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-file-viewer__action-btn ex-protocolo-file-viewer__download-btn"
+            disabled={!blob} onClick={download} aria-label={`Descargar ${name}`}>
+            <Icon name="sh-export" aria-hidden="true" />Descargar
+          </Button>
+        </div>
+      </header>
 
-  return <FormDialog size="xl" title={title} description={<span className="ex-protocolo-file-dialog__wrap">{name}</span>} onClose={onClose}
-    footer={<>
-      <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-file-dialog__action" onClick={onClose}>Cerrar</Button>
-      {downloadButton}
-    </>}>
-    <Stack gap={3} className="ex-protocolo-file-viewer__body" onKeyDown={handleZoomKeyDown}>
-      {file && <details className="ex-protocolo-file-viewer__details">
-        <summary className="ex-protocolo-file-viewer__summary">Metadatos · {formatFileSize(file.sizeBytes)}</summary>
-        <dl className="ex-protocolo-file-viewer__metadata">
-          <div><dt className="ex-protocolo-file-dialog__muted">Tamaño</dt><dd>{formatFileSize(file.sizeBytes)}</dd></div>
-          <div><dt className="ex-protocolo-file-dialog__muted">Creado</dt><dd>{formatReportDateTime(file.createdAt)}</dd></div>
-          <div><dt className="ex-protocolo-file-dialog__muted">Modificado</dt><dd>{formatReportDateTime(file.updatedAt)}</dd></div>
-          {showUploadedBy && file.uploadedBy?.fullName && <div><dt className="ex-protocolo-file-dialog__muted">Subido por</dt><dd>{file.uploadedBy.fullName}</dd></div>}
-        </dl>
-      </details>}
-      {loading && <p role="status">Cargando archivo…</p>}
-      {error && <FormAlert>No se pudo cargar el archivo. Puedes cerrar y volver a intentarlo.</FormAlert>}
-      {kind !== null && !error && <Stack direction="row" wrap gap={2} role="toolbar" aria-label="Controles de zoom"
-        className="ex-protocolo-file-viewer__toolbar">
-        <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-file-dialog__action" disabled={zoom <= ZOOM_MIN}
-          onClick={() => setZoom((current) => zoomOut(current))} aria-label="Alejar">
-          <span aria-hidden="true">−</span>Alejar
-        </Button>
-        <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-file-dialog__action" disabled={zoom >= ZOOM_MAX}
-          onClick={() => setZoom((current) => zoomIn(current))} aria-label="Acercar">
-          <span aria-hidden="true">+</span>Acercar
-        </Button>
-        <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-file-dialog__action" onClick={() => setZoom(ZOOM_DEFAULT)}
-          aria-label="Restablecer zoom al 100%">
-          <Icon name="sh-refresh" aria-hidden="true" />Restablecer
-        </Button>
-        <span role="status" className="ex-protocolo-file-viewer__zoom">{formatZoom(zoom)}</span>
-      </Stack>}
-      {!error && kind === 'image' && url && <div className="ex-protocolo-file-viewer__scroll">
-        <img src={url} alt={name} style={{ width: `${zoom}%` }}
-          className={cx('ex-protocolo-file-viewer__image', zoom > ZOOM_DEFAULT ? 'ex-protocolo-file-viewer__image--large' : 'ex-protocolo-file-viewer__image--fit')} />
-      </div>}
-      {!error && kind === 'pdf' && <Stack gap={3} className="ex-protocolo-file-viewer__body">
-        {url && <div className="ex-protocolo-file-viewer__scroll">
-          {/*
-            El fragmento #zoom de un iframe PDF no es fiable entre navegadores.
-            Se escala por tamaño: el wrapper interno mide zoom% de ancho y su
-            alto acompaña al zoom, mientras el iframe ocupa su 100%.
-          */}
-          <div style={{ width: `${zoom}%`, height: `${(70 * zoom) / 100}vh` }}>
+      {file && showDetails && (
+        <aside className="ex-protocolo-file-viewer__details-panel" aria-label="Metadatos del archivo">
+          <dl className="ex-protocolo-file-viewer__metadata">
+            <div><dt className="ex-protocolo-file-viewer__meta-label">Tamaño</dt><dd>{formatFileSize(file.sizeBytes)}</dd></div>
+            <div><dt className="ex-protocolo-file-viewer__meta-label">Creado</dt><dd>{formatReportDateTime(file.createdAt)}</dd></div>
+            <div><dt className="ex-protocolo-file-viewer__meta-label">Modificado</dt><dd>{formatReportDateTime(file.updatedAt)}</dd></div>
+            {showUploadedBy && file.uploadedBy?.fullName && <div><dt className="ex-protocolo-file-viewer__meta-label">Subido por</dt><dd>{file.uploadedBy.fullName}</dd></div>}
+          </dl>
+        </aside>
+      )}
+
+      <div className="ex-protocolo-file-viewer__stage">
+        {loading && <div role="status" className="ex-protocolo-file-viewer__state">Cargando archivo…</div>}
+        {error && (
+          <div className="ex-protocolo-file-viewer__state">
+            <FormAlert>No se pudo cargar el archivo. Puedes cerrar y volver a intentarlo.</FormAlert>
+          </div>
+        )}
+        {!error && kind === 'image' && url && (
+          <div className="ex-protocolo-file-viewer__scroll ex-protocolo-file-viewer__scroll--centered">
+            <img src={url} alt={name} style={{ width: zoom > ZOOM_DEFAULT ? `${zoom}%` : undefined }}
+              className={cx('ex-protocolo-file-viewer__image', zoom > ZOOM_DEFAULT ? 'ex-protocolo-file-viewer__image--large' : 'ex-protocolo-file-viewer__image--fit')} />
+          </div>
+        )}
+        {!error && kind === 'pdf' && url && (
+          <div className="ex-protocolo-file-viewer__pdf-stage">
             <iframe title={name} src={url} className="ex-protocolo-file-viewer__pdf" />
           </div>
-        </div>}
-        <p className="ex-protocolo-file-dialog__hint">Si el PDF no se muestra en tu navegador, descárgalo con el botón Descargar.</p>
-      </Stack>}
-      {!error && kind === 'text' && text !== null && <div className="ex-protocolo-file-viewer__scroll">
-        <pre style={{ fontSize: `${(12 * zoom) / 100}px` }} className="ex-protocolo-file-viewer__text">{text}</pre>
-      </div>}
-      {/*
-        Contenedor DOCX: conserva su identidad y nunca pasa a display:none
-        mientras docx-preview renderiza. El ancho compensado (100/zoom %) hace
-        que el área escalada mida el ancho visible y el wrapper externo sea el
-        que desplaza; overflow visible evita que el propio contenedor recorte
-        las páginas fijas de docx-preview. El alto del wrapper se compensa con
-        el alto medido para que el scroll vertical siga a la escala.
-      */}
-      <div className={cx('ex-protocolo-file-viewer__scroll', kind !== 'docx' && 'ex-protocolo-file-viewer__hidden')}>
-        <div className="ex-protocolo-file-viewer__docx-height" style={docxHeight > 0 ? { height: `${(docxHeight * zoom) / 100}px` } : undefined}>
-          <div ref={setDocxContainer}
-            className={cx('ex-protocolo-file-viewer__docx', kind !== 'docx' && 'ex-protocolo-file-viewer__hidden', (loading || error) && 'ex-protocolo-file-viewer__docx--loading')}
-            style={{
-              transform: `scale(${zoom / 100})`,
-              transformOrigin: 'top left',
-              width: `${10000 / zoom}%`,
-              overflow: loading || error ? 'hidden' : 'visible',
-            }} />
+        )}
+        {!error && kind === 'text' && text !== null && (
+          <div className="ex-protocolo-file-viewer__scroll ex-protocolo-file-viewer__scroll--padded">
+            <pre style={{ fontSize: `${(13 * zoom) / 100}px` }} className="ex-protocolo-file-viewer__text">{text}</pre>
+          </div>
+        )}
+        {/*
+          Contenedor DOCX: conserva su identidad y nunca pasa a display:none
+          mientras docx-preview renderiza. El ancho compensado (100/zoom %) hace
+          que el área escalada mida el ancho visible y el wrapper externo sea el
+          que desplaza; overflow visible evita que el propio contenedor recorte
+          las páginas fijas de docx-preview. El alto del wrapper se compensa con
+          el alto medido para que el scroll vertical siga a la escala.
+        */}
+        <div className={cx('ex-protocolo-file-viewer__scroll ex-protocolo-file-viewer__scroll--padded', kind !== 'docx' && 'ex-protocolo-file-viewer__hidden')}>
+          <div className="ex-protocolo-file-viewer__docx-height" style={docxHeight > 0 ? { height: `${(docxHeight * zoom) / 100}px` } : undefined}>
+            <div ref={setDocxContainer}
+              className={cx('ex-protocolo-file-viewer__docx', kind !== 'docx' && 'ex-protocolo-file-viewer__hidden', (loading || error) && 'ex-protocolo-file-viewer__docx--loading')}
+              style={{
+                transform: `scale(${zoom / 100})`,
+                transformOrigin: 'top left',
+                width: `${10000 / zoom}%`,
+                overflow: loading || error ? 'hidden' : 'visible',
+              }} />
+          </div>
         </div>
       </div>
-    </Stack>
+    </div>
   </FormDialog>
 }

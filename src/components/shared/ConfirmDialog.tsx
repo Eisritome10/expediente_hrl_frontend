@@ -32,7 +32,7 @@ function OpenConfirmDialog({ onClose, onConfirm, title, description, confirmLabe
     <div className="ex-form-dialog-host" onSubmit={(event) => event.stopPropagation()}>
       <Dialog title={title} onClose={onClose} closeButton={false} maxWidth="32rem" footer={
         <Stack direction="row" wrap justify="end" gap={2} className="ex-dialog-actions">
-          <Button ref={cancelRef} tone={cancelTone === 'danger' ? 'danger' : 'plain'} onClick={onClose}>{cancelLabel}</Button>
+          <Button ref={cancelRef} tone={cancelTone === 'danger' ? 'danger' : 'ghost'} onClick={onClose}>{cancelLabel}</Button>
           <Button tone={tone === 'danger' ? 'danger' : 'cta'} loading={loading} loadingText={confirmLabel} onClick={onConfirm}>{confirmLabel}</Button>
         </Stack>
       }>

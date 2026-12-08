@@ -22,17 +22,21 @@ export function ResearchLineFormDialog({
   onClose,
   researchLine,
   type,
+  variant = 'sheet',
+  onCreated,
 }: {
   open: boolean
   onClose: () => void
   researchLine: ResearchLine | null
   type?: 'HRL' | 'META_2030'
+  variant?: 'dialog' | 'sheet'
+  onCreated?: (researchLine: ResearchLine) => void
 }) {
   if (!open) return null
 
   return (
-    <FormDialog variant="sheet" onClose={onClose} title={researchLine ? 'Editar línea de investigación' : 'Nueva línea de investigación'}>
-      <ResearchLineFormFields key={researchLine?.id ?? 'new'} researchLine={researchLine} onClose={onClose} defaultType={type} />
+    <FormDialog variant={variant} onClose={onClose} title={researchLine ? 'Editar línea de investigación' : 'Nueva línea de investigación'}>
+      <ResearchLineFormFields key={researchLine?.id ?? 'new'} researchLine={researchLine} onClose={onClose} defaultType={type} onCreated={onCreated} />
     </FormDialog>
   )
 }
@@ -41,10 +45,12 @@ function ResearchLineFormFields({
   researchLine,
   onClose,
   defaultType,
+  onCreated,
 }: {
   researchLine: ResearchLine | null
   onClose: () => void
   defaultType?: 'HRL' | 'META_2030'
+  onCreated?: (researchLine: ResearchLine) => void
 }) {
   const typeId = useId()
   const isEditing = Boolean(researchLine)
@@ -70,7 +76,8 @@ function ResearchLineFormFields({
       if (isEditing && researchLine) {
         await updateResearchLine.mutateAsync({ id: researchLine.id, payload })
       } else {
-        await createResearchLine.mutateAsync(payload)
+        const created = await createResearchLine.mutateAsync(payload)
+        onCreated?.(created)
       }
       onClose()
     } catch (error) {

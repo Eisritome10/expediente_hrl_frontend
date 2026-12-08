@@ -14,19 +14,21 @@ export function ProtocolWizardExitDialog({
   externalChange, error, onSave, onDiscard, onClose,
 }: ProtocolWizardExitDialogProps) {
   return (
-    <FormDialog title="Salir del registro" size="sm" onClose={onClose}
+    <FormDialog title="Salir del registro" size="md" onClose={onClose}
       footer={
         <Stack data-slot="protocol-exit-actions" gap={2} className="ex-wizard-exit__actions">
-          <Button data-slot="button" data-form-dismiss type="button" tone="plain" className="ex-wizard-exit__discard" onClick={onDiscard}>Descartar y salir</Button>
-          <Button data-slot="button" data-form-dismiss type="button" autoFocus data-form-autofocus onClick={onSave}>Guardar borrador y salir</Button>
+          <Button data-slot="button" data-form-dismiss type="button" tone="danger" onClick={onDiscard}>Descartar y salir</Button>
+          <Stack direction="row" wrap justify="end" gap={2} className="ex-wizard-exit__primary-group">
+            <Button data-slot="button" data-form-dismiss type="button" tone="ghost" onClick={onClose}>Seguir editando</Button>
+            <Button data-slot="button" data-form-dismiss type="button" autoFocus data-form-autofocus onClick={onSave}>Guardar borrador y salir</Button>
+          </Stack>
         </Stack>
       }>
       <Stack gap={3} data-slot="protocol-exit-description" className="ex-wizard-exit__description">
-        Guarda el borrador para continuarlo desde la vista Borradores, o descártalo.
-        <p data-slot="protocol-exit-hint" className="ex-wizard-exit__hint">
-          Para seguir editando, cierra este mensaje con la X de la esquina o la tecla Esc.
+        <p className="ex-wizard-description">
+          Guarda el borrador para continuarlo desde la vista <strong>Borradores</strong>, o descártalo si ya no lo necesitas.
         </p>
-        <p className="ex-wizard-exit__hint">
+        <p data-slot="protocol-exit-hint" className="ex-wizard-exit__hint">
           Los archivos subidos se conservan en el borrador hasta 30 días sin actividad.
         </p>
         {externalChange && (

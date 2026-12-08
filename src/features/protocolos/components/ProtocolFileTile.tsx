@@ -4,6 +4,7 @@ import type { ProtocolFilesScope } from '@/api/protocol-files'
 import { FileVisual } from '@/components/shared/FileVisual'
 import { formatInstant } from '@/lib/date-format'
 import { ProtocolFileDialog } from './ProtocolFileDialog'
+import { shouldShowDocumentTypeBadge } from './document-type-field'
 import { formatFileSize } from './protocol-file-rules'
 import type { ProtocolFile, ProtocolStatus } from '@/types/entities'
 
@@ -29,6 +30,9 @@ export function ProtocolFileTile({ protocolId, scope, file, status, title }: {
         <span className="ex-protocolo-files__summary">
           {title && <span className="ex-protocolo-files__detail">{title}</span>}
           <span className="ex-protocolo-files__filename">{file.originalName}</span>
+          {file.kind === 'ATTACHMENT' && shouldShowDocumentTypeBadge(file.originalName, file.documentType) && file.documentType && (
+            <span className="ex-protocolo-files__type">{file.documentType}</span>
+          )}
           <span className="ex-protocolo-files__detail">
             {formatFileSize(file.sizeBytes)} · {formatInstant(file.createdAt, 'date')}
             {file.committee ? ` · ${file.committee}` : ''}

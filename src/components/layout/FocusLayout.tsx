@@ -16,8 +16,32 @@ export interface FocusLayoutProps {
   children: ReactNode
 }
 
+function ThemeIcon({ theme }: { theme: 'light' | 'dark' }) {
+  if (theme === 'dark') {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2" />
+        <path d="M12 20v2" />
+        <path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" />
+        <path d="M2 12h2" />
+        <path d="M20 12h2" />
+        <path d="m6.34 17.66-1.41 1.41" />
+        <path d="m19.07 4.93-1.41 1.41" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+    </svg>
+  )
+}
+
 export function FocusLayout({ breadcrumbs, onNavigateCrumb, status, onExit, exitDisabled, aside, footer, children }: FocusLayoutProps) {
   const { theme, toggleTheme } = useTheme()
+  const themeLabel = theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'
 
   return (
     <Stack gap={1} data-slot="focus-layout" onBlurCapture={ignoreNonUserBlur} className="ex-focus">
@@ -38,9 +62,22 @@ export function FocusLayout({ breadcrumbs, onNavigateCrumb, status, onExit, exit
             ))}
           </ol>
         </nav>
-        <div data-slot="focus-status" className="ex-focus__status">{status}</div>
-        <Button data-form-dismiss type="button" tone="plain" size="sm" className="ex-focus__action" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Activar tema claro' : 'Activar tema oscuro'}>{theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}</Button>
-        <Button data-form-dismiss type="button" tone="danger" size="sm" className="ex-focus__action" disabled={exitDisabled} onClick={onExit}>Salir</Button>
+        {status != null && <div data-slot="focus-status" className="ex-focus__status">{status}</div>}
+        <button
+          data-form-dismiss
+          data-slot="focus-theme-toggle"
+          type="button"
+          className="ex-focus__theme-toggle"
+          onClick={toggleTheme}
+          aria-label={themeLabel}
+          title={themeLabel}
+        >
+          <ThemeIcon theme={theme} />
+        </button>
+        <Button data-form-dismiss type="button" tone="ghost" size="sm" className="ex-focus__action" disabled={exitDisabled} onClick={onExit}>
+          <Icon name="sh-logout" size={14} aria-hidden="true" />
+          Salir
+        </Button>
       </Stack>
       <Stack gap={1} data-slot="focus-body" className="ex-focus__body">
         {aside != null && <aside data-slot="focus-aside" className="ex-focus__aside">{aside}</aside>}

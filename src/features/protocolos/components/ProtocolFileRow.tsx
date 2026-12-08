@@ -6,6 +6,7 @@ import { Badge, Button, DropdownMenu, Icon, IconButton, Stack, cx, type Dropdown
 import { FileViewerDialog } from '@/features/protocolos/components/FileViewerDialog'
 import { ProtocolFileDialog } from '@/features/protocolos/components/ProtocolFileDialog'
 import { canManageProtocolFiles, deleteLabelFor, fileRowActions, formatFileSize, viewerKind } from '@/features/protocolos/components/protocol-file-rules'
+import { shouldShowDocumentTypeBadge } from '@/features/protocolos/components/document-type-field'
 import { useProtocolFileDownload } from '@/features/protocolos/hooks/useProtocolFileDownload'
 import { useDeleteProtocolFile } from '@/features/protocolos/hooks/useProtocolFiles'
 import { useAuth } from '@/hooks/useAuth'
@@ -77,6 +78,7 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
             <span className="ex-protocolo-file-row__filename">{file.originalName}</span>
             <span className="ex-protocolo-file-row__metadata">
               {showVersion && file.version > 1 && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT') && <Badge label={`v${file.version}`} tone="none" />}
+              {file.kind === 'ATTACHMENT' && shouldShowDocumentTypeBadge(file.originalName, file.documentType) && file.documentType && <Badge label={file.documentType} tone="none" />}
               <span className="ex-protocolo-file-dialog__wrap">{formatFileSize(file.sizeBytes)} · {formatReviewDate(file.createdAt)}{file.committee ? ` · ${file.committee}` : ''}</span>
             </span>
           </span>

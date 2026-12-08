@@ -49,22 +49,28 @@ export function uploadProtocolFile(id: string, file: File) {
   return apiFetch<ProtocolFile>(`${filesPath(id, 'staff')}/protocol`, { method: 'PUT', body, skipConfirm: true })
 }
 
-export function uploadAttachmentFile(id: string, documentName: string, file: File) {
+export function uploadAttachmentFile(id: string, documentName: string, file: File, documentType?: string | null) {
   const body = new FormData()
   body.append('file', file)
   body.append('documentName', documentName)
+  if (documentType?.trim()) body.append('documentType', documentType.trim())
   return apiFetch<ProtocolFile>(`${filesPath(id, 'staff')}/attachment`, { method: 'PUT', body, skipConfirm: true })
 }
 
-export function addAttachmentFile(id: string, name: string | null, file: File) {
+export function addAttachmentFile(id: string, name: string | null, file: File, documentType?: string | null) {
   const body = new FormData()
   body.append('file', file)
   if (name !== null) body.append('documentName', name)
+  if (documentType?.trim()) body.append('documentType', documentType.trim())
   return apiFetch<ProtocolFile>(`${filesPath(id, 'staff')}/attachments`, { method: 'POST', body, skipConfirm: true })
 }
 
-export function renameProtocolFile(id: string, fileId: string, name: string) {
-  return apiFetch<ProtocolFile>(`${filesPath(id, 'staff')}/${fileId}`, { method: 'PATCH', body: { name }, skipConfirm: true })
+export function renameProtocolFile(id: string, fileId: string, name: string, documentType?: string | null) {
+  return apiFetch<ProtocolFile>(`${filesPath(id, 'staff')}/${fileId}`, {
+    method: 'PATCH',
+    body: { name, ...(documentType !== undefined ? { documentType } : {}) },
+    skipConfirm: true,
+  })
 }
 
 export type ProtocolFileDeleteResult = {

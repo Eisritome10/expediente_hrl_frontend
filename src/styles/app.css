@@ -1,3 +1,5 @@
+@layer base, components;
+
 @import './dashboard.css';
 @import './admin.css';
 @import './auth.css';

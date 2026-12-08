@@ -1,5 +1,6 @@
 import { Input, Stack } from '@hrl/core-ui'
 import { ListFiltersPanel } from '@/components/shared/list/ListFiltersPanel'
+import { sortByLabel } from '@/lib/sort'
 
 export function SingleSelectListFilter<V extends string>({ value, onApply, label, allLabel, options, ariaLabel, description }: {
   value: V | ''
@@ -10,10 +11,11 @@ export function SingleSelectListFilter<V extends string>({ value, onApply, label
   ariaLabel: string
   description: string
 }) {
+  const sortedOptions = sortByLabel(options)
   return <ListFiltersPanel<V | ''> value={value} clearedValue="" activeCount={value ? 1 : 0}
     onApply={onApply} ariaLabel={ariaLabel} description={description}>
     {(draft, setDraft) => <Stack className="ex-filters__fields">
-      <Input kind="select" label={label} options={[{ value: 'all', label: allLabel }, ...options]}
+      <Input kind="select" label={label} options={[{ value: 'all', label: allLabel }, ...sortedOptions]}
         value={draft || 'all'} onChange={(event) => setDraft(event.target.value === 'all' ? '' : event.target.value as V)} />
     </Stack>}
   </ListFiltersPanel>

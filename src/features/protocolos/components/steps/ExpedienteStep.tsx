@@ -2,16 +2,17 @@ import { useAuth } from '@/hooks/useAuth'
 import { useContext } from 'react'
 import { ProtocolEditingContext } from '@/features/protocolos/components/steps/editing-context'
 import { useState, useEffect } from 'react'
-import { createPortal } from 'react-dom'
 import { Controller, useFormContext } from 'react-hook-form'
 import { Stack } from '@hrl/core-ui'
-import { FormInput, FormTextarea, FormMultiCombobox } from '@/components/shared/form'
+import { FormCombobox, FormInput, FormTextarea, FormMultiCombobox } from '@/components/shared/form'
 import type { ComboboxOption } from '@/components/shared/MultiCombobox'
 import { useDestinationsList } from '@/hooks/useDestinations'
 import { useInstitutionsList } from '@/hooks/useInstitutions'
 import { DestinationFormDialog } from '@/pages/destinations/DestinationFormDialog'
+import { InstitutionFormDialog } from '@/pages/institutions/InstitutionFormDialog'
 import { normalizeAlnum, type ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
 import { LineasInvestigacionFields } from '@/features/protocolos/components/steps/LineasInvestigacionFields'
+import { appendUniqueSelection, mergeCreatedOptions } from '@/features/protocolos/components/wizard-quick-create'
 
 const CATALOG_LIMIT = 100
 
@@ -28,6 +29,7 @@ export function ExpedienteStep() {
   const canCreateCatalog = (user?.roles ?? (user?.role ? [user.role] : [])).includes('SUPERADMIN')
   const {
     watch,
+    getValues,
     setValue,
     getFieldState,
     formState: { dirtyFields },
@@ -35,20 +37,48 @@ export function ExpedienteStep() {
   } = useFormContext<ProtocolFormValues>()
 
   const [openDestinationDialog, setOpenDestinationDialog] = useState(false)
+  const [openInstitutionDialog, setOpenInstitutionDialog] = useState(false)
+  const [createdDestinations, setCreatedDestinations] = useState<ComboboxOption[]>([])
 
   const isInstitutional = watch('isInstitutional')
+  const currentExecutionLocation = watch('executionLocation')
 
   const institutions = useInstitutionsList({ page: 1, limit: CATALOG_LIMIT })
   const destinations = useDestinationsList({ page: 1, limit: CATALOG_LIMIT })
 
+  const isHospitalRegional = (name: string) => normalizeAlnum(name).includes('hospitalregional')
+
   const hospitalRegional = institutions.data?.data.find((institution) =>
-    normalizeAlnum(institution.name).includes('hospitalregional'),
+    isHospitalRegional(institution.name),
   )
 
-  const destinationOptions: ComboboxOption[] = (destinations.data?.data ?? []).map((destination) => ({
-    id: destination.id,
-    label: destination.description,
-  }))
+  const executionLocationOptions: ComboboxOption[] = (() => {
+    const seen = new Set<string>()
+    const options: ComboboxOption[] = []
+    for (const institution of institutions.data?.data ?? []) {
+      if (isHospitalRegional(institution.name)) continue
+      if (seen.has(institution.name)) continue
+      seen.add(institution.name)
+      options.push({ id: institution.name, label: institution.name })
+    }
+    if (
+      currentExecutionLocation &&
+      !isInstitutional &&
+      !isHospitalRegional(currentExecutionLocation) &&
+      !seen.has(currentExecutionLocation)
+    ) {
+      options.unshift({ id: currentExecutionLocation, label: currentExecutionLocation })
+    }
+    return options
+  })()
+
+  const destinationOptions: ComboboxOption[] = mergeCreatedOptions(
+    (destinations.data?.data ?? []).map((destination) => ({
+      id: destination.id,
+      label: destination.description,
+    })),
+    createdDestinations,
+  )
 
   useEffect(() => {
     if (editing && !dirtyFields.isInstitutional) return
@@ -95,7 +125,8 @@ export function ExpedienteStep() {
           </div>
           <Controller name="isInstitutional" control={control} render={({ field }) => (
             <div className="ex-form-field ex-wizard-institutional">
-              <Stack direction="row" align="center" wrap gap={2} data-slot="institutional-control" className="ex-wizard-institutional-control">
+              <span className="ex-form-label" aria-hidden="true">Ámbito</span>
+              <Stack direction="row" align="center" gap={2} data-slot="institutional-control" className="ex-wizard-institutional-control">
                 {/* hrl-nativo: Tooltip omite controles habilitados; se conserva la ayuda sin añadir otro control. */}
                 <span data-slot="institutional-tooltip-trigger" className="ex-wizard-institutional__trigger">
                   {/* hrl-nativo: Switch no reenvía ref, id, disabled ni eventos de foco. */}
@@ -106,7 +137,7 @@ export function ExpedienteStep() {
                     aria-describedby="isInstitutional-description"><span className="ex-wizard-institutional__thumb" /></button>
                   <span role="tooltip" className="ex-wizard-institutional__tip">{institutionalDescription}</span>
                 </span>
-                <label htmlFor="isInstitutional" className="ex-form-label">Proyecto institucional</label>
+                <label htmlFor="isInstitutional" className="ex-wizard-institutional__label">Proyecto institucional</label>
               </Stack>
               <span data-slot="institutional-description" id="isInstitutional-description" className="ex-protocolo-sr-only">
                 {institutionalDescription}
@@ -121,8 +152,18 @@ export function ExpedienteStep() {
             Lugar de ejecución: <strong data-slot="execution-location-name" className="ex-wizard-expediente__location-name">{executionLocation}</strong>
           </div>
         ) : (
-          <FormInput name="executionLocation" label="Lugar de ejecución" id="executionLocation"
-            placeholder="Nombre de la institución externa" required />
+          <FormCombobox
+            name="executionLocation"
+            control={control}
+            label="Lugar de ejecución"
+            id="executionLocation"
+            required
+            options={executionLocationOptions}
+            loading={institutions.isPending}
+            placeholder="Selecciona la institución externa"
+            createLabel="Nueva institución"
+            onCreateNew={canCreateCatalog ? () => setOpenInstitutionDialog(true) : undefined}
+          />
         )}
 
         <div data-slot="expediente-study-fields" className="ex-wizard-expediente-study-fields">
@@ -145,9 +186,31 @@ export function ExpedienteStep() {
         <LineasInvestigacionFields />
       </Stack>
 
-      {openDestinationDialog && createPortal(
-        <DestinationFormDialog open={openDestinationDialog} onClose={() => setOpenDestinationDialog(false)} destination={null} />,
-        document.body,
+      {openDestinationDialog && (
+        <DestinationFormDialog
+          open={openDestinationDialog}
+          variant="dialog"
+          onClose={() => setOpenDestinationDialog(false)}
+          destination={null}
+          onCreated={(created) => {
+            setCreatedDestinations((prev) => mergeCreatedOptions(prev, [{ id: created.id, label: created.description }]))
+            const nextIds = appendUniqueSelection(getValues('destinationIds'), created.id)
+            setValue('destinationIds', nextIds, { shouldValidate: true, shouldDirty: true })
+          }}
+        />
+      )}
+      {openInstitutionDialog && (
+        <InstitutionFormDialog
+          open={openInstitutionDialog}
+          variant="dialog"
+          onClose={() => setOpenInstitutionDialog(false)}
+          institution={null}
+          onCreated={(created) => {
+            if (!isHospitalRegional(created.name)) {
+              setValue('executionLocation', created.name, { shouldValidate: true, shouldDirty: true })
+            }
+          }}
+        />
       )}
     </div>
   )

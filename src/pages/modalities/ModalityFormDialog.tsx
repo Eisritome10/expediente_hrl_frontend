@@ -14,21 +14,33 @@ export function ModalityFormDialog({
   open,
   onClose,
   modality,
+  variant = 'sheet',
+  onCreated,
 }: {
   open: boolean
   onClose: () => void
   modality: Modality | null
+  variant?: 'dialog' | 'sheet'
+  onCreated?: (modality: Modality) => void
 }) {
   if (!open) return null
 
   return (
-    <FormDialog variant="sheet" onClose={onClose} title={modality ? 'Editar modalidad' : 'Nueva modalidad'}>
-      <ModalityFormFields key={modality?.id ?? 'new'} modality={modality} onClose={onClose} />
+    <FormDialog variant={variant} onClose={onClose} title={modality ? 'Editar modalidad' : 'Nueva modalidad'}>
+      <ModalityFormFields key={modality?.id ?? 'new'} modality={modality} onClose={onClose} onCreated={onCreated} />
     </FormDialog>
   )
 }
 
-function ModalityFormFields({ modality, onClose }: { modality: Modality | null; onClose: () => void }) {
+function ModalityFormFields({
+  modality,
+  onClose,
+  onCreated,
+}: {
+  modality: Modality | null
+  onClose: () => void
+  onCreated?: (modality: Modality) => void
+}) {
   const isEditing = Boolean(modality)
   const [formError, setFormError] = useState<string | null>(null)
   const createModality = useCreateModality()
@@ -50,7 +62,8 @@ function ModalityFormFields({ modality, onClose }: { modality: Modality | null; 
       if (isEditing && modality) {
         await updateModality.mutateAsync({ id: modality.id, payload: values })
       } else {
-        await createModality.mutateAsync(values)
+        const created = await createModality.mutateAsync(values)
+        onCreated?.(created)
       }
       onClose()
     } catch (error) {

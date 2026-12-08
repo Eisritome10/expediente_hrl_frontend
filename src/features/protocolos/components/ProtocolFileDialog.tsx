@@ -42,7 +42,7 @@ export function ProtocolFileDialog({ protocolId, scope, file, status, onClose }:
       deleteLabel={deleteLabel}
       uploadedByName={uploadedByName}
       onClose={onClose}
-      onRename={(body) => renameMutation.mutateAsync({ fileId: file.id, name: body.name })}
+      onRename={(body) => renameMutation.mutateAsync({ fileId: file.id, name: body.name, documentType: body.documentType })}
       onDelete={() => deleteMutation.mutateAsync(file.id)}
       onDownload={() => void download(file)}
       viewer={<FilePreviewButton protocolId={protocolId} scope={scope} file={file} variant="info" />}

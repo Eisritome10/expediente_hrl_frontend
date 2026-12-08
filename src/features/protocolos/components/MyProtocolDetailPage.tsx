@@ -2,7 +2,7 @@ import { ProtocolDetailTabs } from './ProtocolDetailTabs'
 import { ProtocolObservations } from './ProtocolObservations'
 import { ObservationReports } from './ObservationReports'
 import { initialProtocolTab, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Grid, Icon, Skeleton, Stack } from '@hrl/core-ui'
 import { PageActions } from '@/components/shared/page-header'
@@ -16,6 +16,8 @@ import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolF
 import { useCorrectionDraftQuery } from '@/features/protocolos/hooks/useCorrectionDraft'
 import { ResearcherProtocolFiles } from './ResearcherProtocolFiles'
 import { CorrectionSubmissionsList } from './CorrectionSubmissionsList'
+import { buildProtocolDetailBreadcrumbs, PROTOCOL_DETAIL_TAB_LABELS } from '@/lib/navigation'
+import { useShellBreadcrumbs } from '@/layouts/shell-breadcrumb.context'
 
 export function MyProtocolDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -48,10 +50,14 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
   const count = partitionObservations(protocolObservationItems(protocol.reviews)).active.length
   const canSubmit = isPrincipal && count > 0
   const observationProps = { protocolId: protocol.id, expedientNumber: protocol.expedientNumber, submissions: submissions.data ?? [], reviews: protocol.reviews }
+  const breadcrumbs = useMemo(() => buildProtocolDetailBreadcrumbs({
+    baseLabel: 'Mis protocolos',
+    baseTo: '/mis-protocolos',
+    expedientNumber: protocol.expedientNumber,
+    sectionLabel: PROTOCOL_DETAIL_TAB_LABELS[tab] ?? 'Información',
+  }), [protocol.expedientNumber, tab])
+  useShellBreadcrumbs(breadcrumbs)
   return <>
-    <header className="ex-protocolo-detail__header">
-      <h2 className="ex-protocolo-detail__title">Protocolo <span className="ex-protocolo-detail__number">N° {protocol.expedientNumber}</span></h2>
-    </header>
     <ProtocolJourney protocol={protocol} isPrincipal={isPrincipal} />
     {canSubmit && draft.data?.exists && <Alert action={<Button tone="ghost" className="ex-protocolo-detail__button" onClick={() => navigate(`/mis-protocolos/${protocol.id}/subsanar`)}>Continuar borrador de subsanación</Button>}>Tienes un borrador de subsanación guardado.</Alert>}
     <ProtocolDetailTabs value={tab} onChange={setTab} count={count}

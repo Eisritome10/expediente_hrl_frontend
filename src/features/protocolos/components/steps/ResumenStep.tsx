@@ -1,5 +1,7 @@
 import { FileVisual } from '@/components/shared/FileVisual'
 import { DraftFileActions } from '../DraftFileActions'
+import { shouldShowDocumentTypeBadge } from '../document-type-field'
+import { formatFileSize } from '../protocol-file-rules'
 import { RECEIPT_TYPE_LABELS } from '@/lib/comprobante'
 import type { ReactNode } from 'react'
 import { useFormContext } from 'react-hook-form'
@@ -14,44 +16,95 @@ import { useResearchLinesByType } from '@/hooks/useResearchLines'
 import { HC_REVIEW_FEE, type ProtocolFormValues, type ProtocolStepKey } from '@/features/protocolos/schemas/protocol.schema'
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
 import { formatDisplayDate } from '@/lib/iso-date'
+import { sortAlphabetical } from '@/lib/sort'
 import { incompleteWizardRows, type WizardDraftFiles } from '@/features/protocolos/components/protocol-draft-files'
 import type { ProtocolDraftFile } from '@/types/entities'
 
 const CATALOG_LIMIT = 100
 
-function SummaryRow({ label, value, wide = false, mono = false, draftFile, load }: {
-  label: string; value: string; wide?: boolean; mono?: boolean; draftFile?: ProtocolDraftFile | null
-  load?: () => Promise<Blob>
+function SummaryRow({ label, value, wide = false, strong = false, tabular = false }: {
+  label: string; value: string; wide?: boolean; strong?: boolean; tabular?: boolean
 }) {
+  const empty = !value.trim()
   return (
-    <Stack data-slot="summary-row" gap={1} className={cx('ex-wizard-summary__row', wide && 'ex-wizard-summary__row--wide')}>
+    <div data-slot="summary-row" className={cx('ex-wizard-summary__row', wide && 'ex-wizard-summary__row--wide')}>
       <dt data-slot="summary-label" className="ex-wizard-summary__label">{label}</dt>
-      <dd data-slot="summary-value" data-empty={!value.trim()} className={cx(
+      <dd data-slot="summary-value" data-empty={empty} className={cx(
         'ex-wizard-summary__value',
-        mono && 'ex-wizard-code',
-        !value.trim() && 'ex-wizard-summary__value--empty',
-      )}>{draftFile ? <><Stack as="span" direction="row" align="center" gap={3} className="ex-wizard-summary__file"><FileVisual name={draftFile.originalName} /><span className="ex-wizard-summary__filename">{value.trim()}</span></Stack>{load && <DraftFileActions file={draftFile} load={load} />}</> : value.trim() || 'No registrado'}</dd>
-    </Stack>
+        strong && !empty && 'ex-wizard-summary__value--strong',
+        tabular && 'ex-wizard-code',
+        empty && 'ex-wizard-summary__value--empty',
+      )}>{value.trim() || 'No registrado'}</dd>
+    </div>
   )
 }
 
-function SummarySection({ title, onEdit, incomplete, wide = false, children }: {
-  title: string; onEdit: () => void; incomplete: boolean; wide?: boolean; children: ReactNode
+function SummaryDocumentRow({ title, draftFile, load }: {
+  title: string
+  draftFile?: ProtocolDraftFile | null
+  load?: () => Promise<Blob>
+}) {
+  if (!draftFile) {
+    return (
+      <div className="ex-wizard-summary__doc-row ex-wizard-summary__doc-row--missing">
+        <div className="ex-wizard-summary__doc-info">
+          <p className="ex-wizard-summary__doc-title">{title}</p>
+          <p className="ex-wizard-summary__doc-meta">Sin archivo adjunto</p>
+        </div>
+      </div>
+    )
+  }
+
+  const showType = draftFile.kind === 'ATTACHMENT' && shouldShowDocumentTypeBadge(title, draftFile.documentType)
+
+  return (
+    <div className="ex-wizard-summary__doc-row">
+      <div className="ex-wizard-summary__doc-lead">
+        <FileVisual name={draftFile.originalName} />
+        <div className="ex-wizard-summary__doc-info">
+          <p className="ex-wizard-summary__doc-title">{title}</p>
+          <div className="ex-wizard-summary__doc-meta-row">
+            {showType && draftFile.documentType && (
+              <span className="ex-protocolo-files__type">
+                <span className="ex-protocolo-files__type-text">{draftFile.documentType}</span>
+              </span>
+            )}
+            <span className="ex-wizard-summary__doc-meta">{formatFileSize(draftFile.sizeBytes)}</span>
+          </div>
+        </div>
+      </div>
+      {load && (
+        <div className="ex-wizard-summary__doc-actions">
+          <DraftFileActions file={draftFile} load={load} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SummarySection({ title, onEdit, incomplete, badgeText, children }: {
+  title: string
+  onEdit: () => void
+  incomplete: boolean
+  badgeText?: string
+  children?: ReactNode
 }) {
   return (
-    <Stack as="section" gap={3} className={cx('ex-surface ex-wizard-summary__section', wide && 'ex-wizard-summary__section--wide', incomplete && 'ex-wizard-summary__section--incomplete')}>
-      <Stack direction="row" wrap align="center" gap={2} data-slot="summary-section-header">
-        <h3 data-slot="summary-section-title" className={cx('ex-wizard-summary__heading', incomplete && 'ex-wizard-summary__heading--incomplete')}>{title}</h3>
-        {incomplete && <Badge tone="warn" label="Falta completar" />}
-        <Button data-slot="button" className="ex-wizard-action" type="button" tone="plain" icon="sh-pencil" onClick={onEdit} size="sm" aria-label={`Editar ${title}`}>
+    <Stack as="section" gap={3} className={cx('ex-surface ex-wizard-summary__section', incomplete && 'ex-wizard-summary__section--incomplete')}>
+      <div className="ex-wizard-summary__header" data-slot="summary-section-header">
+        <div className="ex-wizard-summary__header-title">
+          <h3 data-slot="summary-section-title" className={cx('ex-wizard-summary__heading', incomplete && 'ex-wizard-summary__heading--incomplete')}>{title}</h3>
+          {incomplete && <Badge tone="warn" label="Falta completar" />}
+          {!incomplete && badgeText && <Badge tone="none" label={badgeText} />}
+        </div>
+        <Button data-slot="button" className="ex-wizard-action ex-wizard-summary__edit" type="button" tone="ghost" icon="sh-pencil" onClick={onEdit} size="sm" aria-label={`Editar ${title}`}>
           Editar
         </Button>
-      </Stack>
-      <hr className="ex-separator" />
-      <dl data-slot="summary-list" className={cx(
-        'ex-wizard-summary__list',
-        wide && 'ex-wizard-summary__list--wide',
-      )}>{children}</dl>
+      </div>
+      {children && <>
+        <hr className="ex-separator" />
+        {children}
+      </>}
     </Stack>
   )
 }
@@ -88,133 +141,165 @@ export function ResumenStep({ onEditStep, files, loadDraftFile }: {
     const researcher = researchers.data?.data.find((item) => item.id === id)
     return researcher ? `${researcher.firstName} ${researcher.lastName}` : ''
   }
-  const researcherList = (ids: string[]) => ids.map(researcherLabel).filter(Boolean).join(', ')
+  const researcherList = (ids: string[]) => sortAlphabetical(ids.map(researcherLabel).filter(Boolean)).join(', ')
 
   const institutionLabel = institutions.data?.data.find((item) => item.id === values.institutionId)?.name ?? ''
   const facultyLabel = faculties.data?.find((item) => item.id === values.facultyId)?.name ?? ''
-  const destinationLabels = values.destinationIds
-    .map((id) => destinations.data?.data.find((item) => item.id === id)?.description)
-    .filter(Boolean)
-    .join(', ')
+  const destinationLabels = sortAlphabetical(
+    values.destinationIds
+      .map((id) => destinations.data?.data.find((item) => item.id === id)?.description ?? '')
+      .filter(Boolean),
+  ).join(', ')
   const modalityLabel = modalities.data?.data.find((item) => item.id === values.modalityId)?.name ?? ''
   const agreementLabel = agreements.data?.data.find((item) => item.id === values.agreementId)?.name ?? ''
   const hrlResearchLineLabel = lineasHrl.data?.data.find((item) => item.id === values.hrlResearchLineId)?.name ?? ''
   const meta2030ResearchLineLabel = lineasMeta2030.data?.data.find((item) => item.id === values.meta2030ResearchLineId)?.name ?? ''
 
+  const documentsIncomplete = !validity.documentos || Boolean(files && incompleteWizardRows(files, values.attachedDocuments).length)
+  const attachmentEntries = files
+    ? values.attachedDocuments
+      .map(({ value }, index) => ({
+        index,
+        title: value.trim().toUpperCase() || files.attachments[index]?.originalName || `Documento ${index + 1}: falta el nombre`,
+        file: files.attachments[index] ?? null,
+      }))
+      .filter((entry) => entry.title || entry.file)
+    : attachedDocuments.map((document, index) => ({ index, title: document, file: null as ProtocolDraftFile | null }))
+
   return (
-    <Stack gap={3} data-slot="protocol-summary" className="ex-wizard-summary">
-      <Stack as="section" gap={3} className="ex-surface ex-wizard-summary__section">
-        <h3 data-slot="summary-overview-title" className="ex-wizard-summary__heading ex-wizard-summary__heading--incomplete">Datos clave</h3>
-        <hr className="ex-separator" />
-        <dl data-slot="summary-highlights" className="ex-wizard-summary__highlights">
-          <SummaryRow label="N° de expediente" value={values.expedientNumber} mono />
-          <SummaryRow label="Investigador principal" value={researcherLabel(values.principalInvestigatorId)} />
-          <SummaryRow label="Monto de revisión" value={amount} mono />
-          <SummaryRow label="Título del proyecto" value={values.title} wide />
-        </dl>
-        <Stack gap={2} data-slot="summary-type" className={cx('ex-wizard-summary__type', !validity.tipo && 'ex-wizard-summary__type--incomplete')}>
-          <hr className="ex-separator" />
-          <Stack direction="row" wrap align="center" gap={2} data-slot="summary-type-header">
-            <h4 data-slot="summary-type-title" className="ex-wizard-summary__heading">Tipo de registro</h4>
-            {!validity.tipo && <Badge tone="warn" label="Falta completar" />}
-            <Button data-slot="button" className="ex-wizard-action" type="button" tone="plain" icon="sh-pencil" onClick={() => onEditStep('tipo')} size="sm" aria-label="Editar Tipo de registro">
-              Editar
-            </Button>
-          </Stack>
-          <dl data-slot="summary-type-list" className="ex-wizard-summary__type-list">
-              <SummaryRow
-                label="Tipo"
-                value={values.isAmendment ? 'Enmienda de un protocolo finalizado' : 'Nuevo protocolo'}
-              />
-              {values.isAmendment && (
-                <SummaryRow
-                  label="Protocolo original"
-                  mono
-                  value={originalProtocol ? `N° ${originalProtocol.expedientNumber}` : values.originalProtocolId}
-                />
-              )}
-            </dl>
-        </Stack>
-      </Stack>
+    <Stack gap={4} data-slot="protocol-summary" className="ex-wizard-summary">
+      <Alert tone="warning">
+        Una vez registrado el protocolo, no podrás editar sus datos desde este asistente.
+      </Alert>
 
       <div data-slot="summary-sections" className="ex-wizard-summary__sections">
-        <SummarySection wide title="Expediente y líneas" incomplete={!validity.expediente} onEdit={() => onEditStep('expediente')}>
-          <SummaryRow
-            label="N° de expediente"
-            mono
-            value={values.expedientNumber}
-          />
-          <SummaryRow label="Fecha de recepción" mono value={formatDisplayDate(values.receptionDate.slice(0, 10))} />
-          <SummaryRow label="Título" value={values.title} wide />
-          <SummaryRow label="Diseño del estudio" value={values.studyDesign} wide />
-          <SummaryRow label="Lugar de ejecución" value={values.executionLocation} />
-          <SummaryRow label="Institucional" value={values.isInstitutional ? 'Sí' : 'No'} />
-          <SummaryRow label="Destinos (memos)" value={destinationLabels} />
-          <SummaryRow label="Línea HRL" value={hrlResearchLineLabel} />
-          <SummaryRow label="Línea Meta 2030" value={meta2030ResearchLineLabel} />
+        <SummarySection
+          title="Tipo de registro"
+          incomplete={!validity.tipo}
+          badgeText={!values.isAmendment ? 'Nuevo protocolo' : undefined}
+          onEdit={() => onEditStep('tipo')}
+        >
+          {values.isAmendment ? (
+            <dl data-slot="summary-list" className="ex-wizard-summary__list">
+              <SummaryRow label="Tipo" value="Enmienda de un protocolo finalizado" strong />
+              <SummaryRow
+                label="Protocolo original"
+                tabular
+                strong
+                value={originalProtocol ? `N° ${originalProtocol.expedientNumber}` : values.originalProtocolId}
+              />
+            </dl>
+          ) : undefined}
+        </SummarySection>
+
+        <SummarySection title="Expediente y líneas" incomplete={!validity.expediente} onEdit={() => onEditStep('expediente')}>
+          <dl data-slot="summary-list" className="ex-wizard-summary__list">
+            <SummaryRow label="N° de expediente" tabular strong value={values.expedientNumber} />
+            <SummaryRow label="Fecha de recepción" tabular value={formatDisplayDate(values.receptionDate.slice(0, 10))} />
+            <SummaryRow label="Título del proyecto" strong value={values.title} />
+            <SummaryRow label="Diseño del estudio" value={values.studyDesign} />
+            <SummaryRow label="Lugar de ejecución" value={values.executionLocation} />
+            <SummaryRow label="Proyecto institucional" value={values.isInstitutional ? 'Sí' : 'No'} />
+            {values.isInstitutional && (
+              <SummaryRow label="Destinos (memos)" value={destinationLabels} wide />
+            )}
+            <SummaryRow label="Línea HRL" value={hrlResearchLineLabel} />
+            <SummaryRow label="Línea Meta 2030" value={meta2030ResearchLineLabel} />
+          </dl>
         </SummarySection>
 
         <SummarySection title="Equipo e institución" incomplete={!validity.equipoInstitucion} onEdit={() => onEditStep('equipoInstitucion')}>
-          <SummaryRow label="Investigador principal" value={researcherLabel(values.principalInvestigatorId)} />
-          <SummaryRow label="Coinvestigadores" value={researcherList(values.coinvestigatorIds)} />
-          <SummaryRow label="Asesores" value={researcherList(values.advisorIds)} />
-          <SummaryRow label="Institución" value={institutionLabel} />
-          <SummaryRow label="Facultad" value={facultyLabel} />
+          <dl data-slot="summary-list" className="ex-wizard-summary__list">
+            <SummaryRow label="Investigador principal" strong value={researcherLabel(values.principalInvestigatorId)} />
+            <SummaryRow label="Institución de procedencia" value={institutionLabel} />
+            {facultyLabel && <SummaryRow label="Facultad" value={facultyLabel} wide />}
+            <SummaryRow label="Coinvestigadores" value={researcherList(values.coinvestigatorIds)} />
+            <SummaryRow label="Asesores" value={researcherList(values.advisorIds)} />
+          </dl>
         </SummarySection>
 
-        <SummarySection title="Pago y Técnicas e Instrumentos" incomplete={!validity.pagoTecnicas} onEdit={() => onEditStep('pagoTecnicas')}>
-          <SummaryRow label="Propósito de revisión" value={values.reviewPurpose} />
-          <SummaryRow label="Modalidad" value={modalityLabel} />
-          <SummaryRow label="Convenio" value={values.isAgreement ? agreementLabel : 'No'} />
-          <SummaryRow label="Pago de revisión" mono value={amount} />
-          {!exonerado && <>
-            <SummaryRow label="Tipo de comprobante" value={RECEIPT_TYPE_LABELS[values.receiptType] ?? ''} />
-            <SummaryRow label="N° de comprobante" mono value={values.reviewReceipt} />
-          </>}
-          <SummaryRow label="Consentimiento informado" value={values.informedConsent ? 'Sí' : 'No'} />
-          <SummaryRow label="Uso de historias clínicas" value={values.usesClinicalHistory ? 'Sí' : 'No'} />
-          {values.usesClinicalHistory && (
-            <SummaryRow label="Requiere revisión de HC de estadística" value={values.requiresClinicalHistoryReview ? 'Sí' : 'No'} />
-          )}
-          {values.usesClinicalHistory && values.requiresClinicalHistoryReview && (
-            <>
-              <SummaryRow label="Monto de estadística" mono value={exonerado ? 'Exonerado (S/ 0.00)' : `S/ ${HC_REVIEW_FEE.toFixed(2)}`} />
-              {!exonerado && <>
-              <SummaryRow label="Tipo de comprobante de estadística" value={RECEIPT_TYPE_LABELS[values.clinicalHistoryReceiptType] ?? ''} />
-              <SummaryRow label="N° de comprobante de estadística" mono value={values.clinicalHistoryReceiptNumber} />
-              </>}
-            </>
-          )}
-          {values.usesClinicalHistory && (
-            <SummaryRow label="Certificado de buenas prácticas" value={values.goodPracticesCertificate ? 'Sí' : 'No'} />
-          )}
+        <SummarySection title="Pago y técnicas e instrumentos" incomplete={!validity.pagoTecnicas} onEdit={() => onEditStep('pagoTecnicas')}>
+          <Stack gap={4}>
+            <div className="ex-wizard-summary__subgroup">
+              <h4 className="ex-wizard-summary__subheading">Pago de revisión</h4>
+              <dl data-slot="summary-list" className="ex-wizard-summary__list">
+                <SummaryRow label="Propósito de revisión" value={values.reviewPurpose} />
+                <SummaryRow label="Modalidad" value={modalityLabel} />
+                <SummaryRow label="Convenio" value={values.isAgreement ? agreementLabel : 'No'} />
+                <SummaryRow label="Monto de revisión" tabular strong value={amount} />
+                {!exonerado && <>
+                  <SummaryRow label="Tipo de comprobante" value={RECEIPT_TYPE_LABELS[values.receiptType] ?? ''} />
+                  <SummaryRow label="N° de comprobante" tabular value={values.reviewReceipt} />
+                </>}
+              </dl>
+            </div>
+
+            <hr className="ex-separator" />
+
+            <div className="ex-wizard-summary__subgroup">
+              <h4 className="ex-wizard-summary__subheading">Técnicas e instrumentos</h4>
+              <dl data-slot="summary-list" className="ex-wizard-summary__list">
+                <SummaryRow label="Consentimiento informado" value={values.informedConsent ? 'Sí' : 'No'} />
+                <SummaryRow label="Uso de historias clínicas" value={values.usesClinicalHistory ? 'Sí' : 'No'} />
+                {values.usesClinicalHistory && (
+                  <>
+                    <SummaryRow label="Revisión de HC por estadística" value={values.requiresClinicalHistoryReview ? 'Sí' : 'No'} />
+                    <SummaryRow label="Certificado de buenas prácticas" value={values.goodPracticesCertificate ? 'Sí' : 'No'} />
+                  </>
+                )}
+                {values.usesClinicalHistory && values.requiresClinicalHistoryReview && (
+                  <>
+                    <SummaryRow label="Monto de estadística" tabular strong value={exonerado ? 'Exonerado (S/ 0.00)' : `S/ ${HC_REVIEW_FEE.toFixed(2)}`} />
+                    {!exonerado && <>
+                      <SummaryRow label="Comprobante de estadística" value={RECEIPT_TYPE_LABELS[values.clinicalHistoryReceiptType] ?? ''} />
+                      <SummaryRow label="N° de comprobante de estadística" tabular value={values.clinicalHistoryReceiptNumber} />
+                    </>}
+                  </>
+                )}
+              </dl>
+            </div>
+          </Stack>
         </SummarySection>
 
-        <SummarySection wide title="Protocolo" incomplete={false} onEdit={() => onEditStep('documentos')}>
-          <SummaryRow label="Archivo del protocolo" draftFile={files?.protocol}
-            load={files?.protocol && loadDraftFile ? loadDraftFile(files.protocol) : undefined}
-            value={files?.protocol?.originalName ?? 'Sin archivo'} />
-        </SummarySection>
-        <SummarySection wide title="Adjuntos" incomplete={!validity.documentos || Boolean(files && incompleteWizardRows(files, values.attachedDocuments).length)} onEdit={() => onEditStep('documentos')}>
-          {files ? <>
-            {values.attachedDocuments.map(({ value }, index) => {
-              const attachment = files.attachments[index] ?? null
-              return value.trim() || attachment ? (
-                <SummaryRow key={index} label={value.trim().toUpperCase() || `Documento ${index + 1}: falta el nombre`}
-                  draftFile={attachment} value={attachment?.originalName ?? 'Sin archivo'}
-                  load={attachment && loadDraftFile ? loadDraftFile(attachment) : undefined} />
-              ) : null
-            })}
-            {!values.attachedDocuments.length && <SummaryRow label="Documentos" value="Sin documentos adjuntos" />}
-          </> : attachedDocuments.length ? attachedDocuments.map((document, index) => (
-            <SummaryRow key={index} label={document} value="Sin archivo" />
-          )) : <SummaryRow label="Documentos" value="Sin documentos adjuntos" />}
+        <SummarySection title="Protocolo y documentos" incomplete={documentsIncomplete} onEdit={() => onEditStep('documentos')}>
+          <Stack gap={4}>
+            <div className="ex-wizard-summary__subgroup">
+              <h4 className="ex-wizard-summary__subheading">Protocolo</h4>
+              {files?.protocol ? (
+                <SummaryDocumentRow
+                  title={files.protocol.originalName}
+                  draftFile={files.protocol}
+                  load={loadDraftFile ? loadDraftFile(files.protocol) : undefined}
+                />
+              ) : (
+                <p className="ex-wizard-summary__empty-note">Sin archivo del protocolo</p>
+              )}
+            </div>
+
+            <hr className="ex-separator" />
+
+            <div className="ex-wizard-summary__subgroup">
+              <h4 className="ex-wizard-summary__subheading">
+                Documentos adjuntos{attachmentEntries.length > 0 ? ` (${attachmentEntries.length})` : ''}
+              </h4>
+              {attachmentEntries.length > 0 ? (
+                <div className="ex-wizard-summary__doc-list">
+                  {attachmentEntries.map((entry) => (
+                    <SummaryDocumentRow
+                      key={entry.file?.id ?? entry.index}
+                      title={entry.title}
+                      draftFile={entry.file}
+                      load={entry.file && loadDraftFile ? loadDraftFile(entry.file) : undefined}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <p className="ex-wizard-summary__empty-note">Sin documentos adjuntos</p>
+              )}
+            </div>
+          </Stack>
         </SummarySection>
       </div>
-
-      <Alert tone="warning">
-        Revisa todos los datos. Una vez registrado el protocolo, no podrás editarlo.
-      </Alert>
     </Stack>
   )
 }

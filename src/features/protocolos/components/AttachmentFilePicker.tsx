@@ -1,17 +1,20 @@
-import { Button, Icon, IconButton, Grid, Stack, cx } from '@hrl/core-ui'
+import { Button, Icon, IconButton, Stack, cx } from '@hrl/core-ui'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { FileVisual } from '@/components/shared/FileVisual'
+import { shouldShowDocumentTypeBadge } from './document-type-field'
 import { filterDroppedFiles, formatFileSize, hasFiles } from './protocol-file-rules'
+import { UploadLoadingBanner } from './UploadLoadingBanner'
 
 const ATTACHMENT_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
 
 /** Galería de adjuntos del borrador con barra de herramientas y arrastre nativo. */
-export function AttachmentFilePicker<T extends { id: string; originalName: string; sizeBytes: number }>({ files, max, disabled = false, pageDragging = false, busy = false, description, onFiles, onOpen, onRemove }: {
+export function AttachmentFilePicker<T extends { id: string; originalName: string; sizeBytes: number; documentType?: string | null }>({ files, max, disabled = false, pageDragging = false, busy = false, uploading = null, description, onFiles, onOpen, onRemove }: {
   files: { file: T; documentName: string }[]
   max: number
   disabled?: boolean
   pageDragging?: boolean
   busy?: boolean
+  uploading?: { current: number; total: number; name: string } | null
   description: string
   onFiles: (files: File[]) => void
   onOpen: (file: T) => void
@@ -118,6 +121,7 @@ export function AttachmentFilePicker<T extends { id: string; originalName: strin
     role="group"
     aria-label="Documentos adjuntos"
     aria-describedby={descriptionId}
+    aria-busy={uploading !== null || undefined}
     onDragEnter={handleDragEnter}
     onDragLeave={handleDragLeave}
     onDragEnd={handleDragEnd}
@@ -164,22 +168,35 @@ export function AttachmentFilePicker<T extends { id: string; originalName: strin
       />
     </Stack>
     <p aria-live="polite" className="ex-protocolo-files__sr">{announcement}</p>
+    {uploading !== null && <UploadLoadingBanner
+      label={`Subiendo «${uploading.name}»…`}
+      detail={`Archivo ${uploading.current} de ${uploading.total}`}
+      className="ex-protocolo-files__uploading-banner"
+    />}
     {rejected.length > 0 && <ul role="status" className="ex-protocolo-files__rejections">
       {rejected.map((item, index) => <li key={`${item.name}-${index}`}>{item.name}: {item.message}</li>)}
     </ul>}
-    {files.length > 0 && <Grid as="ul" min={120} gap={3} role="list" className="ex-protocolo-files__gallery">
-      {files.map(({ file, documentName }) => <li key={file.id} className="ex-protocolo-files__item">
-        <Button type="button" tone="plain"
-          className="ex-protocolo-files__tile"
-          aria-label={`Abrir ${file.originalName}`} title={file.originalName} disabled={busy}
-          onClick={() => onOpen(file)}>
-          <FileVisual name={file.originalName} className="ex-protocolo-files__visual" />
-          <span className="ex-protocolo-files__caption">{documentName}</span>
-          <span className="ex-protocolo-files__meta">{formatFileSize(file.sizeBytes)}</span>
-        </Button>
-        <IconButton data-slot="button" type="button" icon="sh-close" className="ex-protocolo-files__remove"
-          aria-label={`Quitar adjunto ${documentName}`} disabled={busy} onClick={() => onRemove(file)} />
-      </li>)}
-    </Grid>}
+    {files.length > 0 && <ul role="list" className="ex-protocolo-files__gallery">
+      {files.map(({ file, documentName }) => {
+        const showTypeBadge = shouldShowDocumentTypeBadge(documentName, file.documentType)
+        return <li key={file.id} className="ex-protocolo-files__item">
+          <Button type="button" tone="plain"
+            className="ex-protocolo-files__tile"
+            aria-label={`Abrir ${file.originalName}`} title={file.documentType ? `${file.originalName} · ${file.documentType}` : file.originalName} disabled={busy}
+            onClick={() => onOpen(file)}>
+            <FileVisual name={file.originalName} className="ex-protocolo-files__visual" />
+            <span className="ex-protocolo-files__caption" title={documentName}>{documentName}</span>
+            {showTypeBadge && file.documentType && (
+              <span className="ex-protocolo-files__type" title={file.documentType}>
+                <span className="ex-protocolo-files__type-text">{file.documentType}</span>
+              </span>
+            )}
+            <span className="ex-protocolo-files__meta">{formatFileSize(file.sizeBytes)}</span>
+          </Button>
+          <IconButton data-slot="button" type="button" icon="sh-close" className="ex-protocolo-files__remove"
+            aria-label={`Quitar adjunto ${documentName}`} disabled={busy} onClick={() => onRemove(file)} />
+        </li>
+      })}
+    </ul>}
   </div>
 }

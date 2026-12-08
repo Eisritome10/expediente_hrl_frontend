@@ -8,7 +8,8 @@ import { useAuth } from '@/hooks/useAuth'
 import { useMyNotifications } from '@/hooks/useNotifications'
 import { useViewMode } from '@/hooks/useViewMode'
 import { formatNotificationMeta, getNotificationDisplay } from '@/lib/notification-display'
-import { NAV_GROUPS, NAV_HOME, NAV_MODE_ADMIN, NAV_MODE_RESEARCHER, NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf, getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination, viewHasOwnSearch, type NavDestination } from '@/lib/navigation'
+import { NAV_GROUPS, NAV_HOME, NAV_MODE_ADMIN, NAV_MODE_RESEARCHER, NAV_RESEARCHER_DESTINATIONS, NAV_SETTINGS, destinationsOf, getBreadcrumbs, getResearcherBreadcrumbs, isPathInDestination, viewHasOwnSearch, type Crumb, type NavDestination } from '@/lib/navigation'
+import { ShellBreadcrumbProvider } from '@/layouts/shell-breadcrumb.context'
 import { USER_ROLE_LABELS } from '@/pages/users/user-roles'
 import type { ViewMode } from '@/lib/view-mode'
 
@@ -35,6 +36,7 @@ function ShellContent({ mode }: { mode: ShellMode }) {
   const contentRef = useRef<HTMLDivElement>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [readIds, setReadIds] = useState<Set<string | number>>(() => new Set())
+  const [overrideCrumbs, setOverrideCrumbs] = useState<Crumb[] | null>(null)
   const destinations = useMemo<NavDestination[]>(() => mode === 'committee'
     ? [{ label: 'Inicio', to: '/comite', icon: 'sh-home', group: null }, { label: 'Protocolos del comité', to: '/comite/protocolos', icon: 'sh-doc', group: null }, { label: 'Tipos de observación', to: '/comite/tipos-observacion', icon: 'sh-lines', group: null }]
     : mode === 'researcher'
@@ -58,8 +60,9 @@ function ShellContent({ mode }: { mode: ShellMode }) {
     : mode === 'researcher'
     ? getResearcherBreadcrumbs(pathname)
     : getBreadcrumbs(pathname), [mode, pathname])
-  const title = crumbs.at(-1)?.label
-  const detailRoute = title === 'Detalle' || title === 'Nueva institución' || title === 'Editar institución'
+  const effectiveCrumbs = overrideCrumbs && overrideCrumbs.length > 0 ? overrideCrumbs : crumbs
+  const title = effectiveCrumbs.at(-1)?.label
+  const detailRoute = Boolean(overrideCrumbs && overrideCrumbs.length > 0) || title === 'Detalle' || title === 'Nueva institución' || title === 'Editar institución'
 
   const notifications: ShellNotification[] = notificationsEnabled ? (myNotifications ?? []).map((notification) => {
     const unread = !notification.read && !readIds.has(notification.id)
@@ -107,7 +110,7 @@ function ShellContent({ mode }: { mode: ShellMode }) {
       }}>
       <AppShell brand="OADI" themeKey="hrl.theme" navItems={navItems} collapsibleGroups={collapsibleGroups}
         active={active} onSelect={onSelect} title={title ?? ''}
-        breadcrumbs={(detailRoute ? crumbs : crumbs.slice(0, -1)).map((crumb, index) => ({ label: crumb.label, href: detailRoute && index === crumbs.length - 1 ? undefined : crumb.to }))}
+        breadcrumbs={(detailRoute ? effectiveCrumbs : effectiveCrumbs.slice(0, -1)).map((crumb, index) => ({ label: crumb.label, href: detailRoute && index === effectiveCrumbs.length - 1 ? undefined : crumb.to }))}
         user={{ name: accountName, role: accountRoles || undefined, email: user?.email ?? undefined }}
         accountItems={[
           { id: 'settings', label: 'Ajustes', icon: 'sh-gear', onSelect: () => { void navigate(NAV_SETTINGS.to) } },
@@ -115,7 +118,7 @@ function ShellContent({ mode }: { mode: ShellMode }) {
         ]} onSignOut={() => { void logout() }} notifications={notifications}
         primaryAction={mode === 'admin' ? { icon: 'sh-search', label: 'Buscar en el sistema', description: `Buscar opciones… (${searchShortcut})`, onClick: () => setSearchOpen(true) } : undefined}>
         {/* hrl-nativo: contenedor DOM requerido para la animación GSAP del contenido. */}
-        <div ref={contentRef} data-slot="page-content" className="ex-shell-page"><Outlet /></div>
+        <div ref={contentRef} data-slot="page-content" className="ex-shell-page"><ShellBreadcrumbProvider setCrumbs={setOverrideCrumbs}><Outlet /></ShellBreadcrumbProvider></div>
       </AppShell>
       {mode === 'admin' && <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />}
     </div>

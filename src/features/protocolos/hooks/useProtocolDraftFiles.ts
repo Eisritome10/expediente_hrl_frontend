@@ -35,12 +35,12 @@ export function useProtocolDraftFileMutations(draftId: string) {
   })
 
   const uploadAttachment = useMutation({
-    mutationFn: ({ file, name }: { file: File; name: string }) => uploadProtocolDraftAttachment(draftId, file, name),
+    mutationFn: ({ file, name, documentType }: { file: File; name: string; documentType?: string | null }) => uploadProtocolDraftAttachment(draftId, file, name, documentType),
     onSuccess: (file) => updateFiles((files) => [...files, file]),
   })
 
   const rename = useMutation({
-    mutationFn: ({ fileId, name }: { fileId: string; name: string }) => renameProtocolDraftFile(draftId, fileId, name),
+    mutationFn: ({ fileId, name, documentType }: { fileId: string; name: string; documentType?: string | null }) => renameProtocolDraftFile(draftId, fileId, name, documentType),
     onSuccess: (file) => updateFiles((files) => files.map((item) => (item.id === file.id ? file : item))),
   })
 

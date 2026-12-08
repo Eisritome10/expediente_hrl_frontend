@@ -9,7 +9,7 @@ export type FormMultiComboboxProps<T extends FieldValues> = FormControlProps<T> 
 export function FormMultiCombobox<T extends FieldValues>(props: FormMultiComboboxProps<T>) {
   const { field: { ref: controlRef, ...field }, fieldState } = useController<T>(props)
   const generatedId = useId()
-  const { id = generatedId, label, hint, description, required, error, options, placeholder, loading, emptyMessage, onCreateNew } = props
+  const { id = generatedId, label, hint, description, required, error, options, placeholder, loading, emptyMessage, createLabel, onCreateNew } = props
   const message = fieldState.error?.message ?? error
   const help = hint ?? description
   return (
@@ -30,7 +30,7 @@ export function FormMultiCombobox<T extends FieldValues>(props: FormMultiCombobo
         aria-describedby={[message && `${id}-error`, help && `${id}-hint`].filter(Boolean).join(' ') || undefined}
         options={options} value={field.value ?? []} onChange={field.onChange} label={label}
         disabled={field.disabled} placeholder={placeholder} loading={loading}
-        emptyMessage={emptyMessage} onCreateNew={onCreateNew} />
+        emptyMessage={emptyMessage} createLabel={createLabel} onCreateNew={onCreateNew} />
       <FormControlMessages id={id} error={message} hint={help} />
     </div>
   )
