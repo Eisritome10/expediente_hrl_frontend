@@ -6,6 +6,9 @@
   border-radius: var(--radius);
   background: var(--bg-surface);
   color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: var(--weight-regular);
   text-align: start;
 }
 
@@ -59,7 +62,8 @@
   padding: var(--space-2) var(--space-3);
   border-block-end: thin solid var(--border);
   color: var(--foreground);
-  font-size: var(--text-sm);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
   cursor: pointer;
 }
 
@@ -99,7 +103,7 @@
 .ex-combobox-heading,
 .ex-combobox-status {
   color: var(--subtle-foreground);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
 }
 
 .ex-combobox-heading {
@@ -139,20 +143,21 @@
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: thin solid var(--input-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  background: var(--surface);
   cursor: pointer;
   transition: border-color var(--transition-base), background var(--transition-base);
 }
 
 .ex-radio-card:has(input:checked) {
   border-color: var(--primary);
-  background: var(--info-soft);
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
 }
 
-.ex-radio-card:hover:has(input:enabled) {
-  border-color: var(--primary);
+.ex-radio-card:hover:has(input:enabled):not(:has(input:checked)) {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+  background: var(--row-hover);
 }
 
 .ex-radio-card:has(input:focus-visible) {
@@ -179,22 +184,23 @@
   flex-shrink: 0;
   inline-size: var(--space-4);
   block-size: var(--space-4);
-  margin-block-start: var(--space-1);
-  border: thin solid var(--input-border);
+  margin-block-start: 2px;
+  border: 1.5px solid var(--input-border);
   border-radius: var(--radius-full);
-  background: var(--bg-surface);
+  background: var(--surface);
 }
 
 .ex-radio-input:checked + .ex-radio-indicator {
   border-color: var(--primary);
   background: var(--primary);
-  box-shadow: inset 0 0 0 var(--space-1) var(--bg-surface);
+  box-shadow: inset 0 0 0 3px var(--surface);
 }
 
 .ex-radio-label {
-  color: var(--text-primary);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
 }
 
 .ex-radio-card:has(input:disabled) .ex-radio-label,
@@ -232,7 +238,7 @@
   .ex-radio-card, .ex-combobox-trigger, .ex-combobox-option { transition: none; animation: none; }
 }
 
-.ex-radio-description { font-size: var(--text-xs); }
+.ex-radio-description { font-size: var(--text-sm); line-height: var(--leading-normal); }
 @media (max-width: 639px) {
   .hrl-modal:has(.ex-combobox-dialog) .hrl-modal__cerrar { min-inline-size: 44px; min-block-size: 44px; }
 }

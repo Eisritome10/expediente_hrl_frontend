@@ -14,21 +14,33 @@ export function DestinationFormDialog({
   open,
   onClose,
   destination,
+  variant = 'sheet',
+  onCreated,
 }: {
   open: boolean
   onClose: () => void
   destination: Destination | null
+  variant?: 'dialog' | 'sheet'
+  onCreated?: (destination: Destination) => void
 }) {
   if (!open) return null
 
   return (
-    <FormDialog variant="sheet" onClose={onClose} title={destination ? 'Editar destino' : 'Nuevo destino'}>
-      <DestinationFormFields key={destination?.id ?? 'new'} destination={destination} onClose={onClose} />
+    <FormDialog variant={variant} onClose={onClose} title={destination ? 'Editar destino' : 'Nuevo destino'}>
+      <DestinationFormFields key={destination?.id ?? 'new'} destination={destination} onClose={onClose} onCreated={onCreated} />
     </FormDialog>
   )
 }
 
-function DestinationFormFields({ destination, onClose }: { destination: Destination | null; onClose: () => void }) {
+function DestinationFormFields({
+  destination,
+  onClose,
+  onCreated,
+}: {
+  destination: Destination | null
+  onClose: () => void
+  onCreated?: (destination: Destination) => void
+}) {
   const isEditing = Boolean(destination)
   const [formError, setFormError] = useState<string | null>(null)
   const createDestination = useCreateDestination()
@@ -53,7 +65,8 @@ function DestinationFormFields({ destination, onClose }: { destination: Destinat
         const updatePayload: UpdateDestinationInput = payload
         await updateDestination.mutateAsync({ id: destination.id, payload: updatePayload })
       } else {
-        await createDestination.mutateAsync(payload)
+        const created = await createDestination.mutateAsync(payload)
+        onCreated?.(created)
       }
       onClose()
     } catch (error) {

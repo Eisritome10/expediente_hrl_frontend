@@ -16,15 +16,20 @@ export function uploadProtocolDraftProtocol(draftId: string, file: File, name: s
   return apiFetch<ProtocolDraftFile>(`${draftsPath(draftId)}/files/protocol`, { method: 'PUT', body, skipConfirm: true })
 }
 
-export function uploadProtocolDraftAttachment(draftId: string, file: File, name: string) {
+export function uploadProtocolDraftAttachment(draftId: string, file: File, name: string, documentType?: string | null) {
   const body = new FormData()
   body.append('file', file)
   body.append('name', name)
+  if (documentType?.trim()) body.append('documentType', documentType.trim())
   return apiFetch<ProtocolDraftFile>(`${draftsPath(draftId)}/files/attachments`, { method: 'POST', body, skipConfirm: true })
 }
 
-export function renameProtocolDraftFile(draftId: string, fileId: string, name: string) {
-  return apiFetch<ProtocolDraftFile>(`${draftsPath(draftId)}/files/${encodeURIComponent(fileId)}`, { method: 'PATCH', body: { name }, skipConfirm: true })
+export function renameProtocolDraftFile(draftId: string, fileId: string, name: string, documentType?: string | null) {
+  return apiFetch<ProtocolDraftFile>(`${draftsPath(draftId)}/files/${encodeURIComponent(fileId)}`, {
+    method: 'PATCH',
+    body: { name, ...(documentType !== undefined ? { documentType } : {}) },
+    skipConfirm: true,
+  })
 }
 
 export function deleteProtocolDraftFile(draftId: string, fileId: string) {

@@ -214,6 +214,8 @@ export interface ProtocolFile {
   id: string
   kind: ProtocolFileKind
   documentName: string | null
+  /** Tipo de documento del adjunto (catálogo u otro texto libre); `null` si no aplica. */
+  documentType: string | null
   documentId: string | null
   version: number
   reviewId: string | null
@@ -240,6 +242,8 @@ export interface ProtocolDraftFile {
   draftId: string
   kind: ProtocolDraftFileKind
   documentName: string | null
+  /** Tipo de documento del adjunto; `null` si no aplica o aún no se especificó. */
+  documentType: string | null
   originalName: string
   mimeType: string
   sizeBytes: number

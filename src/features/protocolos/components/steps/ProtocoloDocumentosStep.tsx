@@ -6,6 +6,7 @@ import { FileDropZone } from '@/features/protocolos/components/FileDropZone'
 import { AttachmentFilePicker } from '@/features/protocolos/components/AttachmentFilePicker'
 import { DraftFileDialog } from '@/features/protocolos/components/DraftFileDialog'
 import { DraftFileTile } from '@/features/protocolos/components/DraftFileTile'
+import { UploadLoadingBanner } from '@/features/protocolos/components/UploadLoadingBanner'
 import { documentNameUpperCase } from '@/features/protocolos/components/document-name'
 import { normalizeDocumentName, splitFileName } from '@/features/protocolos/components/protocol-file-rules'
 import { useFileDragActive } from '@/features/protocolos/hooks/useFileDragActive'
@@ -40,6 +41,7 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
   const [removingIndex, setRemovingIndex] = useState<number | null>(null)
   const protocolFile = wizardFiles.files.protocol
   const zonesDisabled = wizardFiles.loading || wizardFiles.loadFailed || wizardFiles.uploading !== null
+  const uploadLabel = wizardFiles.uploading ? `Subiendo «${wizardFiles.uploading.name}»…` : undefined
   const reviewing = wizardFiles.reviewing
   const dragging = useFileDragActive(!reviewing && !wizardFiles.uploading && !wizardFiles.loading)
   const removeAll = () => {
@@ -57,19 +59,21 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
       Los archivos se guardan en el borrador del servidor (zona draft) y se conservan hasta 30 días sin actividad. Al registrar el protocolo pasan a su ubicación definitiva.
     </p>
     {wizardFiles.loading && <p role="status" className="ex-wizard-file-progress">Cargando archivos del borrador…</p>}
-    {wizardFiles.uploading && <p role="status" className="ex-wizard-file-progress">
-      Subiendo «{wizardFiles.uploading.name}»… ({wizardFiles.uploading.current} de {wizardFiles.uploading.total})
-    </p>}
+    {wizardFiles.uploading?.slot === 'protocol' && <UploadLoadingBanner
+      label={`Subiendo «${wizardFiles.uploading.name}»…`}
+      detail={`Archivo ${wizardFiles.uploading.current} de ${wizardFiles.uploading.total}`}
+    />}
     {wizardFiles.loadFailed && <Stack gap={2} className="ex-wizard-details">
       <p role="status" className="ex-wizard-file-warning">No se pudieron cargar los archivos del borrador.</p>
       <Button type="button" tone="ghost" className="ex-wizard-action" onClick={wizardFiles.reload}>Reintentar</Button>
     </Stack>}
-    <Stack as="section" gap={3} aria-labelledby={`${id}-protocol`} className="ex-wizard-section">
+    <Stack as="section" gap={3} aria-labelledby={`${id}-protocol`} className="ex-surface ex-wizard-card ex-wizard-section">
       <Stack gap={1} className="ex-wizard-section-heading">
         <h3 id={`${id}-protocol`} className="ex-wizard-heading">Protocolo</h3>
         <p className="ex-wizard-hint">Opcional, recomendado</p>
       </Stack>
       {!protocolFile && <FileDropZone slot="protocol" multiple={false} remainingSlots={1} disabled={zonesDisabled}
+        uploading={wizardFiles.uploading?.slot === 'protocol'} uploadingLabel={uploadLabel}
         pageDragging={dragging}
         label="Archivo del protocolo" description="PDF o DOCX, hasta 20 MB."
         onFiles={([file]) => wizardFiles.enqueue('protocol', [file])} />}
@@ -81,7 +85,7 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
           else void wizardFiles.removeProtocol()
         }} />}
     </Stack>
-    <Stack as="section" gap={4} aria-labelledby={`${id}-attachments`} className="ex-wizard-step">
+    <Stack as="section" gap={4} aria-labelledby={`${id}-attachments`} className="ex-surface ex-wizard-card ex-wizard-step">
       <Stack gap={1} className="ex-wizard-section-heading">
         <h3 id={`${id}-attachments`} className="ex-wizard-heading">Documentos adjuntos</h3>
         <p className="ex-wizard-hint">Opcionales. Sus nombres figurarán en la constancia de ética. Cada adjunto debe tener nombre y archivo.</p>
@@ -91,6 +95,7 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
       </p>}
       <AttachmentFilePicker files={attachmentRows} max={ATTACHED_DOCUMENTS_MAX}
         disabled={zonesDisabled || !protocolFile || fields.length >= ATTACHED_DOCUMENTS_MAX}
+        uploading={wizardFiles.uploading?.slot === 'attachment' ? wizardFiles.uploading : null}
         pageDragging={dragging} busy={wizardFiles.busy} description={ATTACHMENT_DESCRIPTION}
         onFiles={(files) => wizardFiles.enqueue('attachment', files)}
         onOpen={(file) => wizardFiles.startEdit(file)}
@@ -120,6 +125,7 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
               Falta el archivo de este documento. Selecciona un archivo o quita el adjunto para continuar.
             </p>
             <FileDropZone slot="attachment" multiple={false} remainingSlots={1} disabled={zonesDisabled}
+              uploading={wizardFiles.uploading?.slot === 'attachment'} uploadingLabel={uploadLabel}
               pageDragging={dragging}
               label={`Archivo del documento ${index + 1}`} description={ATTACHMENT_DESCRIPTION}
               onFiles={([f]) => wizardFiles.enqueue('attachment', [f], index)} />
@@ -138,15 +144,16 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
         setRemovingIndex(null)
         void wizardFiles.removeAttachment(index, () => remove(index))
       }} />}
-    {reviewing && <DraftFileDialog key={`${reviewing.id}:${reviewing.documentName ?? ''}`}
+    {reviewing && <DraftFileDialog key={`${reviewing.id}:${reviewing.documentName ?? ''}:${reviewing.documentType ?? ''}`}
       kind={reviewing.kind}
       fileName={reviewing.originalName} sizeBytes={reviewing.sizeBytes}
       initialName={currentDraftFileBaseName(reviewing)}
+      initialDocumentType={reviewing.documentType}
       existingNames={wizardFiles.attachmentNames.filter((name) => normalizeDocumentName(name) !== normalizeDocumentName(reviewing.documentName ?? ''))}
       saving={wizardFiles.saving} error={wizardFiles.dialogError}
       progress={wizardFiles.reviewProgress}
       load={wizardFiles.loadFile(reviewing)}
-      onSubmit={(name) => void wizardFiles.confirmEdit(name)} onCancel={wizardFiles.cancelEdit}
+      onSubmit={(name, documentType) => void wizardFiles.confirmEdit(name, documentType)} onCancel={wizardFiles.cancelEdit}
       onRemove={() => void wizardFiles.deleteReviewing((index) => remove(index))} />}
   </Stack>
 }

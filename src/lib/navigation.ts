@@ -53,7 +53,7 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   { label: 'Modalidades', to: '/modalidades', icon: 'sh-flask', group: 'catalogs', keywords: ['pregrado', 'posgrado', 'tarifa'], roles: ['SUPERADMIN'] },
   { label: 'Convenios', to: '/convenios', icon: 'sh-swap', group: 'catalogs', keywords: ['exoneracion'], roles: ['SUPERADMIN'] },
   { label: 'Tipos de observación', to: '/tipos-observacion', icon: 'sh-lines', group: 'catalogs', roles: ['SUPERADMIN'] },
-  { label: 'Documentos solicitables', to: '/documentos-solicitables', icon: 'sh-doc', group: 'catalogs', keywords: ['consentimiento', 'documento', 'observacion'], roles: ['SUPERADMIN', 'ADMIN'] },
+  { label: 'Documentos solicitables', to: '/documentos-solicitables', icon: 'sh-doc', group: 'catalogs', keywords: ['consentimiento', 'documento', 'observacion', 'tipo', 'tipos', 'adjunto'], roles: ['SUPERADMIN', 'ADMIN'] },
   { label: 'Tipos de revisión', to: '/tipos-revision', icon: 'sh-stamp', group: 'catalogs', keywords: ['revision', 'completa', 'expedita'], roles: ['SUPERADMIN'] },
   { label: 'Líneas de investigación', to: '/lineas-investigacion', icon: 'sh-chart', group: 'catalogs', keywords: ['meta 2030', 'hrl'], roles: ['SUPERADMIN'] },
 ]
@@ -96,6 +96,28 @@ export interface Crumb {
   label: string
   /** Sin `to`, la miga es solo contexto (por ejemplo el grupo del menú). */
   to?: string
+}
+
+/** Etiquetas de las pestañas del detalle de protocolo en el hilo de Ariadna. */
+export const PROTOCOL_DETAIL_TAB_LABELS: Record<string, string> = {
+  information: 'Información',
+  observations: 'Observaciones',
+  history: 'Historial',
+}
+
+/** Migas del detalle: sección de origen, expediente y pestaña activa. */
+export function buildProtocolDetailBreadcrumbs(params: {
+  baseLabel: string
+  baseTo: string
+  expedientNumber: string
+  sectionLabel?: string
+}): Crumb[] {
+  const section = params.sectionLabel?.trim() || 'Información'
+  return [
+    { label: params.baseLabel, to: params.baseTo },
+    { label: `N° ${params.expedientNumber}` },
+    { label: section },
+  ]
 }
 
 export function getResearcherBreadcrumbs(pathname: string): Crumb[] {

@@ -40,7 +40,7 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
   const files = useMemo(() => buildWizardDraftFiles(rows, query.data ?? []), [rows, query.data])
   const attachmentNames = rows.map((row) => row.value).filter((value) => value.trim() !== '')
 
-  const [uploading, setUploading] = useState<{ current: number; total: number; name: string } | null>(null)
+  const [uploading, setUploading] = useState<{ slot: WizardDraftFileSlot; current: number; total: number; name: string } | null>(null)
   const [reviewQueue, setReviewQueue] = useState<ProtocolDraftFile[]>([])
   const [reviewProgress, setReviewProgress] = useState<{ current: number; total: number } | null>(null)
   const [saving, setSaving] = useState(false)
@@ -94,7 +94,7 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
     const uploaded: ProtocolDraftFile[] = []
     try {
       for (const [index, item] of items.entries()) {
-        setUploading({ current: index + 1, total: items.length, name: item.file.name })
+        setUploading({ slot, current: index + 1, total: items.length, name: item.file.name })
         let name: string
         if (slot === 'protocol') {
           name = documentNameUpperCase(defaultDraftFileName('protocol', item.file.name, []))
@@ -162,7 +162,7 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
     advanceReview()
   }
 
-  const confirmEdit = async (name: string) => {
+  const confirmEdit = async (name: string, documentType: string | null = null) => {
     const target = editing ?? reviewQueue[0] ?? null
     if (!target) return
     const fromEditing = editing !== null
@@ -170,7 +170,12 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
     setSaving(true)
     setDialogError(null)
     try {
-      await mutations.rename.mutateAsync({ fileId: target.id, name: upperName })
+      await mutations.rename.mutateAsync({
+        fileId: target.id,
+        name: upperName,
+        // Solo los adjuntos tienen tipo de documento; en el protocolo se omite.
+        documentType: target.kind === 'ATTACHMENT' ? documentType : undefined,
+      })
       if (target.kind === 'ATTACHMENT') {
         const currentRows = methods.getValues('attachedDocuments')
         const previousName = normalizeDocumentName(target.documentName ?? '')

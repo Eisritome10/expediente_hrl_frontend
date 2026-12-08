@@ -7,6 +7,7 @@ import { DatePicker } from '@/components/shared/date-picker'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { useAuditLogsList } from '@/hooks/useAuditLogs'
+import { sortByLabel } from '@/lib/sort'
 import {
   AUDIT_ACTION_LABELS,
   AUDIT_ACTION_TONES,
@@ -95,11 +96,11 @@ export function AuditLogsListPage() {
         <CompactSelect aria-label="Filtrar por tipo de recurso" width="100%" value={resourceType || 'all'} onChange={({ target: { value } }) => {
           setResourceType(value === 'all' ? '' : value as AuditResourceType)
           setPage(1)
-        }} options={[{ value: 'all', label: 'Todos los recursos' }, ...FILTERABLE_AUDIT_RESOURCES.map((resource) => ({ value: resource, label: AUDIT_RESOURCE_LABELS[resource] }))]} />
+        }} options={[{ value: 'all', label: 'Todos los recursos' }, ...sortByLabel(FILTERABLE_AUDIT_RESOURCES.map((resource) => ({ value: resource, label: AUDIT_RESOURCE_LABELS[resource] })))]} />
         <CompactSelect aria-label="Filtrar por acción" width="100%" value={action || 'all'} onChange={({ target: { value } }) => {
           setAction(value === 'all' ? '' : value as AuditAction)
           setPage(1)
-        }} options={[{ value: 'all', label: 'Todas las acciones' }, ...FILTERABLE_AUDIT_ACTIONS.map((auditAction) => ({ value: auditAction, label: AUDIT_ACTION_LABELS[auditAction] }))]} />
+        }} options={[{ value: 'all', label: 'Todas las acciones' }, ...sortByLabel(FILTERABLE_AUDIT_ACTIONS.map((auditAction) => ({ value: auditAction, label: AUDIT_ACTION_LABELS[auditAction] })))]} />
         <Stack direction="row" wrap align="end" gap={2} data-slot="audit-date-filters" className="ex-admin__audit-dates">
           <Stack gap={2} data-slot="audit-date-from" className="ex-admin__audit-date-filter">
             <label htmlFor="audit-date-from" className="ex-form-label">Desde</label>

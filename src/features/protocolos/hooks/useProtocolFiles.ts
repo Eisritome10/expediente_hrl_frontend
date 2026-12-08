@@ -46,15 +46,15 @@ export function useUploadProtocolFile(protocolId: string) {
 }
 
 export function useUploadAttachmentFile(protocolId: string) {
-  return useFileMutation(protocolId, ({ documentName, file }: { documentName: string; file: File }) => uploadAttachmentFile(protocolId, documentName, file), 'Adjunto guardado')
+  return useFileMutation(protocolId, ({ documentName, file, documentType }: { documentName: string; file: File; documentType?: string | null }) => uploadAttachmentFile(protocolId, documentName, file, documentType), 'Adjunto guardado')
 }
 
 export function useAddAttachmentFile(protocolId: string) {
-  return useFileMutation(protocolId, ({ name, file }: { name: string | null; file: File }) => addAttachmentFile(protocolId, name, file), 'Adjunto guardado')
+  return useFileMutation(protocolId, ({ name, file, documentType }: { name: string | null; file: File; documentType?: string | null }) => addAttachmentFile(protocolId, name, file, documentType), 'Adjunto guardado')
 }
 
 export function useRenameProtocolFile(protocolId: string) {
-  return useFileMutation(protocolId, ({ fileId, name }: { fileId: string; name: string }) => renameProtocolFile(protocolId, fileId, name), 'Nombre actualizado')
+  return useFileMutation(protocolId, ({ fileId, name, documentType }: { fileId: string; name: string; documentType?: string | null }) => renameProtocolFile(protocolId, fileId, name, documentType), 'Nombre actualizado')
 }
 
 export function useDeleteProtocolFile(protocolId: string) {

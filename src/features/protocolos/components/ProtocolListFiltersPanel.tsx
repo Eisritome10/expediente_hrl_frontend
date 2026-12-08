@@ -7,10 +7,11 @@ import { stagesForCommittee } from '@/features/protocolos/components/protocol-fi
 import { DEFAULT_PROTOCOL_LIST_FILTERS, isFilterStateComplete, periodLabel, type ProtocolListFilterState, type ProtocolPeriod } from '@/features/protocolos/components/protocol-list-filters'
 import { PROTOCOL_STAGE_CONFIG } from '@/features/protocolos/components/protocol-status'
 import { formatDisplayDate } from '@/lib/iso-date'
+import { sortByLabel } from '@/lib/sort'
 import type { Committee, ProtocolStage } from '@/types/entities'
 
 const periods: ProtocolPeriod[] = ['all', 'month', 'quarter', 'year', 'custom']
-const committees = Object.keys(COMMITTEE_COLOR_CLASSES) as Committee[]
+const committees = (Object.keys(COMMITTEE_COLOR_CLASSES) as Committee[]).sort((a, b) => a.localeCompare(b, 'es'))
 
 export function ProtocolListFiltersPanel({ value, activeCount, onApply }: {
   value: ProtocolListFilterState
@@ -59,7 +60,7 @@ export function ProtocolListFiltersPanel({ value, activeCount, onApply }: {
       <FormKitControl controlRef={() => {}} attributes={{ id: `${id}-stage` }}>
         <Input kind="select" label="Estado" value={draft.stage || 'all'}
           onChange={(event) => setDraft({ ...draft, stage: event.target.value === 'all' ? '' : event.target.value as ProtocolStage })}
-          options={[{ value: 'all', label: 'Todos los estados' }, ...stagesForCommittee(draft.committee).map((stage) => ({ value: stage, label: PROTOCOL_STAGE_CONFIG[stage].label }))]} />
+          options={[{ value: 'all', label: 'Todos los estados' }, ...sortByLabel(stagesForCommittee(draft.committee).map((stage) => ({ value: stage, label: PROTOCOL_STAGE_CONFIG[stage].label })))]} />
       </FormKitControl>
     </Stack>
   )

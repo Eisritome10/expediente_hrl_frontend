@@ -12,7 +12,7 @@ export function AutosaveBadge({ savedAt, storageFailed, paused }: AutosaveBadgeP
 
   return (
     <span data-slot="autosave-status" role="status" aria-live="polite" aria-atomic="true">
-      {visible && <span className="ex-protocolo-autosave"><Badge tone={storageFailed ? 'crit' : 'none'} label={<>
+      {visible && <span className="ex-protocolo-autosave"><Badge tone={storageFailed ? 'crit' : paused ? 'warn' : 'ok'} label={<>
         {storageFailed ? 'No se pudo guardar' : paused ? 'Guardado pausado' : <>
           Borrador guardado <time data-slot="autosave-time" dateTime={savedAt!} className="ex-protocolo-number">{formatTime(savedAt!)}</time>
         </>}

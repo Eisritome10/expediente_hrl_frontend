@@ -35,6 +35,7 @@ import { HC_REVIEW_FEE, createProtocolFormDefaultValues, protocolFormSchema, pro
 import type { CreateProtocolInput } from '@/types/entities'
 import { PROTOCOL_WIZARD_STEPS } from '@/features/protocolos/components/protocol-wizard-steps'
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
+import { computeProtocolWizardFieldProgress } from '@/features/protocolos/components/protocol-wizard-progress'
 import { useWizardDraftFiles } from '@/features/protocolos/hooks/useWizardDraftFiles'
 import { hasWizardDraftFiles, incompleteWizardRows } from '@/features/protocolos/components/protocol-draft-files'
 import { promoteProtocolDraft } from '@/api/protocol-drafts'
@@ -156,8 +157,14 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
   const registrationBusy = createProtocol.isPending || checkingRegistration || uploadingFiles || wizardFiles.busy
   // Esta lectura observa todos los datos sin publicar errores en react-hook-form.
   useProtocolPayment(methods)
-  const stepValidity = protocolStepValidity(methods.watch())
+  const watchedValues = methods.watch()
+  const stepValidity = protocolStepValidity(watchedValues)
   stepValidity.documentos &&= incompleteFiles.length === 0
+  const stepFieldProgress = computeProtocolWizardFieldProgress(watchedValues, {
+    maxStepReached,
+    hasProtocolFile: Boolean(wizardFiles.files.protocol),
+    attachmentFiles: wizardFiles.files.attachments,
+  })
   const { savedAt, storageFailed, externalChange, saveNow, discard } = useProtocolDraft({
     userId, draftId, methods, stepIndex, maxStepReached, baseline, initial,
   })
@@ -466,6 +473,9 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
           id: step.id,
           label: step.label,
           disabled: registrationBusy || createProtocol.isSuccess || index > maxStepReached,
+          isSummary: step.key === 'resumen',
+          completed: step.key === 'resumen' ? false : Boolean(stepValidity[step.key]),
+          progress: step.key === 'resumen' ? undefined : stepFieldProgress[step.key],
           state: index === stepIndex ? 'current' : index > maxStepReached ? 'pending'
             : step.key === 'resumen' ? 'review' : stepValidity[step.key] ? 'complete' : 'incomplete',
         }))}
@@ -476,11 +486,13 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         }}
       />}
       footer={
-        <Stack direction="row" wrap align="center" justify="center" gap={2} data-slot="protocol-wizard-actions" className="ex-wizard-page__actions">
-          <Button data-slot="button" type="button" tone="ghost" onClick={goBack} disabled={registrationBusy || createProtocol.isSuccess || stepIndex === 0} className="ex-wizard-edit__previous">
-            <Icon name="sh-chevron" className="ex-icon--back" />
-            Anterior
-          </Button>
+        <Stack direction="row" wrap align="center" justify="between" gap={2} data-slot="protocol-wizard-actions" className="ex-wizard-page__actions">
+          {stepIndex > 0 ? (
+            <Button data-slot="button" type="button" tone="ghost" onClick={goBack} disabled={registrationBusy || createProtocol.isSuccess} className="ex-wizard-page__previous">
+              <Icon name="sh-chevron" className="ex-icon--back" />
+              Anterior
+            </Button>
+          ) : <span aria-hidden="true" />}
           {isLastStep ? (
             <Button data-slot="button" type="button" disabled={externalChange !== null || registrationBusy || createProtocol.isSuccess
               || checkingRegistration || registeredExpedient.isFetching || reviewingReferences || registeredProtocolId !== null}
@@ -588,9 +600,12 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
             noValidate
             className="ex-wizard-page__form"
           >
-            <Stack as="section" gap={3} data-slot="protocol-wizard-panel" className="ex-wizard-page__panel" aria-labelledby="protocol-step-title">
-              <h2 data-slot="protocol-step-title" ref={headingRef} tabIndex={-1} id="protocol-step-title"
-                className="ex-wizard-page__step-title">{currentStep.label}</h2>
+            <Stack as="section" gap={4} data-slot="protocol-wizard-panel" className="ex-wizard-page__panel" aria-labelledby="protocol-step-title">
+              <header className="ex-wizard-page__step-header">
+                <h2 data-slot="protocol-step-title" ref={headingRef} tabIndex={-1} id="protocol-step-title"
+                  className="ex-wizard-page__step-title">{currentStep.label}</h2>
+                <p className="ex-wizard-page__step-description">{currentStep.description}</p>
+              </header>
               <div data-slot="protocol-wizard-step-body" ref={panelRef}>{currentStep.key === 'documentos'
                 ? <ProtocoloDocumentosStep wizardFiles={wizardFiles} />
                 : currentStep.key === 'resumen'
@@ -621,7 +636,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         onConfirm={discardAndExit}
         title="Descartar borrador"
         confirmLabel="Descartar y salir"
-        cancelTone="danger"
+        cancelTone="ghost"
         description={<Stack gap={3} data-slot="protocol-discard-description">
           Se eliminará el borrador y volverás a la lista de protocolos. Esta acción no se puede deshacer.
           {externalChange && (
@@ -641,7 +656,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         onConfirm={() => { void confirmRegistration() }}
         loading={registrationBusy || registeredExpedient.isFetching}
         confirmLabel={uploadingFiles ? 'Subiendo archivos…' : 'Registrar'}
-        cancelTone="danger"
+        cancelTone="ghost"
         tone="brand"
         title="Confirmar registro"
         description={uploadingFiles ? 'El protocolo se registró. Subiendo archivos, espera a que termine la operación.' :

@@ -1,6 +1,6 @@
 import { formatDateOnly } from '@/lib/date-format'
 import { RECEIPT_TYPE_LABELS } from '@/lib/comprobante'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
 import { Alert, Button, Grid, Icon, IconButton, Skeleton, Stack, cx } from '@hrl/core-ui'
 import { PageActions } from '@/components/shared/page-header'
@@ -28,6 +28,8 @@ import { ProtocolDetailTabs } from './ProtocolDetailTabs'
 import { ObservationReports } from './ObservationReports'
 import { ProtocolReviewTimeline } from './ProtocolReviewTimeline'
 import { initialProtocolTab, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
+import { buildProtocolDetailBreadcrumbs, PROTOCOL_DETAIL_TAB_LABELS } from '@/lib/navigation'
+import { useShellBreadcrumbs } from '@/layouts/shell-breadcrumb.context'
 import { readCorrectionDraft } from '@/features/protocolos/components/protocol-correction-draft'
 import { ApiError } from '@/types/common'
 
@@ -93,6 +95,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
   const [selectedTab, selectTab] = useState<{ target: string | null; value: string } | null>(null)
   const tab = selectedTab?.target === targetObservation ? selectedTab.value : null
   const setTab = (value: string) => selectTab({ target: targetObservation, value })
+  const activeTab = tab ?? (protocol ? initialProtocolTab(protocol.status, targetObservation) : 'information')
   const [dataOpen, setDataOpen] = useState(true)
   const dataContentId = useId()
   const autoOpenedFor = useRef<string | null>(null)
@@ -160,6 +163,16 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
   const canRegister = registrationReady && canRegisterCorrection(protocol?.status, roles)
     && correctableObservationIds.size > 0
 
+  const detailBreadcrumbs = useMemo(() => protocol
+    ? buildProtocolDetailBreadcrumbs({
+      baseLabel: committee ? 'Protocolos del comité' : 'Protocolo',
+      baseTo: committee ? '/comite/protocolos' : '/protocolos',
+      expedientNumber: protocol.expedientNumber,
+      sectionLabel: PROTOCOL_DETAIL_TAB_LABELS[activeTab] ?? 'Información',
+    })
+    : null, [committee, protocol, activeTab])
+  useShellBreadcrumbs(detailBreadcrumbs)
+
   // El pago de revisión se registra al crear el protocolo; enmienda y convenio quedan exonerados.
   const paymentValue: ReactNode = (() => {
     if (!protocol) return ''
@@ -192,12 +205,6 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
         </Stack>
       </PageActions>
 
-      {protocol && (
-        <header className="ex-protocolo-detail__header">
-          <h2 className="ex-protocolo-detail__title">Protocolo <span className="ex-protocolo-detail__number">N° {protocol.expedientNumber}</span></h2>
-        </header>
-      )}
-
       {protocol && <ProtocolJourney protocol={staffJourneyProtocol(protocol, reviewsData?.data ?? protocol.reviews ?? [])} audience="staff" />}
 
       {isError && (
@@ -216,7 +223,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
 
       {protocol && (
         <>
-          <ProtocolDetailTabs value={tab ?? initialProtocolTab(protocol.status, targetObservation)} onChange={setTab}
+          <ProtocolDetailTabs value={activeTab} onChange={setTab}
             count={partitionObservations(protocolObservationItems(reviewsData?.data ?? [])).active.length}
             observations={loadingReviews ? <p role="status" className="ex-protocolo-detail__status">Cargando observaciones…</p> : reviewsError ? <Alert tone="error">No se pudieron cargar las observaciones.</Alert> : <ProtocolReviewReportsProvider protocolId={protocol.id} scope="staff" status={protocol.status} reviews={reviewsData?.data ?? []}>
               {reports => <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []} staff reports={reports} canRegister={canRegister} registrableIds={correctableObservationIds} onCorrect={observationId => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/subsanar?observacion=${encodeURIComponent(observationId)}`)} />}

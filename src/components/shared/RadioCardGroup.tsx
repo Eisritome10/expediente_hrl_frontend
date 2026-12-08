@@ -12,8 +12,9 @@ export interface RadioCardOption<T extends string> {
   icon?: ReactNode
 }
 
-export function RadioCardGroup<T extends string>({ legend, value, onChange, options }: {
+export function RadioCardGroup<T extends string>({ legend, hideLegend = false, value, onChange, options }: {
   legend: string
+  hideLegend?: boolean
   value: T | null
   onChange: (value: T) => void
   options: RadioCardOption<T>[]
@@ -24,7 +25,7 @@ export function RadioCardGroup<T extends string>({ legend, value, onChange, opti
   return (
     // hrl-nativo: el kit no tiene RadioGroup; fieldset/legend dan nombre al grupo.
     <fieldset className="ex-radio-group">
-      <legend id={legendId} className="ex-radio-legend">{legend}</legend>
+      <legend id={legendId} className={hideLegend ? 'ex-protocolo-sr-only' : 'ex-radio-legend'}>{legend}</legend>
       <Stack gap={2} role="radiogroup" aria-labelledby={legendId}>
         {options.map((option, index) => {
           const itemId = `${name}-${index}`

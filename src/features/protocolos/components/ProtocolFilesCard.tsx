@@ -1,9 +1,11 @@
 import { Button, Stack, Grid, Alert, Skeleton } from '@hrl/core-ui'
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
 import { FileVisual } from '@/components/shared/FileVisual'
+import { DocumentTypeField } from '@/features/protocolos/components/DocumentTypeField'
 import { FileDropZone } from '@/features/protocolos/components/FileDropZone'
 import { SingleFileSlot } from '@/features/protocolos/components/SingleFileSlot'
+import { UploadLoadingBanner } from '@/features/protocolos/components/UploadLoadingBanner'
 import { DocumentVersionHistory } from '@/features/protocolos/components/DocumentVersionHistory'
 import { documentNameUpperCase } from '@/features/protocolos/components/document-name'
 import { groupVersionsByDocument, hasHistory } from '@/features/protocolos/components/document-version-history'
@@ -31,6 +33,7 @@ interface AttachmentDraft {
   id: string
   file: File
   base: string
+  documentType: string | null
   error: string | null
 }
 
@@ -43,13 +46,16 @@ function protocolFileTitle(file: ProtocolFile): string | undefined {
 function EmptyAttachmentSlot({ documentName, disabled, onUpload }: {
   documentName: string
   disabled: boolean
-  onUpload: (file: File) => Promise<unknown>
+  onUpload: (file: File, documentType: string | null) => Promise<unknown>
 }) {
+  const [documentType, setDocumentType] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const slotId = useId()
   return <Grid as="div" gap={2} columns={1} className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--bg-muted ex-protocolo-expediente--p-3 ex-protocolo-expediente--sm-p-4">
     <span className="ex-protocolo-expediente--break-words ex-protocolo-expediente--text-sm ex-protocolo-expediente--font-medium">{documentName}</span>
     <span className="ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin archivo</span>
+    <DocumentTypeField id={`${slotId}-tipo`} label="Tipo de documento" value={documentType} onChange={setDocumentType} disabled={disabled || saving} />
     <FileDropZone
       slot="attachment"
       multiple={false}
@@ -57,17 +63,19 @@ function EmptyAttachmentSlot({ documentName, disabled, onUpload }: {
       label={`Adjuntar archivo: ${documentName}`}
       description="Selecciona un único archivo para este documento"
       disabled={disabled || saving}
+      uploading={saving}
+      uploadingLabel="Subiendo documento…"
       onFiles={(files) => {
         const [file] = files
         if (!file) return
         setSaving(true)
         setError(null)
-        void onUpload(file)
+        void onUpload(file, documentType)
           .catch(() => setError(ATTACHMENT_UPLOAD_ERROR_MESSAGE))
           .finally(() => setSaving(false))
       }}
     />
-    {saving && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-muted-foreground">Guardando…</p>}
+    {saving && <UploadLoadingBanner compact label="Subiendo documento…" />}
     {error && <p role="alert" className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-danger-foreground">{error}</p>}
   </Grid>
 }
@@ -79,6 +87,7 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
   const [pendingProtocol, setPendingProtocol] = useState<File | null>(null)
   const [queue, setQueue] = useState<AttachmentDraft[]>([])
   const [savingAttachments, setSavingAttachments] = useState(false)
+  const [uploadingAttachment, setUploadingAttachment] = useState<{ current: number; total: number; name: string } | null>(null)
   const editable = canUpload && scope === 'staff' && status !== 'FINALIZED'
   const { previous } = groupProtocolFiles(filesQuery.data ?? [])
   const current = (filesQuery.data ?? []).filter(isVigenteFile)
@@ -111,6 +120,7 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
         id: crypto.randomUUID(),
         file,
         base: splitFileName(file.name).base,
+        documentType: null,
         error: null,
       })),
     ])
@@ -118,6 +128,10 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
 
   function updateAttachmentBase(id: string, base: string) {
     setQueue((currentQueue) => currentQueue.map((item) => item.id === id ? { ...item, base, error: null } : item))
+  }
+
+  function updateAttachmentDocumentType(id: string, documentType: string | null) {
+    setQueue((currentQueue) => currentQueue.map((item) => item.id === id ? { ...item, documentType } : item))
   }
 
   function removeAttachment(id: string) {
@@ -137,16 +151,19 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
   async function uploadAttachments() {
     if (queue.length === 0 || hasAttachmentErrors || attachmentBusy) return
     setSavingAttachments(true)
+    const snapshot = [...queue]
     try {
-      for (const item of [...queue]) {
+      for (const [index, item] of snapshot.entries()) {
+        setUploadingAttachment({ current: index + 1, total: snapshot.length, name: item.base.trim() || item.file.name })
         try {
-          await attachmentUpload.mutateAsync({ name: item.base.trim(), file: item.file })
+          await attachmentUpload.mutateAsync({ name: item.base.trim(), file: item.file, documentType: item.documentType })
           setQueue((currentQueue) => currentQueue.filter((entry) => entry.id !== item.id))
         } catch {
           setQueue((currentQueue) => currentQueue.map((entry) => entry.id === item.id ? { ...entry, error: ATTACHMENT_UPLOAD_ERROR_MESSAGE } : entry))
         }
       }
     } finally {
+      setUploadingAttachment(null)
       setSavingAttachments(false)
     }
   }
@@ -162,9 +179,11 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
             {editable && !protocol && <Stack as="div" gap={2}>
               <SingleFileSlot slot="protocol" label="Adjuntar protocolo" description="PDF o DOCX, hasta 20 MB."
                 value={pendingProtocol ? { kind: 'local', file: pendingProtocol } : null}
+                uploading={protocolUpload.isPending}
                 disabled={protocolUpload.isPending} onFiles={([file]) => {
                   if (file) setPendingProtocol(file)
                 }} onRemove={() => setPendingProtocol(null)} removeText="Quitar" />
+              {protocolUpload.isPending && <UploadLoadingBanner compact label="Subiendo archivo del protocolo…" />}
               {pendingProtocol && <Stack as="div" gap={2}>
                 <Stack as="div" gap={2} className="ex-protocolo-expediente--flex-col ex-protocolo-expediente--sm-flex-row ex-protocolo-expediente--sm-flex-wrap">
                   <Button data-slot="button" type="button" className="ex-protocolo-expediente__action ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--w-full ex-protocolo-expediente--sm-w-auto" disabled={protocolUpload.isPending} onClick={() => void saveProtocol()}>{protocolUpload.isPending ? 'Guardando…' : 'Guardar cambios'}</Button>
@@ -184,14 +203,15 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
                     ? <EmptyAttachmentSlot
                       documentName={documentNameUpperCase(documentName)}
                       disabled={attachmentBusy}
-                      onUpload={(selected) => attachmentUpload.mutateAsync({ name: documentName, file: selected })}
+                      onUpload={(selected, documentType) => attachmentUpload.mutateAsync({ name: documentName, file: selected, documentType })}
                     />
                     : <Grid as="div" gap={1} columns={1} className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--bg-muted ex-protocolo-expediente--p-3 ex-protocolo-expediente--sm-p-4"><span className="ex-protocolo-expediente--break-words ex-protocolo-expediente--text-sm ex-protocolo-expediente--font-medium">{documentNameUpperCase(documentName)}</span><span className="ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin archivo</span></Grid>}
               </li>)}
             </Grid>}
             {editable && <div className="ex-protocolo-expediente--my-6">
-              <FileDropZone slot="attachment" multiple remainingSlots={remainingAttachmentSlots} disabled={attachmentBusy} onFiles={addAttachmentFiles} />
+              <FileDropZone slot="attachment" multiple remainingSlots={remainingAttachmentSlots} disabled={attachmentBusy} uploading={savingAttachments} onFiles={addAttachmentFiles} />
             </div>}
+            {uploadingAttachment !== null && <UploadLoadingBanner label={`Subiendo «${uploadingAttachment.name}»…`} detail={`Archivo ${uploadingAttachment.current} de ${uploadingAttachment.total}`} />}
             {editable && queue.length > 0 && <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0">
               {queue.map((item) => {
                 const extension = splitFileName(item.file.name).extension
@@ -209,10 +229,11 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
                     <label htmlFor={`${item.id}-nombre`} className="ex-protocolo-expediente--text-xs ex-protocolo-expediente--font-medium">Nombre del documento</label>
                     <Stack as="div" gap={2} direction="row" className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--items-center">
                       {/* hrl-nativo: Input del kit no reenvia id ni aria-describedby. */}
-                      <input data-slot="input" id={`${item.id}-nombre`} className="ex-protocolo-expediente__input ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--flex-1" value={item.base} onChange={(event) => updateAttachmentBase(item.id, event.currentTarget.value)} aria-invalid={Boolean(message)} aria-describedby={message ? `${item.id}-error` : undefined} />
+                      <input data-slot="input" id={`${item.id}-nombre`} className="ex-protocolo-expediente__input ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--flex-1" value={item.base} disabled={attachmentBusy} onChange={(event) => updateAttachmentBase(item.id, event.currentTarget.value)} aria-invalid={Boolean(message)} aria-describedby={message ? `${item.id}-error` : undefined} />
                       <span className="ex-protocolo-expediente--shrink-0 ex-protocolo-expediente--font-mono ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-muted-foreground">{extension || '—'}</span>
                     </Stack>
                   </Grid>
+                  <DocumentTypeField id={`${item.id}-tipo`} label="Tipo de documento" value={item.documentType} onChange={(value) => updateAttachmentDocumentType(item.id, value)} disabled={attachmentBusy} />
                   {message && <p id={`${item.id}-error`} role="alert" className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-danger-foreground">{message}</p>}
                 </Grid>
               })}

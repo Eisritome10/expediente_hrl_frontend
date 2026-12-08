@@ -1,6 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type AriaAttributes, type Ref } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type AriaAttributes, type Ref } from 'react'
 import { Badge, Button, Dialog, Icon, IconButton, Input, Stack, cx } from '@hrl/core-ui'
 import { SharedDialogBody } from '@/components/shared/SharedDialogBody'
+import { sortByLabel } from '@/lib/sort'
 
 export interface ComboboxOption {
   id: string
@@ -18,6 +19,7 @@ export interface ComboboxProps extends AriaAttributes {
   disabled?: boolean
   emptyMessage?: string
   label?: string
+  createLabel?: string
   onCreateNew?: () => void
   id?: string
   ref?: Ref<HTMLButtonElement>
@@ -33,7 +35,7 @@ export function Combobox({ value, onChange, ...props }: ComboboxProps) {
 
 export function ComboboxControl({
   options, value, onChange, multiple = false, placeholder = 'Selecciona una opción',
-  loading = false, error, disabled = false, emptyMessage = 'Sin resultados.', label, onCreateNew,
+  loading = false, error, disabled = false, emptyMessage = 'Sin resultados.', label, createLabel, onCreateNew,
   id, ref, ...aria
 }: Omit<ComboboxProps, 'value' | 'onChange'> & {
   value: string[]
@@ -47,12 +49,13 @@ export function ComboboxControl({
   const pendingCreate = useRef<(() => void) | null>(null)
   const valueId = useId()
   const listId = useId()
-  const selected = value.map((id) => options.find((option) => option.id === id))
+  const sortedOptions = useMemo(() => sortByLabel(options), [options])
+  const selected = value.map((id) => sortedOptions.find((option) => option.id === id))
     .filter((option): option is ComboboxOption => Boolean(option))
   const blocked = disabled || loading
   const title = label ?? (multiple ? 'Agregar elementos' : 'Seleccionar una opción')
   const term = normalize(query)
-  const filtered = options.filter((option) => (
+  const filtered = sortedOptions.filter((option) => (
     !term || normalize(option.label).includes(term) || normalize(option.meta ?? '').includes(term)
   ))
   const current = blocked ? undefined : filtered.find((option) => option.id === active) ?? filtered[0]
@@ -174,12 +177,12 @@ export function ComboboxControl({
             </div>
             {(onCreateNew || multiple) && <Stack direction="row" wrap align="center" gap={2}
               data-slot="combobox-footer" className="ex-combobox-footer">
-              {onCreateNew && <Button tone="plain" size="sm" icon="sh-plus" disabled={blocked}
-                aria-label={label ? `Crear nuevo ${label}` : 'Crear nuevo'} onClick={() => {
+              {onCreateNew && <Button tone="ghost" size="sm" icon="sh-plus" disabled={blocked}
+                aria-label={createLabel ?? (label ? `Crear nuevo ${label}` : 'Crear nuevo')} onClick={() => {
                   if (blocked) return
                   pendingCreate.current = onCreateNew
                   close()
-                }}>Crear nuevo</Button>}
+                }}>{createLabel ?? 'Crear nuevo'}</Button>}
               {multiple && <>
                 <span data-slot="combobox-selection-heading" className="ex-combobox-heading">
                   Seleccionados (<span data-slot="combobox-count" className="ex-combobox-count">{selected.length}</span>)

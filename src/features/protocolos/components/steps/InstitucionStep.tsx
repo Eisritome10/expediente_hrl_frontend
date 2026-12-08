@@ -1,13 +1,14 @@
 import { Stack } from '@hrl/core-ui'
 import { useAuth } from '@/hooks/useAuth'
 import { useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import { Combobox, type ComboboxOption } from '@/components/shared/Combobox'
 import { FormCombobox } from '@/components/shared/form'
 import { useInstitutionFaculties, useInstitutionsList } from '@/hooks/useInstitutions'
 import { InstitutionFormDialog } from '@/pages/institutions/InstitutionFormDialog'
 import type { ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
+import { mergeCreatedOptions } from '@/features/protocolos/components/wizard-quick-create'
+import type { Institution } from '@/types/entities'
 
 const CATALOG_LIMIT = 100
 
@@ -15,6 +16,7 @@ export function InstitucionStep() {
   const { user } = useAuth()
   const canCreateCatalog = (user?.roles ?? (user?.role ? [user.role] : [])).includes('SUPERADMIN')
   const [openInstitutionDialog, setOpenInstitutionDialog] = useState(false)
+  const [createdInstitutions, setCreatedInstitutions] = useState<Institution[]>([])
 
   const {
     control,
@@ -26,12 +28,13 @@ export function InstitucionStep() {
 
   const institutions = useInstitutionsList({ page: 1, limit: CATALOG_LIMIT })
 
-  const selectedInstitution = institutions.data?.data.find((institution) => institution.id === institutionId)
+  const catalogInstitutions = mergeCreatedOptions(institutions.data?.data ?? [], createdInstitutions)
+  const selectedInstitution = catalogInstitutions.find((institution) => institution.id === institutionId)
   const facultadEnabled = selectedInstitution?.type === 'UNIVERSITY'
   // Cada universidad tiene sus propias facultades: solo se cargan las de la universidad elegida.
   const faculties = useInstitutionFaculties(institutionId || null, { enabled: facultadEnabled })
 
-  const institutionOptions: ComboboxOption[] = (institutions.data?.data ?? []).map((institution) => ({
+  const institutionOptions: ComboboxOption[] = catalogInstitutions.map((institution) => ({
     id: institution.id,
     label: institution.name,
   }))
@@ -54,7 +57,7 @@ export function InstitucionStep() {
             field.onBlur()
           }}>
             <label id="institutionId-label" htmlFor="institutionId" className="ex-form-label">
-              Institución
+              Institución de procedencia
             </label>
             <Combobox id="institutionId" ref={field.ref} options={institutionOptions} value={field.value}
               aria-labelledby="institutionId-label"
@@ -69,7 +72,8 @@ export function InstitucionStep() {
                 setValue('facultyId', '', { shouldValidate: getFieldState('facultyId').isTouched || Boolean(getFieldState('facultyId').error) })
               }}
               loading={institutions.isPending} error={fieldState.error?.message}
-              placeholder="Selecciona la institución (opcional)" label="institución"
+              placeholder="Selecciona la institución (opcional)" label="Institución"
+              createLabel="Nueva institución"
               onCreateNew={canCreateCatalog ? () => setOpenInstitutionDialog(true) : undefined} />
             {fieldState.error && (
               <p role="alert" id="institutionId-error" className="ex-wizard-error">{fieldState.error.message}</p>
@@ -91,9 +95,18 @@ export function InstitucionStep() {
         )}
       </div>
 
-      {openInstitutionDialog && createPortal(
-        <InstitutionFormDialog open={openInstitutionDialog} onClose={() => setOpenInstitutionDialog(false)} institution={null} />,
-        document.body,
+      {openInstitutionDialog && (
+        <InstitutionFormDialog
+          open={openInstitutionDialog}
+          variant="dialog"
+          onClose={() => setOpenInstitutionDialog(false)}
+          institution={null}
+          onCreated={(created) => {
+            setCreatedInstitutions((prev) => mergeCreatedOptions(prev, [created]))
+            setValue('institutionId', created.id, { shouldValidate: true, shouldDirty: true })
+            setValue('facultyId', '')
+          }}
+        />
       )}
     </Stack>
   )

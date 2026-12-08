@@ -31,11 +31,13 @@ export function UserFormDialog({
   onClose,
   user,
   researcherOnly = false,
+  onCreated,
 }: {
   open: boolean
   onClose: () => void
   user: User | null
   researcherOnly?: boolean
+  onCreated?: (user: User) => void
 }) {
   if (!open) return null
 
@@ -48,7 +50,7 @@ export function UserFormDialog({
           <UserEditLegacyFields key={user.id} user={user} onClose={onClose} />
         )
       ) : (
-        <UserCreateFields onClose={onClose} researcherOnly={researcherOnly} />
+        <UserCreateFields onClose={onClose} researcherOnly={researcherOnly} onCreated={onCreated} />
       )}
     </FormDialog>
   )
@@ -65,13 +67,21 @@ function FormActions({ onClose, isSubmitting, disabled = false }: {
 }) {
   return (
     <Stack data-slot="catalog-form-actions" direction="row" wrap justify="end" gap={2} className="ex-admin__form-actions">
-      <Button data-slot="button" data-form-dismiss type="button" tone="plain" onClick={onClose}>Cancelar</Button>
+      <Button data-slot="button" data-form-dismiss type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
       <Button data-slot="button" type="submit" loading={isSubmitting} loadingText="Guardar" disabled={disabled}>Guardar</Button>
     </Stack>
   )
 }
 
-function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; researcherOnly: boolean }) {
+function UserCreateFields({
+  onClose,
+  researcherOnly,
+  onCreated,
+}: {
+  onClose: () => void
+  researcherOnly: boolean
+  onCreated?: (user: User) => void
+}) {
   const { user: currentUser } = useAuth()
   const [formError, setFormError] = useState<string | null>(null)
   const createUser = useCreateUser()
@@ -117,7 +127,7 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
     if (!canSubmit) return
     setFormError(null)
     try {
-      await createUser.mutateAsync({
+      const created = await createUser.mutateAsync({
         dni: values.dni,
         firstName: values.firstName,
         lastName: values.lastName,
@@ -127,6 +137,7 @@ function UserCreateFields({ onClose, researcherOnly }: { onClose: () => void; re
         roles: researcherOnly ? ['INVESTIGADOR'] : values.roles,
         status: researcherOnly ? 'ACTIVE' : values.status,
       })
+      onCreated?.(created)
       onClose()
     } catch (error) {
       setFormError(getUserErrorMessage(error))
@@ -235,7 +246,7 @@ function UserEditPerson({ user, onClose }: { user: User; onClose: () => void }) 
             <span data-slot="skeleton"><Skeleton height={32} width="100%" /></span>
           </Stack>
         )}
-        <Button data-slot="button" data-form-dismiss type="button" tone="plain" onClick={onClose}>Cancelar</Button>
+        <Button data-slot="button" data-form-dismiss type="button" tone="ghost" onClick={onClose}>Cancelar</Button>
       </Stack>
     )
   }

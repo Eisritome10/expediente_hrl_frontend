@@ -36,7 +36,7 @@ export function FileViewButton({ name, load, variant = 'ghost', className, file,
   const [open, setOpen] = useState(false)
   if (viewerKind(name) === null) return null
   return <>
-    <Button data-slot="button" type="button" tone={buttonTones[variant ?? 'default']} className={cx('ex-protocolo-files__action', className)} onClick={() => setOpen(true)} aria-label={`Ver ${name}`}><Icon name="sh-eye" />{label}</Button>
+    <Button data-slot="button" type="button" tone={buttonTones[variant ?? 'default']} size="sm" className={cx('ex-protocolo-files__action', className)} onClick={() => setOpen(true)} aria-label={`Ver ${name}`}><Icon name="sh-eye" />{label}</Button>
     {open && <FileViewerDialog name={name} title={file ? 'Informe del comité' : undefined} file={file} showUploadedBy={showUploadedBy} load={load} onClose={() => setOpen(false)} />}
   </>
 }

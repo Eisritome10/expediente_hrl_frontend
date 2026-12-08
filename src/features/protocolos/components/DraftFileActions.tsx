@@ -37,8 +37,8 @@ export function DraftFileActions({ file, load }: { file: ProtocolDraftFile; load
   }
 
   return <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-files__actions">
-    <FileViewButton key={`${file.id}-${file.updatedAt}`} name={file.originalName} load={load} />
-    <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action" loading={downloading} loadingText="Descargar" disabled={downloading}
+    <FileViewButton key={`${file.id}-${file.updatedAt}`} name={file.originalName} load={load} variant="outline" />
+    <Button data-slot="button" type="button" tone="ghost" size="sm" className="ex-protocolo-files__action" loading={downloading} loadingText="Descargar" disabled={downloading}
       onClick={() => void download()} aria-label={`Descargar ${file.originalName}`}>
       <Icon name="sh-export" />Descargar
     </Button>

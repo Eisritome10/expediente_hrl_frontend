@@ -2,7 +2,6 @@ import { Alert, Stack } from '@hrl/core-ui'
 import { useContext, useId, useMemo, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { ProtocolEditingContext } from '@/features/protocolos/components/steps/editing-context'
-import { createPortal } from 'react-dom'
 import { Controller, useFormContext, useWatch } from 'react-hook-form'
 import type { ComboboxOption } from '@/components/shared/Combobox'
 import { FormCombobox, FormInput, FormSelect } from '@/components/shared/form'
@@ -12,6 +11,8 @@ import { ModalityFormDialog } from '@/pages/modalities/ModalityFormDialog'
 import { useProtocolPayment } from '@/features/protocolos/hooks/useProtocolPayment'
 import { AgreementFormDialog } from '@/pages/agreements/AgreementFormDialog'
 import { PROPOSITO_REVISION_OPTIONS, type ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
+import { mergeCreatedOptions } from '@/features/protocolos/components/wizard-quick-create'
+import type { Modality } from '@/types/entities'
 
 /** El monto de revisión lo fija la modalidad. */
 export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: boolean }) {
@@ -21,6 +22,8 @@ export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: b
   const canCreateCatalog = (user?.roles ?? (user?.role ? [user.role] : [])).includes('SUPERADMIN')
   const [openModalityDialog, setOpenModalityDialog] = useState(false)
   const [openAgreementDialog, setOpenAgreementDialog] = useState(false)
+  const [createdModalities, setCreatedModalities] = useState<Modality[]>([])
+  const [createdAgreements, setCreatedAgreements] = useState<ComboboxOption[]>([])
 
   const methods = useFormContext<ProtocolFormValues>()
   const {
@@ -34,7 +37,7 @@ export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: b
   const modalities = useModalitiesList({ page: 1, limit: 100 })
   // Un trabajo institucional no puede ser extrainstitucional: solo quedan las demás modalidades (pregrado, posgrado).
   const isExtrainstitucional = (name: string) => name.toLowerCase().replace(/[^a-z]/g, '').includes('extrainstitucional')
-  const availableModalities = (modalities.data?.data ?? []).filter(
+  const availableModalities = mergeCreatedOptions(modalities.data?.data ?? [], createdModalities).filter(
     (modality) => !isInstitutional || !isExtrainstitucional(modality.name),
   )
   const modalityOptions: ComboboxOption[] = availableModalities.map((modality) => ({
@@ -50,8 +53,8 @@ export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: b
 
   const { data: agreementsData, isPending: loadingAgreements } = useAgreementsList({ limit: 100 })
   const agreementOptions: ComboboxOption[] = useMemo(
-    () => (agreementsData?.data ?? []).map((a) => ({ id: a.id, label: a.name })),
-    [agreementsData],
+    () => mergeCreatedOptions((agreementsData?.data ?? []).map((a) => ({ id: a.id, label: a.name })), createdAgreements),
+    [agreementsData, createdAgreements],
   )
 
   const handleConvenioChange = (checked: boolean) => {
@@ -138,13 +141,32 @@ export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: b
         </div>
       )}
 
-      {openModalityDialog && createPortal(
-        <ModalityFormDialog open={openModalityDialog} onClose={() => setOpenModalityDialog(false)} modality={null} />,
-        document.body,
+      {openModalityDialog && (
+        <ModalityFormDialog
+          open={openModalityDialog}
+          variant="dialog"
+          onClose={() => setOpenModalityDialog(false)}
+          modality={null}
+          onCreated={(created) => {
+            setCreatedModalities((prev) => mergeCreatedOptions(prev, [created]))
+            if (!isInstitutional || !isExtrainstitucional(created.name)) {
+              setValue('modalityId', created.id, { shouldValidate: true, shouldDirty: true })
+              setValue('reviewPayment', exonerado ? 0 : created.fee, { shouldValidate: true, shouldDirty: true })
+            }
+          }}
+        />
       )}
-      {openAgreementDialog && createPortal(
-        <AgreementFormDialog open={openAgreementDialog} onClose={() => setOpenAgreementDialog(false)} agreement={null} />,
-        document.body,
+      {openAgreementDialog && (
+        <AgreementFormDialog
+          open={openAgreementDialog}
+          variant="dialog"
+          onClose={() => setOpenAgreementDialog(false)}
+          agreement={null}
+          onCreated={(created) => {
+            setCreatedAgreements((prev) => mergeCreatedOptions(prev, [{ id: created.id, label: created.name }]))
+            setValue('agreementId', created.id, { shouldValidate: true, shouldDirty: true })
+          }}
+        />
       )}
     </Stack>
   )

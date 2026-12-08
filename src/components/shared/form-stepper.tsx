@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { Stack, Steps, type StepStatus } from '@hrl/core-ui'
+import { Icon, Stack, cx, type IconName } from '@hrl/core-ui'
+import { computeStepperProgress, type StepProgressUnits } from './form-stepper-progress'
 
 export type FormStepState = 'current' | 'complete' | 'incomplete' | 'pending' | 'review' | 'error'
 
@@ -8,6 +8,12 @@ export interface FormStepperStep {
   label: string
   state: FormStepState
   disabled?: boolean
+  /** Indica si el paso actual cumple sus validaciones (para el cálculo real de %). */
+  completed?: boolean
+  /** Avance granular por campos del paso (done/total) para actualizar el % dinámicamente. */
+  progress?: StepProgressUnits
+  /** Marca el paso final de revisión/resumen para que el 100% corresponda a todos los pasos de captura completos. */
+  isSummary?: boolean
 }
 
 export interface FormStepperProps {
@@ -17,51 +23,87 @@ export interface FormStepperProps {
   label: string
 }
 
-const stepStates: Record<FormStepState, { label: string; status: StepStatus }> = {
-  current: { label: 'Paso actual', status: 'partial' },
-  complete: { label: 'Completado', status: 'ok' },
-  incomplete: { label: 'Falta completar', status: 'partial' },
-  pending: { label: 'Pendiente', status: 'empty' },
-  review: { label: 'Por revisar', status: 'partial' },
-  error: { label: 'Con errores', status: 'error' },
+const STEP_META: Record<FormStepState, { label: string; icon: IconName }> = {
+  current: { label: 'En curso', icon: 'sh-pencil' },
+  complete: { label: 'Completado', icon: 'sh-ok' },
+  incomplete: { label: 'Falta completar', icon: 'sh-warn' },
+  pending: { label: 'Pendiente', icon: 'sh-none' },
+  review: { label: 'Por revisar', icon: 'sh-clock' },
+  error: { label: 'Con errores', icon: 'sh-crit' },
 }
 
 export function FormStepper({ steps, activeId, onSelect, label }: FormStepperProps) {
-  const containerRef = useRef<HTMLDivElement>(null)
   const activeIndex = steps.findIndex((step) => step.id === activeId)
-  const completedCount = steps.filter((step) => step.state === 'complete').length
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-    container.querySelector('.hrl-pasos')?.setAttribute('data-slot', 'form-stepper-list')
-    container.querySelectorAll<HTMLButtonElement>('.hrl-paso').forEach((button, index) => {
-      const step = steps[index]
-      if (!step) return
-      button.disabled = Boolean(step.disabled)
-      if (step.id === activeId) button.setAttribute('aria-current', 'step')
-      else button.removeAttribute('aria-current')
-      button.dataset.state = step.state
-      button.dataset.slot = 'form-stepper-button'
-      button.querySelector('.hrl-paso__num')?.setAttribute('data-slot', 'form-stepper-number')
-      button.querySelector('.hrl-paso__texto')?.setAttribute('data-slot', 'form-stepper-item')
-      button.querySelector('.hrl-paso__titulo')?.setAttribute('data-slot', 'form-stepper-label')
-      button.querySelector('.hrl-paso__nota')?.setAttribute('data-slot', 'form-stepper-state')
-    })
-  }, [steps, activeId])
+  const { completedCount, totalCount, percent } = computeStepperProgress(steps)
+  const currentStepLabel = steps[activeIndex]?.label ?? ''
+  const isReady = percent === 100 && totalCount > 0
 
   return (
-    <Stack as="nav" gap={2} data-slot="form-stepper" aria-label={label} className="ex-stepper">
-      <p data-slot="form-stepper-mobile" title={`Paso ${activeIndex + 1} de ${steps.length} · ${steps[activeIndex]?.label ?? ''}`} className="ex-stepper__mobile">Paso {activeIndex + 1} de {steps.length} · {steps[activeIndex]?.label}</p>
-      <p data-slot="form-stepper-progress" className="ex-stepper__progress-label">Paso {activeIndex + 1} de {steps.length} · {completedCount} {completedCount === 1 ? 'completado' : 'completados'}</p>
-      <div role="progressbar" aria-label="Pasos completados" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={completedCount} aria-valuetext={`${completedCount} de ${steps.length} pasos completados`} className="ex-stepper__progress">
-        <div className="ex-stepper__progress-fill" style={{ width: `${steps.length ? completedCount / steps.length * 100 : 0}%` }} />
+    <Stack as="nav" gap={1} data-slot="form-stepper" aria-label={label} className="ex-stepper">
+      <div className="ex-stepper__header">
+        <div className="ex-stepper__mobile-row">
+          <p data-slot="form-stepper-mobile" title={`Paso ${activeIndex + 1} de ${steps.length} · ${currentStepLabel}`} className="ex-stepper__mobile">
+            Paso {activeIndex + 1} de {steps.length} · {currentStepLabel}
+          </p>
+          <span className={cx('ex-stepper__percent', isReady && 'ex-stepper__percent--ready')}>{percent}%</span>
+        </div>
+        <div data-slot="form-stepper-progress" className="ex-stepper__progress-header">
+          <span className="ex-stepper__progress-label">Paso {activeIndex + 1} de {steps.length}</span>
+          <span className={cx('ex-stepper__percent', isReady && 'ex-stepper__percent--ready')}>{percent}% completado</span>
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Progreso del formulario"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-valuetext={`${percent}% completado (${completedCount} de ${totalCount} secciones)`}
+          className="ex-stepper__progress"
+        >
+          <div className={cx('ex-stepper__progress-fill', isReady && 'ex-stepper__progress-fill--ready')} style={{ width: `${percent}%` }} />
+        </div>
       </div>
-      <p data-slot="form-stepper-current" className="ex-stepper__current">{steps[activeIndex]?.label}</p>
-      <div ref={containerRef} className="ex-stepper__list">
-        <Steps steps={steps.map((step) => ({ key: step.id, title: step.label, status: stepStates[step.state].status, note: step.id === activeId && step.state === 'error' ? 'Paso actual · Con errores' : stepStates[step.state].label }))} active={activeId} label={label} onChange={(id) => {
-          if (steps.some((step) => step.id === id && !step.disabled)) onSelect(id)
-        }} />
+      <div className="ex-stepper__list">
+        <div className="hrl-pasos" role="tablist" aria-label={label} data-slot="form-stepper-list">
+          {steps.map((step, index) => {
+            const isActive = step.id === activeId
+            const meta = STEP_META[step.state]
+            const noteText = isActive && step.state === 'error'
+              ? 'En curso · Con errores'
+              : isActive && step.completed && !step.isSummary
+                ? 'En curso · Completo'
+                : meta.label
+            const isComplete = step.state === 'complete'
+
+            return (
+              <button
+                key={step.id}
+                type="button"
+                role="tab"
+                disabled={Boolean(step.disabled)}
+                aria-selected={isActive}
+                aria-current={isActive ? 'step' : undefined}
+                data-state={step.state}
+                data-slot="form-stepper-button"
+                className={cx('hrl-paso', isActive && 'hrl-paso--on')}
+                onClick={() => {
+                  if (!step.disabled) onSelect(step.id)
+                }}
+              >
+                <span className="hrl-paso__num" data-slot="form-stepper-number" aria-hidden="true">
+                  {isComplete ? <Icon name="sh-check" size={14} /> : index + 1}
+                </span>
+                <span className="hrl-paso__texto" data-slot="form-stepper-item">
+                  <span className="hrl-paso__titulo" data-slot="form-stepper-label">{step.label}</span>
+                  <span className="hrl-paso__nota" data-slot="form-stepper-state">
+                    <Icon name={meta.icon} size={13} />
+                    {noteText}
+                  </span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
       </div>
     </Stack>
   )

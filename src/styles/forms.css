@@ -1,5 +1,12 @@
 .ex-form-control .hrl-field__control,
-.ex-form-control .hrl-field__wrap { min-block-size: var(--touch-target); }
+.ex-form-control .hrl-field__wrap {
+  block-size: var(--touch-target-lg);
+  min-block-size: var(--touch-target-lg);
+}
+.ex-form-control select.hrl-field__control {
+  padding-block: 0;
+  line-height: calc(var(--touch-target-lg) - 2px);
+}
 .ex-form-toggle--required .hrl-tema__texto strong::after {
   content: ' *';
   color: var(--danger-text);
