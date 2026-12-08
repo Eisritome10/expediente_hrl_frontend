@@ -57,3 +57,26 @@
 @media (prefers-reduced-motion: reduce) {
   .ex-auth__confirming .hrl-cargando__aro { animation: none; }
 }
+
+.hrl-login__tarjeta .hrl-login__enviar {
+  min-block-size: max(44px, var(--touch-target-lg));
+}
+
+.ex-auth__content { text-align: left; }
+
+.ex-auth__login-footer { align-items: center; }
+
+:is(.ex-auth__login-link, .hrl-login__pie .ex-auth__link) {
+  justify-content: center;
+  min-block-size: max(44px, var(--touch-target-lg));
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-xs);
+  color: var(--primary-text);
+}
+
+:is(.ex-auth__login-link, .hrl-login__pie .ex-auth__link):hover { color: var(--primary-hover); }
+
+.ex-link:is(.ex-auth__login-link, .hrl-login__pie .ex-auth__link):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
