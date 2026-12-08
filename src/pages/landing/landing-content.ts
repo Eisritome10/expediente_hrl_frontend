@@ -5,12 +5,19 @@ export const SYSTEM_NAME = 'Ventanilla de expedientes de investigación'
 
 export const HOSPITAL_NAME = 'Hospital Regional de Loreto “Felipe Santiago Arriola Iglesias”'
 
+export interface LandingNavLink {
+  href: string
+  label: string
+}
+
 export const HERO = {
   eyebrow: 'Hospital Regional de Loreto · OADI',
-  title: SYSTEM_NAME,
+  title: 'Tu protocolo, de la recepción a la constancia',
   description:
     'Registra tu protocolo de investigación y sigue su avance en un solo lugar: desde la recepción del expediente hasta la constancia de aprobación ética.',
 }
+
+export const HERO_ROUTE_CAPTION = 'Así avanza tu protocolo'
 
 export interface AboutEntry {
   /** Sigla corta para el distintivo de la tarjeta. */
@@ -61,6 +68,7 @@ export interface ProcessStep {
   description: string
 }
 
+export const PROCESS_TITLE = 'Cómo funciona'
 export const PROCESS_DESCRIPTION =
   'Registra tu protocolo y consulta su avance durante las etapas de evaluación.'
 
@@ -218,4 +226,35 @@ export const DOCUMENT_GROUPS: DocumentGroup[] = [
   },
 ]
 
+export const STATS_ARIA_LABEL = 'El proceso en cifras'
+
+export interface LandingStat {
+  id: 'stages' | 'committees' | 'documents'
+  value: number
+  label: string
+}
+
+export function getLandingStats(): LandingStat[] {
+  return [
+    { id: 'stages', value: PROCESS_STEPS.length, label: 'etapas de evaluación' },
+    {
+      id: 'committees',
+      value: STAFF_GROUPS.filter((group) => group.profile !== 'OADI').length,
+      label: 'comités evaluadores: CIC y CIEI',
+    },
+    {
+      id: 'documents',
+      value: DOCUMENT_GROUPS.reduce((total, group) => total + group.documents.length, 0),
+      label: 'documentos institucionales para descargar',
+    },
+  ]
+}
+
 export const CONTACT_EMAIL = 'ciei@hrloreto.gob.pe'
+
+export const CLOSING_TITLE = 'Tu próximo paso es registrar tu protocolo'
+export const CLOSING_DESCRIPTION =
+  'Ingresa con tu cuenta para registrar tu expediente y seguir cada etapa hasta la constancia de aprobación ética.'
+export const CONTACT_CAPTION = 'Contacto institucional · CIEI-HRL'
+export const COPYRIGHT_TEXT =
+  'Hospital Regional de Loreto · OADI · Unidad de Investigación · Desarrollado por el grupo Thunders, practicantes del hospital'
