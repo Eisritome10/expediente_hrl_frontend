@@ -66,6 +66,13 @@ function WizardStatusScreen({ status, backTo, editing }: {
   </FocusLayout>
 }
 
+const REVIEW_STEP_DESCRIPTIONS: Record<ReviewStepId, string> = {
+  observations: 'Define el tipo de observación y detalla qué debe corregir o aclarar el investigador.',
+  requests: 'Opcional: solicita modificar archivos existentes o incorporar documentos nuevos.',
+  report: 'Opcional: adjunta un informe en PDF, Word o imagen como respaldo del dictamen.',
+  summary: 'Revisa los datos antes de registrar la observación y notificar al investigador.',
+}
+
 function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: string }) {
   const navigate = useNavigate()
   const types = useObservationTypes(source.committee)
@@ -281,11 +288,13 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
         const step = REVIEW_STEP_ORDER.find((step) => step === id)
         if (step && REVIEW_STEP_ORDER.indexOf(step) <= maxIndex) goTo(step)
       }} />}
-    footer={<Stack direction="row" wrap align="center" justify="center" gap={2} data-slot="review-wizard-actions" className="ex-review-page__actions">
-      <Button type="button" tone="ghost" disabled={locked || prev === null} onClick={() => { if (prev) goTo(prev) }}
-        className="ex-review-page__action">
-        <Icon name="sh-chevron" className="ex-icon--back" />Anterior
-      </Button>
+    footer={<Stack direction="row" wrap align="center" justify="between" gap={2} data-slot="review-wizard-actions" className="ex-review-page__actions">
+      {prev !== null ? (
+        <Button type="button" tone="ghost" disabled={locked} onClick={() => goTo(prev)}
+          className="ex-review-page__action">
+          <Icon name="sh-chevron" className="ex-icon--back" />Anterior
+        </Button>
+      ) : <span aria-hidden="true" />}
       {next !== null && <Button type="button" disabled={locked} onClick={handleNext}
         className="ex-review-page__action">
         <span>Continuar: {REVIEW_STEP_LABELS[next]}</span><Icon name="sh-chevron" />
@@ -311,22 +320,25 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
         {suggestions.isError && <div role="alert" data-slot="alert" className="ex-review-page__notice">
           <div data-slot="alert-description">No se pudieron cargar los documentos frecuentes. Puedes escribir sus nombres en «Otro documento».</div>
         </div>}
-        <Stack as="section" gap={3} aria-labelledby="review-step-title">
+        <Stack as="section" gap={4} aria-labelledby="review-step-title">
           <p role="status" className="ex-protocolo-sr-only">Paso {index + 1} de {REVIEW_STEP_ORDER.length}</p>
-          <h2 id="review-step-title" ref={headingRef} tabIndex={-1}
-            className="ex-review-page__title">{REVIEW_STEP_LABELS[current]}</h2>
+          <header className="ex-review-page__step-header">
+            <h2 id="review-step-title" ref={headingRef} tabIndex={-1}
+              className="ex-review-page__title">{REVIEW_STEP_LABELS[current]}</h2>
+            <p className="ex-review-page__description">{REVIEW_STEP_DESCRIPTIONS[current]}</p>
+          </header>
           <fieldset disabled={locked} inert={locked} className="ex-review-page__fieldset">
             {current === 'observations' && <ReviewObservationsStep committee={source.committee} observations={state.observations} observationTypes={types.data ?? []}
               showErrors={showErrors} expandedCount={expandedCount}
               onUpdate={state.updateObservation} />}
-            {current === 'requests' && <ReviewRequestsStep observations={state.observations} observationTypes={types.data ?? []}
+            {current === 'requests' && <ReviewRequestsStep observations={state.observations}
               documents={source.documents} suggestions={suggestions.data ?? []} showErrors={showErrors}
-              onUpdate={state.updateObservation} onEditObservation={() => state.goTo('observations')} />}
+              onUpdate={state.updateObservation} />}
             {current === 'report' && <ReviewReportStep report={state.report} uploading={reportBusy} error={reportError}
               onUpload={(file) => { void changeReport(file) }} onRemove={() => { void changeReport(null) }}
               load={() => downloadReviewDraftReport(source.protocolId, source.committee)} />}
             {current === 'summary' && <ReviewSummaryStep observations={state.observations} observationTypes={types.data ?? []}
-              documents={source.documents} report={state.report} expandedCount={expandedCount} onEdit={goTo} />}
+              documents={source.documents} report={state.report} loadReport={() => downloadReviewDraftReport(source.protocolId, source.committee)} expandedCount={expandedCount} onEdit={goTo} />}
           </fieldset>
         </Stack>
         {formError && <FormAlert>{formError}</FormAlert>}
@@ -335,7 +347,10 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
     {confirmOpen && <ConfirmDialog open onClose={() => { if (!submitLock.current) setConfirmOpen(false) }}
       onConfirm={() => { void confirmSubmit() }} loading={submitting} title="Confirmar registro de observaciones"
       confirmLabel="Registrar observaciones" tone="brand" description={<Stack gap={2} className="ex-review-page__confirmation">
-        <p>Se registrarán {expandedCount} observaciones del comité {source.committee}.</p>
+        <p>{expandedCount <= 1
+          ? <>Se registrará 1 observación del comité {source.committee}.</>
+          : <>Se registrará la observación del comité {source.committee} con {expandedCount} solicitudes de documento asociadas.</>}
+        </p>
         <p>Se notificará al equipo investigador con las observaciones y el informe adjunto, si lo agregaste.</p>
       </Stack>} />}
     {exitOpen && <ReviewWizardExitDialog saving={exiting} error={exitError} onClose={() => { if (!exitLock.current) setExitOpen(false) }}

@@ -2,17 +2,20 @@ import { formatDateOnly } from '@/lib/date-format'
 import { RECEIPT_TYPE_LABELS } from '@/lib/comprobante'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
-import { Alert, Button, Grid, Icon, IconButton, Skeleton, Stack, cx } from '@hrl/core-ui'
+import { Alert, Button, Grid, Icon, Skeleton, Stack, cx } from '@hrl/core-ui'
 import { PageActions } from '@/components/shared/page-header'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { notify } from '@/lib/notify'
 import { downloadProtocolEthicsCertificate } from '@/api/protocols'
 import { useDownloadTask } from '@/hooks/useDownloadTask'
 import { useAuth } from '@/hooks/useAuth'
+import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useAllProtocolReviews } from '@/features/protocolos/hooks/useProtocolReviews'
 import { useReviewDraftQuery } from '@/features/protocolos/hooks/useReviewDraft'
 import { canObserveProtocol, reviewCommitteeFor } from '@/features/protocolos/components/review-wizard-model'
+import { ProtocolCommitteeBadge } from '@/features/protocolos/components/ProtocolCommitteeBadge'
+import { ProtocolStatusBadge } from '@/features/protocolos/components/ProtocolStatusBadge'
 import { ProtocolJourney } from './ProtocolJourney'
 import { staffJourneyProtocol } from './protocol-journey'
 import { EthicsAssessmentDialog } from '@/features/protocolos/components/EthicsAssessmentDialog'
@@ -28,14 +31,14 @@ import { ProtocolDetailTabs } from './ProtocolDetailTabs'
 import { ObservationReports } from './ObservationReports'
 import { ProtocolReviewTimeline } from './ProtocolReviewTimeline'
 import { initialProtocolTab, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
-import { buildProtocolDetailBreadcrumbs, PROTOCOL_DETAIL_TAB_LABELS } from '@/lib/navigation'
+import type { Crumb } from '@/lib/navigation'
 import { useShellBreadcrumbs } from '@/layouts/shell-breadcrumb.context'
 import { readCorrectionDraft } from '@/features/protocolos/components/protocol-correction-draft'
 import { ApiError } from '@/types/common'
 
-function Row({ label, value, mono = false }: { label: string; value: ReactNode; mono?: boolean }) {
+function Row({ label, value, mono = false, wide = false }: { label: string; value: ReactNode; mono?: boolean; wide?: boolean }) {
   return (
-    <Grid columns={1} gap={1} data-slot="protocol-detail-row" className="ex-protocolo-detail__row">
+    <Grid columns={1} gap={1} data-slot="protocol-detail-row" className={cx('ex-protocolo-detail__row', wide && 'ex-protocolo-detail__row--wide')}>
       <dt data-slot="protocol-detail-label" className="ex-protocolo-detail__label">{label}</dt>
       <dd data-slot="protocol-detail-value" className={cx('ex-protocolo-detail__value', mono && 'ex-protocolo-detail__number')}>{value || '—'}</dd>
     </Grid>
@@ -77,6 +80,8 @@ const riskLevelLabels: Record<string, string> = {
   HIGH_RISK: 'Alto riesgo',
 }
 
+const EMPTY_CRUMBS: Crumb[] = []
+
 export function ProtocolDetailPage({ committee = false }: { committee?: boolean }) {
   const { user } = useAuth()
   const roles = Array.from(new Set([...(user?.roles ?? []), ...(user?.role ? [user.role] : [])]))
@@ -84,6 +89,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
+  const isDesktop = useIsDesktop()
   const { data: protocol, isPending, isError, error } = useProtocol(id ?? null)
   const { data: reviewsData, isPending: loadingReviews, isError: reviewsError } = useAllProtocolReviews(id ?? null)
   const submissions = useProtocolSubmissions(id ?? null, 'staff')
@@ -163,15 +169,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
   const canRegister = registrationReady && canRegisterCorrection(protocol?.status, roles)
     && correctableObservationIds.size > 0
 
-  const detailBreadcrumbs = useMemo(() => protocol
-    ? buildProtocolDetailBreadcrumbs({
-      baseLabel: committee ? 'Protocolos del comité' : 'Protocolo',
-      baseTo: committee ? '/comite/protocolos' : '/protocolos',
-      expedientNumber: protocol.expedientNumber,
-      sectionLabel: PROTOCOL_DETAIL_TAB_LABELS[activeTab] ?? 'Información',
-    })
-    : null, [committee, protocol, activeTab])
-  useShellBreadcrumbs(detailBreadcrumbs)
+  useShellBreadcrumbs(EMPTY_CRUMBS)
 
   // El pago de revisión se registra al crear el protocolo; enmienda y convenio quedan exonerados.
   const paymentValue: ReactNode = (() => {
@@ -184,28 +182,79 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
     return 'No registrado'
   })()
 
+  const reviewItems = useMemo(() => protocolObservationItems(reviewsData?.data ?? []), [reviewsData?.data])
+  const observationCounts = useMemo(() => partitionObservations(reviewItems), [reviewItems])
+  const pendingSubmission = useMemo(
+    () => (submissions.data ?? []).some((submission) => submission.observations.some((observation) => observation.status === 'IN_REVIEW')),
+    [submissions.data],
+  )
+  const hasResolvedHistory = observationCounts.history.length > 0 ||
+    (reviewsData?.data ?? []).some((review) => review.outcome === 'APPROVED' || review.outcome === 'FINALIZED') ||
+    (protocol?.corrections?.length ?? 0) > 0
+
+  const actionButtons = protocol && (
+    <>
+      {canAssessEthics && missingEthics && !loadingReviews && !reviewsError && (
+        <Button tone="ghost" onClick={() => setEthicsDialogOpen(true)}>Realizar evaluación ética</Button>
+      )}
+      {canObserve && (
+        <>
+          <Button tone="danger" onClick={() => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/observar`)}><Icon name="sh-warn" />{reviewDraft.data?.exists ? 'Continuar observación' : 'Observar'}</Button>
+          {reviewDraft.data?.exists && <StatusBadge tone="neutral">Borrador</StatusBadge>}
+          {!isObserved && <Button onClick={() => setReviewAction('approve')}><Icon name="sh-check" />Aprobar</Button>}
+        </>
+      )}
+      {isFinalized && !committee && (
+        <Button tone="ghost" onClick={handleDownloadCertificate}><Icon name="sh-export" />Descargar constancia CIEI</Button>
+      )}
+    </>
+  )
+
   return (
-    <Grid columns={1} gap={5} data-slot="protocol-detail" className="ex-protocolo-detail">
+    <Grid columns={1} gap={4} data-slot="protocol-detail" className="ex-protocolo-detail">
       <PageActions>
-        <IconButton icon="sh-arrow-right" className="ex-protocolo-detail__back" onClick={() => navigate(committee ? '/comite/protocolos' : '/protocolos')} aria-label="Volver a protocolos" />
-        <Stack direction="row" wrap align="center" justify="end" gap={2} data-slot="protocol-layout" className="ex-protocolo-detail__actions">
-          {protocol && canAssessEthics && missingEthics && !loadingReviews && !reviewsError && (
-            <Button tone="ghost" onClick={() => setEthicsDialogOpen(true)}>Realizar evaluación ética</Button>
-          )}
-          {protocol && canObserve && (
-            <>
-              <Button tone="danger" onClick={() => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/observar`)}><Icon name="sh-warn" />{reviewDraft.data?.exists ? 'Continuar observación' : 'Observar'}</Button>
-              {reviewDraft.data?.exists && <StatusBadge tone="neutral">Borrador</StatusBadge>}
-              {!isObserved && <Button onClick={() => setReviewAction('approve')}><Icon name="sh-check" />Aprobar</Button>}
-            </>
-          )}
-          {protocol && isFinalized && !committee && (
-            <Button tone="ghost" onClick={handleDownloadCertificate}><Icon name="sh-export" />Descargar constancia CIEI</Button>
-          )}
-        </Stack>
+        <Button type="button" tone="plain" className="ex-protocolo-detail__back" onClick={() => navigate(committee ? '/comite/protocolos' : '/protocolos')}>
+          <Icon name="sh-arrow-right" className="ex-icon--back" />
+          <span>{isDesktop ? 'Volver a protocolos' : 'Protocolos'}</span>
+        </Button>
+        {isDesktop && actionButtons && (
+          <Stack direction="row" wrap align="center" justify="end" gap={2} data-slot="protocol-layout" className="ex-protocolo-detail__actions">
+            {actionButtons}
+          </Stack>
+        )}
       </PageActions>
 
-      {protocol && <ProtocolJourney protocol={staffJourneyProtocol(protocol, reviewsData?.data ?? protocol.reviews ?? [])} audience="staff" />}
+      {protocol && (
+        <section className="ex-surface ex-protocolo-detail__hero" aria-label="Resumen del protocolo">
+          <div className="ex-protocolo-detail__hero-badges">
+            <span className="ex-protocolo-detail__hero-code">N° {protocol.expedientNumber}</span>
+            <ProtocolCommitteeBadge currentCommittee={protocol.currentCommittee} />
+            <ProtocolStatusBadge stage={protocol.stage} />
+            {protocol.isAmendment && <StatusBadge tone="neutral">Enmienda</StatusBadge>}
+          </div>
+          <h2 data-slot="protocol-hero-title" className="ex-protocolo-detail__hero-title">{protocol.title}</h2>
+          <ul className="ex-protocolo-detail__hero-meta">
+            <li className="ex-protocolo-detail__hero-meta-item">
+              <span>Investigador:</span>
+              <strong>{`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}</strong>
+            </li>
+            <li className="ex-protocolo-detail__hero-meta-item">
+              <span>Modalidad:</span>
+              <strong>{protocol.modality.name}</strong>
+            </li>
+            <li className="ex-protocolo-detail__hero-meta-item">
+              <span>Institución:</span>
+              <strong>{protocol.institution?.name ?? 'Institucional (HRL)'}</strong>
+            </li>
+            <li className="ex-protocolo-detail__hero-meta-item">
+              <span>Recepción:</span>
+              <strong>{formatDateOnly(protocol.receptionDate)}</strong>
+            </li>
+          </ul>
+        </section>
+      )}
+
+      {protocol && <ProtocolJourney protocol={staffJourneyProtocol(protocol, reviewsData?.data ?? protocol.reviews ?? [], pendingSubmission)} audience="staff" onJumpToTab={setTab} />}
 
       {isError && (
         <Alert tone="error">No se pudo cargar el protocolo. Verifica tu conexión e intenta nuevamente.</Alert>
@@ -224,10 +273,19 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
       {protocol && (
         <>
           <ProtocolDetailTabs value={activeTab} onChange={setTab}
-            count={partitionObservations(protocolObservationItems(reviewsData?.data ?? [])).active.length}
-            observations={loadingReviews ? <p role="status" className="ex-protocolo-detail__status">Cargando observaciones…</p> : reviewsError ? <Alert tone="error">No se pudieron cargar las observaciones.</Alert> : <ProtocolReviewReportsProvider protocolId={protocol.id} scope="staff" status={protocol.status} reviews={reviewsData?.data ?? []}>
-              {reports => <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []} staff reports={reports} canRegister={canRegister} registrableIds={correctableObservationIds} onCorrect={observationId => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/subsanar?observacion=${encodeURIComponent(observationId)}`)} />}
-            </ProtocolReviewReportsProvider>}
+            count={observationCounts.active.length}
+            observations={
+              <ProtocolHistoryCard
+                title="Observaciones"
+                summary={loadingReviews ? undefined : `${observationCounts.active.length} ${observationCounts.active.length === 1 ? 'activa' : 'activas'}`}
+              >
+                {loadingReviews ? <p role="status" className="ex-protocolo-detail__status">Cargando observaciones…</p>
+                  : reviewsError ? <Alert tone="error">No se pudieron cargar las observaciones.</Alert>
+                  : <ProtocolReviewReportsProvider protocolId={protocol.id} scope="staff" status={protocol.status} reviews={reviewsData?.data ?? []}>
+                      {reports => <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []} protocolStatus={protocol.status} staff committee={committee} hideTitle reports={reports} canRegister={canRegister} registrableIds={correctableObservationIds} onCorrect={observationId => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/subsanar?observacion=${encodeURIComponent(observationId)}`)} />}
+                    </ProtocolReviewReportsProvider>}
+              </ProtocolHistoryCard>
+            }
             information={<>
           {/* hrl-nativo: Card no reenvía los atributos y encabezados de esta composición. */}
           <section className="ex-surface ex-protocolo-detail__surface">
@@ -244,7 +302,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
             <div id={dataContentId} hidden={!dataOpen} className="ex-protocolo-history__content">
               <div data-slot="protocol-detail-sections" className="ex-protocolo-detail__sections">
                 <DetailSection title="Expediente" className="ex-protocolo-detail__section--wide">
-                  <Row label="Título" value={protocol.title} />
+                  <Row wide label="Título" value={protocol.title} />
                   <Row label="Diseño del estudio" value={protocol.studyDesign} />
                   <Row label="Lugar de ejecución" value={protocol.executionLocation} />
                   <Row label="Fecha de recepción" mono value={formatDateOnly(protocol.receptionDate)} />
@@ -289,6 +347,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                   {protocol.informedConsent && <Row label="Consentimiento informado" value="Sí" />}
                   {Boolean(protocol.attachedDocuments?.length) && (
                     <Row
+                      wide
                       label="Documentos adjuntados"
                       value={
                         <ul data-slot="protocol-documents" className="ex-protocolo-detail__documents">
@@ -297,21 +356,32 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                       }
                     />
                   )}
-                  <Row
-                    label="Nivel de riesgo (CIEI)"
-                    value={
-                      protocol.riskLevel
-                        ? (riskLevelLabels[protocol.riskLevel] ?? protocol.riskLevel)
-                        : isFinalized ? 'Sin registrar' : 'Lo establece el CIEI durante la evaluación ética'
-                    }
-                  />
-                  <Row
-                    label="Tipo de revisión (CIEI)"
-                    value={protocol.reviewType?.name ?? (isFinalized ? 'Sin registrar' : 'Lo establece el CIEI durante la evaluación ética')}
-                  />
+                  {protocol.riskLevel || protocol.reviewType ? (
+                    <>
+                      <Row
+                        label="Nivel de riesgo (CIEI)"
+                        value={
+                          protocol.riskLevel
+                            ? (riskLevelLabels[protocol.riskLevel] ?? protocol.riskLevel)
+                            : isFinalized ? 'Sin registrar' : 'Pendiente'
+                        }
+                      />
+                      <Row
+                        label="Tipo de revisión (CIEI)"
+                        value={protocol.reviewType?.name ?? (isFinalized ? 'Sin registrar' : 'Pendiente')}
+                      />
+                    </>
+                  ) : (
+                    <Row
+                      wide
+                      label="Evaluación ética (CIEI)"
+                      value={isFinalized ? 'Sin registrar' : 'Pendiente — la establece el CIEI durante la evaluación ética'}
+                    />
+                  )}
                 </DetailSection>
                 <DetailSection title="Equipo y líneas">
                   <Row
+                    wide
                     label="Investigador principal"
                     value={`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}
                   />
@@ -324,12 +394,12 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                   <Row label="Línea Meta 2030" value={protocol.meta2030ResearchLine.name} />
                 </DetailSection>
                 <DetailSection title="Institución">
-                  <Row label="Institución" value={protocol.institution?.name ?? ''} />
+                  <Row wide label="Institución" value={protocol.institution?.name ?? 'Institucional (HRL)'} />
                   <Row label="Facultad" value={protocol.faculty?.name ?? ''} />
                   <Row label="Destinos" value={protocol.destinations.map((d) => d.name).join(', ')} />
                 </DetailSection>
                 <DetailSection title="Pago">
-                  {protocol.reviewPurpose && <Row label="Propósito de revisión" value={protocol.reviewPurpose} />}
+                  {protocol.reviewPurpose && <Row wide label="Propósito de revisión" value={protocol.reviewPurpose} />}
                   <Row label="Modalidad" mono value={`${protocol.modality.name} · S/ ${protocol.modality.fee.toFixed(2)}`} />
                   <Row
                     label="Convenio"
@@ -350,7 +420,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                   )}
                 </DetailSection>
                 <DetailSection title="Técnicas e Instrumentos">
-                  <Row label="Uso de historias clínicas" value={protocol.usesClinicalHistory ? 'Sí' : 'No'} />
+                  <Row wide={!protocol.usesClinicalHistory || protocol.requiresClinicalHistoryReview} label="Uso de historias clínicas" value={protocol.usesClinicalHistory ? 'Sí' : 'No'} />
                   {protocol.usesClinicalHistory && (
                     <Row label="Requiere revisión de HC de estadística" value={protocol.requiresClinicalHistoryReview ? 'Sí' : 'No'} />
                   )}
@@ -372,16 +442,33 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
             </div>
           </section>
 
-          <ProtocolFilesCard key={protocol.id} protocolId={protocol.id} scope="staff" attachedDocuments={protocol.attachedDocuments} status={protocol.status} canUpload={canManage && !isFinalized} />
+          <ProtocolFilesCard key={protocol.id} protocolId={protocol.id} scope="staff" attachedDocuments={protocol.attachedDocuments} status={protocol.status} canUpload={canManage && !isFinalized} hasPendingSubmission={pendingSubmission} onOpenObservations={() => setTab('observations')} />
           </>}
           history={<>
-          <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []} staff history />
-          <ProtocolReviewTimeline reviews={reviewsData?.data ?? []} corrections={protocol.corrections} resolvedGroups={[]} />
-          <ObservationReports protocolId={protocol.id} reviewIds={(reviewsData?.data ?? []).map(review => review.id)} scope="staff" />
-          <ProtocolHistoryCard title="Historial de subsanaciones y descargos">
-            <CorrectionSubmissionsList key={protocol.id} protocolId={protocol.id} scope="staff" reviews={reviewsData?.data} protocolStatus={protocol.status} submissions={submissions.data} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} />
-          </ProtocolHistoryCard>
+            <ProtocolHistoryCard title="Dictámenes y observaciones corregidas">
+              {hasResolvedHistory ? (
+                <Grid columns={1} gap={4}>
+                  <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []} staff history />
+                  <ProtocolReviewTimeline reviews={reviewsData?.data ?? []} corrections={protocol.corrections} resolvedGroups={[]} />
+                  <ObservationReports protocolId={protocol.id} reviewIds={(reviewsData?.data ?? []).map(review => review.id)} scope="staff" />
+                </Grid>
+              ) : (
+                <Grid columns={1} gap={3}>
+                  <p className="ex-protocolo-timeline__empty">Aún no hay dictámenes ni observaciones corregidas registradas.</p>
+                  <ObservationReports protocolId={protocol.id} reviewIds={(reviewsData?.data ?? []).map(review => review.id)} scope="staff" />
+                </Grid>
+              )}
+            </ProtocolHistoryCard>
+            <ProtocolHistoryCard title="Historial de subsanaciones y descargos">
+              <CorrectionSubmissionsList key={protocol.id} protocolId={protocol.id} scope="staff" reviews={reviewsData?.data} protocolStatus={protocol.status} readOnly submissions={submissions.data} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} />
+            </ProtocolHistoryCard>
           </>} />
+
+          {!isDesktop && actionButtons && (
+            <div className="ex-protocolo-detail__fab-bar" data-slot="protocol-detail-mobile-cta">
+              {actionButtons}
+            </div>
+          )}
 
           {ethicsDialogOpen && canAssessEthics && <EthicsAssessmentDialog protocol={protocol} onClose={() => setEthicsDialogOpen(false)} />}
 

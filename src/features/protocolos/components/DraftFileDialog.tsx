@@ -78,13 +78,20 @@ export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, initia
         disabled={saving} onClick={onRemove}>
         <Icon name="sh-trash" aria-hidden="true" />Eliminar
       </Button>
-      <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-file-dialog__button"
-        disabled={saving} onClick={onCancel}>
-        Cancelar
-      </Button>
-      {showSave && (
-        <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button" loading={saving} loadingText="Guardar" onClick={submit}>
-          Guardar cambios
+      {showSave ? (
+        <>
+          <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-file-dialog__button"
+            disabled={saving} onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button" loading={saving} loadingText="Guardar" onClick={submit}>
+            Guardar cambios
+          </Button>
+        </>
+      ) : (
+        <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button"
+          disabled={saving} onClick={onCancel}>
+          Listo
         </Button>
       )}
     </>

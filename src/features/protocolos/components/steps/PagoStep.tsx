@@ -97,9 +97,10 @@ export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: b
             {/* hrl-nativo: Switch no reenvía ref, id, name ni onBlur. */}
             <button type="button" role="switch" ref={field.ref} id={`${switchId}-isAgreement`} name={field.name}
               className="ex-wizard-institutional__switch" onBlur={field.onBlur} aria-checked={isAgreement}
+              aria-labelledby={`${switchId}-isAgreement-label`}
               onClick={() => handleConvenioChange(!isAgreement)}
               aria-describedby={`${switchId}-isAgreement-description`}><span aria-hidden="true" className="ex-wizard-institutional__thumb" /></button>
-            <label data-slot="field-label" htmlFor={`${switchId}-isAgreement`} className="ex-form-label">Es convenio</label>
+            <label id={`${switchId}-isAgreement-label`} data-slot="field-label" htmlFor={`${switchId}-isAgreement`} className="ex-form-label">Es convenio</label>
           </Stack>
           <p data-slot="field-description" id={`${switchId}-isAgreement-description`} className="ex-wizard-hint">
             Los protocolos de convenio no pagan revisión.

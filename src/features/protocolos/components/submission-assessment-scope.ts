@@ -1,5 +1,12 @@
 type AssessmentScope = { required: string[]; optional: string[] }
 
+export type ReviewObservationScopeSource = {
+  id: string | null
+  document?: { fileId?: string } | null
+  requiresNewDocument?: boolean
+  editableFields?: readonly string[] | null
+}
+
 export function splitAssessmentScope(observations: readonly {
   id: string
   document?: { fileId?: string } | null
@@ -13,6 +20,18 @@ export function splitAssessmentScope(observations: readonly {
     ;(hasRequest ? required : optional).push(observation.id)
   }
   return { required, optional }
+}
+
+/** Calcula los campos obligatorios y opcionales de evaluación para un envío de subsanación. */
+export function assessmentScopeForSubmission(
+  observations: readonly { id: string }[],
+  reviews: readonly { observations: readonly ReviewObservationScopeSource[] }[],
+) {
+  const byId = new Map(reviews.flatMap((review) => review.observations).map((observation) => [observation.id, observation]))
+  return splitAssessmentScope(observations.map((observation) => {
+    const reviewObservation = byId.get(observation.id)
+    return reviewObservation ? { ...reviewObservation, id: observation.id } : { id: observation.id, requiresNewDocument: true }
+  }))
 }
 
 export function buildAssessmentIds(split: AssessmentScope, selectedOptional: ReadonlySet<string>): string[] {

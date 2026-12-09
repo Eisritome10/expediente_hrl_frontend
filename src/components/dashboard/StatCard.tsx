@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { Icon, StatCard as KitStatCard } from '@hrl/core-ui'
+import { StatCard as KitStatCard } from '@hrl/core-ui'
 
 type TrendPoint = { label: string; value: number; title?: string }
 
@@ -38,7 +38,6 @@ export function StatCard({ label, value, note, info, tone = 'neutral', percent, 
     <div ref={container} className={`ex-stat ex-stat--${tone}`} data-slot="stat-card">
       <KitStatCard label={label} value={value} note={note} info={info} severity={severity[tone]}
         percent={percent} trend={trend && trend.length >= 2 ? { points: trend, label: 'Tendencia' } : undefined} />
-      {tone === 'warning' && <span className="ex-stat__warning"><Icon name="sh-warn" aria-hidden="true" /></span>}
     </div>
   )
 }

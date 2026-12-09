@@ -86,7 +86,7 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
         {(actions.length > 0 || canEditReview) && <>
           <div className={cx('ex-protocolo-file-row__mobile', isReviewReport && 'ex-protocolo-file-row__hidden')}>
             <DropdownMenu label={`Opciones de ${file.originalName}`}
-              trigger={<Button data-slot="button" type="button" icon="sh-more" className="ex-protocolo-file-row__options" aria-label={`Opciones de ${file.originalName}`}>Opciones</Button>}
+              trigger={<Button data-slot="button" type="button" tone="ghost" size="sm" icon="sh-more" className="ex-protocolo-file-row__options" aria-label={`Opciones de ${file.originalName}`}>Opciones</Button>}
               items={[
                 ...(canEditReview ? [{ id: 'review', label: <span className="ex-protocolo-file-row__menu-label">Editar</span>, icon: 'sh-pencil', onSelect: () => { setTimeout(() => onEditReview?.(), 0) } }] : []),
                 ...(actions.includes('edit') ? [{ id: 'edit', label: <span className="ex-protocolo-file-row__menu-label">Editar</span>, icon: 'sh-pencil', onSelect: () => { setTimeout(openEdit, 0) } }] : []),
@@ -101,10 +101,10 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
               trigger={<IconButton data-slot="button" icon="sh-more" className="ex-protocolo-file-row__more" aria-label="Más acciones del informe" />}
               items={[{ id: 'review', label: <span className="ex-protocolo-file-row__menu-label">Editar</span>, icon: 'sh-pencil', onSelect: () => { setTimeout(() => onEditReview?.(), 0) } }]}
             />}
-            {actions.includes('edit') && <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-file-dialog__action" aria-label={`Editar ${file.originalName}`} onClick={openEdit}><Icon name="sh-pencil" aria-hidden="true" />Editar</Button>}
-            {actions.includes('view') && <Button data-slot="button" type="button" tone={isReviewReport ? 'ghost' : 'blue'} className={cx('ex-protocolo-file-dialog__action', isReviewReport && 'ex-protocolo-file-row__equal')} aria-label={`Ver ${file.originalName}`} onClick={openView}><Icon name="sh-eye" aria-hidden="true" />Ver</Button>}
-            {actions.includes('download') && <Button data-slot="button" type="button" tone={isReviewReport ? 'ghost' : 'cta'} className={cx('ex-protocolo-file-dialog__action', isReviewReport && 'ex-protocolo-file-row__equal')} aria-label={`Descargar ${file.originalName}`} disabled={downloadingFile} onClick={() => void download(file)}><Icon name="sh-export" aria-hidden="true" />{downloadingFile ? 'Descargando…' : 'Descargar'}</Button>}
-            {actions.includes('delete') && deleteLabel !== null && <Button data-slot="button" type="button" tone="danger" className="ex-protocolo-file-dialog__action" aria-label={`Eliminar ${file.originalName}`} onClick={requestDelete}><Icon name="sh-trash" aria-hidden="true" />Eliminar</Button>}
+            {actions.includes('edit') && <Button data-slot="button" type="button" tone="ghost" size="sm" className="ex-protocolo-file-dialog__action" aria-label={`Editar ${file.originalName}`} onClick={openEdit}><Icon name="sh-pencil" aria-hidden="true" />Editar</Button>}
+            {actions.includes('view') && <Button data-slot="button" type="button" tone="ghost" size="sm" className={cx('ex-protocolo-file-dialog__action', isReviewReport && 'ex-protocolo-file-row__equal')} aria-label={`Ver ${file.originalName}`} onClick={openView}><Icon name="sh-eye" aria-hidden="true" />Ver</Button>}
+            {actions.includes('download') && <Button data-slot="button" type="button" tone="ghost" size="sm" className={cx('ex-protocolo-file-dialog__action', isReviewReport && 'ex-protocolo-file-row__equal')} aria-label={`Descargar ${file.originalName}`} disabled={downloadingFile} onClick={() => void download(file)}><Icon name="sh-export" aria-hidden="true" />{downloadingFile ? 'Descargando…' : 'Descargar'}</Button>}
+            {actions.includes('delete') && deleteLabel !== null && <Button data-slot="button" type="button" tone="danger" size="sm" className="ex-protocolo-file-dialog__action" aria-label={`Eliminar ${file.originalName}`} onClick={requestDelete}><Icon name="sh-trash" aria-hidden="true" />Eliminar</Button>}
           </Stack>
         </>}
       </Stack>

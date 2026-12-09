@@ -27,7 +27,9 @@ export function ProtocolStatusOverview({
       <hr className="ex-separator" />
       <p data-slot="dashboard-total" className="ex-dashboard__total">
         <span data-slot="dashboard-total-label" className="ex-dashboard__help">Total del periodo</span>
-        <strong data-slot="dashboard-total-value" className="ex-dashboard__total-value">{total.toLocaleString('es-PE')} protocolos</strong>
+        <strong data-slot="dashboard-total-value" className="ex-dashboard__total-value">
+          {total === 1 ? '1 protocolo' : `${total.toLocaleString('es-PE')} protocolos`}
+        </strong>
       </p>
       {maximum === 0 ? (
         <p data-slot="dashboard-committee-empty" className="ex-dashboard__area-empty">No hay protocolos en CIC ni CIEI en este periodo.</p>

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
 import { canEditReview, type EditableReview } from '@/features/protocolos/components/protocol-review-edit'
-import { groupProtocolFiles } from '@/features/protocolos/components/protocol-file-rules'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { reviewReportTitle } from '@/features/protocolos/components/protocol-review-labels'
 import { useProtocolFiles } from '@/features/protocolos/hooks/useProtocolFiles'
@@ -43,8 +42,7 @@ export function ProtocolReviewReportsProvider({ protocolId, scope, status, revie
   const { user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const { current } = groupProtocolFiles(filesQuery.data ?? [])
-  const reports = current.filter((file) => file.kind === 'REVIEW_REPORT')
+  const reports = (filesQuery.data ?? []).filter((file) => file.kind === 'REVIEW_REPORT' && file.replacedAt == null)
   const editableReviews = (reviews as EditableReview[]).filter((review) => canEditReview(scope, status, user, review))
 
   const context: ReviewReportsContext = {

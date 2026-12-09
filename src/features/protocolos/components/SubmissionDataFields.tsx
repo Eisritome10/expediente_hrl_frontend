@@ -74,9 +74,9 @@ export function SubmissionDataFields({
       <Stack direction="row" align="center" gap={2}>
         {/* hrl-nativo: Switch del kit no reenvía id, disabled ni aria-describedby. */}
         <button type="button" role="switch" className="ex-protocolo-submission__switch" id={controlId} aria-checked={!requiresClinicalHistory && draft[field] === true} disabled={fieldDisabled(field)}
-          aria-describedby={help ? `${controlId}-help` : undefined}
+          aria-labelledby={`${controlId}-label`} aria-describedby={help ? `${controlId}-help` : undefined}
           onClick={() => onChange(field, !(!requiresClinicalHistory && draft[field] === true))} />
-        <label className="ex-form-label" htmlFor={controlId}>{EDITABLE_FIELD_LABELS[field]}</label>
+        <label id={`${controlId}-label`} className="ex-form-label" htmlFor={controlId}>{EDITABLE_FIELD_LABELS[field]}</label>
       </Stack>
       {help && <p id={`${controlId}-help`} className="ex-protocolo-submission__help">{help}</p>}
     </Stack>

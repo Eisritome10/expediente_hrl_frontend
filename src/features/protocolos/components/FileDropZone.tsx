@@ -2,10 +2,11 @@ import { Icon, Stack, cx } from '@hrl/core-ui'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { filterDroppedFiles, hasFiles } from './protocol-file-rules'
 
-const DEFAULT_DESCRIPTION = 'Arrastra archivos aquí o haz clic para seleccionar'
+const SINGLE_PROMPT = 'Arrastra un archivo aquí o haz clic para seleccionar'
+const MULTIPLE_PROMPT = 'Arrastra uno o más archivos aquí o haz clic para seleccionar'
 
 /** Zona de carga con arrastre HTML5 nativo, validación y avisos accesibles. */
-export function FileDropZone({ slot, multiple, remainingSlots, disabled = false, uploading = false, uploadingLabel, pageDragging = false, label, description, prompt = DEFAULT_DESCRIPTION, limitMessage, onFiles }: {
+export function FileDropZone({ slot, multiple, remainingSlots, disabled = false, uploading = false, uploadingLabel, pageDragging = false, label, description, prompt, limitMessage, onFiles }: {
   slot: 'protocol' | 'attachment'
   multiple: boolean
   remainingSlots: number
@@ -27,7 +28,13 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
   const [isDragging, setIsDragging] = useState(false)
   const [announcement, setAnnouncement] = useState('')
   const [rejected, setRejected] = useState<{ name: string; message: string }[]>([])
-  const describedBy = description ? descriptionId : textId
+  const resolvedPrompt = prompt ?? (multiple ? MULTIPLE_PROMPT : SINGLE_PROMPT)
+  const resolvedDescription = description ?? (
+    slot === 'protocol'
+      ? 'Solo 1 archivo · PDF o DOCX, hasta 20 MB.'
+      : 'JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB.'
+  )
+  const describedBy = descriptionId
   const accept = slot === 'protocol' ? '.pdf,.docx' : '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
   const isDisabled = disabled || uploading
   const surface = pageDragging && !isDisabled
@@ -149,9 +156,9 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
           : <Icon name="sh-upload" size={20} className="ex-protocolo-files__upload" />}
         <div className="ex-protocolo-files__min">
           <p id={textId} className="ex-protocolo-files__label">
-            {uploading ? (uploadingLabel ?? 'Subiendo archivo…') : prompt}
+            {uploading ? (uploadingLabel ?? 'Subiendo archivo…') : resolvedPrompt}
           </p>
-          {description && <p id={descriptionId} className="ex-protocolo-files__meta">{description}</p>}
+          <p id={descriptionId} className="ex-protocolo-files__meta">{resolvedDescription}</p>
         </div>
         {/* hrl-nativo: input file oculto con accept, ref y reseteo nativos. */}
         <input

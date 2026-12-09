@@ -5,9 +5,11 @@ import type { PaginationMeta } from '@/types/common'
 export interface DataTablePaginationProps {
   meta: PaginationMeta
   onPageChange(page: number): void
+  onPerPageChange?(perPage: number): void
+  pageSizes?: number[]
 }
 
-export function DataTablePagination({ meta, onPageChange }: DataTablePaginationProps) {
+export function DataTablePagination({ meta, onPageChange, onPerPageChange, pageSizes }: DataTablePaginationProps) {
   const totalPages = Math.max(1, Math.ceil(meta.total / meta.limit))
   const page = Math.min(totalPages, Math.max(1, meta.page))
   const from = (page - 1) * meta.limit + 1
@@ -28,7 +30,7 @@ export function DataTablePagination({ meta, onPageChange }: DataTablePaginationP
         <p data-slot="data-table-pagination-range" className="ex-data-table-pagination__range" aria-live="polite">
           {meta.total === 0 ? 'Sin resultados' : `Mostrando ${from} al ${to} de ${meta.total}`}
         </p>
-        <Pagination page={page} totalPages={totalPages} perPage={meta.limit} totalItems={meta.total} onChange={onPageChange} />
+        <Pagination page={page} totalPages={totalPages} perPage={meta.limit} totalItems={meta.total} onChange={onPageChange} onPerPageChange={onPerPageChange} sizes={pageSizes} />
       </Stack>
     </nav>
   )

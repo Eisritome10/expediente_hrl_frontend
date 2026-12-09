@@ -11,6 +11,6 @@ export function ObservationReports({ protocolId, reviewIds, scope = 'mine' }: { 
   if (query.isError) return <Stack role="alert" className="ex-protocolo-observations__fields"><p className="ex-protocolo-observations__text">No se pudieron cargar los informes del comité.</p><Button type="button" tone="ghost" className="ex-protocolo-observations__action" onClick={() => void query.refetch()}>Reintentar informes</Button></Stack>
   if (!reports.length) return null
   return <section aria-label="Documentos adjuntos del comité" className="ex-protocolo-observations__section"><h3 className="ex-protocolo-observations__title">Documentos adjuntos del comité</h3>
-    {reports.map((file) => <ProtocolFileRow key={file.id} protocolId={protocolId} scope={scope} file={file} status="FINALIZED" title={`Informe ${file.committee ?? 'del comité'}${!file.current ? ' · Versión anterior' : ''}`} />)}
+    {reports.map((file) => <ProtocolFileRow key={file.id} protocolId={protocolId} scope={scope} file={file} status="FINALIZED" title={`Informe ${file.committee ?? 'del comité'}${file.replacedAt != null ? ' · Versión anterior' : ''}`} />)}
   </section>
 }

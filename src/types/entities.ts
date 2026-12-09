@@ -372,6 +372,26 @@ export interface SubmissionFile {
   replaces: ProtocolFile | null
 }
 
+export interface AppliedProtocolFieldChange {
+  field: string
+  label: string
+  previousDisplay: string
+  nextDisplay: string
+}
+
+export interface AppliedSubmissionFileChange {
+  action: 'REPLACE' | 'ADD'
+  documentName: string
+  fileName: string
+  fromVersion?: number
+  toVersion: number
+}
+
+export interface AppliedSubmissionChanges {
+  fields: AppliedProtocolFieldChange[]
+  files: AppliedSubmissionFileChange[]
+}
+
 export interface CorrectionSubmission {
   kind: 'CORRECTION' | 'DISCHARGE'
   id: string
@@ -387,6 +407,7 @@ export interface CorrectionSubmission {
   dataState: SubmissionDataState
   dataChanges: SubmissionDataChange[]
   researchLineNames: Record<string, string>
+  appliedChanges: AppliedSubmissionChanges | null
 }
 
 export type ReviewOutcome = 'OBSERVED' | 'APPROVED' | 'FINALIZED'
@@ -763,7 +784,7 @@ export interface ListAuditLogsParams {
   dateTo?: string
 }
 
-export type NotificationType = 'CERTIFICATE_EXPIRING' | 'CORRECTION_SUBMITTED'
+export type NotificationType = 'CERTIFICATE_EXPIRING' | 'CORRECTION_SUBMITTED' | 'CORRECTION_ASSESSED'
 
 export interface AppNotification {
   id: string

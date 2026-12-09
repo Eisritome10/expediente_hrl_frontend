@@ -26,6 +26,7 @@ import { MyCertificatesPage } from '@/features/protocolos/components/MyCertifica
 import { MyProtocolDetailPage } from '@/features/protocolos/components/MyProtocolDetailPage'
 import { CorrectionWizardPage } from '@/features/protocolos/components/correction-wizard/CorrectionWizardPage'
 import { ReviewWizardPage } from '@/features/protocolos/components/review-wizard/ReviewWizardPage'
+import { AssessmentWizardPage } from '@/features/protocolos/components/assessment-wizard/AssessmentWizardPage'
 import { UsersListPage } from '@/pages/users/UsersListPage'
 import { TeamMembersListPage } from '@/pages/team-members/TeamMembersListPage'
 import { ResearchLinesListPage } from '@/pages/research-lines/ResearchLinesListPage'
@@ -69,6 +70,8 @@ export function App() {
           <Route path="/comite/:id/subsanar" element={<RequireAuth roles={['CIC', 'CIEI']}><CorrectionWizardPage scope="staff" committee /></RequireAuth>} />
           <Route path="/protocolos/:id/observar" element={<RequireAuth roles={['SUPERADMIN', 'ADMIN']}><ReviewWizardPage /></RequireAuth>} />
           <Route path="/comite/:id/observar" element={<RequireAuth roles={['CIC', 'CIEI']}><ReviewWizardPage committee /></RequireAuth>} />
+          <Route path="/protocolos/:id/evaluar/:submissionId" element={<RequireAuth roles={['SUPERADMIN']}><AssessmentWizardPage /></RequireAuth>} />
+          <Route path="/comite/:id/evaluar/:submissionId" element={<RequireAuth roles={['CIC', 'CIEI']}><AssessmentWizardPage committee /></RequireAuth>} />
 
           <Route element={<AdminEntry />}>
             <Route path="/" element={<DashboardPage />} />

@@ -195,6 +195,7 @@
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
+.ex-wizard-payment-fields input { text-align: start !important; }
 .ex-wizard-receipt input, .ex-wizard-certificate-code input { text-transform: uppercase; }
 .ex-wizard-certificate-heading { font-size: var(--text-sm); }
 .ex-wizard-description, .ex-wizard-file-progress, .ex-wizard-draft-note, .ex-wizard-file-warning {

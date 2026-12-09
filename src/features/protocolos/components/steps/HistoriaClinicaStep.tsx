@@ -46,9 +46,10 @@ export function HistoriaClinicaStep() {
               {/* hrl-nativo: Switch no reenvía ref, id, name ni onBlur. */}
               <button type="button" role="switch" ref={field.ref} id={`${switchId}-informedConsent`} name={field.name}
                 className="ex-wizard-institutional__switch" onBlur={field.onBlur} aria-checked={watch('informedConsent')}
+                aria-labelledby={`${switchId}-informedConsent-label`}
                 onClick={() => setValue('informedConsent', !watch('informedConsent'), { shouldValidate: true, shouldDirty: true })}
                 aria-describedby={`${switchId}-informedConsent-description`}><span aria-hidden="true" className="ex-wizard-institutional__thumb" /></button>
-              <label data-slot="field-label" htmlFor={`${switchId}-informedConsent`} className="ex-form-label">¿Cuenta con consentimiento informado?</label>
+              <label id={`${switchId}-informedConsent-label`} data-slot="field-label" htmlFor={`${switchId}-informedConsent`} className="ex-form-label">¿Cuenta con consentimiento informado?</label>
             </Stack>
             <p data-slot="field-description" id={`${switchId}-informedConsent-description`} className="ex-wizard-hint">
               Indica si el protocolo cuenta con el consentimiento informado de los participantes.
@@ -62,9 +63,10 @@ export function HistoriaClinicaStep() {
               {/* hrl-nativo: Switch no reenvía ref, id, name ni onBlur. */}
               <button type="button" role="switch" ref={field.ref} id={`${switchId}-usesClinicalHistory`} name={field.name}
                 className="ex-wizard-institutional__switch" onBlur={field.onBlur} aria-checked={usesClinicalHistory}
+                aria-labelledby={`${switchId}-usesClinicalHistory-label`}
                 onClick={() => setValue('usesClinicalHistory', !usesClinicalHistory, { shouldValidate: true, shouldDirty: true })}
                 aria-describedby={`${switchId}-usesClinicalHistory-description`}><span aria-hidden="true" className="ex-wizard-institutional__thumb" /></button>
-              <label data-slot="field-label" htmlFor={`${switchId}-usesClinicalHistory`} className="ex-form-label">¿Hace uso de historias clínicas?</label>
+              <label id={`${switchId}-usesClinicalHistory-label`} data-slot="field-label" htmlFor={`${switchId}-usesClinicalHistory`} className="ex-form-label">¿Hace uso de historias clínicas?</label>
             </Stack>
             <p data-slot="field-description" id={`${switchId}-usesClinicalHistory-description`} className="ex-wizard-hint">
               Indica si el protocolo de investigación utiliza historias clínicas.
@@ -80,9 +82,10 @@ export function HistoriaClinicaStep() {
               {/* hrl-nativo: Switch no reenvía ref, id, name ni onBlur. */}
               <button type="button" role="switch" ref={field.ref} id={`${switchId}-requiresClinicalHistoryReview`} name={field.name}
                 className="ex-wizard-institutional__switch" onBlur={field.onBlur} aria-checked={requiresClinicalHistoryReview}
+                aria-labelledby={`${switchId}-requiresClinicalHistoryReview-label`}
                 onClick={() => setValue('requiresClinicalHistoryReview', !requiresClinicalHistoryReview, { shouldValidate: true, shouldDirty: true })}
                 aria-describedby={`${switchId}-requiresClinicalHistoryReview-description`}><span aria-hidden="true" className="ex-wizard-institutional__thumb" /></button>
-              <label data-slot="field-label" htmlFor={`${switchId}-requiresClinicalHistoryReview`} className="ex-form-label">¿Requiere revisión de HC de estadística?</label>
+              <label id={`${switchId}-requiresClinicalHistoryReview-label`} data-slot="field-label" htmlFor={`${switchId}-requiresClinicalHistoryReview`} className="ex-form-label">¿Requiere revisión de HC de estadística?</label>
             </Stack>
             <p data-slot="field-description" id={`${switchId}-requiresClinicalHistoryReview-description`} className="ex-wizard-hint">
               Indica si requiere la revisión de historias clínicas por el área de Estadística.
@@ -137,9 +140,10 @@ export function HistoriaClinicaStep() {
               {/* hrl-nativo: Switch no reenvía ref, id, name ni onBlur. */}
               <button type="button" role="switch" ref={field.ref} id={`${switchId}-goodPracticesCertificate`} name={field.name}
                 className="ex-wizard-institutional__switch" onBlur={field.onBlur} aria-checked={goodPracticesCertificate}
+                aria-labelledby={`${switchId}-goodPracticesCertificate-label`}
                 onClick={() => setValue('goodPracticesCertificate', !goodPracticesCertificate, { shouldValidate: true, shouldDirty: true })}
                 aria-describedby={`${switchId}-goodPracticesCertificate-description`}><span aria-hidden="true" className="ex-wizard-institutional__thumb" /></button>
-              <label data-slot="field-label" htmlFor={`${switchId}-goodPracticesCertificate`} className="ex-form-label">Cuenta con certificado de buenas prácticas</label>
+              <label id={`${switchId}-goodPracticesCertificate-label`} data-slot="field-label" htmlFor={`${switchId}-goodPracticesCertificate`} className="ex-form-label">Cuenta con certificado de buenas prácticas</label>
             </Stack>
             <p data-slot="field-description" id={`${switchId}-goodPracticesCertificate-description`} className="ex-wizard-hint">
               Se solicita porque el protocolo hace uso de historias clínicas.

@@ -36,7 +36,7 @@ export function InfiniteList<T extends { id: string }>({ list, renderItem, rende
       <Button tone="ghost" size="sm" onClick={list.loadMore} disabled={list.isFetching}>Reintentar</Button>
     }>{nextErrorMessage}</Alert>}
     <div ref={setSentinel} className="ex-list__sentinel" aria-hidden="true" />
-    {list.items.length > 0 && <p role="status" className="ex-list__status">
+    {list.items.length > 0 && (list.hasNextPage || list.loadedPages > 1) && <p role="status" className="ex-list__status">
       {list.hasNextPage ? `Mostrando ${list.items.length} de ${list.total} ${noun}` : 'Fin de los resultados'}
     </p>}
     <ScrollToTopButton />

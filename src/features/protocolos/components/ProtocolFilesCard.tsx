@@ -24,6 +24,8 @@ export interface ProtocolFilesCardProps {
   attachedDocuments: string[]
   status: ProtocolStatus
   canUpload: boolean
+  hasPendingSubmission?: boolean
+  onOpenObservations?: () => void
 }
 
 const DUPLICATE_DOCUMENT_MESSAGE = 'Ya existe un documento con ese nombre.'
@@ -80,7 +82,7 @@ function EmptyAttachmentSlot({ documentName, disabled, onUpload }: {
   </Grid>
 }
 
-export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status, canUpload }: ProtocolFilesCardProps) {
+export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status, canUpload, hasPendingSubmission = false, onOpenObservations }: ProtocolFilesCardProps) {
   const filesQuery = useProtocolFiles(protocolId, scope)
   const protocolUpload = useUploadProtocolFile(protocolId)
   const attachmentUpload = useAddAttachmentFile(protocolId)
@@ -89,10 +91,11 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
   const [savingAttachments, setSavingAttachments] = useState(false)
   const [uploadingAttachment, setUploadingAttachment] = useState<{ current: number; total: number; name: string } | null>(null)
   const editable = canUpload && scope === 'staff' && status !== 'FINALIZED'
-  const { previous } = groupProtocolFiles(filesQuery.data ?? [])
-  const current = (filesQuery.data ?? []).filter(isVigenteFile)
-  const historyGroups = groupVersionsByDocument(filesQuery.data ?? [], scope).filter(hasHistory)
-  const legacyPrevious = previous.filter((file) => !((file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT') && file.documentId))
+  const protocolDossierFiles = (filesQuery.data ?? []).filter((file) => file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT')
+  const { previous } = groupProtocolFiles(protocolDossierFiles)
+  const current = protocolDossierFiles.filter(isVigenteFile)
+  const historyGroups = groupVersionsByDocument(protocolDossierFiles, scope).filter(hasHistory)
+  const legacyPrevious = previous.filter((file) => !file.documentId)
   const attachments = matchProtocolAttachments(attachedDocuments, current)
   const protocol = current.find((file) => file.kind === 'PROTOCOL')
   const reports = current.filter((file) => file.kind === 'REVIEW_REPORT')
@@ -171,18 +174,49 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
   return <ProtocolHistoryCard title="Archivos del protocolo">
     {filesQuery.isPending ? <Stack as="div" gap={3} role="status" aria-label="Cargando archivos"><Skeleton height={64} width="100%" /><Skeleton height={64} width="100%" /></Stack>
       : filesQuery.isError ? <div data-slot="alert"><Alert tone="error"><span data-slot="alert-description">{getProtocolErrorMessage(filesQuery.error)}<Button className="ex-protocolo-expediente__action" data-slot="button" type="button" tone="plain" onClick={() => void filesQuery.refetch()}>Reintentar archivos</Button></span></Alert></div>
-        : <Stack as="div" gap={6}>
-          {!filesQuery.data?.length && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Todavía no hay archivos registrados.</p>}
-          <Stack as="section" gap={3} aria-label="Protocolo vigente">
+        : <Stack as="div" gap={5}>
+          {hasPendingSubmission && (
+            <Alert
+              tone="info"
+              title="Subsanación pendiente de verificación"
+              action={onOpenObservations ? (
+                <Button type="button" tone="ghost" size="sm" onClick={onOpenObservations}>
+                  Ir a evaluar
+                </Button>
+              ) : undefined}
+            >
+              El investigador ya envió documentos corregidos. Al aprobar la subsanación pasarán a ser las versiones vigentes del protocolo.
+            </Alert>
+          )}
+          {!editable && !protocolDossierFiles.length && !hasPendingSubmission && (
+            <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">
+              Todavía no hay archivos registrados.
+            </p>
+          )}
+          <Stack as="section" gap={2} aria-label="Protocolo vigente">
             <h3 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Protocolo vigente</h3>
-            {protocol ? <ProtocolFileRow protocolId={protocolId} scope={scope} file={protocol} status={status} title="Protocolo" /> : <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin archivo del protocolo.</p>}
+            {protocol ? (
+              <ProtocolFileRow protocolId={protocolId} scope={scope} file={protocol} status={status} title="Protocolo" />
+            ) : !editable ? (
+              <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">
+                Sin archivo del protocolo.
+              </p>
+            ) : null}
             {editable && !protocol && <Stack as="div" gap={2}>
-              <SingleFileSlot slot="protocol" label="Adjuntar protocolo" description="PDF o DOCX, hasta 20 MB."
+              <SingleFileSlot
+                slot="protocol"
+                label="Adjuntar archivo del protocolo"
+                prompt="Arrastra el archivo del protocolo aquí o haz clic para seleccionarlo"
+                description="1 archivo · PDF o DOCX, hasta 20 MB."
                 value={pendingProtocol ? { kind: 'local', file: pendingProtocol } : null}
                 uploading={protocolUpload.isPending}
-                disabled={protocolUpload.isPending} onFiles={([file]) => {
+                disabled={protocolUpload.isPending}
+                onFiles={([file]) => {
                   if (file) setPendingProtocol(file)
-                }} onRemove={() => setPendingProtocol(null)} removeText="Quitar" />
+                }}
+                onRemove={() => setPendingProtocol(null)}
+                removeText="Quitar"
+              />
               {protocolUpload.isPending && <UploadLoadingBanner compact label="Subiendo archivo del protocolo…" />}
               {pendingProtocol && <Stack as="div" gap={2}>
                 <Stack as="div" gap={2} className="ex-protocolo-expediente--flex-col ex-protocolo-expediente--sm-flex-row ex-protocolo-expediente--sm-flex-wrap">
@@ -192,9 +226,13 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
               </Stack>}
             </Stack>}
           </Stack>
-          <Stack as="section" gap={3} aria-label="Documentos adjuntos">
+          <Stack as="section" gap={2} aria-label="Documentos adjuntos">
             <h3 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Documentos adjuntos</h3>
-            {!attachments.length && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin documentos adjuntos declarados.</p>}
+            {!attachments.length && !editable && (
+              <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">
+                Sin documentos adjuntos declarados.
+              </p>
+            )}
             {attachments.length > 0 && <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0">
               {attachments.map(({ documentName, file }) => <li key={documentName}>
                 {file
@@ -208,9 +246,19 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
                     : <Grid as="div" gap={1} columns={1} className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--bg-muted ex-protocolo-expediente--p-3 ex-protocolo-expediente--sm-p-4"><span className="ex-protocolo-expediente--break-words ex-protocolo-expediente--text-sm ex-protocolo-expediente--font-medium">{documentNameUpperCase(documentName)}</span><span className="ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin archivo</span></Grid>}
               </li>)}
             </Grid>}
-            {editable && <div className="ex-protocolo-expediente--my-6">
-              <FileDropZone slot="attachment" multiple remainingSlots={remainingAttachmentSlots} disabled={attachmentBusy} uploading={savingAttachments} onFiles={addAttachmentFiles} />
-            </div>}
+            {editable && (
+              <FileDropZone
+                slot="attachment"
+                multiple
+                remainingSlots={remainingAttachmentSlots}
+                disabled={attachmentBusy}
+                uploading={savingAttachments}
+                label="Adjuntar documentos complementarios"
+                prompt="Arrastra documentos adjuntos aquí o haz clic para seleccionarlos"
+                description={`JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB (${remainingAttachmentSlots} cupo${remainingAttachmentSlots === 1 ? '' : 's'} disponible${remainingAttachmentSlots === 1 ? '' : 's'}).`}
+                onFiles={addAttachmentFiles}
+              />
+            )}
             {uploadingAttachment !== null && <UploadLoadingBanner label={`Subiendo «${uploadingAttachment.name}»…`} detail={`Archivo ${uploadingAttachment.current} de ${uploadingAttachment.total}`} />}
             {editable && queue.length > 0 && <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0">
               {queue.map((item) => {
@@ -248,14 +296,15 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
               {otherCurrent.map((file) => <li key={file.id}><ProtocolFileTile protocolId={protocolId} scope={scope} file={file} status={status} title={protocolFileTitle(file)} /></li>)}
             </Grid>
           </Stack>}
-          <Stack as="section" gap={3} aria-label="Versiones anteriores">
-            <h3 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Versiones anteriores</h3>
-            <DocumentVersionHistory protocolId={protocolId} scope={scope} files={filesQuery.data ?? []} />
-            {historyGroups.length === 0 && legacyPrevious.length === 0 && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">Sin versiones anteriores.</p>}
-            {legacyPrevious.length > 0 && <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0 ex-protocolo-expediente--sm-grid-cols-2 ex-protocolo-expediente--lg-grid-cols-3">
-              {legacyPrevious.map((file) => <li key={file.id}><ProtocolFileTile protocolId={protocolId} scope={scope} file={file} status={status} title={protocolFileTitle(file)} /></li>)}
-            </Grid>}
-          </Stack>
+          {(historyGroups.length > 0 || legacyPrevious.length > 0) && (
+            <Stack as="section" gap={3} aria-label="Versiones anteriores">
+              <h3 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Versiones anteriores</h3>
+              <DocumentVersionHistory protocolId={protocolId} scope={scope} files={protocolDossierFiles} />
+              {legacyPrevious.length > 0 && <Grid as="ul" gap={2} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0">
+                {legacyPrevious.map((file) => <li key={file.id}><ProtocolFileRow protocolId={protocolId} scope={scope} file={file} status={status} title={protocolFileTitle(file)} showVersion /></li>)}
+              </Grid>}
+            </Stack>
+          )}
         </Stack>}
   </ProtocolHistoryCard>
 }
