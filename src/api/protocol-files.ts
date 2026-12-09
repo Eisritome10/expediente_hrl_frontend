@@ -1,6 +1,6 @@
 import { apiFetch, apiFetchBlob } from '@/api/client'
 import { buildCorrectionFormData, type CorrectionEntry } from '@/features/protocolos/components/correction-submission-files'
-import type { CorrectionSubmission, ProtocolFile } from '@/types/entities'
+import type { CorrectionSubmission, ProtocolFile, UpdateProtocolInput } from '@/types/entities'
 
 export type ProtocolFilesScope = 'staff' | 'mine'
 
@@ -94,25 +94,28 @@ export interface AssessCorrectionInput {
   decision: 'ACCEPTED' | 'REJECTED'
   detail: string
   file?: File
+  protocolPatch?: UpdateProtocolInput
 }
 
 export interface AssessCorrectionGroupInput extends Omit<AssessCorrectionInput, 'observationId'> {
   observationIds: string[]
 }
 
-export function assessCorrectionGroup(protocolId: string, { submissionId, observationIds, decision, detail, file }: AssessCorrectionGroupInput) {
+export function assessCorrectionGroup(protocolId: string, { submissionId, observationIds, decision, detail, file, protocolPatch }: AssessCorrectionGroupInput) {
   const body = new FormData()
   observationIds.forEach((observationId) => body.append('observationIds', observationId))
   body.append('decision', decision)
   body.append('detail', detail)
   if (file) body.append('file', file)
+  if (protocolPatch && Object.keys(protocolPatch).length > 0) body.append('protocolPatch', JSON.stringify(protocolPatch))
   return apiFetch<CorrectionSubmission>(`${filesPath(protocolId, 'staff')}/submissions/${submissionId}/assessment`, { method: 'PUT', body, skipConfirm: true })
 }
-export function assessCorrection(id: string, { submissionId, observationId, decision, detail, file }: AssessCorrectionInput) {
+export function assessCorrection(id: string, { submissionId, observationId, decision, detail, file, protocolPatch }: AssessCorrectionInput) {
   const body = new FormData()
   body.append('decision', decision)
   body.append('detail', detail)
   if (file) body.append('file', file)
+  if (protocolPatch && Object.keys(protocolPatch).length > 0) body.append('protocolPatch', JSON.stringify(protocolPatch))
   return apiFetch<CorrectionSubmission>(`${filesPath(id, 'staff')}/submissions/${submissionId}/observations/${observationId}/assessment`, { method: 'PUT', body, skipConfirm: true })
 }
 

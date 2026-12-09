@@ -58,7 +58,7 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
   }), [protocol.expedientNumber, tab])
   useShellBreadcrumbs(breadcrumbs)
   return <>
-    <ProtocolJourney protocol={protocol} isPrincipal={isPrincipal} />
+    <ProtocolJourney protocol={protocol} isPrincipal={isPrincipal} onJumpToTab={setTab} />
     {canSubmit && draft.data?.exists && <Alert action={<Button tone="ghost" className="ex-protocolo-detail__button" onClick={() => navigate(`/mis-protocolos/${protocol.id}/subsanar`)}>Continuar borrador de subsanación</Button>}>Tienes un borrador de subsanación guardado.</Alert>}
     <ProtocolDetailTabs value={tab} onChange={setTab} count={count}
       information={<>

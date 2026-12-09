@@ -10,6 +10,10 @@ const cardClassName = 'ex-protocolo-card'
 
 export function ProtocolCard({ protocol }: { protocol: Protocol }): JSX.Element {
   const receptionDate = formatDateOnly(protocol.receptionDate)
+  const metaParts = [
+    protocol.modality?.name,
+    protocol.institution?.name ?? 'Institucional (HRL)',
+  ].filter(Boolean)
 
   return (
     <Link data-slot="protocol-card" to={`/protocolos/${protocol.id}`} className={cardClassName}>
@@ -20,7 +24,10 @@ export function ProtocolCard({ protocol }: { protocol: Protocol }): JSX.Element 
         </Stack>
         <div className="ex-protocolo-no-shrink"><ProtocolStatusBadge stage={protocol.stage} /></div>
       </Stack>
-      <h3 className="ex-protocolo-card-title">{protocol.title}</h3>
+      <Stack gap={1}>
+        <h3 className="ex-protocolo-card-title">{protocol.title}</h3>
+        {metaParts.length > 0 && <p className="ex-protocolo-card-meta">{metaParts.join(' · ')}</p>}
+      </Stack>
       <Stack direction="row" align="center" justify="between" gap={2} className="ex-protocolo-card-row">
         <Stack direction="row" align="center" gap={1} className="ex-protocolo-card-person">
           <Icon name="sh-profile" className="ex-protocolo-card-icon" />
@@ -29,9 +36,12 @@ export function ProtocolCard({ protocol }: { protocol: Protocol }): JSX.Element 
             {protocol.principalInvestigator.firstName} {protocol.principalInvestigator.lastName}
           </span>
         </Stack>
-        <time dateTime={protocol.receptionDate} className="ex-protocolo-card-date">
-          <span className="ex-protocolo-sr-only">Recepción: </span>{receptionDate}
-        </time>
+        <span className="ex-protocolo-card-open">
+          <time dateTime={protocol.receptionDate} className="ex-protocolo-card-date">
+            <span className="ex-protocolo-sr-only">Recepción: </span>{receptionDate}
+          </time>
+          <Icon name="sh-chevron" size={14} className="ex-protocolo-card-icon" aria-hidden="true" />
+        </span>
       </Stack>
     </Link>
   )

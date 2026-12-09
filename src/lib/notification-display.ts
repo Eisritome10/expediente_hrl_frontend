@@ -22,6 +22,15 @@ export function getNotificationDisplay(
       href: notification.resourceId && basePath ? `${basePath}/${encodeURIComponent(notification.resourceId)}` : null,
     }
   }
+  if (notification.type === 'CORRECTION_ASSESSED') {
+    return {
+      kind: 'correction',
+      label: 'Evaluación de subsanación',
+      href: notification.resourceId
+        ? `/mis-protocolos/${encodeURIComponent(notification.resourceId)}?pestana=observaciones`
+        : null,
+    }
+  }
   if (notification.type === 'CERTIFICATE_EXPIRING') {
     return { kind: 'expiring', label: 'Certificado por vencer', href: null }
   }

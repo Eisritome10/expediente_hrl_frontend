@@ -52,6 +52,7 @@
   border: thin solid var(--border);
   border-radius: var(--radius-lg);
 }
+.ex-combobox-options:focus:not(:focus-visible) { outline: none; }
 
 .ex-combobox-option {
   display: flex;
@@ -103,7 +104,7 @@
 .ex-combobox-heading,
 .ex-combobox-status {
   color: var(--subtle-foreground);
-  font-size: var(--text-base);
+  font-size: var(--text-sm);
 }
 
 .ex-combobox-heading {
@@ -222,10 +223,13 @@
 .ex-combobox-selection .ex-combobox-value { flex: 1; }
 .ex-combobox-heading { padding: 0; }
 .ex-combobox-status { padding: var(--space-4); text-align: center; }
-.ex-combobox-count { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ex-combobox-count { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.ex-combobox-footer { padding-block-start: var(--space-3); border-block-start: thin solid var(--border); }
 .ex-combobox-done { margin-inline-start: auto; }
-.ex-combobox-options { block-size: min(18rem, 45dvh); max-block-size: 45dvh; min-block-size: 0; }
-.hrl-modal:has(.ex-combobox-dialog) { max-block-size: calc(100dvh - var(--space-6)); overflow-y: auto; }
+.ex-combobox-dialog { min-block-size: 0; min-inline-size: 0; }
+.ex-combobox-options { max-block-size: min(17rem, 38dvh); min-block-size: calc(var(--touch-target) * 2); }
+.hrl-modal:has(.ex-combobox-modal) { min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box; }
+.hrl-modal:has(.ex-combobox-modal) > .hrl-modal__cerrar { min-block-size: 44px; min-inline-size: 44px; }
 @media (max-width: 639px) {
   .ex-combobox-trigger.hrl-btn,
   .ex-combobox-chips .hrl-iconbtn,
@@ -239,6 +243,3 @@
 }
 
 .ex-radio-description { font-size: var(--text-sm); line-height: var(--leading-normal); }
-@media (max-width: 639px) {
-  .hrl-modal:has(.ex-combobox-dialog) .hrl-modal__cerrar { min-inline-size: 44px; min-block-size: 44px; }
-}

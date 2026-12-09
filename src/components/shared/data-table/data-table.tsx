@@ -8,6 +8,7 @@ declare module '@tanstack/react-table' {
     label: string
     align?: 'left' | 'right'
     mono?: boolean
+    width?: string
     className?: string
   }
 }
@@ -23,6 +24,10 @@ export interface DataTableProps<T> {
   pagination?: DataTablePaginationProps
   onRowClick?(row: T): void
   enableColumnVisibility?: boolean
+  initialColumnVisibility?: Record<string, boolean>
+  headerActions?: ReactNode
+  toolbar?: ReactNode
+  hideHeaderTitle?: boolean
 }
 
 const MOBILE_QUERY = '(max-width: 640px)'
@@ -64,7 +69,8 @@ function metaClasses<T>(meta?: ColumnMeta<T, unknown>) {
 }
 
 export function DataTable<T>({ title, columns, data, getRowId, loading = false, loadingRows = 5,
-  empty = 'Sin registros.', pagination, onRowClick, enableColumnVisibility = false }: DataTableProps<T>) {
+  empty = 'Sin registros.', pagination, onRowClick, enableColumnVisibility = false,
+  initialColumnVisibility, headerActions, toolbar, hideHeaderTitle = false }: DataTableProps<T>) {
   // La instancia de TanStack Table muta y no debe memoizarse.
   'use no memo'
 
@@ -74,6 +80,7 @@ export function DataTable<T>({ title, columns, data, getRowId, loading = false, 
   const table = useReactTable({
     data, columns, getRowId, getCoreRowModel: getCoreRowModel(), manualPagination: true,
     defaultColumn: { header: ({ column }) => column.columnDef.meta?.label ?? '' },
+    initialState: initialColumnVisibility ? { columnVisibility: initialColumnVisibility } : undefined,
     rowCount: pagination?.meta.total,
     state: pagination ? { pagination: { pageIndex: pagination.meta.page - 1, pageSize: pagination.meta.limit } } : {},
   })
@@ -126,6 +133,7 @@ export function DataTable<T>({ title, columns, data, getRowId, loading = false, 
       key: column.id,
       label: header.isPlaceholder ? null : flexRender(column.columnDef.header ?? meta?.label, header.getContext()),
       align: meta?.align,
+      width: meta?.width,
       render: (row: Row<T>) => {
         const cell = row.getVisibleCells().find((item) => item.column.id === column.id)!
         const content = flexRender(cell.column.columnDef.cell, cell.getContext())
@@ -140,19 +148,30 @@ export function DataTable<T>({ title, columns, data, getRowId, loading = false, 
     // hrl-nativo: Card sin titulo agrega un titulo visible por defecto.
     <section className="ex-surface ex-data-table" data-slot="card" aria-busy={loading}>
       <div data-slot="card-header" className="ex-data-table__header">
-        <Stack direction="row" align="center" gap={2} data-slot="data-table-heading">
-          <h2 data-slot="data-table-title" id={titleId} className="ex-data-table__title">{title}</h2>
-          {pagination && <span data-slot="data-table-total" className="ex-data-table__total">{pagination.meta.total}</span>}
-        </Stack>
-        {enableColumnVisibility && <DropdownMenu
-          trigger={<Button tone="ghost" icon="sh-table">Columnas</Button>}
-          items={table.getAllLeafColumns().map((column) => ({
-            id: column.id, label: column.columnDef.meta?.label ?? column.id,
-            icon: column.getIsVisible() ? 'sh-check' : undefined,
-            disabled: column.id === 'actions' || !column.getCanHide(),
-            onSelect: () => { if (column.id !== 'actions') column.toggleVisibility(!column.getIsVisible()) },
-          }))}
-        />}
+        {hideHeaderTitle ? (
+          <h2 data-slot="data-table-title" id={titleId} className="ex-data-table__title ex-data-table__title--sr">{title}</h2>
+        ) : (
+          <Stack direction="row" align="center" gap={2} data-slot="data-table-heading">
+            <h2 data-slot="data-table-title" id={titleId} className="ex-data-table__title">{title}</h2>
+            {pagination && <span data-slot="data-table-total" className="ex-data-table__total">{pagination.meta.total}</span>}
+          </Stack>
+        )}
+        {toolbar && <div className="ex-data-table__toolbar-slot">{toolbar}</div>}
+        {(enableColumnVisibility || headerActions) && (
+          <Stack direction="row" wrap align="center" gap={2} className="ex-data-table__header-actions">
+            {headerActions}
+            {enableColumnVisibility && <DropdownMenu
+              label="Columnas visibles"
+              align="right"
+              trigger={<Button type="button" tone="ghost" icon="sh-table">Columnas</Button>}
+              items={table.getAllLeafColumns().filter((column) => column.id !== 'actions' && column.getCanHide()).map((column) => ({
+                id: column.id, label: column.columnDef.meta?.label ?? column.id,
+                icon: column.getIsVisible() ? 'sh-check' : undefined,
+                onSelect: () => { column.toggleVisibility(!column.getIsVisible()) },
+              }))}
+            />}
+          </Stack>
+        )}
       </div>
       {mobile ? (
         <div data-slot="data-table-cards" role="region" aria-labelledby={titleId} className="ex-data-table__cards">

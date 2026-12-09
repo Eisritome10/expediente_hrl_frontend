@@ -6,7 +6,7 @@ import { FileViewButton } from './FilePreviewButton'
 import { getProtocolErrorMessage } from './protocol-error-messages'
 
 /** Ver y descargar un archivo del borrador recuperándolo del servidor. */
-export function DraftFileActions({ file, load }: { file: ProtocolDraftFile; load: () => Promise<Blob> }) {
+export function DraftFileActions({ file, load }: { file: Pick<ProtocolDraftFile, 'id' | 'originalName'> & { updatedAt?: string }; load: () => Promise<Blob> }) {
   const [downloading, setDownloading] = useState(false)
   const resources = useRef(new Map<string, number>())
   useEffect(() => {
@@ -37,7 +37,7 @@ export function DraftFileActions({ file, load }: { file: ProtocolDraftFile; load
   }
 
   return <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-files__actions">
-    <FileViewButton key={`${file.id}-${file.updatedAt}`} name={file.originalName} load={load} variant="outline" />
+    <FileViewButton key={`${file.id}-${file.updatedAt ?? ''}`} name={file.originalName} load={load} variant="outline" />
     <Button data-slot="button" type="button" tone="ghost" size="sm" className="ex-protocolo-files__action" loading={downloading} loadingText="Descargar" disabled={downloading}
       onClick={() => void download()} aria-label={`Descargar ${file.originalName}`}>
       <Icon name="sh-export" />Descargar

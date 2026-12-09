@@ -31,12 +31,20 @@ export function SubmissionDataChanges({
           : change.field
         return <Stack as="li" gap={1} key={`${change.field}-${index}`} className="ex-protocolo-submission__change">
           <p className="ex-protocolo-submission__change-label">{label}</p>
-          <p className="ex-protocolo-submission__previous">
-            Antes: <span className="ex-protocolo-submission__previous-value">{formatDataValue(change.field, change.previous, submission.researchLineNames)}</span>
-          </p>
-          <p className="ex-protocolo-submission__next">
-            Después: {formatDataValue(change.field, change.next, submission.researchLineNames)}
-          </p>
+          <div className="ex-protocolo-submission__compare">
+            <div className="ex-protocolo-submission__slot ex-protocolo-submission__slot--old">
+              <span className="ex-protocolo-submission__slot-label ex-protocolo-submission__slot-label--old">Valor actual</span>
+              <p className="ex-protocolo-submission__previous">
+                <span className="ex-protocolo-submission__previous-value">{formatDataValue(change.field, change.previous, submission.researchLineNames)}</span>
+              </p>
+            </div>
+            <div className="ex-protocolo-submission__slot ex-protocolo-submission__slot--new">
+              <span className="ex-protocolo-submission__slot-label ex-protocolo-submission__slot-label--new">Nuevo valor propuesto</span>
+              <p className="ex-protocolo-submission__next">
+                {formatDataValue(change.field, change.next, submission.researchLineNames)}
+              </p>
+            </div>
+          </div>
         </Stack>
       })}
     </Stack>

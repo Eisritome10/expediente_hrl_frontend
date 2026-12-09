@@ -15,6 +15,7 @@ export type SingleFileValue =
 type SingleFileSlotProps = {
   slot: 'protocol' | 'attachment'
   label: string
+  prompt?: string
   description?: string
   limitMessage?: string
   value: SingleFileValue | null
@@ -60,8 +61,8 @@ function RemoteFileActions({ name, load }: { name: string; load: () => Promise<B
   }
 
   return <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-files__actions">
-    <FileViewButton name={name} load={load} />
-    <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action" loading={downloading} loadingText="Descargar" disabled={downloading}
+    <FileViewButton name={name} load={load} variant="outline" />
+    <Button data-slot="button" type="button" tone="ghost" size="sm" className="ex-protocolo-files__action" loading={downloading} loadingText="Descargar" disabled={downloading}
       onClick={() => void download()} aria-label={`Descargar ${name}`}>
       <Icon name="sh-export" />Descargar
     </Button>
@@ -69,7 +70,7 @@ function RemoteFileActions({ name, load }: { name: string; load: () => Promise<B
 }
 
 /** Un archivo por sección: zona de carga vacía o tarjeta del archivo seleccionado. */
-export function SingleFileSlot({ slot, label, description, limitMessage, value, disabled = false, uploading = false,
+export function SingleFileSlot({ slot, label, prompt, description, limitMessage, value, disabled = false, uploading = false,
   error, hint, removeLabel, removeText = 'Quitar', onFiles, onRemove, onEdit }: SingleFileSlotProps) {
   const inactive = disabled || uploading
   const name = value?.kind === 'local' ? value.file.name : value?.name ?? ''
@@ -77,29 +78,33 @@ export function SingleFileSlot({ slot, label, description, limitMessage, value, 
 
   return <Stack as="section" gap={2} aria-label={label} aria-busy={uploading} className="ex-protocolo-files__slot">
     {value === null ? <FileDropZone slot={slot} multiple={false} remainingSlots={1} disabled={inactive}
-      label={label} description={description} limitMessage={limitMessage} onFiles={onFiles} />
-      : <Stack direction="row" align="start" gap={3} className="ex-protocolo-files__file">
-        <FileVisual name={name} />
-        <Stack gap={1} className="ex-protocolo-files__body">
-          <p className="ex-protocolo-files__name">{name}</p>
-          <p className="ex-protocolo-files__meta">{formatFileSize(sizeBytes)}</p>
-          {hint && <p className="ex-protocolo-files__small">{hint}</p>}
+      label={label} prompt={prompt} description={description} limitMessage={limitMessage} onFiles={onFiles} />
+      : <div className="ex-protocolo-files__file">
+        <div className="ex-protocolo-files__file-head">
+          <FileVisual name={name} />
+          <Stack gap={1} className="ex-protocolo-files__body">
+            <p className="ex-protocolo-files__name">{name}</p>
+            <p className="ex-protocolo-files__meta">{formatFileSize(sizeBytes)}</p>
+            {hint && <p className="ex-protocolo-files__small">{hint}</p>}
+          </Stack>
+        </div>
+        <div className="ex-protocolo-files__file-toolbar">
           <fieldset disabled={inactive} aria-label={`Acciones de ${name}`} className="ex-protocolo-files__min">
             {value.kind === 'local' ? <LocalFileActions file={value.file} />
               : <RemoteFileActions key={name} name={value.name} load={value.load} />}
           </fieldset>
-        </Stack>
-        {(onEdit || onRemove) && <Stack gap={2} className="ex-protocolo-files__edit">
-          {onEdit && <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action" aria-label={`Editar ${name}`}
-            disabled={inactive} onClick={onEdit}>
-            <Icon name="sh-pencil" />Editar
-          </Button>}
-          {onRemove && <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action ex-protocolo-files__danger"
-            aria-label={removeLabel ?? `Quitar ${name}`} disabled={inactive} onClick={onRemove}>
-            <Icon name="sh-close" />{removeText}
-          </Button>}
-        </Stack>}
-      </Stack>}
+          {(onEdit || onRemove) && <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-files__edit">
+            {onEdit && <Button data-slot="button" type="button" tone="ghost" size="sm" className="ex-protocolo-files__action" aria-label={`Editar ${name}`}
+              disabled={inactive} onClick={onEdit}>
+              <Icon name="sh-pencil" />Editar
+            </Button>}
+            {onRemove && <Button data-slot="button" type="button" tone="ghost" size="sm" className="ex-protocolo-files__action ex-protocolo-files__danger"
+              aria-label={removeLabel ?? `Quitar ${name}`} disabled={inactive} onClick={onRemove}>
+              <Icon name="sh-trash" />{removeText}
+            </Button>}
+          </Stack>}
+        </div>
+      </div>}
     <div aria-live="polite" className="ex-protocolo-files__feedback">
       {uploading && <p className="ex-protocolo-files__muted">Subiendo archivo…</p>}
       {error && <p className="ex-protocolo-files__danger">{error}</p>}

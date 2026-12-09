@@ -21,6 +21,7 @@ export function ReviewReportStep({ report, uploading, error, onUpload, onRemove,
   return <Stack as="section" gap={4} aria-label="Informe" className="ex-review-report" aria-busy={uploading}>
     <h3 className="ex-review-report__title">Informe de observación (opcional)</h3>
     <SingleFileSlot slot="attachment" label="Informe de observación (opcional)"
+      prompt="Arrastra el informe aquí o haz clic para seleccionarlo"
       value={report ? { kind: 'remote', name: report.originalName, sizeBytes: report.sizeBytes, load } : null}
       uploading={uploading} error={validationError || error}
       description="JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB."

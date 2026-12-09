@@ -5,15 +5,17 @@ import type { Committee, Protocol, ProtocolStatus, ResearcherProtocolDetail } fr
 export type JourneyAudience = 'researcher' | 'staff'
 export type JourneyProtocol = Pick<ResearcherProtocolDetail, 'status' | 'stage' | 'receptionDate' | 'createdAt' | 'currentCommittee'> & {
   reviews: readonly { outcome: string; createdAt: string; committee?: Committee }[]
+  hasPendingSubmission?: boolean
 }
 
 /** El detalle de personal obtiene los dictámenes en una consulta independiente. */
 export function staffJourneyProtocol(
   protocol: Pick<Protocol, 'status' | 'stage' | 'receptionDate' | 'createdAt' | 'currentCommittee' | 'reviews'>,
   reviews = protocol.reviews ?? [],
+  hasPendingSubmission = false,
 ): JourneyProtocol {
   return { status: protocol.status, stage: protocol.stage, receptionDate: protocol.receptionDate,
-    createdAt: protocol.createdAt, currentCommittee: protocol.currentCommittee, reviews }
+    createdAt: protocol.createdAt, currentCommittee: protocol.currentCommittee, reviews, hasPendingSubmission }
 }
 
 export type JourneyStageId = 'registered' | 'clinical' | 'ethics' | 'concluded'
@@ -119,7 +121,9 @@ export function buildJourney(protocol: JourneyProtocol, isPrincipal: boolean = t
     detail = concluded
       ? 'El protocolo completó todas las etapas y cuenta con aprobación ética.'
       : needsAction
-        ? `El ${committee} pidió cambios. Las observaciones están pendientes de subsanación.`
+        ? protocol.hasPendingSubmission
+          ? `El investigador envió una subsanación pendiente de verificación del ${committee}.`
+          : `El ${committee} pidió cambios. Las observaciones están pendientes de subsanación.`
         : corrected
           ? `Las observaciones ya fueron corregidas. El ${committee} volverá a evaluar el protocolo.`
           : `El ${committee} está evaluando el protocolo.`
@@ -128,7 +132,9 @@ export function buildJourney(protocol: JourneyProtocol, isPrincipal: boolean = t
   const nextStep = concluded
     ? null
     : needsAction
-      ? `Corregir las observaciones y volver a la evaluación del ${committee}`
+      ? audience === 'staff' && protocol.hasPendingSubmission
+        ? `Evaluar la subsanación en «Observaciones» para continuar con el ${committee}`
+        : `Corregir las observaciones y volver a la evaluación del ${committee}`
       : inEthics
         ? 'Conclusión del proceso con la aprobación ética'
         : `Evaluación del ${ETHICS}`

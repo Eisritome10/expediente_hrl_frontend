@@ -131,13 +131,13 @@ export function ExpedienteStep() {
                 <span data-slot="institutional-tooltip-trigger" className="ex-wizard-institutional__trigger">
                   {/* hrl-nativo: Switch no reenvía ref, id, disabled ni eventos de foco. */}
                   <button type="button" role="switch" ref={field.ref} name={field.name} id="isInstitutional" aria-checked={isInstitutional}
-                    className="ex-wizard-institutional__switch"
+                    className="ex-wizard-institutional__switch" aria-labelledby="isInstitutional-label"
                     disabled={field.disabled} onBlur={field.onBlur}
                     onClick={() => handleInstitucionalChange(!isInstitutional)}
                     aria-describedby="isInstitutional-description"><span className="ex-wizard-institutional__thumb" /></button>
                   <span role="tooltip" className="ex-wizard-institutional__tip">{institutionalDescription}</span>
                 </span>
-                <label htmlFor="isInstitutional" className="ex-wizard-institutional__label">Proyecto institucional</label>
+                <label id="isInstitutional-label" htmlFor="isInstitutional" className="ex-wizard-institutional__label">Proyecto institucional</label>
               </Stack>
               <span data-slot="institutional-description" id="isInstitutional-description" className="ex-protocolo-sr-only">
                 {institutionalDescription}

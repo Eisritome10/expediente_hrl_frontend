@@ -61,8 +61,12 @@ export function SharedDialogBody({ children, onClose, blocking = false, initialF
       const dialogs = document.querySelectorAll('[role="dialog"],[role="alertdialog"],[aria-modal="true"],dialog[open]')
       return dialogs[dialogs.length - 1] === dialog
     }
-    const inPopover = (target: EventTarget | null) => target instanceof Element
-      && Boolean(target.closest('[role="listbox"],[role="menu"]'))
+    const inPopover = (target: EventTarget | null) => {
+      if (!(target instanceof Element)) return false
+      const popover = target.closest('[role="listbox"],[role="menu"]')
+      if (!popover) return false
+      return popover.getAttribute('role') === 'menu' || !body.contains(popover)
+    }
     const keyboard = (event: KeyboardEvent) => {
       if (!isTop() || inPopover(event.target)) return
       if (event.key === 'Escape') {

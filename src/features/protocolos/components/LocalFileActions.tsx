@@ -22,7 +22,7 @@ export function LocalFileActions({ file }: { file: File }) {
     resources.current.set(url, timer)
   }
   return <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-files__actions">
-    <FileViewButton key={`${file.name}-${file.lastModified}`} name={file.name} load={load} />
-    <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-files__action" onClick={download} aria-label={`Descargar ${file.name}`}><Icon name="sh-export" />Descargar</Button>
+    <FileViewButton key={`${file.name}-${file.lastModified}`} name={file.name} load={load} variant="outline" />
+    <Button data-slot="button" type="button" tone="ghost" size="sm" className="ex-protocolo-files__action" onClick={download} aria-label={`Descargar ${file.name}`}><Icon name="sh-export" />Descargar</Button>
   </Stack>
 }

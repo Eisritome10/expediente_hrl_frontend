@@ -60,9 +60,9 @@ function ShellContent({ mode }: { mode: ShellMode }) {
     : mode === 'researcher'
     ? getResearcherBreadcrumbs(pathname)
     : getBreadcrumbs(pathname), [mode, pathname])
-  const effectiveCrumbs = overrideCrumbs && overrideCrumbs.length > 0 ? overrideCrumbs : crumbs
-  const title = effectiveCrumbs.at(-1)?.label
-  const detailRoute = Boolean(overrideCrumbs && overrideCrumbs.length > 0) || title === 'Detalle' || title === 'Nueva institución' || title === 'Editar institución'
+  const effectiveCrumbs = overrideCrumbs !== null ? overrideCrumbs : crumbs
+  const title = effectiveCrumbs.at(-1)?.label ?? crumbs.at(-1)?.label
+  const detailRoute = overrideCrumbs !== null || title === 'Detalle' || title === 'Nueva institución' || title === 'Editar institución'
 
   const notifications: ShellNotification[] = notificationsEnabled ? (myNotifications ?? []).map((notification) => {
     const unread = !notification.read && !readIds.has(notification.id)
@@ -82,6 +82,12 @@ function ShellContent({ mode }: { mode: ShellMode }) {
       </>,
     }
   }) : []
+  useEffect(() => {
+    const button = shellRef.current?.querySelector<HTMLButtonElement>('.hrl-topbar__inicio .hrl-barra-boton--primario[aria-label="Buscar en el sistema"]')
+    if (!button) return
+    button.dataset.shortcut = searchShortcut
+  }, [mode])
+
   useEffect(() => {
     if (mode !== 'admin') return
     const onKeyDown = (event: KeyboardEvent) => {
@@ -116,7 +122,7 @@ function ShellContent({ mode }: { mode: ShellMode }) {
           { id: 'settings', label: 'Ajustes', icon: 'sh-gear', onSelect: () => { void navigate(NAV_SETTINGS.to) } },
           { id: 'logout', label: 'Cerrar sesión', icon: 'sh-logout', onSelect: () => { void logout() } },
         ]} onSignOut={() => { void logout() }} notifications={notifications}
-        primaryAction={mode === 'admin' ? { icon: 'sh-search', label: 'Buscar en el sistema', description: `Buscar opciones… (${searchShortcut})`, onClick: () => setSearchOpen(true) } : undefined}>
+        primaryAction={mode === 'admin' ? { icon: 'sh-search', label: 'Buscar en el sistema', description: `Buscar protocolos, instituciones o secciones (${searchShortcut})`, onClick: () => setSearchOpen(true) } : undefined}>
         {/* hrl-nativo: contenedor DOM requerido para la animación GSAP del contenido. */}
         <div ref={contentRef} data-slot="page-content" className="ex-shell-page"><ShellBreadcrumbProvider setCrumbs={setOverrideCrumbs}><Outlet /></ShellBreadcrumbProvider></div>
       </AppShell>

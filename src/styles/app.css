@@ -278,18 +278,10 @@
   }
 }
 
-[data-slot='dashboard-title'] {
-  position: relative;
-}
-
-[data-slot='dashboard-title']::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: 0;
-  top: .125em;
-  bottom: .125em;
-  width: 3px;
-  background: var(--warning);
+@media (prefers-reduced-motion: reduce) {
+  .ex-notify-host {
+    transition: none;
+  }
 }
 
 .ex-notify-host {

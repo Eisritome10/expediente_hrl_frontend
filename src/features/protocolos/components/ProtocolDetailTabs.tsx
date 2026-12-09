@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { Tabs, Badge, Grid, Stack } from '@hrl/core-ui'
+import { Tabs, Grid, Stack } from '@hrl/core-ui'
 
 export function ProtocolDetailTabs({ value, onChange, count, information, observations, history }: {
   value: string; onChange: (value: string) => void; count: number; information: ReactNode; observations: ReactNode; history: ReactNode
@@ -33,7 +33,15 @@ export function ProtocolDetailTabs({ value, onChange, count, information, observ
     }}>
       <Tabs active={value} onChange={onChange} tabs={[
         { key: 'information', label: 'Información' },
-        { key: 'observations', label: <>Observaciones <Badge tone="none" label={count} /></> },
+        {
+          key: 'observations',
+          label: (
+            <span className="ex-protocolo-detail-tab-label">
+              Observaciones
+              <span className="ex-protocolo-detail-tab-count">{count}</span>
+            </span>
+          ),
+        },
         { key: 'history', label: 'Historial' },
       ]} />
     </div>

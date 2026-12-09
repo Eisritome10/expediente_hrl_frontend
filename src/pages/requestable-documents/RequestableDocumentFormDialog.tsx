@@ -30,12 +30,14 @@ export function RequestableDocumentFormDialog({
   requestableDocument,
   variant = 'sheet',
   onCreated,
+  onUpdated,
 }: {
   open: boolean
   onClose: () => void
   requestableDocument: RequestableDocument | null
   variant?: 'dialog' | 'sheet'
   onCreated?: (created: RequestableDocument) => void
+  onUpdated?: (updated: RequestableDocument) => void
 }) {
   if (!open) return null
 
@@ -48,15 +50,16 @@ export function RequestableDocumentFormDialog({
   return (
     <FormDialog variant={variant} size="md" onClose={onClose} title={title}>
       <RequestableDocumentFormFields key={requestableDocument?.id ?? 'new'}
-        requestableDocument={requestableDocument} onClose={onClose} onCreated={onCreated} />
+        requestableDocument={requestableDocument} onClose={onClose} onCreated={onCreated} onUpdated={onUpdated} />
     </FormDialog>
   )
 }
 
-function RequestableDocumentFormFields({ requestableDocument, onClose, onCreated }: {
+function RequestableDocumentFormFields({ requestableDocument, onClose, onCreated, onUpdated }: {
   requestableDocument: RequestableDocument | null
   onClose: () => void
   onCreated?: (created: RequestableDocument) => void
+  onUpdated?: (updated: RequestableDocument) => void
 }) {
   const [formError, setFormError] = useState<string | null>(null)
   const createRequestableDocument = useCreateRequestableDocument()
@@ -76,7 +79,8 @@ function RequestableDocumentFormFields({ requestableDocument, onClose, onCreated
     setFormError(null)
     try {
       if (requestableDocument) {
-        await updateRequestableDocument.mutateAsync({ id: requestableDocument.id, payload: values })
+        const updated = await updateRequestableDocument.mutateAsync({ id: requestableDocument.id, payload: values })
+        onUpdated?.(updated)
       } else {
         const created = await createRequestableDocument.mutateAsync(values)
         onCreated?.(created)
