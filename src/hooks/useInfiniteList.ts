@@ -3,9 +3,10 @@ import { useInfiniteQuery, type QueryKey } from '@tanstack/react-query'
 import { getNextListPage, LIST_PAGE_SIZE, uniqueById, type InfiniteListState } from '@/lib/infinite-list'
 import type { Paginated } from '@/types/common'
 
-export function useInfiniteList<T extends { id: string }>({ queryKey, fetchPage }: {
+export function useInfiniteList<T extends { id: string }>({ queryKey, fetchPage, enabled = true }: {
   queryKey: QueryKey
   fetchPage(params: { page: number; limit: number }): Promise<Paginated<T>>
+  enabled?: boolean
 }): InfiniteListState<T> {
   const query = useInfiniteQuery({
     queryKey,
@@ -13,6 +14,7 @@ export function useInfiniteList<T extends { id: string }>({ queryKey, fetchPage 
     initialPageParam: 1,
     getNextPageParam: getNextListPage,
     gcTime: 0,
+    enabled,
   })
   const { data, fetchNextPage } = query
   const items = useMemo(() => uniqueById(data?.pages ?? []), [data])

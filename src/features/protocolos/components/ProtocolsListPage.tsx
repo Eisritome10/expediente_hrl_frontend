@@ -292,25 +292,12 @@ function ProtocolsListContent() {
       chips={activeFilterChips(filters)} onRemoveChip={(key) => setFilters(removeProtocolFilter(filters, key))} />
   )
 
-  const mobileCountLabel = total !== undefined
-    ? `${total.toLocaleString('es-PE')} ${total === 1 ? 'protocolo' : 'protocolos'}`
-    : 'Protocolos'
-
   const mobileControls = (
-    <div className="ex-protocolo-mobile-panel">
-      <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
-        searchLabel="Buscar protocolo" placeholder="Expediente, título o investigador"
-        filters={
-          <div className="ex-protocolo-mobile-actions">
-            <span className="ex-protocolo-mobile-count">{mobileCountLabel}</span>
-            <div className="ex-protocolo-mobile-buttons">
-              {filterControl}
-              {exportAction}
-            </div>
-          </div>
-        }
-        chips={activeFilterChips(filters)} onRemoveChip={(key) => setFilters(removeProtocolFilter(filters, key))} />
-    </div>
+    <ListToolbar variant="panel" searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
+      searchLabel="Buscar protocolo" placeholder="Expediente, título o investigador"
+      count={{ total, singular: 'protocolo', plural: 'protocolos' }}
+      filters={filterControl} actions={exportAction}
+      chips={activeFilterChips(filters)} onRemoveChip={(key) => setFilters(removeProtocolFilter(filters, key))} />
   )
 
   return (
@@ -346,7 +333,6 @@ function ProtocolsListContent() {
         </div>
       ) : (
         <div className="ex-protocolo-mobile-list">
-          <p className="ex-protocolo-tablet-count">{mobileCountLabel}</p>
           <InfiniteList list={{
             items: protocols, total, isPending, isError, hasData: Boolean(data), hasNextPage,
             isFetching, isFetchingNextPage, isFetchNextPageError, loadedPages: data?.pages.length ?? 0, loadMore,

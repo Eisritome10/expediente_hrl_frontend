@@ -105,6 +105,68 @@
   .ex-list-toolbar .hrl-iconbtn { min-width: 44px; }
   .ex-list-toolbar__input { padding-right: calc(var(--space-6) + var(--space-4)); }
 }
+/* Barra de búsqueda en panel (`variant="panel"`): superficie con el buscador a ancho
+   completo y, debajo, contador + Filtros y acciones. Solo se monta fuera de escritorio. */
+.ex-list-toolbar--panel {
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+.ex-list-toolbar--panel .ex-list__row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch !important;
+  gap: 12px;
+}
+.ex-list-toolbar--panel .ex-list-toolbar__search {
+  flex: 0 0 auto;
+  width: 100%;
+}
+.ex-list-toolbar--panel .ex-list-toolbar__input,
+.ex-list-toolbar--panel .hrl-btn {
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.ex-list-toolbar__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: var(--space-2);
+}
+.ex-list-toolbar__buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+.ex-list-toolbar__count {
+  margin: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .ex-list-toolbar--panel .ex-list__row {
+    flex-direction: row;
+    align-items: center !important;
+    gap: var(--space-2);
+  }
+  .ex-list-toolbar--panel .ex-list-toolbar__search {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+  }
+  .ex-list-toolbar--panel .ex-list-toolbar__meta {
+    width: auto;
+    flex-shrink: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .ex-entity-card, .ex-scroll-top, .ex-list-toolbar { transition: none; animation: none; }
 }

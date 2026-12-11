@@ -86,6 +86,8 @@ export function ObservationTypesPage() {
       </Stack>
       <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
         searchLabel="Buscar tipo de observación" placeholder="Buscar por nombre o descripción..."
+        variant={isDesktop ? 'inline' : 'panel'}
+        count={{ total: types.data !== undefined ? filtered.length : undefined, singular: 'tipo', plural: 'tipos' }}
         filters={<SingleSelectListFilter<Committee> value={committee} onApply={setCommittee}
           label="Comité" allLabel="Todos los comités" ariaLabel="Filtrar por comité"
           description="Filtra por comité. Los tipos compartidos se incluyen en ambos comités."
@@ -93,7 +95,7 @@ export function ObservationTypesPage() {
         chips={committee ? [{ key: 'committee', label: committee }] : []}
         onRemoveChip={() => setCommittee('')} />
       {(error || (types.isError && (isDesktop || types.data !== undefined))) && <Alert tone="error">{error || 'No se pudieron cargar los tipos de observación.'}</Alert>}
-      <ListHeading total={types.data !== undefined ? filtered.length : undefined} />
+      {isDesktop && <ListHeading total={types.data !== undefined ? filtered.length : undefined} />}
       {isDesktop ? (
         <DesktopObservationTypes items={filtered} resetKey={resetKey} columns={columns}
           isPending={types.isPending} isError={types.isError} onEdit={editType} canEdit={canEdit} empty={empty} />

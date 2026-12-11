@@ -76,22 +76,32 @@ export function ResearchLinesListPage() {
     },
   ]
 
+  const typeFilter = (
+    <SingleSelectListFilter<LineType> value={selectedType} onApply={setSelectedType}
+      label="Tipo" allLabel="Todos los tipos" ariaLabel="Filtrar por tipo"
+      description="Filtra por tipo." options={(Object.keys(lineTypeLabels) as LineType[]).map((type) => ({ value: type, label: lineTypeLabels[type] }))} />
+  )
+  const toolbarProps = {
+    searchRef, search: searchInput, onSearchChange: setSearchInput,
+    searchLabel: 'Buscar línea de investigación', placeholder: 'Buscar por nombre o tipo...',
+    filters: typeFilter,
+    chips: selectedType ? [{ key: 'type', label: lineTypeLabels[selectedType] }] : [],
+    onRemoveChip: () => setSelectedType(''),
+  }
+
   return (
     <Stack gap={3} data-slot="research-line-list" className="ex-admin__page">
       <Stack direction="row" justify="end" className="ex-admin__new-row">
         <NewEntityButton shortLabel="Nueva" label="Nueva línea" onClick={openCreateDialog} />
       </Stack>
-      <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
-        searchLabel="Buscar línea de investigación" placeholder="Buscar por nombre o tipo..."
-        filters={<SingleSelectListFilter<LineType> value={selectedType} onApply={setSelectedType}
-          label="Tipo" allLabel="Todos los tipos" ariaLabel="Filtrar por tipo"
-          description="Filtra por tipo." options={(Object.keys(lineTypeLabels) as LineType[]).map((type) => ({ value: type, label: lineTypeLabels[type] }))} />}
-        chips={selectedType ? [{ key: 'type', label: lineTypeLabels[selectedType] }] : []}
-        onRemoveChip={() => setSelectedType('')} />
       {isDesktop ? (
-        <DesktopResearchLines filters={filters} columns={columns} onEdit={openEditDialog} empty={empty} />
+        <>
+          <ListToolbar {...toolbarProps} />
+          <DesktopResearchLines filters={filters} columns={columns} onEdit={openEditDialog} empty={empty} />
+        </>
       ) : (
-        <MobileResearchLines filters={filters} onEdit={openEditDialog} onDelete={setDeletingResearchLine} empty={empty} />
+        <MobileResearchLines filters={filters} onEdit={openEditDialog} onDelete={setDeletingResearchLine} empty={empty}
+          toolbar={(total) => <ListToolbar {...toolbarProps} variant="panel" count={{ total, singular: 'línea', plural: 'líneas' }} />} />
       )}
 
       {formOpen && (
@@ -146,16 +156,17 @@ function DesktopResearchLines({ filters, columns, onEdit, empty }: {
   </>
 }
 
-function MobileResearchLines({ filters, onEdit, onDelete, empty }: {
+function MobileResearchLines({ filters, onEdit, onDelete, empty, toolbar }: {
   filters: ResearchLinesFilters
   onEdit(item: ResearchLine): void
   onDelete(item: ResearchLine): void
   empty: ReactNode
+  toolbar(total: number | undefined): ReactNode
 }) {
   const list = useInfiniteResearchLinesList(filters)
   useResetScrollOnChange(JSON.stringify(filters))
   return <>
-    <ListHeading total={list.total} />
+    {toolbar(list.total)}
     <InfiniteList list={list}
       renderItem={(researchLine) => (
         <EntityCard kind="Nombre" title={researchLine.name} onOpen={() => onEdit(researchLine)}

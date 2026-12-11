@@ -84,22 +84,32 @@ export function UsersListPage() {
     ) }] : []),
   ]
 
+  const roleFilter = (
+    <SingleSelectListFilter<UserRole> value={selectedRole} onApply={setSelectedRole}
+      label="Rol" allLabel="Todos los roles" ariaLabel="Filtrar por rol"
+      description="Filtra por rol." options={FILTERABLE_USER_ROLES.map((role) => ({ value: role, label: USER_ROLE_LABELS[role] }))} />
+  )
+  const toolbarProps = {
+    searchRef, search: searchInput, onSearchChange: setSearchInput,
+    searchLabel: 'Buscar usuario', placeholder: 'Buscar por usuario, nombre o correo...',
+    filters: roleFilter,
+    chips: selectedRole ? [{ key: 'role', label: USER_ROLE_LABELS[selectedRole] }] : [],
+    onRemoveChip: () => setSelectedRole(''),
+  }
+
   return (
     <Stack data-slot="user-list" gap={3} className="ex-admin__page">
       <Stack direction="row" justify="end" className="ex-admin__new-row">
         <NewEntityButton shortLabel="Nuevo" label="Nuevo usuario" onClick={openCreateDialog} />
       </Stack>
-      <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
-        searchLabel="Buscar usuario" placeholder="Buscar por usuario, nombre o correo..."
-        filters={<SingleSelectListFilter<UserRole> value={selectedRole} onApply={setSelectedRole}
-          label="Rol" allLabel="Todos los roles" ariaLabel="Filtrar por rol"
-          description="Filtra por rol." options={FILTERABLE_USER_ROLES.map((role) => ({ value: role, label: USER_ROLE_LABELS[role] }))} />}
-        chips={selectedRole ? [{ key: 'role', label: USER_ROLE_LABELS[selectedRole] }] : []}
-        onRemoveChip={() => setSelectedRole('')} />
       {isDesktop ? (
-        <DesktopUsers filters={filters} columns={columns} onEdit={canManageUsers ? openEditDialog : undefined} empty={empty} />
+        <>
+          <ListToolbar {...toolbarProps} />
+          <DesktopUsers filters={filters} columns={columns} onEdit={canManageUsers ? openEditDialog : undefined} empty={empty} />
+        </>
       ) : (
-        <MobileUsers filters={filters} onEdit={openEditDialog} onDelete={setDeletingUser} empty={empty} canManageUsers={canManageUsers} onLink={setLinkingUser} />
+        <MobileUsers filters={filters} onEdit={openEditDialog} onDelete={setDeletingUser} empty={empty} canManageUsers={canManageUsers} onLink={setLinkingUser}
+          toolbar={(total) => <ListToolbar {...toolbarProps} variant="panel" count={{ total, singular: 'usuario', plural: 'usuarios' }} />} />
       )}
 
       {formOpen && <UserFormDialog open={formOpen} onClose={() => setFormOpen(false)} user={editingUser} />}
@@ -146,18 +156,19 @@ function DesktopUsers({ filters, columns, onEdit, empty }: {
   </>
 }
 
-function MobileUsers({ filters, onEdit, onDelete, empty, canManageUsers, onLink }: {
+function MobileUsers({ filters, onEdit, onDelete, empty, canManageUsers, onLink, toolbar }: {
   filters: UsersFilters
   onEdit(item: User): void
   onDelete(item: User): void
   empty: ReactNode
   canManageUsers: boolean
   onLink(item: User): void
+  toolbar(total: number | undefined): ReactNode
 }) {
   const list = useInfiniteUsersList(filters)
   useResetScrollOnChange(JSON.stringify(filters))
   return <>
-    <ListHeading total={list.total} />
+    {toolbar(list.total)}
     <InfiniteList list={list}
       renderItem={(user) => (
         <EntityCard kind="Nombre completo" title={user.fullName} onOpen={canManageUsers ? () => onEdit(user) : undefined}

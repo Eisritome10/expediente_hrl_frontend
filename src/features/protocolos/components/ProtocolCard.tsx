@@ -1,5 +1,5 @@
 import { formatDateOnly } from '@/lib/date-format'
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon, Skeleton, Stack } from '@hrl/core-ui'
 import { ProtocolCommitteeBadge } from '@/features/protocolos/components/ProtocolCommitteeBadge'
@@ -8,7 +8,11 @@ import type { Protocol } from '@/types/entities'
 
 const cardClassName = 'ex-protocolo-card'
 
-export function ProtocolCard({ protocol }: { protocol: Protocol }): JSX.Element {
+export function ProtocolCard({ protocol, to = `/protocolos/${protocol.id}`, note }: {
+  protocol: Protocol
+  to?: string
+  note?: ReactNode
+}): JSX.Element {
   const receptionDate = formatDateOnly(protocol.receptionDate)
   const metaParts = [
     protocol.modality?.name,
@@ -16,7 +20,7 @@ export function ProtocolCard({ protocol }: { protocol: Protocol }): JSX.Element 
   ].filter(Boolean)
 
   return (
-    <Link data-slot="protocol-card" to={`/protocolos/${protocol.id}`} className={cardClassName}>
+    <Link data-slot="protocol-card" to={to} className={cardClassName}>
       <Stack direction="row" align="center" justify="between" gap={2} className="ex-protocolo-card-row">
         <Stack direction="row" align="center" gap={2} className="ex-protocolo-card-heading">
           <span className="ex-protocolo-card-number">{protocol.expedientNumber}</span>
@@ -26,6 +30,7 @@ export function ProtocolCard({ protocol }: { protocol: Protocol }): JSX.Element 
       </Stack>
       <Stack gap={1}>
         <h3 className="ex-protocolo-card-title">{protocol.title}</h3>
+        {note && <div className="ex-protocolo-card-note">{note}</div>}
         {metaParts.length > 0 && <p className="ex-protocolo-card-meta">{metaParts.join(' · ')}</p>}
       </Stack>
       <Stack direction="row" align="center" justify="between" gap={2} className="ex-protocolo-card-row">
