@@ -39,13 +39,15 @@ export function PdfPagesViewer({ blob, name, zoom }: { blob: Blob; name: string;
 
   // Carga diferida de pdf.js: el documento se destruye al cambiar de blob o al
   // desmontar, para no dejar el worker ni el transporte abiertos.
+  // Se usa el build legacy (polyfills) para navegadores sin las APIs recientes
+  // que usa pdf.js 6.
   useEffect(() => {
     let active = true
     let loadingTask: PDFDocumentLoadingTask | null = null
     void (async () => {
       try {
-        const pdfjs = await import('pdfjs-dist')
-        const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+        const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+        const workerUrl = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default
         pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
         if (!active) return
         loadingTask = pdfjs.getDocument({ data: await blob.arrayBuffer() })
