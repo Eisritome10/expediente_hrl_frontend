@@ -4,6 +4,7 @@ import { NUMERO_EXPEDIENTE_PATTERN } from '@/lib/comprobante'
 import { notify } from '@/lib/notify'
 import {
   createProtocol,
+  editProtocol,
   getMyProtocolById,
   getProtocolById,
   listMyProtocols,
@@ -12,7 +13,7 @@ import {
   saveEthicsAssessment,
 } from '@/api/protocols'
 import { ApiError } from '@/types/common'
-import type { CreateProtocolInput, Protocol, ProtocolListFilters, UpdateProtocolInput, RiskLevel, Committee, ProtocolStage } from '@/types/entities'
+import type { CreateProtocolInput, EditProtocolInput, Protocol, ProtocolListFilters, UpdateProtocolInput, RiskLevel, Committee, ProtocolStage } from '@/types/entities'
 
 export const PROTOCOLS_PAGE_SIZE = 20
 
@@ -110,6 +111,20 @@ export function useUpdateProtocol() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateProtocolInput }) => updateProtocol(id, payload),
+    onSuccess: async (protocol) => {
+      queryClient.setQueryData(['protocols', 'detail', protocol.id], protocol)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['protocols'] }),
+        queryClient.invalidateQueries({ queryKey: ['protocol-reviews', protocol.id] }),
+      ])
+    },
+  })
+}
+
+export function useEditProtocol() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: EditProtocolInput }) => editProtocol(id, payload),
     onSuccess: async (protocol) => {
       queryClient.setQueryData(['protocols', 'detail', protocol.id], protocol)
       await Promise.all([

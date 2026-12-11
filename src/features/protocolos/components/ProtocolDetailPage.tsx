@@ -1,8 +1,8 @@
 import { formatDateOnly } from '@/lib/date-format'
 import { RECEIPT_TYPE_LABELS } from '@/lib/comprobante'
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom'
-import { Alert, Button, Grid, Icon, Skeleton, Stack, cx } from '@hrl/core-ui'
+import { Alert, Button, Grid, Icon, Skeleton, Stack } from '@hrl/core-ui'
 import { PageActions } from '@/components/shared/page-header'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { notify } from '@/lib/notify'
@@ -14,8 +14,8 @@ import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useAllProtocolReviews } from '@/features/protocolos/hooks/useProtocolReviews'
 import { useReviewDraftQuery } from '@/features/protocolos/hooks/useReviewDraft'
 import { canObserveProtocol, reviewCommitteeFor } from '@/features/protocolos/components/review-wizard-model'
-import { ProtocolCommitteeBadge } from '@/features/protocolos/components/ProtocolCommitteeBadge'
-import { ProtocolStatusBadge } from '@/features/protocolos/components/ProtocolStatusBadge'
+import { canEditProtocol } from './protocol-edit-access'
+import { DetailRow as Row, DetailSection, ProtocolDataCard, ProtocolDetailHero } from './ProtocolDetailLayout'
 import { ProtocolJourney } from './ProtocolJourney'
 import { staffJourneyProtocol } from './protocol-journey'
 import { EthicsAssessmentDialog } from '@/features/protocolos/components/EthicsAssessmentDialog'
@@ -23,27 +23,17 @@ import { ProtocolReviewDialog } from '@/features/protocolos/components/ProtocolR
 import { ProtocolFilesCard } from '@/features/protocolos/components/ProtocolFilesCard'
 import { ProtocolReviewReportsProvider } from '@/features/protocolos/components/ProtocolReviewReportsCard'
 import { ProtocolHistoryCard } from '@/features/protocolos/components/ProtocolHistoryCard'
-import { CorrectionSubmissionsList } from '@/features/protocolos/components/CorrectionSubmissionsList'
+import { ProtocolGeneralHistory } from '@/features/protocolos/components/ProtocolGeneralHistory'
+import { canUploadProtocolFiles } from './protocol-file-rules'
 import { canRegisterCorrection, registrationObservations } from './protocol-correction-submissions'
 import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
 import { ProtocolObservations } from './ProtocolObservations'
 import { ProtocolDetailTabs } from './ProtocolDetailTabs'
-import { ObservationReports } from './ObservationReports'
-import { ProtocolReviewTimeline } from './ProtocolReviewTimeline'
 import { initialProtocolTab, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
 import type { Crumb } from '@/lib/navigation'
 import { useShellBreadcrumbs } from '@/layouts/shell-breadcrumb.context'
 import { readCorrectionDraft } from '@/features/protocolos/components/protocol-correction-draft'
 import { ApiError } from '@/types/common'
-
-function Row({ label, value, mono = false, wide = false }: { label: string; value: ReactNode; mono?: boolean; wide?: boolean }) {
-  return (
-    <Grid columns={1} gap={1} data-slot="protocol-detail-row" className={cx('ex-protocolo-detail__row', wide && 'ex-protocolo-detail__row--wide')}>
-      <dt data-slot="protocol-detail-label" className="ex-protocolo-detail__label">{label}</dt>
-      <dd data-slot="protocol-detail-value" className={cx('ex-protocolo-detail__value', mono && 'ex-protocolo-detail__number')}>{value || '—'}</dd>
-    </Grid>
-  )
-}
 
 function DetailCard({ title, subtitle, meta, children }: { title: string; subtitle?: string; meta?: ReactNode; children?: ReactNode }) {
   return (
@@ -64,15 +54,6 @@ function DetailCard({ title, subtitle, meta, children }: { title: string; subtit
   )
 }
 
-function DetailSection({ title, className, children }: { title: string; className?: string; children: ReactNode }) {
-  return (
-    <Stack as="section" gap={3} data-slot="protocol-detail-section" className={cx('ex-protocolo-detail__section', className)}>
-      <h3 data-slot="protocol-detail-heading" className="ex-protocolo-detail__subtitle ex-protocolo-detail__subtitle--accent">{title}</h3>
-      <dl data-slot="protocol-detail-list" className="ex-protocolo-detail__list">{children}</dl>
-    </Stack>
-  )
-}
-
 const riskLevelLabels: Record<string, string> = {
   NO_RISK: 'Sin riesgo',
   MINIMAL_RISK: 'Riesgo mínimo',
@@ -85,13 +66,12 @@ const EMPTY_CRUMBS: Crumb[] = []
 export function ProtocolDetailPage({ committee = false }: { committee?: boolean }) {
   const { user } = useAuth()
   const roles = Array.from(new Set([...(user?.roles ?? []), ...(user?.role ? [user.role] : [])]))
-  const canManage = roles.includes('SUPERADMIN') || roles.includes('ADMIN')
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
   const isDesktop = useIsDesktop()
   const { data: protocol, isPending, isError, error } = useProtocol(id ?? null)
-  const { data: reviewsData, isPending: loadingReviews, isError: reviewsError } = useAllProtocolReviews(id ?? null)
+  const { data: reviewsData, isPending: loadingReviews, isError: reviewsError, refetch: refetchReviews } = useAllProtocolReviews(id ?? null)
   const submissions = useProtocolSubmissions(id ?? null, 'staff')
   const { run } = useDownloadTask()
 
@@ -103,7 +83,6 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
   const setTab = (value: string) => selectTab({ target: targetObservation, value })
   const activeTab = tab ?? (protocol ? initialProtocolTab(protocol.status, targetObservation) : 'information')
   const [dataOpen, setDataOpen] = useState(true)
-  const dataContentId = useId()
   const autoOpenedFor = useRef<string | null>(null)
   useEffect(() => {
     const draft = readCorrectionDraft(location.state)
@@ -188,12 +167,13 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
     () => (submissions.data ?? []).some((submission) => submission.observations.some((observation) => observation.status === 'IN_REVIEW')),
     [submissions.data],
   )
-  const hasResolvedHistory = observationCounts.history.length > 0 ||
-    (reviewsData?.data ?? []).some((review) => review.outcome === 'APPROVED' || review.outcome === 'FINALIZED') ||
-    (protocol?.corrections?.length ?? 0) > 0
 
+  const canEdit = Boolean(protocol && canEditProtocol(roles, protocol.status, protocol.currentCommittee))
   const actionButtons = protocol && (
     <>
+      {canEdit && (
+        <Button tone="ghost" onClick={() => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/editar`)}><Icon name="sh-pencil" />Editar protocolo</Button>
+      )}
       {canAssessEthics && missingEthics && !loadingReviews && !reviewsError && (
         <Button tone="ghost" onClick={() => setEthicsDialogOpen(true)}>Realizar evaluación ética</Button>
       )}
@@ -225,33 +205,19 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
       </PageActions>
 
       {protocol && (
-        <section className="ex-surface ex-protocolo-detail__hero" aria-label="Resumen del protocolo">
-          <div className="ex-protocolo-detail__hero-badges">
-            <span className="ex-protocolo-detail__hero-code">N° {protocol.expedientNumber}</span>
-            <ProtocolCommitteeBadge currentCommittee={protocol.currentCommittee} />
-            <ProtocolStatusBadge stage={protocol.stage} />
-            {protocol.isAmendment && <StatusBadge tone="neutral">Enmienda</StatusBadge>}
-          </div>
-          <h2 data-slot="protocol-hero-title" className="ex-protocolo-detail__hero-title">{protocol.title}</h2>
-          <ul className="ex-protocolo-detail__hero-meta">
-            <li className="ex-protocolo-detail__hero-meta-item">
-              <span>Investigador:</span>
-              <strong>{`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}</strong>
-            </li>
-            <li className="ex-protocolo-detail__hero-meta-item">
-              <span>Modalidad:</span>
-              <strong>{protocol.modality.name}</strong>
-            </li>
-            <li className="ex-protocolo-detail__hero-meta-item">
-              <span>Institución:</span>
-              <strong>{protocol.institution?.name ?? 'Institucional (HRL)'}</strong>
-            </li>
-            <li className="ex-protocolo-detail__hero-meta-item">
-              <span>Recepción:</span>
-              <strong>{formatDateOnly(protocol.receptionDate)}</strong>
-            </li>
-          </ul>
-        </section>
+        <ProtocolDetailHero
+          expedientNumber={protocol.expedientNumber}
+          currentCommittee={protocol.currentCommittee}
+          stage={protocol.stage}
+          isAmendment={protocol.isAmendment}
+          title={protocol.title}
+          meta={[
+            { label: 'Investigador', value: `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}` },
+            { label: 'Modalidad', value: protocol.modality.name },
+            { label: 'Institución', value: protocol.institution?.name ?? 'Institucional (HRL)' },
+            { label: 'Recepción', value: formatDateOnly(protocol.receptionDate) },
+          ]}
+        />
       )}
 
       {protocol && <ProtocolJourney protocol={staffJourneyProtocol(protocol, reviewsData?.data ?? protocol.reviews ?? [], pendingSubmission)} audience="staff" onJumpToTab={setTab} />}
@@ -287,20 +253,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
               </ProtocolHistoryCard>
             }
             information={<>
-          {/* hrl-nativo: Card no reenvía los atributos y encabezados de esta composición. */}
-          <section className="ex-surface ex-protocolo-detail__surface">
-            <header className="ex-protocolo-history__header">
-              <h2 data-slot="card-title" className="ex-protocolo-history__title">
-                <Button type="button" tone="plain" className="ex-protocolo-history__toggle" aria-expanded={dataOpen} aria-controls={dataContentId} onClick={() => setDataOpen((value) => !value)}>
-                  <span className="ex-protocolo-history__label">Datos del protocolo</span>
-                  <span className="ex-protocolo-history__action"><span>{dataOpen ? 'Ocultar' : 'Mostrar'}</span><Icon name="sh-chevron-down" className={cx('ex-protocolo-history__chevron', dataOpen && 'ex-icon--flip')} /></span>
-                </Button>
-              </h2>
-              <p className="ex-protocolo-detail__description">Expediente, evaluación, equipo, institución y pago.</p>
-            </header>
-            {dataOpen && <hr className="ex-protocolo-history__separator" />}
-            <div id={dataContentId} hidden={!dataOpen} className="ex-protocolo-history__content">
-              <div data-slot="protocol-detail-sections" className="ex-protocolo-detail__sections">
+          <ProtocolDataCard open={dataOpen} onToggle={() => setDataOpen(v => !v)} description="Expediente, evaluación, equipo, institución y pago.">
                 <DetailSection title="Expediente" className="ex-protocolo-detail__section--wide">
                   <Row wide label="Título" value={protocol.title} />
                   <Row label="Diseño del estudio" value={protocol.studyDesign} />
@@ -438,29 +391,27 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                     />
                   )}
                 </DetailSection>
-              </div>
-            </div>
-          </section>
+          </ProtocolDataCard>
 
-          <ProtocolFilesCard key={protocol.id} protocolId={protocol.id} scope="staff" attachedDocuments={protocol.attachedDocuments} status={protocol.status} canUpload={canManage && !isFinalized} hasPendingSubmission={pendingSubmission} onOpenObservations={() => setTab('observations')} />
+          <ProtocolFilesCard key={protocol.id} protocolId={protocol.id} scope="staff" attachedDocuments={protocol.attachedDocuments} status={protocol.status} canUpload={canUploadProtocolFiles(user ?? null, protocol.status, protocol.currentCommittee)} hasPendingSubmission={pendingSubmission} onOpenObservations={() => setTab('observations')} />
           </>}
           history={<>
-            <ProtocolHistoryCard title="Dictámenes y observaciones corregidas">
-              {hasResolvedHistory ? (
-                <Grid columns={1} gap={4}>
-                  <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={reviewsData?.data ?? []} submissions={submissions.data ?? []} staff history />
-                  <ProtocolReviewTimeline reviews={reviewsData?.data ?? []} corrections={protocol.corrections} resolvedGroups={[]} />
-                  <ObservationReports protocolId={protocol.id} reviewIds={(reviewsData?.data ?? []).map(review => review.id)} scope="staff" />
-                </Grid>
-              ) : (
-                <Grid columns={1} gap={3}>
-                  <p className="ex-protocolo-timeline__empty">Aún no hay dictámenes ni observaciones corregidas registradas.</p>
-                  <ObservationReports protocolId={protocol.id} reviewIds={(reviewsData?.data ?? []).map(review => review.id)} scope="staff" />
-                </Grid>
-              )}
-            </ProtocolHistoryCard>
-            <ProtocolHistoryCard title="Historial de subsanaciones y descargos">
-              <CorrectionSubmissionsList key={protocol.id} protocolId={protocol.id} scope="staff" reviews={reviewsData?.data} protocolStatus={protocol.status} readOnly submissions={submissions.data} loading={submissions.isPending} isError={submissions.isError} error={submissions.error} onRetry={() => void submissions.refetch()} />
+            <ProtocolHistoryCard title="Historial">
+              <ProtocolReviewReportsProvider protocolId={protocol.id} scope="staff" status={protocol.status} reviews={reviewsData?.data ?? []}>
+                {reports => <ProtocolGeneralHistory
+                  protocol={protocol}
+                  reviews={reviewsData?.data ?? []}
+                  reviewsLoading={loadingReviews}
+                  reviewsError={reviewsError}
+                  onRetryReviews={() => void refetchReviews()}
+                  submissions={submissions.data ?? []}
+                  submissionsLoading={submissions.isPending}
+                  submissionsError={submissions.isError}
+                  onRetrySubmissions={() => void submissions.refetch()}
+                  reports={reports}
+                  committee={committee}
+                />}
+              </ProtocolReviewReportsProvider>
             </ProtocolHistoryCard>
           </>} />
 

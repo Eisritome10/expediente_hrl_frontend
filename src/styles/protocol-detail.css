@@ -5,7 +5,6 @@
   margin-inline: auto;
   font-size: var(--text-sm);
 }
-.ex-protocolo-detail--researcher { max-width: 72rem; }
 .ex-protocolo-detail > *,
 .ex-protocolo-detail__card,
 .ex-protocolo-detail__surface,
@@ -146,7 +145,6 @@
 .ex-protocolo-detail__panel {
   padding: 16px;
 }
-.ex-protocolo-detail__researcher-data { display: grid; min-width: 0; gap: var(--space-3); }
 .ex-protocolo-detail__help,
 .ex-protocolo-detail__empty-help,
 .ex-protocolo-detail__description {
@@ -180,16 +178,11 @@
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
-.ex-protocolo-detail__value,
-.ex-protocolo-detail__researcher-value { min-width: 0; margin: 0; padding: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.ex-protocolo-detail__value { min-width: 0; margin: 0; padding: 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
 .ex-protocolo-detail__download { min-width: 0; justify-items: start; }
 .ex-protocolo-detail__documents { margin: 0; padding: 0 0 0 var(--space-4); list-style: disc; }
 .ex-protocolo-detail__amendment { font-family: var(--font-sans); font-variant-numeric: tabular-nums; text-decoration: underline; text-underline-offset: var(--space-1); overflow-wrap: anywhere; }
 .ex-protocolo-detail__amendment:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ex-protocolo-detail__researcher-list { display: grid; min-width: 0; gap: var(--space-3); margin: 0; padding: 0; }
-.ex-protocolo-detail__researcher-list > div { min-width: 0; }
-.ex-protocolo-detail__researcher-label { margin: 0; padding: 0; font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--muted-foreground); }
-.ex-protocolo-detail__researcher-value { white-space: pre-wrap; }
 .ex-protocolo-detail__status { margin: 0; padding: 0; }
 .ex-protocolo-detail .ex-protocolo-history__content[hidden] { display: none; }
 @container protocol (min-width: 360px) {
@@ -197,9 +190,6 @@
 }
 @container protocol (min-width: 800px) {
   .ex-protocolo-detail__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (min-width: 640px) {
-  .ex-protocolo-detail__researcher-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1024px) {
   .ex-protocolo-detail__sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }

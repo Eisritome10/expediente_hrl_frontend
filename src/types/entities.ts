@@ -517,6 +517,19 @@ export interface ProtocolCorrection {
   id: string
   comment: string
   createdAt: string
+  /** Autor que registró o aceptó la corrección; ausente en registros antiguos. */
+  registeredByName?: string | null
+  /** Diff legible de la corrección; `null` en registros antiguos. */
+  appliedChanges?: AppliedSubmissionChanges | null
+}
+
+/** Evento «Protocolo editado» del historial (solo personal). */
+export interface ProtocolEdit {
+  id: string
+  editedByName: string
+  createdAt: string
+  /** Diff legible de la edición; `null` en registros antiguos. */
+  changes?: AppliedSubmissionChanges | null
 }
 
 export type CertificateStatus = 'VIGENTE' | 'EXPIRADO' | 'REVOCADO'
@@ -585,6 +598,7 @@ export interface Protocol {
   attachedDocuments: string[]
   reviews?: ProtocolReview[]
   corrections: ProtocolCorrection[]
+  edits?: ProtocolEdit[]
   createdAt: string
   updatedAt: string
 }
@@ -657,6 +671,9 @@ export type UpdateProtocolInput = {
   facultyId?: string | null
   agreementId?: string | null
 }
+
+/** Edición general del personal: mismos datos que la corrección, sin observación, comentario ni adjuntos. */
+export type EditProtocolInput = Omit<UpdateProtocolInput, 'observationId' | 'correctionComment' | 'attachedDocuments'>
 
 export interface ProtocolListFilters {
   includeReviewed?: boolean
@@ -739,6 +756,7 @@ export interface ResearcherProtocolDetail {
   reviewType: ProtocolRelatedEntity | null
   reviews: ResearcherProtocolReview[]
   corrections: ProtocolCorrection[]
+  edits: ProtocolEdit[]
   createdAt: string
   updatedAt: string
 }

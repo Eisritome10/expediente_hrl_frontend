@@ -6,9 +6,7 @@ import { DocumentTypeField } from '@/features/protocolos/components/DocumentType
 import { FileDropZone } from '@/features/protocolos/components/FileDropZone'
 import { SingleFileSlot } from '@/features/protocolos/components/SingleFileSlot'
 import { UploadLoadingBanner } from '@/features/protocolos/components/UploadLoadingBanner'
-import { DocumentVersionHistory } from '@/features/protocolos/components/DocumentVersionHistory'
 import { documentNameUpperCase } from '@/features/protocolos/components/document-name'
-import { groupVersionsByDocument, hasHistory } from '@/features/protocolos/components/document-version-history'
 import { reviewReportTitle } from '@/features/protocolos/components/protocol-review-labels'
 import { ProtocolFileRow } from '@/features/protocolos/components/ProtocolFileRow'
 import { ProtocolFileTile } from '@/features/protocolos/components/ProtocolFileTile'
@@ -94,7 +92,6 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
   const protocolDossierFiles = (filesQuery.data ?? []).filter((file) => file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT')
   const { previous } = groupProtocolFiles(protocolDossierFiles)
   const current = protocolDossierFiles.filter(isVigenteFile)
-  const historyGroups = groupVersionsByDocument(protocolDossierFiles, scope).filter(hasHistory)
   const legacyPrevious = previous.filter((file) => !file.documentId)
   const attachments = matchProtocolAttachments(attachedDocuments, current)
   const protocol = current.find((file) => file.kind === 'PROTOCOL')
@@ -196,7 +193,7 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
           <Stack as="section" gap={2} aria-label="Protocolo vigente">
             <h3 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Protocolo vigente</h3>
             {protocol ? (
-              <ProtocolFileRow protocolId={protocolId} scope={scope} file={protocol} status={status} title="Protocolo" />
+              <ProtocolFileRow protocolId={protocolId} scope={scope} file={protocol} status={status} title="Protocolo" canUploadVersion={editable} />
             ) : !editable ? (
               <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-sm ex-protocolo-expediente--text-muted-foreground">
                 Sin archivo del protocolo.
@@ -236,7 +233,7 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
             {attachments.length > 0 && <Grid as="ul" gap={3} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0">
               {attachments.map(({ documentName, file }) => <li key={documentName}>
                 {file
-                  ? <ProtocolFileRow protocolId={protocolId} scope={scope} file={file} status={status} title={documentNameUpperCase(documentName)} />
+                  ? <ProtocolFileRow protocolId={protocolId} scope={scope} file={file} status={status} title={documentNameUpperCase(documentName)} canUploadVersion={editable} />
                   : editable
                     ? <EmptyAttachmentSlot
                       documentName={documentNameUpperCase(documentName)}
@@ -296,13 +293,12 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
               {otherCurrent.map((file) => <li key={file.id}><ProtocolFileTile protocolId={protocolId} scope={scope} file={file} status={status} title={protocolFileTitle(file)} /></li>)}
             </Grid>
           </Stack>}
-          {(historyGroups.length > 0 || legacyPrevious.length > 0) && (
+          {legacyPrevious.length > 0 && (
             <Stack as="section" gap={3} aria-label="Versiones anteriores">
               <h3 className="ex-protocolo-expediente__reset ex-protocolo-expediente--font-semibold">Versiones anteriores</h3>
-              <DocumentVersionHistory protocolId={protocolId} scope={scope} files={protocolDossierFiles} />
-              {legacyPrevious.length > 0 && <Grid as="ul" gap={2} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0">
+              <Grid as="ul" gap={2} columns={1} className="ex-protocolo-expediente__reset ex-protocolo-expediente--m-0 ex-protocolo-expediente--list-none ex-protocolo-expediente--p-0">
                 {legacyPrevious.map((file) => <li key={file.id}><ProtocolFileRow protocolId={protocolId} scope={scope} file={file} status={status} title={protocolFileTitle(file)} showVersion /></li>)}
-              </Grid>}
+              </Grid>
             </Stack>
           )}
         </Stack>}

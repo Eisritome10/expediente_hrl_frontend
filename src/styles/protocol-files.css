@@ -184,6 +184,7 @@ h5.ex-protocolo-expediente__reset { font-size: inherit; }
 }
 .ex-protocolo-files__remove.hrl-iconbtn:hover { background: var(--destructive-soft); }
 .ex-protocolo-files__action.hrl-btn { min-height: 36px; }
+.ex-protocolo-files__action--icon.hrl-btn { min-width: 44px; min-height: 44px; justify-content: center; }
 .ex-protocolo-files__danger.hrl-btn:hover { background: var(--destructive-soft); border-color: color-mix(in srgb, var(--destructive) 36%, transparent); color: var(--destructive-text); }
 .ex-protocolo-files__file { display: flex; flex-direction: column; overflow: hidden; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .ex-protocolo-files__file-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); min-width: 0; }
@@ -335,11 +336,24 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
 }
-.ex-protocolo-file-dialog__action.hrl-btn,
-.ex-protocolo-file-dialog__button.hrl-btn { min-height: 40px; }
-.ex-protocolo-file-dialog__button.hrl-btn { width: 100%; flex-shrink: 0; }
+.ex-protocolo-file-dialog__action.hrl-btn { min-height: 40px; }
+.ex-protocolo-file-dialog__foot-start,
+.ex-protocolo-file-dialog__foot-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ex-protocolo-file-dialog__foot-start:empty { display: none; }
+.ex-protocolo-file-dialog__foot-end {
+  margin-left: auto;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.ex-protocolo-file-dialog__button.hrl-btn { min-height: 44px; flex-shrink: 0; }
+.ex-protocolo-file-dialog__icon-button.hrl-btn { width: 44px; min-width: 44px; min-height: 44px; justify-content: center; }
 .ex-protocolo-file-dialog__viewer { display: contents; }
-.ex-protocolo-file-dialog__viewer > button { width: 100%; min-height: 40px; }
+.ex-protocolo-file-dialog__viewer > button { width: 44px; min-width: 44px; min-height: 44px; }
 .ex-protocolo-file-dialog__info {
   display: flex;
   flex-direction: column;
@@ -351,6 +365,9 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
   font-weight: var(--weight-semibold);
   color: var(--nav-text);
 }
+.ex-protocolo-file-dialog__versions { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.ex-protocolo-file-dialog__tabs { margin-top: calc(var(--space-2) * -1); }
+.ex-protocolo-file-dialog__panel[hidden] { display: none; }
 .ex-protocolo-file-dialog__summary.hrl-stack { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-sunken); gap: var(--space-3); }
 .ex-protocolo-file-dialog .ex-protocolo-file-dialog__metadata {
   display: grid;
@@ -549,6 +566,61 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
   background: var(--primary-hover);
   color: var(--primary-foreground);
 }
+.ex-protocolo-file-viewer__action-icon { display: none; }
+@media (max-width: 639.98px) {
+  .ex-protocolo-file-viewer__topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--space-2);
+  }
+  .ex-protocolo-file-viewer__topbar:has(> .ex-protocolo-file-viewer__toolbar) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ex-protocolo-file-viewer__topbar-left {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .ex-protocolo-file-viewer__topbar-right {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .ex-protocolo-file-viewer__toolbar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+    justify-content: center;
+    width: 100%;
+  }
+  .ex-protocolo-file-viewer__title-group {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .ex-protocolo-file-viewer__icon-btn.hrl-iconbtn,
+  .ex-protocolo-file-viewer__tool-btn.hrl-btn,
+  .ex-protocolo-file-viewer__action-btn.hrl-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .ex-protocolo-file-viewer__action-btn.hrl-btn,
+  .ex-protocolo-file-viewer__download-btn.hrl-btn {
+    gap: 0;
+    padding: 0 var(--space-2);
+  }
+  .ex-protocolo-file-viewer__download-label,
+  .ex-protocolo-file-viewer__action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .ex-protocolo-file-viewer__action-icon {
+    display: inline-block;
+  }
+}
 .ex-protocolo-file-viewer__details-panel {
   flex-shrink: 0;
   padding: var(--space-3) var(--space-4);
@@ -606,8 +678,18 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
 .ex-protocolo-file-viewer__image { display: block; margin: 0 auto; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); }
 .ex-protocolo-file-viewer__image--large { max-width: none; }
 .ex-protocolo-file-viewer__image--fit { max-height: 100%; max-width: 100%; object-fit: contain; }
-.ex-protocolo-file-viewer__pdf-stage { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.ex-protocolo-file-viewer__pdf { flex: 1; height: 100%; width: 100%; min-height: 0; border: 0; border-radius: 0; background: #262a33; }
+.ex-protocolo-file-viewer__pdf-pages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: center;
+}
+.ex-protocolo-file-viewer__pdf-page {
+  display: block;
+  max-width: none;
+  background: var(--background);
+  box-shadow: var(--shadow-sm);
+}
 .ex-protocolo-file-viewer__text {
   max-width: 68rem;
   margin: 0 auto;
@@ -625,7 +707,11 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
 .ex-protocolo-file-viewer__docx--loading { visibility: hidden; height: 0; overflow: hidden; }
 .ex-protocolo-file-viewer__hidden { display: none; }
 .ex-protocolo-file-row.hrl-stack { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); padding: var(--space-3); }
-.ex-protocolo-version-row { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.ex-protocolo-version-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); min-width: 0; }
+.ex-protocolo-version-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
+.ex-protocolo-version-row__meta > span:last-child { overflow-wrap: anywhere; }
+.ex-protocolo-version-row__actions { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+@media (max-width: 480px) { .ex-protocolo-version-row { grid-template-columns: minmax(0, 1fr); } .ex-protocolo-version-row__actions { justify-content: flex-start; } }
 .ex-protocolo-file-row__open.hrl-btn {
   min-height: 44px;
   min-width: 0;
@@ -641,31 +727,61 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
 .ex-protocolo-file-row__caption { display: block; font-size: var(--text-xs); color: var(--muted-foreground); }
 .ex-protocolo-file-row__filename { display: block; font-size: var(--text-sm); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .ex-protocolo-file-row__metadata { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--muted-foreground); }
-.ex-protocolo-file-row__mobile { width: 100%; }
-.ex-protocolo-file-row__mobile > span { width: 100%; }
+.ex-protocolo-file-row__menu { width: 100%; }
+.ex-protocolo-file-row__menu > span { width: 100%; }
 .ex-protocolo-file-row__options.hrl-btn { min-height: 44px; width: 100%; justify-content: center; }
-.ex-protocolo-file-row__actions--regular.hrl-stack,
 .ex-protocolo-file-row__hidden { display: none; }
 .ex-protocolo-file-row__actions--report { width: 100%; min-width: 0; }
 .ex-protocolo-file-row__more.hrl-iconbtn { min-height: 44px; min-width: 44px; flex-shrink: 0; }
 .ex-protocolo-file-row__equal.hrl-btn { flex: 1; }
 .hrl-menu__item:has(.ex-protocolo-file-row__menu-label) { min-height: 44px; }
+@media (pointer: coarse) {
+  .ex-protocolo-file-row__open.hrl-btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
 @media (max-width: 479px) {
   .ex-protocolo-file-dialog__preview-btn.hrl-btn { width: 100%; justify-content: center; }
 }
+@media (max-width: 639.98px) {
+  .hrl-modal__foot:has(> .ex-protocolo-file-dialog__foot-start) { flex-wrap: wrap; }
+  .ex-protocolo-file-dialog__foot-start,
+  .ex-protocolo-file-dialog__foot-end { width: 100%; }
+  .ex-protocolo-file-dialog__foot-start { order: 2; }
+  .ex-protocolo-file-dialog__foot-start > .ex-protocolo-file-dialog__button { width: 100%; }
+  .ex-protocolo-file-dialog__foot-end {
+    order: 1;
+    margin-left: 0;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  /* Primera fila: Ver y Descargar en dos columnas iguales. */
+  .ex-protocolo-file-dialog__viewer {
+    display: flex;
+    flex: 1 1 calc(50% - var(--space-2));
+    min-width: 0;
+  }
+  .ex-protocolo-file-dialog__viewer > button { width: 100%; min-width: 0; }
+  .ex-protocolo-file-dialog__icon-button.hrl-btn {
+    flex: 1 1 calc(50% - var(--space-2));
+    width: auto;
+    min-width: 0;
+  }
+  /* Debajo, Actualizar versión a ancho completo. */
+  .ex-protocolo-file-dialog__update.hrl-btn {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
 @media (min-width: 640px) {
   .ex-protocolo-file-dialog__hero { flex-wrap: nowrap; padding: var(--space-3) var(--space-4); }
-  .ex-protocolo-file-dialog__button.hrl-btn { width: auto; min-width: 7rem; }
-  .ex-protocolo-file-dialog__remove.hrl-btn { margin-right: auto; }
-  .ex-protocolo-file-dialog__viewer > button { width: auto; }
   .ex-protocolo-file-dialog__summary.hrl-stack { flex-direction: row; align-items: center; justify-content: space-between; }
   .ex-protocolo-file-dialog .ex-protocolo-file-dialog__metadata { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ex-protocolo-file-row__mobile { display: none; }
-  .ex-protocolo-file-row__actions--regular.hrl-stack { display: flex; flex-wrap: wrap; }
   .ex-protocolo-file-row__metadata { font-size: var(--text-xs); }
 }
 @media (min-width: 768px) {
   .ex-protocolo-file-row.hrl-stack { flex-direction: row; align-items: center; }
+  .ex-protocolo-file-row__menu { width: auto; flex-shrink: 0; }
+  .ex-protocolo-file-row__menu > span { width: auto; }
+  .ex-protocolo-file-row__options.hrl-btn { width: auto; }
   .ex-protocolo-file-row__actions--report { width: auto; flex-shrink: 0; }
   .ex-protocolo-file-row__equal.hrl-btn { flex: none; }
 }

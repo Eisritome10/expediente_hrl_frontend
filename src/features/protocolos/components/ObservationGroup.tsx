@@ -31,6 +31,7 @@ export function ObservationGroup<O extends GroupableObservation & MergeableObser
   showCommittee,
   reports,
   canCorrect,
+  showEmail = true,
   correctableObservationIds,
   onCorrect,
   itemIdPrefix,
@@ -44,6 +45,7 @@ export function ObservationGroup<O extends GroupableObservation & MergeableObser
   showCommittee: boolean
   reports?: ReviewReportsContext
   canCorrect: boolean
+  showEmail?: boolean
   correctableObservationIds?: ReadonlySet<string>
   onCorrect?: (observationId: string) => void
   itemIdPrefix: string
@@ -101,7 +103,7 @@ export function ObservationGroup<O extends GroupableObservation & MergeableObser
             <div id={`${itemId}-text`}><TruncatedText text={observation.baseText} className="ex-protocolo-observations__description-text" /></div>
             {resolved && observation.resolvedAt && <p className="ex-protocolo-observations__date">Subsanada el {formatReviewDate(observation.resolvedAt)}</p>}
           </Stack>
-          <ObservationChangeSummary audience={audience} expedientNumber={expedientNumber} merged={observation} className="ex-protocolo-observations__changes" />
+          <ObservationChangeSummary audience={audience} showEmail={showEmail} expedientNumber={expedientNumber} merged={observation} className="ex-protocolo-observations__changes" />
         </div>
       })}
       {reports && <Stack className="ex-protocolo-observations__section">

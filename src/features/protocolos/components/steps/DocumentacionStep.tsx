@@ -5,7 +5,7 @@ import { FormInput } from '@/components/shared/form'
 import type { ProtocolCorrectionFormValues } from '@/features/protocolos/schemas/protocol-correction.schema'
 import { DocumentosAdjuntadosStep } from './DocumentosAdjuntadosStep'
 
-export function DocumentacionStep(): JSX.Element {
+export function DocumentacionStep({ showAttachments = true }: { showAttachments?: boolean } = {}): JSX.Element {
   const { control } = useFormContext<ProtocolCorrectionFormValues>()
   const hasEthicsCertificate = useWatch({ control, name: 'hasEthicsCertificate' })
 
@@ -31,7 +31,7 @@ export function DocumentacionStep(): JSX.Element {
           </div>
         </Stack>
       )}
-      <DocumentosAdjuntadosStep />
+      {showAttachments && <DocumentosAdjuntadosStep />}
     </Stack>
   )
 }

@@ -6,7 +6,7 @@ import {
   type ProtocolCorrectionFormValues,
 } from '@/features/protocolos/schemas/protocol-correction.schema'
 import { HC_REVIEW_FEE } from '@/features/protocolos/schemas/protocol.schema'
-import type { UpdateProtocolInput } from '@/types/entities'
+import type { EditProtocolInput, UpdateProtocolInput } from '@/types/entities'
 
 export interface BuildCorrectionPayloadArgs {
   values: ProtocolCorrectionFormValues
@@ -117,5 +117,14 @@ export function toUpdateProtocolInput({
     payload.attachedDocuments = attachedDocuments
   }
 
+  return payload
+}
+
+/** Edición general: mismos cambios que la corrección, sin comentario, observación ni adjuntos. */
+export function toEditProtocolInput(args: BuildCorrectionPayloadArgs): EditProtocolInput {
+  const payload = toUpdateProtocolInput(args)
+  delete payload.correctionComment
+  delete payload.observationId
+  delete payload.attachedDocuments
   return payload
 }

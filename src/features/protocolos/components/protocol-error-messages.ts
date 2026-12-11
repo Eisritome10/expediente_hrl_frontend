@@ -70,6 +70,8 @@ export function getProtocolErrorMessage(error: unknown): string {
         return 'El protocolo ya no existe. Actualiza la lista e intenta nuevamente.'
       case 'PROTOCOL_NOT_OBSERVED':
         return 'Solo se puede corregir un protocolo que esté observado por el Comité de Investigación Científica (CIC) o el Comité de Ética en Investigación.'
+      case 'PROTOCOL_NOT_EDITABLE':
+        return 'No se puede editar un protocolo finalizado.'
       case 'PROTOCOL_ORIGINAL_NOT_AMENDABLE':
         return 'Solo se puede enmendar un protocolo finalizado.'
       case 'PROTOCOL_INVALID_REFERENCE':

@@ -3,6 +3,7 @@ import { Button, Icon, IconButton, cx } from '@hrl/core-ui'
 import { FileVisual } from '@/components/shared/FileVisual'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
+import { PdfPagesViewer } from './PdfPagesViewer'
 import { formatFileSize, viewableMimeType, viewerKind } from './protocol-file-rules'
 import type { ProtocolFile } from '@/types/entities'
 import { formatReportDateTime } from './protocol-review-labels'
@@ -62,7 +63,7 @@ export function FileViewerDialog({ name, title = 'Vista de archivo', file, showU
         const loaded = await load()
         if (!active) return
         setBlob(loaded)
-        if (kind === 'image' || kind === 'pdf') {
+        if (kind === 'image') {
           objectUrl = URL.createObjectURL(new Blob([loaded], { type: viewableMimeType(name) ?? loaded.type }))
           setUrl(objectUrl)
         } else if (kind === 'text') {
@@ -141,7 +142,6 @@ export function FileViewerDialog({ name, title = 'Vista de archivo', file, showU
 
   function handleZoomKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // Atajos locales del visor: no secuestran combinaciones globales ni Esc.
-    if (kind === 'pdf') return
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const target = event.target
     if (target instanceof HTMLElement && (target.isContentEditable
@@ -171,7 +171,7 @@ export function FileViewerDialog({ name, title = 'Vista de archivo', file, showU
             {title !== 'Vista de archivo' && <span className="ex-protocolo-file-viewer__subtitle">{title}</span>}
           </div>
         </div>
-        {kind !== null && kind !== 'pdf' && !error && (
+        {kind !== null && !error && (
           <div role="toolbar" aria-label="Controles de zoom" className="ex-protocolo-file-viewer__toolbar">
             <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-file-viewer__tool-btn" disabled={zoom <= ZOOM_MIN}
               onClick={() => setZoom((current) => zoomOut(current))} aria-label="Alejar" title="Alejar (−)">
@@ -191,13 +191,13 @@ export function FileViewerDialog({ name, title = 'Vista de archivo', file, showU
         <div className="ex-protocolo-file-viewer__topbar-right">
           {file && (
             <Button data-slot="button" type="button" tone="plain" className={cx('ex-protocolo-file-viewer__action-btn', showDetails && 'ex-protocolo-file-viewer__action-btn--active')}
-              aria-expanded={showDetails} onClick={() => setShowDetails((current) => !current)}>
-              Metadatos
+              aria-expanded={showDetails} aria-label="Metadatos" onClick={() => setShowDetails((current) => !current)}>
+              <Icon name="sh-info" className="ex-protocolo-file-viewer__action-icon" aria-hidden="true" /><span className="ex-protocolo-file-viewer__action-label">Metadatos</span>
             </Button>
           )}
           <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-file-viewer__action-btn ex-protocolo-file-viewer__download-btn"
             disabled={!blob} onClick={download} aria-label={`Descargar ${name}`}>
-            <Icon name="sh-export" aria-hidden="true" />Descargar
+            <Icon name="sh-export" aria-hidden="true" /><span className="ex-protocolo-file-viewer__download-label">Descargar</span>
           </Button>
         </div>
       </header>
@@ -226,9 +226,9 @@ export function FileViewerDialog({ name, title = 'Vista de archivo', file, showU
               className={cx('ex-protocolo-file-viewer__image', zoom > ZOOM_DEFAULT ? 'ex-protocolo-file-viewer__image--large' : 'ex-protocolo-file-viewer__image--fit')} />
           </div>
         )}
-        {!error && kind === 'pdf' && url && (
-          <div className="ex-protocolo-file-viewer__pdf-stage">
-            <iframe title={name} src={url} className="ex-protocolo-file-viewer__pdf" />
+        {!error && kind === 'pdf' && blob && (
+          <div className="ex-protocolo-file-viewer__scroll ex-protocolo-file-viewer__scroll--padded">
+            <PdfPagesViewer blob={blob} name={name} zoom={zoom} />
           </div>
         )}
         {!error && kind === 'text' && text !== null && (

@@ -1,5 +1,5 @@
 import type { SessionUser } from '../../../types/auth.ts'
-import type { ProtocolFile, ProtocolStatus } from '../../../types/entities.ts'
+import type { Committee, ProtocolFile, ProtocolStatus } from '../../../types/entities.ts'
 
 export const PROTOCOL_FILE_MAX_BYTES = 20 * 1024 * 1024
 export const PROTOCOL_FILE_TOO_LARGE_MESSAGE = 'El archivo supera el máximo permitido de 20 MB.'
@@ -110,17 +110,38 @@ export function canManageProtocolFiles(user: SessionUser | null, status: Protoco
   return roles.includes('SUPERADMIN') || roles.includes('ADMIN')
 }
 
+/**
+ * Cargar archivos del protocolo (nueva versión o documento nuevo): administración y
+ * comités dentro de su alcance de escritura, espejo del alcance `list` del backend.
+ */
+export function canUploadProtocolFiles(
+  user: SessionUser | null,
+  status: ProtocolStatus,
+  currentCommittee: Committee | null,
+): boolean {
+  if (!user || status === 'FINALIZED') return false
+  const roles = [user.role, ...(user.roles ?? [])]
+  if (roles.includes('SUPERADMIN') || roles.includes('ADMIN')) return true
+  const isCic = roles.includes('CIC')
+  const isCiei = roles.includes('CIEI')
+  if (isCic && isCiei) return true
+  if (isCic) return currentCommittee === 'CIC'
+  if (isCiei) return currentCommittee === 'CIEI'
+  return false
+}
+
 export function deleteLabelFor(removal: ProtocolFile['removal']): { title: string; description: string } | null {
   if (removal === 'DELETE') return { title: 'Eliminar archivo', description: 'El archivo se eliminará de forma definitiva. Esta acción no se puede deshacer.' }
   if (removal === 'ARCHIVE') return { title: 'Eliminar archivo', description: 'El archivo ya fue considerado en una evaluación, por lo que se archivará en el historial en lugar de borrarse.' }
   return null
 }
 
-export type ProtocolFileRowAction = 'edit' | 'view' | 'download' | 'delete'
+export type ProtocolFileRowAction = 'edit' | 'version' | 'view' | 'download' | 'delete'
 
-export function fileRowActions({ editable, viewable, removal }: { editable: boolean; viewable: boolean; removal: ProtocolFile['removal'] }): ProtocolFileRowAction[] {
+export function fileRowActions({ editable, viewable, removal, versionable = false }: { editable: boolean; viewable: boolean; removal: ProtocolFile['removal']; versionable?: boolean }): ProtocolFileRowAction[] {
   return [
     ...(editable ? ['edit' as const] : []),
+    ...(versionable ? ['version' as const] : []),
     ...(viewable ? ['view' as const] : []),
     'download' as const,
     ...(editable && removal !== null && removal !== undefined ? ['delete' as const] : []),
