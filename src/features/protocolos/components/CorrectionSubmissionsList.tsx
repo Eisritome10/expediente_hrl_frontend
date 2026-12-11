@@ -17,7 +17,7 @@ import { useProtocolFileDownload } from '../hooks/useProtocolFileDownload'
 import type { CorrectionSubmission, ProtocolFile, ProtocolStatus, SubmissionObservation } from '@/types/entities'
 import { useNavigate } from 'react-router-dom'
 
-export function CorrectionSubmissionsList({ protocolId, scope, submissions = [], reviews: _reviews = [], loading, isError, error, onRetry, observationId, protocolStatus, readOnly = false, committee = false, emptyMessage = 'Aún no hay subsanaciones registradas.' }: {
+export function CorrectionSubmissionsList({ protocolId, scope, submissions = [], reviews: _reviews = [], loading, isError, error, onRetry, observationId, submissionId, protocolStatus, readOnly = false, committee = false, emptyMessage = 'Aún no hay subsanaciones registradas.' }: {
   protocolId: string
   scope: ProtocolFilesScope
   submissions?: readonly CorrectionSubmission[]
@@ -27,6 +27,7 @@ export function CorrectionSubmissionsList({ protocolId, scope, submissions = [],
   error: unknown
   onRetry: () => void
   observationId?: string
+  submissionId?: string
   protocolStatus?: ProtocolStatus
   readOnly?: boolean
   committee?: boolean
@@ -37,7 +38,7 @@ export function CorrectionSubmissionsList({ protocolId, scope, submissions = [],
   const { download, downloading } = useProtocolFileDownload(protocolId, scope)
   const roles = user ? [user.role, ...(user.roles ?? [])] : []
   const numbered = sortCorrectionSubmissions(submissions).map((submission, index) => ({ submission, number: submissions.length - index }))
-  const visible = numbered.filter(({ submission }) => !observationId || submission.observations.some(o => o.id === observationId))
+  const visible = numbered.filter(({ submission }) => (!observationId || submission.observations.some(o => o.id === observationId)) && (!submissionId || submission.id === submissionId))
   function fileButton(file: ProtocolFile) {
     return <Stack as="div" gap={2} direction="row" className="ex-protocolo-expediente--min-w-0 ex-protocolo-expediente--flex-wrap ex-protocolo-expediente--items-center"><Button data-slot="button" type="button" tone="plain" className="ex-protocolo-expediente__action ex-protocolo-expediente--h-auto ex-protocolo-expediente--min-h-11 ex-protocolo-expediente--max-w-full ex-protocolo-expediente--justify-start ex-protocolo-expediente--whitespace-normal ex-protocolo-expediente--text-left ex-protocolo-expediente--overflow-wrap-anywhere" disabled={downloading !== null} onClick={() => void download(file)}>
       <FileVisual name={file.originalName} />{downloading === file.id ? 'Descargando…' : 'Descargar'}: {file.originalName}

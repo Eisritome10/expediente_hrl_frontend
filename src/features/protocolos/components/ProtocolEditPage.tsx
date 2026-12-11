@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type JSX } from 'react'
+import { useMemo, useState, type ComponentType, type JSX } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FormProvider, type Path, type SubmitErrorHandler } from 'react-hook-form'
 import { Alert, Button, Icon, Skeleton, Stack } from '@hrl/core-ui'
@@ -7,14 +7,17 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormStepper } from '@/components/shared/form-stepper'
 import { useAuth } from '@/hooks/useAuth'
+import { notify } from '@/lib/notify'
 import { useProtocolCorrectionForm } from '@/features/protocolos/hooks/useProtocolCorrectionForm'
-import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
+import { useEditProtocol, useProtocol } from '@/features/protocolos/hooks/useProtocols'
 import {
   protocolDetailPath,
   readCorrectionDraft,
   type ProtocolCorrectionDraft,
 } from '@/features/protocolos/components/protocol-correction-draft'
+import { toEditProtocolInput } from '@/features/protocolos/components/protocol-correction-payload'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
+import { protocolEditBlock } from '@/features/protocolos/components/protocol-edit-access'
 import { ProtocolEditingContext } from '@/features/protocolos/components/steps/editing-context'
 import { DocumentacionStep } from '@/features/protocolos/components/steps/DocumentacionStep'
 import { EquipoInstitucionStep } from '@/features/protocolos/components/steps/EquipoInstitucionStep'
@@ -31,6 +34,8 @@ interface EditStep {
   Component: ComponentType
 }
 
+type EditMode = 'edit' | 'correction'
+
 const EDIT_STEPS: EditStep[] = [
   { id: 'expediente', label: 'Expediente y líneas', fields: protocolStepFields.expediente, Component: ExpedienteStep },
   { id: 'equipoInstitucion', label: 'Equipo e institución', fields: protocolStepFields.equipoInstitucion, Component: EquipoInstitucionStep },
@@ -41,6 +46,17 @@ const EDIT_STEPS: EditStep[] = [
     Component: DocumentacionStep,
   },
 ]
+
+const CONSTANCIA_STEP: EditStep = {
+  id: 'constancia',
+  label: 'Constancia ética (histórica)',
+  fields: ['ethicsCertificateId', 'ethicsCertificateDate'],
+  Component: EthicsCertificateEditStep,
+}
+
+function EthicsCertificateEditStep(): JSX.Element {
+  return <DocumentacionStep showAttachments={false} />
+}
 
 export function ProtocolEditPage({ committee = false }: { committee?: boolean }): JSX.Element {
   const { user } = useAuth()
@@ -54,11 +70,16 @@ export function ProtocolEditPage({ committee = false }: { committee?: boolean })
   const canCorrect = roles.includes('SUPERADMIN') || roles.includes('ADMIN') ||
     (roles.includes('CIC') && protocol?.status === 'CIC_OBSERVED') ||
     (roles.includes('CIEI') && protocol?.status === 'CIEI_OBSERVED')
+  const editBlock = protocol ? protocolEditBlock(roles, protocol.status, protocol.currentCommittee) : null
 
   const backToDetail = () => navigate(protocolDetailPath(id ?? '', committee), { replace: true })
 
-  if (!isPending && !isError && isObserved && canCorrect) {
-    return <ProtocolEditForm protocol={protocol} draft={draft} committee={committee} />
+  if (!isPending && !isError && draft && isObserved && canCorrect) {
+    return <ProtocolEditForm protocol={protocol} draft={draft} committee={committee} mode="correction" />
+  }
+
+  if (!isPending && !isError && !draft && protocol && editBlock === null) {
+    return <ProtocolEditForm protocol={protocol} draft={undefined} committee={committee} mode="edit" />
   }
 
   return (
@@ -69,7 +90,9 @@ export function ProtocolEditPage({ committee = false }: { committee?: boolean })
       {isPending ? (
         <Stack data-slot="protocol-edit-loading" gap={4} className="ex-wizard-edit" aria-busy="true">
           <h1 data-slot="protocol-edit-title" className="ex-wizard-edit__title">Editar protocolo</h1>
-          <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">Prepara las correcciones de los documentos y datos del expediente.</p>
+          <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">
+            {draft ? 'Prepara las correcciones de los documentos y datos del expediente.' : 'Modifica los datos del expediente.'}
+          </p>
           <Skeleton height="var(--space-4)" width="33.333%" />
           <Skeleton height="var(--space-4)" width="66.667%" />
           <Skeleton height="var(--space-4)" width="50%" />
@@ -81,23 +104,41 @@ export function ProtocolEditPage({ committee = false }: { committee?: boolean })
             Volver al detalle
           </Button>
         </Stack>
-      ) : !isObserved ? (
+      ) : draft ? (
+        !isObserved ? (
+          <Stack data-slot="protocol-edit-unobserved" gap={4} className="ex-wizard-edit">
+            <h1 data-slot="protocol-edit-title" className="ex-wizard-edit__title">
+              Editar protocolo{protocol ? <> <span data-slot="protocol-edit-expedient" className="ex-wizard-code">{protocol.expedientNumber}</span></> : ''}
+            </h1>
+            <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">Prepara las correcciones de los documentos y datos del expediente.</p>
+            <p data-slot="protocol-edit-rule" className="ex-wizard-edit__rule">
+              Solo se puede corregir un protocolo que esté observado por el Comité de Investigación Científica (CIC) o el Comité de Ética en Investigación.
+            </p>
+            <Button data-slot="button" className="ex-wizard-action" type="button" tone="plain" onClick={backToDetail}>
+              Volver al detalle
+            </Button>
+          </Stack>
+        ) : (
+          <Stack data-slot="protocol-edit-forbidden" gap={4} className="ex-wizard-edit">
+            <h1 data-slot="protocol-edit-title" className="ex-wizard-edit__title">Sin acceso a la corrección</h1>
+            <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">La observación pertenece a otro comité.</p>
+            <Button data-slot="button" className="ex-wizard-action" type="button" tone="plain" onClick={backToDetail}>Volver al detalle</Button>
+          </Stack>
+        )
+      ) : editBlock === 'FINALIZED' ? (
         <Stack data-slot="protocol-edit-unobserved" gap={4} className="ex-wizard-edit">
           <h1 data-slot="protocol-edit-title" className="ex-wizard-edit__title">
             Editar protocolo{protocol ? <> <span data-slot="protocol-edit-expedient" className="ex-wizard-code">{protocol.expedientNumber}</span></> : ''}
           </h1>
-          <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">Prepara las correcciones de los documentos y datos del expediente.</p>
-          <p data-slot="protocol-edit-rule" className="ex-wizard-edit__rule">
-            Solo se puede corregir un protocolo que esté observado por el Comité de Investigación Científica (CIC) o el Comité de Ética en Investigación.
-          </p>
+          <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">Un protocolo finalizado no se puede editar.</p>
           <Button data-slot="button" className="ex-wizard-action" type="button" tone="plain" onClick={backToDetail}>
             Volver al detalle
           </Button>
         </Stack>
       ) : (
         <Stack data-slot="protocol-edit-forbidden" gap={4} className="ex-wizard-edit">
-          <h1 data-slot="protocol-edit-title" className="ex-wizard-edit__title">Sin acceso a la corrección</h1>
-          <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">La observación pertenece a otro comité.</p>
+          <h1 data-slot="protocol-edit-title" className="ex-wizard-edit__title">Sin acceso a la edición</h1>
+          <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">El protocolo está en la etapa de otro comité.</p>
           <Button data-slot="button" className="ex-wizard-action" type="button" tone="plain" onClick={backToDetail}>Volver al detalle</Button>
         </Stack>
       )}
@@ -109,23 +150,47 @@ function ProtocolEditForm({
   protocol,
   draft,
   committee,
+  mode,
 }: {
   protocol: Protocol
   committee: boolean
   draft: ProtocolCorrectionDraft | undefined
+  mode: EditMode
 }): JSX.Element {
   const navigate = useNavigate()
-  const { methods, schema } = useProtocolCorrectionForm(protocol, draft?.values)
+  const { methods, schema, initial, initialModalityFee, modalityFeeOf } = useProtocolCorrectionForm(protocol, draft?.values)
+  const editMutation = useEditProtocol()
   const comment = draft?.values.correctionComment ?? ''
   const [formError, setFormError] = useState<string | null>(null)
   const [stepIndex, setStepIndex] = useState(0)
   const [exitOpen, setExitOpen] = useState(false)
   const isDirty = methods.formState.isDirty
-  const currentStep = EDIT_STEPS[stepIndex]
+  const steps = useMemo<EditStep[]>(
+    () => mode === 'edit'
+      ? [...EDIT_STEPS.slice(0, 3), ...(protocol.hasEthicsCertificate ? [CONSTANCIA_STEP] : [])]
+      : EDIT_STEPS,
+    [mode, protocol.hasEthicsCertificate],
+  )
+  const currentStep = steps[stepIndex]
   const validation = schema.safeParse(methods.getValues())
-  const goToStep = (index: number) => setStepIndex(Math.max(0, Math.min(index, EDIT_STEPS.length - 1)))
+  const goToStep = (index: number) => setStepIndex(Math.max(0, Math.min(index, steps.length - 1)))
 
-  const onValid = (validatedValues: ProtocolCorrectionFormValues) => {
+  const onValid = async (validatedValues: ProtocolCorrectionFormValues) => {
+    if (mode === 'edit') {
+      const payload = toEditProtocolInput({ values: validatedValues, initial, modalityFee: modalityFeeOf(validatedValues.modalityId), initialModalityFee })
+      if (Object.keys(payload).length === 0) {
+        navigate(protocolDetailPath(protocol.id, committee), { replace: true })
+        return
+      }
+      try {
+        await editMutation.mutateAsync({ id: protocol.id, payload })
+        notify.success('Protocolo actualizado.')
+        navigate(protocolDetailPath(protocol.id, committee), { replace: true })
+      } catch (error) {
+        setFormError(getProtocolErrorMessage(error))
+      }
+      return
+    }
     const values = { ...validatedValues, correctionComment: comment }
     navigate(`${protocolDetailPath(protocol.id, committee)}/subsanar${draft?.observationId ? `?observacion=${draft.observationId}` : ''}`, {
       replace: true,
@@ -136,10 +201,10 @@ function ProtocolEditForm({
   const onInvalid: SubmitErrorHandler<ProtocolCorrectionFormValues> = (errors) => {
     setFormError('Revisa los campos marcados antes de guardar.')
     // Mostrar el primer campo inválido aunque pertenezca a un paso oculto.
-    const index = EDIT_STEPS.findIndex((step) => step.fields.some((field) => errors[field]))
+    const index = steps.findIndex((step) => step.fields.some((field) => errors[field]))
     if (index >= 0) {
       goToStep(index)
-      const field = EDIT_STEPS[index].fields.find((name) => errors[name])
+      const field = steps[index].fields.find((name) => errors[name])
       let focusField: Path<ProtocolCorrectionFormValues> | undefined = field
       if (field === 'attachedDocuments') {
         const documentErrors = errors.attachedDocuments
@@ -179,7 +244,7 @@ function ProtocolEditForm({
           aside={<FormStepper
             label="Pasos de la edición"
             activeId={currentStep.id}
-            steps={EDIT_STEPS.map((step, index) => {
+            steps={steps.map((step, index) => {
               return {
                 id: step.id, label: step.label,
                 state: step.fields.some((field) => methods.formState.errors[field])
@@ -190,7 +255,7 @@ function ProtocolEditForm({
               }
             })}
             onSelect={(id) => {
-              const index = EDIT_STEPS.findIndex((step) => step.id === id)
+              const index = steps.findIndex((step) => step.id === id)
               if (index >= 0) goToStep(index)
             }}
           />}
@@ -201,13 +266,19 @@ function ProtocolEditForm({
                 Anterior
               </Button>
               <div data-slot="protocol-edit-save-actions" className="ex-wizard-edit__save-actions">
-                {stepIndex < EDIT_STEPS.length - 1 && (
+                {stepIndex < steps.length - 1 && (
                   <Button data-slot="button" type="button" tone="plain" onClick={() => goToStep(stepIndex + 1)}>
                     Siguiente <Icon name="sh-chevron" />
                   </Button>
                 )}
-                <Button data-slot="button" type="button" loading={methods.formState.isSubmitting} loadingText="Guardar y volver" onClick={saveAndReturn}>
-                  Guardar y volver
+                <Button
+                  data-slot="button"
+                  type="button"
+                  loading={methods.formState.isSubmitting}
+                  loadingText={mode === 'edit' ? 'Guardando…' : 'Guardar y volver'}
+                  onClick={saveAndReturn}
+                >
+                  {mode === 'edit' ? 'Guardar cambios' : 'Guardar y volver'}
                 </Button>
               </div>
             </Stack>
@@ -216,15 +287,25 @@ function ProtocolEditForm({
           <form data-slot="protocol-edit-form" onSubmit={(e) => e.preventDefault()} noValidate className="ex-wizard-edit ex-wizard-edit__form">
             <Stack gap={1} data-slot="protocol-edit-heading">
               <h1 data-slot="protocol-edit-title" className="ex-wizard-edit__title">
-                Corregir documentos y datos <span data-slot="protocol-edit-expedient" className="ex-wizard-code">{protocol.expedientNumber}</span>
+                {mode === 'edit' ? 'Editar protocolo' : 'Corregir documentos y datos'} <span data-slot="protocol-edit-expedient" className="ex-wizard-code">{protocol.expedientNumber}</span>
               </h1>
-              <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">Prepara las correcciones de los documentos y datos del expediente.</p>
+              <p data-slot="protocol-edit-help" className="ex-wizard-edit__help">
+                {mode === 'edit'
+                  ? 'Modifica los datos del expediente. El estado del protocolo no cambia.'
+                  : 'Prepara las correcciones de los documentos y datos del expediente.'}
+              </p>
             </Stack>
-            <Alert tone="info">
+            {mode === 'edit' ? (
+              <Alert tone="info">
+                Los cambios se guardan directamente en el protocolo y quedan registrados en el Historial como «Edición del comité». Los archivos no se editan aquí: para cambiar un documento usa «Actualizar versión» o «Agregar documento» en «Archivos del protocolo» del detalle.
+              </Alert>
+            ) : (
+              <Alert tone="info">
                 Los cambios aún no se envían: «Guardar y volver» abre el asistente de subsanación con tu comentario y los datos del protocolo. Revisa los cambios en el paso Datos; solo se envían los campos modificados.
-            </Alert>
+              </Alert>
+            )}
 
-            {EDIT_STEPS.map(({ id, label, Component }, index) => (
+            {steps.map(({ id, label, Component }, index) => (
               <div key={id} hidden={index !== stepIndex}>
                 <h2 data-slot="protocol-edit-step-title" className="ex-wizard-edit__step-title">{label}</h2>
                 <Component />

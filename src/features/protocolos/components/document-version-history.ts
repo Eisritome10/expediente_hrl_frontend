@@ -105,6 +105,17 @@ export function hasHistory(group: Pick<DocumentVersionGroup, 'versions'>): boole
   return group.versions.length > 1
 }
 
+/** Grupo de versiones del documento del archivo, o null si no tiene documentId, no es PROTOCOL/ATTACHMENT o tiene una sola versión. */
+export function versionGroupForFile(
+  files: readonly ProtocolFile[],
+  file: ProtocolFile,
+  scope: VersionScope,
+): DocumentVersionGroup | null {
+  if (file.documentId === null || file.documentId === undefined) return null
+  const group = groupVersionsByDocument(files, scope).find((entry) => entry.documentId === file.documentId)
+  return group && hasHistory(group) ? group : null
+}
+
 export function submissionItemView(entry: SubmissionFile): SubmissionItemView {
   const status = submissionFileStatus(entry)
   return {

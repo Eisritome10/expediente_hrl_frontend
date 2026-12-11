@@ -2,6 +2,7 @@ import { apiFetch, apiFetchBlob } from '@/api/client'
 import type { Paginated } from '@/types/common'
 import type {
   CreateProtocolInput,
+  EditProtocolInput,
   MyProtocolSummary,
   Protocol,
   ProtocolListFilters,
@@ -44,6 +45,10 @@ export function saveEthicsAssessment(id: string, payload: { riskLevel: RiskLevel
 
 export function updateProtocol(id: string, payload: UpdateProtocolInput) {
   return apiFetch<Protocol>(`/protocols/${id}`, { method: 'PATCH', body: payload, skipConfirm: true })
+}
+
+export function editProtocol(id: string, payload: EditProtocolInput) {
+  return apiFetch<Protocol>(`/protocols/${id}/edit`, { method: 'PATCH', body: payload, skipConfirm: true })
 }
 
 

@@ -8,6 +8,7 @@ import {
   submissionFileActions,
   submissionItemView,
   versionBadgeLabel,
+  versionGroupForFile,
 } from '../src/features/protocolos/components/document-version-history.ts'
 
 const protocolFile = (overrides = {}) => ({
@@ -101,6 +102,46 @@ test('hasHistory indica si el documento tiene más de una versión', () => {
   assert.equal(hasHistory({ versions: [] }), false)
   assert.equal(hasHistory({ versions: [{}] }), false)
   assert.equal(hasHistory({ versions: [{}, {}] }), true)
+})
+
+test('versionGroupForFile devuelve el grupo del archivo con sus versiones descendentes', () => {
+  const v1 = protocolFile({ id: 'v1', version: 1, current: false, replacedAt: '2026-02-01T00:00:00.000Z' })
+  const v2 = protocolFile({ id: 'v2', version: 2, current: true })
+  const group = versionGroupForFile([v1, v2], v1, 'staff')
+
+  assert.ok(group)
+  assert.equal(group.documentId, 'doc-1')
+  assert.deepEqual(group.versions.map((entry) => entry.version), [2, 1])
+})
+
+test('versionGroupForFile devuelve null con una sola versión', () => {
+  const file = protocolFile()
+  assert.equal(versionGroupForFile([file], file, 'staff'), null)
+})
+
+test('versionGroupForFile devuelve null si documentId es null', () => {
+  const file = protocolFile({ documentId: null })
+  assert.equal(versionGroupForFile([file, protocolFile({ id: 'v2', version: 2, documentId: null })], file, 'staff'), null)
+})
+
+test('versionGroupForFile devuelve null para un REVIEW_REPORT', () => {
+  const report = protocolFile({ id: 'report', kind: 'REVIEW_REPORT', documentName: 'Informe' })
+  const other = protocolFile({ id: 'other', version: 2 })
+  assert.equal(versionGroupForFile([report, other], report, 'staff'), null)
+})
+
+test('versionGroupForFile no mezcla versiones de otro documentId', () => {
+  const target = protocolFile({ id: 'target', documentId: 'doc-target', version: 1 })
+  const group = versionGroupForFile([
+    target,
+    protocolFile({ id: 'target-v2', documentId: 'doc-target', version: 2 }),
+    protocolFile({ id: 'other-v1', documentId: 'doc-other', version: 1 }),
+    protocolFile({ id: 'other-v2', documentId: 'doc-other', version: 4 }),
+  ], target, 'staff')
+
+  assert.ok(group)
+  assert.equal(group.documentId, 'doc-target')
+  assert.deepEqual(group.versions.map((entry) => entry.file.id), ['target-v2', 'target'])
 })
 
 test('submissionItemView describe un REPLACE', () => {

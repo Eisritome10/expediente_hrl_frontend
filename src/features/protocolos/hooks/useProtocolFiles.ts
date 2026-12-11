@@ -3,6 +3,7 @@ import { assessCorrection, type AssessCorrectionInput, addAttachmentFile, delete
 import { submitDischarge, registerCorrection, assessCorrectionGroup, type RegisterCorrectionInput, type AssessCorrectionGroupInput } from '@/api/protocol-files'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { notify } from '@/lib/notify'
+import type { ProtocolFile } from '@/types/entities'
 
 export function useProtocolFiles(protocolId: string | null, scope: ProtocolFilesScope) {
   return useQuery({
@@ -51,6 +52,17 @@ export function useUploadAttachmentFile(protocolId: string) {
 
 export function useAddAttachmentFile(protocolId: string) {
   return useFileMutation(protocolId, ({ name, file, documentType }: { name: string | null; file: File; documentType?: string | null }) => addAttachmentFile(protocolId, name, file, documentType), 'Adjunto guardado')
+}
+
+/** Registra una nueva versión de un documento existente conservando su tipo vigente. */
+export function useUploadDocumentVersion(protocolId: string) {
+  return useFileMutation(
+    protocolId,
+    ({ target, upload }: { target: ProtocolFile; upload: File }) => target.kind === 'PROTOCOL'
+      ? uploadProtocolFile(protocolId, upload)
+      : uploadAttachmentFile(protocolId, target.documentName ?? '', upload),
+    (data: ProtocolFile) => `Nueva versión registrada (v${data.version})`,
+  )
 }
 
 export function useRenameProtocolFile(protocolId: string) {

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { documentNameFromFile, viewableMimeType, PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE } from '../src/features/protocolos/components/protocol-file-rules.ts'
 import { validateProtocolFile, PROTOCOL_FILE_MAX_BYTES, PROTOCOL_FILE_TOO_LARGE_MESSAGE, PROTOCOL_FILE_EMPTY_MESSAGE, PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE, groupProtocolFiles, matchProtocolAttachments, normalizeDocumentName } from '../src/features/protocolos/components/protocol-file-rules.ts'
-import { viewerKind, splitFileName, validateFileBaseName, isDuplicateDocumentName, formatFileSize, canManageProtocolFiles, PROTOCOL_FILE_NAME_EMPTY_MESSAGE, PROTOCOL_FILE_NAME_TOO_LONG_MESSAGE, PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE, buildRenameBody, deleteLabelFor, fileRowActions, docxContainerClassName, filterDroppedFiles, PROTOCOL_FILE_LIMIT_MESSAGE } from '../src/features/protocolos/components/protocol-file-rules.ts'
+import { viewerKind, splitFileName, validateFileBaseName, isDuplicateDocumentName, formatFileSize, canManageProtocolFiles, canUploadProtocolFiles, PROTOCOL_FILE_NAME_EMPTY_MESSAGE, PROTOCOL_FILE_NAME_TOO_LONG_MESSAGE, PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE, buildRenameBody, deleteLabelFor, fileRowActions, docxContainerClassName, filterDroppedFiles, PROTOCOL_FILE_LIMIT_MESSAGE } from '../src/features/protocolos/components/protocol-file-rules.ts'
 import { describeAcceptedTypes, fileTypeLabel, isVigenteFile } from '../src/features/protocolos/components/protocol-file-rules.ts'
 
 test('describeAcceptedTypes explica los formatos de cada destino', () => {
@@ -222,6 +222,69 @@ test('fileRowActions ordena Editar, Ver, Descargar y Eliminar según las reglas'
   assert.deepEqual(fileRowActions({ editable: true, viewable: false, removal: 'DELETE' }), ['edit', 'download', 'delete'])
   assert.deepEqual(fileRowActions({ editable: false, viewable: true, removal: null }), ['view', 'download'])
   assert.deepEqual(fileRowActions({ editable: false, viewable: false, removal: null }), ['download'])
+})
+
+test('fileRowActions intercala Actualizar versión entre Editar y Ver', () => {
+  assert.deepEqual(fileRowActions({ editable: true, versionable: true, viewable: true, removal: 'DELETE' }), ['edit', 'version', 'view', 'download', 'delete'])
+  assert.deepEqual(fileRowActions({ editable: false, versionable: true, viewable: true, removal: null }), ['version', 'view', 'download'])
+  assert.deepEqual(fileRowActions({ editable: true, versionable: true, viewable: false, removal: null }), ['edit', 'version', 'download'])
+  assert.deepEqual(fileRowActions({ editable: false, versionable: false, viewable: true, removal: null }), ['view', 'download'])
+})
+
+test('fileRowActions sin versionable conserva la salida de siempre', () => {
+  for (const removal of ['DELETE', 'ARCHIVE', null, undefined]) {
+    for (const editable of [true, false]) {
+      for (const viewable of [true, false]) {
+        assert.deepEqual(
+          fileRowActions({ editable, viewable, removal }),
+          fileRowActions({ editable, viewable, removal, versionable: false }),
+        )
+      }
+    }
+  }
+})
+
+const canUpload = (role, status = 'CREATED', currentCommittee = null, roles) => canUploadProtocolFiles(
+  role === undefined ? null : { id: 'u', username: 'u', role, roles },
+  status,
+  currentCommittee,
+)
+
+test('canUploadProtocolFiles permite a administradores mientras el protocolo no esté finalizado', () => {
+  for (const role of ['SUPERADMIN', 'ADMIN']) {
+    for (const status of ['CREATED', 'CIC_OBSERVED', 'CIC_CORRECTED', 'CIEI_OBSERVED', 'CIEI_CORRECTED']) {
+      for (const committee of ['CIC', 'CIEI', null]) {
+        assert.equal(canUpload(role, status, committee), true, `${role} ${status} ${committee}`)
+      }
+    }
+    assert.equal(canUpload(role, 'FINALIZED', 'CIC'), false)
+  }
+  assert.equal(canUpload(null, 'CREATED', 'CIC', ['ADMIN']), true)
+})
+
+test('canUploadProtocolFiles limita a cada comité a su etapa vigente', () => {
+  assert.equal(canUpload('CIC', 'CREATED', 'CIC'), true)
+  assert.equal(canUpload('CIC', 'CREATED', 'CIEI'), false)
+  assert.equal(canUpload('CIC', 'CREATED', null), false)
+  assert.equal(canUpload('CIEI', 'CREATED', 'CIEI'), true)
+  assert.equal(canUpload('CIEI', 'CREATED', 'CIC'), false)
+  assert.equal(canUpload('CIEI', 'CREATED', null), false)
+})
+
+test('canUploadProtocolFiles acepta comités en roles y combina CIC con CIEI', () => {
+  assert.equal(canUpload(null, 'CREATED', 'CIC', ['CIC']), true)
+  assert.equal(canUpload(null, 'CREATED', 'CIEI', ['CIEI']), true)
+  assert.equal(canUpload(null, 'CREATED', null, ['CIC', 'CIEI']), true)
+  assert.equal(canUpload('CIC', 'CREATED', null, ['CIEI']), true)
+  assert.equal(canUpload('CIC', 'FINALIZED', 'CIC', ['CIEI']), false)
+})
+
+test('canUploadProtocolFiles niega a investigadores y cuentas sin rol', () => {
+  assert.equal(canUpload('INVESTIGADOR', 'CREATED', 'CIC'), false)
+  assert.equal(canUpload('INVESTIGADOR', 'CIC_OBSERVED', 'CIEI', ['INVESTIGADOR']), false)
+  assert.equal(canUpload(undefined, 'CREATED', 'CIC'), false)
+  assert.equal(canUpload(null, 'CREATED', 'CIEI', []), false)
+  assert.equal(canUploadProtocolFiles(null, 'CREATED', 'CIC'), false)
 })
 
 test('deleteLabelFor distingue borrado definitivo, archivado y ausencia de motivo', () => {
