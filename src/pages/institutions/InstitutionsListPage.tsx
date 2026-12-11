@@ -87,22 +87,32 @@ export function InstitutionsListPage({ routedFormOpen = false }: { routedFormOpe
     },
   ]
 
+  const typeFilter = (
+    <SingleSelectListFilter<InstitutionType> value={selectedType} onApply={setSelectedType}
+      label="Tipo" allLabel="Todos los tipos" ariaLabel="Filtrar por tipo"
+      description="Filtra por tipo." options={INSTITUTION_TYPES.map((type) => ({ value: type, label: INSTITUTION_TYPE_LABELS[type] }))} />
+  )
+  const toolbarProps = {
+    searchRef, search: searchInput, onSearchChange: setSearchInput,
+    searchLabel: 'Buscar institución', placeholder: 'Buscar por nombre o abreviatura...',
+    filters: typeFilter,
+    chips: selectedType ? [{ key: 'type', label: INSTITUTION_TYPE_LABELS[selectedType] }] : [],
+    onRemoveChip: () => setSelectedType(''),
+  }
+
   return (
     <Stack gap={3} data-slot="institution-list" className="ex-admin__page">
       <Stack direction="row" justify="end" className="ex-admin__new-row">
         <NewEntityButton shortLabel="Nueva" label="Nueva institución" onClick={openCreateDialog} />
       </Stack>
-      <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
-        searchLabel="Buscar institución" placeholder="Buscar por nombre o abreviatura..."
-        filters={<SingleSelectListFilter<InstitutionType> value={selectedType} onApply={setSelectedType}
-          label="Tipo" allLabel="Todos los tipos" ariaLabel="Filtrar por tipo"
-          description="Filtra por tipo." options={INSTITUTION_TYPES.map((type) => ({ value: type, label: INSTITUTION_TYPE_LABELS[type] }))} />}
-        chips={selectedType ? [{ key: 'type', label: INSTITUTION_TYPE_LABELS[selectedType] }] : []}
-        onRemoveChip={() => setSelectedType('')} />
       {isDesktop ? (
-        <DesktopInstitutions filters={filters} columns={columns} onEdit={openEditDialog} empty={empty} />
+        <>
+          <ListToolbar {...toolbarProps} />
+          <DesktopInstitutions filters={filters} columns={columns} onEdit={openEditDialog} empty={empty} />
+        </>
       ) : (
-        <MobileInstitutions filters={filters} onEdit={openEditDialog} onDelete={setDeletingInstitution} empty={empty} />
+        <MobileInstitutions filters={filters} onEdit={openEditDialog} onDelete={setDeletingInstitution} empty={empty}
+          toolbar={(total) => <ListToolbar {...toolbarProps} variant="panel" count={{ total, singular: 'institución', plural: 'instituciones' }} />} />
       )}
 
       {!routedFormOpen && formOpen && (
@@ -149,16 +159,17 @@ function DesktopInstitutions({ filters, columns, onEdit, empty }: {
   </>
 }
 
-function MobileInstitutions({ filters, onEdit, onDelete, empty }: {
+function MobileInstitutions({ filters, onEdit, onDelete, empty, toolbar }: {
   filters: InstitutionsFilters
   onEdit(item: Institution): void
   onDelete(item: Institution): void
   empty: ReactNode
+  toolbar(total: number | undefined): ReactNode
 }) {
   const list = useInfiniteInstitutionsList(filters)
   useResetScrollOnChange(JSON.stringify(filters))
   return <>
-    <ListHeading total={list.total} />
+    {toolbar(list.total)}
     <InfiniteList list={list}
       renderItem={(institution) => (
         <EntityCard kind="Nombre" title={institution.name} onOpen={() => onEdit(institution)}

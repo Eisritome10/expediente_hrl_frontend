@@ -178,6 +178,8 @@ If the backend adds or changes a rule in `protocol.rules.ts`, mirror it here —
 - **R6.** Native HTML with a kit counterpart requires a `hrl-nativo: reason` comment on the same or preceding line.
 - **R7.** Preserve `data-slot`, `data-form-dismiss` and `data-form-autofocus`.
 - Wizard advance/final submit buttons use `tone="cta"` (formerly `default`); «Anterior» uses `tone="ghost"` (formerly `outline`); reserve `tone="danger"` (formerly `destructive`) for Salir/Descartar and «Observar». Do not introduce new variants or colors; use the kit's radius, border and shadow tokens.
+- En móvil/tablet (`useIsDesktop` falso) todo listado se muestra como tarjetas con `InfiniteList` (scroll infinito, sin paginación); la paginación queda solo para la tabla de escritorio.
+- Fuera de escritorio, toda búsqueda con filtros usa `ListToolbar variant="panel"` (buscador, contador y botón Filtros con acciones opcionales, como en Protocolos).
 
 ### Shared compositions and behavior
 
