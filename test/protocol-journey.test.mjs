@@ -96,7 +96,7 @@ test('describe los cambios pendientes sin prometer un envío cuando no correspon
 
   assert.equal(
     journey.detail,
-    'El Comité de Ética en Investigación pidió cambios. Revisa las observaciones en la pestaña «Observaciones»; el investigador principal puede enviar el documento corregido de las que estén pendientes de corrección.',
+    'El Comité de Ética en Investigación pidió cambios. Corrige las observaciones y envía tu subsanación.',
   )
   assert.equal(journey.needsAction, true)
 })
@@ -105,7 +105,7 @@ for (const [status, committee] of [
   ['CIC_OBSERVED', 'Comité de Investigación Científica (CIC)'],
   ['CIEI_OBSERVED', 'Comité de Ética en Investigación'],
 ]) {
-  const observedProtocol = () => protocol({ status, reviews: [] })
+  const observedProtocol = (overrides = {}) => protocol({ status, reviews: [], ...overrides })
 
   test(`${status}: conserva el aviso actual para el investigador principal y por defecto`, () => {
     const journey = buildJourney(observedProtocol(), true)
@@ -113,7 +113,7 @@ for (const [status, committee] of [
     assert.equal(journey.needsAction, true)
     assert.equal(
       journey.detail,
-      `El ${committee} pidió cambios. Revisa las observaciones en la pestaña «Observaciones»; el investigador principal puede enviar el documento corregido de las que estén pendientes de corrección.`,
+      `El ${committee} pidió cambios. Corrige las observaciones y envía tu subsanación.`,
     )
     assert.deepEqual(buildJourney(observedProtocol()), journey)
   })
@@ -124,8 +124,29 @@ for (const [status, committee] of [
     assert.equal(journey.needsAction, true)
     assert.equal(
       journey.detail,
-      `El ${committee} pidió cambios. Revisa las observaciones en la pestaña «Observaciones». Solo el investigador principal puede enviar la subsanación.`,
+      `El ${committee} pidió cambios. Solo el investigador principal puede enviar la subsanación.`,
     )
-    assert.deepEqual(journey, { ...buildJourney(observedProtocol()), detail: journey.detail })
+    assert.equal(journey.nextStep, 'Esperar a que el investigador principal envíe la subsanación')
+    assert.deepEqual(journey, { ...buildJourney(observedProtocol()), detail: journey.detail, nextStep: journey.nextStep })
+  })
+
+  test(`${status}: con subsanación enviada el investigador no necesita hacer nada, sea o no principal`, () => {
+    for (const isPrincipal of [true, false]) {
+      const journey = buildJourney(observedProtocol({ hasPendingSubmission: true }), isPrincipal)
+
+      assert.equal(journey.needsAction, true)
+      assert.equal(
+        journey.detail,
+        `Tu subsanación fue enviada. El ${committee} la está verificando; no necesitas hacer nada por ahora.`,
+      )
+      assert.equal(journey.nextStep, `Evaluación de la subsanación por el ${committee}`)
+    }
+  })
+
+  test(`${status}: el personal conserva su copy de subsanación pendiente`, () => {
+    const journey = buildJourney(observedProtocol({ hasPendingSubmission: true }), true, 'staff')
+
+    assert.equal(journey.detail, `El investigador envió una subsanación pendiente de verificación del ${committee}.`)
+    assert.equal(journey.nextStep, `Evaluar la subsanación en «Observaciones» para continuar con el ${committee}`)
   })
 }

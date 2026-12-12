@@ -1,6 +1,6 @@
 import type { ReviewDraftObservation, ReviewDraftStep } from '../../../types/entities.ts'
 import type { StepValidity, WizardStepperState } from './correction-wizard-steps.ts'
-import { basicIssues, requestIssues, validateWizardObservations } from './review-wizard-model.ts'
+import { basicIssues, requestIssues, validateWizardObservations, type RequestedNameBlocklist } from './review-wizard-model.ts'
 export { correctionShortcut as reviewShortcut } from './correction-wizard-steps.ts'
 
 export type ReviewStepId = ReviewDraftStep
@@ -12,17 +12,18 @@ export const REVIEW_STEP_LABELS: Record<ReviewStepId, string> = {
 
 /** Con observations valida cada paso; observationsError conserva la firma anterior.
  * El informe es opcional; reportError es informativo y no afecta la validez. */
-export function reviewStepValidity({ step, observations, observationsError }: {
+export function reviewStepValidity({ step, observations, observationsError, blocklist }: {
   step: ReviewStepId
   observations?: readonly ReviewDraftObservation[]
   observationsError?: string | null
   reportError?: string | null
+  blocklist?: RequestedNameBlocklist
 }): StepValidity {
   if (step === 'report') return 'valid'
   if (observations !== undefined) {
     if (step === 'observations') return observations.length === 0 || observations.some((obs) => basicIssues(obs).length > 0) ? 'invalid' : 'valid'
-    if (step === 'requests') return observations.some((obs) => requestIssues(obs).length > 0) ? 'invalid' : 'valid'
-    return validateWizardObservations(observations) ? 'invalid' : 'valid'
+    if (step === 'requests') return observations.some((obs) => requestIssues(obs, blocklist).length > 0) ? 'invalid' : 'valid'
+    return validateWizardObservations(observations, blocklist) ? 'invalid' : 'valid'
   }
   if (step === 'requests') return 'valid'
   return observationsError ? 'invalid' : 'valid'

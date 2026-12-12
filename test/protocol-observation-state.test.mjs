@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { observationStates, effectiveObservationStatus, canRespondToObservation, partitionObservations, initialProtocolTab, protocolObservationItems } from '../src/features/protocolos/components/protocol-observation-state.ts'
+import { observationStates, effectiveObservationStatus, canRespondToObservation, partitionObservations, initialProtocolTab, hasSubmissionInReview, protocolObservationItems } from '../src/features/protocolos/components/protocol-observation-state.ts'
 import { canEditReview, pendingObservations, pendingObservationGroups } from '../src/features/protocolos/components/protocol-review-edit.ts'
 import { registrationObservations } from '../src/features/protocolos/components/protocol-correction-submissions.ts'
 
@@ -27,6 +27,21 @@ test('pestaña inicial por estado y enlace de observación', () => {
     assert.equal(initialProtocolTab(status), 'information')
     assert.equal(initialProtocolTab(status, 'id'), 'observations')
   }
+})
+test('la pestaña inicial respeta el parámetro pestana de la URL', () => {
+  assert.equal(initialProtocolTab('CREATED', null, 'observaciones'), 'observations')
+  assert.equal(initialProtocolTab('CREATED', null, 'informacion'), 'information')
+  assert.equal(initialProtocolTab('CREATED', null, 'historial'), 'history')
+  assert.equal(initialProtocolTab('CREATED', null, 'otra'), 'information')
+  assert.equal(initialProtocolTab('CREATED', null, null), 'information')
+  assert.equal(initialProtocolTab('CIC_OBSERVED', null, 'informacion'), 'observations')
+  assert.equal(initialProtocolTab('CREATED', 'id', 'historial'), 'observations')
+})
+test('detecta si hay una observación en revisión en algún envío', () => {
+  assert.equal(hasSubmissionInReview([]), false)
+  assert.equal(hasSubmissionInReview([{ observations: [] }]), false)
+  assert.equal(hasSubmissionInReview([{ observations: [{ status: 'CREATED' }] }, { observations: [{ status: 'CORRECTED' }] }]), false)
+  assert.equal(hasSubmissionInReview([{ observations: [{ status: 'CREATED' }] }, { observations: [{ status: 'IN_REVIEW' }] }]), true)
 })
 test('el contador fusiona documentos de una observación y separa sus estados', () => {
   const review = { id: 'r', outcome: 'OBSERVED', observations: [{ ...observation('CREATED'), id: 'a', groupId: 'g' }, { ...observation('CREATED'), id: 'b', groupId: 'g' }, { ...observation('CORRECTED'), id: 'c', groupId: 'g' }] }

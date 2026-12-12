@@ -1,9 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, Button, Stack } from '@hrl/core-ui'
+import { Button, Stack } from '@hrl/core-ui'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
 import { ListHeading } from '@/components/shared/list/ListHeading'
@@ -45,12 +46,11 @@ export function AgreementsListPage() {
     setDeletingAgreement(null)
   }
 
-  const empty = <Stack gap={3} align="start" data-slot="agreement-list-empty" className="ex-admin__empty">
-    <strong data-slot="agreement-list-empty-title" className="ex-admin__empty-title">{hasCriteria ? 'No se encontraron convenios para esa búsqueda.' : 'Aún no hay convenios registrados.'}</strong>
-    {!hasCriteria && (
+  const empty = <EmptyState data-slot="agreement-list-empty"
+    title={hasCriteria ? 'No se encontraron convenios para esa búsqueda.' : 'Aún no hay convenios registrados.'}
+    action={!hasCriteria && (
       <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar el primero</Button>
-    )}
-  </Stack>
+    )} />
 
   const columns: ColumnDef<Agreement>[] = [
     { accessorKey: 'name', meta: { label: 'Nombre del Convenio' } },
@@ -110,22 +110,19 @@ function DesktopAgreements({ search, columns, onEdit, empty }: {
   const list = usePagedAgreementsList({ search })
   return <>
     <ListHeading total={list.meta?.total} />
-    {list.isError ? (
-      <Alert tone="error">No se pudo cargar la lista de convenios. Verifica tu conexión e intenta nuevamente.</Alert>
-    ) : (
-      <div className="ex-admin__table" onClickCapture={(event) => {
-        // Focus the clicked row so the dialog can restore focus when it closes.
-        const target = event.target
-        if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
-          target.closest('tr')?.focus()
-        }
-      }}>
-        <DataTable title="Listado" columns={columns} data={list.items}
-          getRowId={(item) => item.id} loading={list.isPending} loadingRows={8}
-          onRowClick={onEdit} empty={empty}
-          pagination={list.meta && { meta: list.meta, onPageChange: list.setPage }} />
-      </div>
-    )}
+    <div className="ex-admin__table" onClickCapture={(event) => {
+      // Focus the clicked row so the dialog can restore focus when it closes.
+      const target = event.target
+      if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
+        target.closest('tr')?.focus()
+      }
+    }}>
+      <DataTable title="Listado" columns={columns} data={list.items}
+        getRowId={(item) => item.id} loading={list.isPending}
+        error={list.isError ? 'No se pudo cargar la lista de convenios. Verifica tu conexión e intenta nuevamente.' : undefined}
+        onRowClick={onEdit} empty={empty}
+        pagination={list.meta && { meta: list.meta, onPageChange: list.setPage, onPerPageChange: list.setLimit }} />
+    </div>
   </>
 }
 

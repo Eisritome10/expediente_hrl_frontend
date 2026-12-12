@@ -1,10 +1,11 @@
-import { Alert, Button, Badge, Stack } from '@hrl/core-ui'
+import { Button, Badge, Stack } from '@hrl/core-ui'
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
 import { ListHeading } from '@/components/shared/list/ListHeading'
@@ -56,14 +57,13 @@ export function UsersListPage() {
     setDeletingUser(null)
   }
 
-  const empty = <Stack data-slot="user-list-empty" gap={3} align="start" className="ex-admin__empty">
-    <strong data-slot="user-list-empty-title" className="ex-admin__empty-title">{hasCriteria
+  const empty = <EmptyState data-slot="user-list-empty"
+    title={hasCriteria
       ? 'No se encontraron usuarios con los filtros aplicados.'
-      : 'Aún no hay usuarios registrados.'}</strong>
-    {!hasCriteria && (
+      : 'Aún no hay usuarios registrados.'}
+    action={!hasCriteria && (
       <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar el primero</Button>
-    )}
-  </Stack>
+    )} />
 
   const columns: ColumnDef<User>[] = [
     { accessorKey: 'username', meta: { label: 'Usuario', mono: true, className: 'ex-admin__user-small' } },
@@ -85,7 +85,7 @@ export function UsersListPage() {
   ]
 
   const roleFilter = (
-    <SingleSelectListFilter<UserRole> value={selectedRole} onApply={setSelectedRole}
+    <SingleSelectListFilter<UserRole> value={selectedRole} onApply={setSelectedRole} iconOnly={!isDesktop}
       label="Rol" allLabel="Todos los roles" ariaLabel="Filtrar por rol"
       description="Filtra por rol." options={FILTERABLE_USER_ROLES.map((role) => ({ value: role, label: USER_ROLE_LABELS[role] }))} />
   )
@@ -95,6 +95,8 @@ export function UsersListPage() {
     filters: roleFilter,
     chips: selectedRole ? [{ key: 'role', label: USER_ROLE_LABELS[selectedRole] }] : [],
     onRemoveChip: () => setSelectedRole(''),
+    onClearAll: () => { setSearchInput(''); setSelectedRole('') },
+    hasActiveFilters: hasCriteria,
   }
 
   return (
@@ -138,21 +140,18 @@ function DesktopUsers({ filters, columns, onEdit, empty }: {
   const list = usePagedUsersList(filters)
   return <>
     <ListHeading total={list.meta?.total} />
-    {list.isError ? (
-      <div data-slot="alert"><Alert tone="error"><span data-slot="alert-description">No se pudo cargar la lista de usuarios. Verifica tu conexión e intenta nuevamente.</span></Alert></div>
-    ) : (
-      <div className="ex-admin__table" onClickCapture={(event) => {
-        const target = event.target
-        if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
-          target.closest('tr')?.focus()
-        }
-      }}>
-        <DataTable title="Listado" columns={columns} data={list.items}
-          getRowId={(item) => item.id} loading={list.isPending} loadingRows={8}
-          onRowClick={onEdit} empty={empty}
-          pagination={list.meta && { meta: list.meta, onPageChange: list.setPage }} />
-      </div>
-    )}
+    <div className="ex-admin__table" onClickCapture={(event) => {
+      const target = event.target
+      if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
+        target.closest('tr')?.focus()
+      }
+    }}>
+      <DataTable title="Listado" columns={columns} data={list.items}
+        getRowId={(item) => item.id} loading={list.isPending}
+        error={list.isError ? 'No se pudo cargar la lista de usuarios. Verifica tu conexión e intenta nuevamente.' : undefined}
+        onRowClick={onEdit} empty={empty}
+        pagination={list.meta && { meta: list.meta, onPageChange: list.setPage, onPerPageChange: list.setLimit }} />
+    </div>
   </>
 }
 

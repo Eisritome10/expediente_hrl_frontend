@@ -21,6 +21,8 @@ export interface FormStepperProps {
   activeId: string
   onSelect(id: string): void
   label: string
+  /** Porcentaje explícito de avance; si viene, reemplaza el calculado. */
+  percent?: number
 }
 
 const STEP_META: Record<FormStepState, { label: string; icon: IconName }> = {
@@ -32,9 +34,12 @@ const STEP_META: Record<FormStepState, { label: string; icon: IconName }> = {
   error: { label: 'Con errores', icon: 'sh-crit' },
 }
 
-export function FormStepper({ steps, activeId, onSelect, label }: FormStepperProps) {
+export function FormStepper({ steps, activeId, onSelect, label, percent: percentOverride }: FormStepperProps) {
   const activeIndex = steps.findIndex((step) => step.id === activeId)
-  const { completedCount, totalCount, percent } = computeStepperProgress(steps)
+  const { completedCount, totalCount, percent: computedPercent } = computeStepperProgress(steps)
+  const percent = percentOverride === undefined
+    ? computedPercent
+    : Math.max(0, Math.min(100, Math.round(percentOverride)));
   const currentStepLabel = steps[activeIndex]?.label ?? ''
   const isReady = percent === 100 && totalCount > 0
 
@@ -57,7 +62,9 @@ export function FormStepper({ steps, activeId, onSelect, label }: FormStepperPro
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
-          aria-valuetext={`${percent}% completado (${completedCount} de ${totalCount} secciones)`}
+          aria-valuetext={percentOverride === undefined
+            ? `${percent}% completado (${completedCount} de ${totalCount} secciones)`
+            : `${percent}% completado`}
           className="ex-stepper__progress"
         >
           <div className={cx('ex-stepper__progress-fill', isReady && 'ex-stepper__progress-fill--ready')} style={{ width: `${percent}%` }} />

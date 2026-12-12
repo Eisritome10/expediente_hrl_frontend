@@ -1,5 +1,7 @@
 import type { Committee, CreateProtocolReviewInput, ProtocolStatus, ReviewDraftObservation, ReviewOutcome } from '../../../types/entities.ts'
 import type { UserRole } from '../../../types/auth.ts'
+import { documentNameKey } from './document-name-key.ts'
+import { splitAddDocumentText } from './observation-merge.ts'
 
 export const REVIEW_TEXT_MAX_LENGTH = 1700
 export const REVIEW_MAX_OBSERVATIONS = 20
@@ -17,33 +19,107 @@ export function normalizeRequestedName(name: string): string {
   return name.trim().replace(/\s+/gu, ' ').toUpperCase()
 }
 
-function requestedNameKey(name: string): string {
-  return normalizeRequestedName(name).normalize('NFD').replace(/\p{M}/gu, '')
+export type PendingRequestedName = { observationId: string; name: string }
+export type RequestedNameBlocklist = { existing: readonly string[]; pending: readonly string[] }
+export const EMPTY_BLOCKLIST: RequestedNameBlocklist = { existing: [], pending: [] }
+export type BlockedNameReason = 'EXISTS' | 'PENDING'
+
+/** Clave de comparación de nombres; delega en la clave compartida con el backend. */
+export function requestedNameKey(name: string): string {
+  return documentNameKey(name)
+}
+
+export function blockedNameReason(name: string, blocklist: RequestedNameBlocklist): BlockedNameReason | null {
+  const key = documentNameKey(name)
+  if (blocklist.existing.some((item) => documentNameKey(item) === key)) return 'EXISTS'
+  if (blocklist.pending.some((item) => documentNameKey(item) === key)) return 'PENDING'
+  return null
+}
+
+export function blockedNameMessage(reason: BlockedNameReason, name: string): string {
+  const normalized = normalizeRequestedName(name)
+  return reason === 'EXISTS'
+    ? `«${normalized}» ya existe como documento vigente del protocolo. Pídelo en «Modificar documentos existentes» en lugar de agregarlo.`
+    : `«${normalized}» ya está pedido en otra observación pendiente.`
+}
+
+/** Nombres ofrecibles en el selector: oculta los bloqueados salvo que ya estén seleccionados. */
+export function offerableRequestNames(
+  names: readonly string[],
+  selectedNames: readonly string[],
+  blocklist?: RequestedNameBlocklist,
+): string[] {
+  if (!blocklist) return [...names]
+  const selectedKeys = new Set(selectedNames.map(requestedNameKey))
+  return names.filter((name) =>
+    selectedKeys.has(requestedNameKey(name)) || blockedNameReason(name, blocklist) === null)
+}
+
+export function buildBlocklist(
+  existing: readonly (string | null | undefined)[],
+  pending: readonly PendingRequestedName[],
+  exceptObservationIds: readonly string[] = [],
+): RequestedNameBlocklist {
+  return {
+    existing: existing.filter((name): name is string => Boolean(name && name.trim())),
+    pending: pending
+      .filter((item) => !exceptObservationIds.includes(item.observationId))
+      .map((item) => item.name),
+  }
+}
+
+export function currentDocumentNames(
+  files: readonly { kind: string; documentName: string | null; current?: boolean }[],
+  attachedDocuments: readonly string[] = [],
+): string[] {
+  const names = files
+    .filter((file) => file.kind === 'ATTACHMENT' && file.current === true && Boolean(file.documentName))
+    .map((file) => file.documentName as string)
+  const combined = [...names, ...attachedDocuments].filter((name) => name.trim().length > 0)
+  return [...new Set(combined)]
+}
+
+export function pendingRequestedNames(
+  reviews: readonly { observations: readonly { id: string | null; resolvedAt: string | null; requiresNewDocument: boolean; requestedDocumentName?: string | null; text: string }[] }[],
+): PendingRequestedName[] {
+  const result: PendingRequestedName[] = []
+  for (const review of reviews) {
+    for (const observation of review.observations) {
+      if (!observation.id || observation.resolvedAt !== null || !observation.requiresNewDocument) continue
+      const name = observation.requestedDocumentName ?? splitAddDocumentText(observation.text).documentName
+      const trimmed = name?.trim()
+      if (!trimmed) continue
+      result.push({ observationId: observation.id, name: trimmed })
+    }
+  }
+  return result
 }
 
 type RequestedNameResult = { list: string[]; error: string | null }
 
-function requestedNameError(list: readonly string[], name: string, exceptIndex = -1): string | null {
+function requestedNameError(list: readonly string[], name: string, exceptIndex = -1, blocklist?: RequestedNameBlocklist): string | null {
   if (!name) return 'Ingresa el nombre del documento.'
   if (name.length > REQUESTED_DOCUMENT_MAX_LENGTH) return `El nombre admite como máximo ${REQUESTED_DOCUMENT_MAX_LENGTH} caracteres.`
   if (list.some((item, index) => index !== exceptIndex && requestedNameKey(item) === requestedNameKey(name))) {
     return 'Ya solicitaste un documento con ese nombre.'
   }
+  const reason = blocklist ? blockedNameReason(name, blocklist) : null
+  if (reason) return blockedNameMessage(reason, name)
   return null
 }
 
-export function addRequestedName(list: readonly string[], name: string): RequestedNameResult {
+export function addRequestedName(list: readonly string[], name: string, blocklist?: RequestedNameBlocklist, max: number = REQUESTED_DOCUMENTS_MAX): RequestedNameResult {
   const normalized = normalizeRequestedName(name)
-  const error = requestedNameError(list, normalized)
-    ?? (list.length >= REQUESTED_DOCUMENTS_MAX ? `Puedes solicitar como máximo ${REQUESTED_DOCUMENTS_MAX} documentos por observación.` : null)
+  const error = requestedNameError(list, normalized, -1, blocklist)
+    ?? (list.length >= max ? `Puedes solicitar como máximo ${max} ${max === 1 ? 'documento' : 'documentos'} por observación.` : null)
   return { list: error ? [...list] : [...list, normalized], error }
 }
 
 /** Renombra por posición para permitir editar un nombre sin marcarlo como duplicado de sí mismo. */
-export function renameRequestedName(list: readonly string[], index: number, name: string): RequestedNameResult {
+export function renameRequestedName(list: readonly string[], index: number, name: string, blocklist?: RequestedNameBlocklist): RequestedNameResult {
   if (!Number.isInteger(index) || index < 0 || index >= list.length) return { list: [...list], error: 'El documento solicitado ya no existe.' }
   const normalized = normalizeRequestedName(name)
-  const error = requestedNameError(list, normalized, index)
+  const error = requestedNameError(list, normalized, index, blocklist)
   return { list: error ? [...list] : list.map((item, position) => position === index ? normalized : item), error }
 }
 
@@ -52,14 +128,15 @@ export function removeRequestedName(list: readonly string[], index: number): Req
   return { list: list.filter((_, position) => position !== index), error: null }
 }
 
-export type ObservationIssue = 'TYPE' | 'TEXT' | 'DOCUMENTS' | 'REQUESTED'
+export type ObservationIssue = 'TYPE' | 'TEXT' | 'DOCUMENTS' | 'REQUESTED' | 'BLOCKED'
 
-export function observationIssues(obs: ReviewDraftObservation): ObservationIssue[] {
+export function observationIssues(obs: ReviewDraftObservation, blocklist?: RequestedNameBlocklist): ObservationIssue[] {
   const issues: ObservationIssue[] = []
   if (!obs.typeId.trim()) issues.push('TYPE')
   if (!obs.text.trim() || obs.text.trim().length > REVIEW_TEXT_MAX_LENGTH) issues.push('TEXT')
   if (obs.modifyDocuments && obs.fileIds.length === 0) issues.push('DOCUMENTS')
   if (obs.addDocuments && obs.requestedDocuments.length === 0) issues.push('REQUESTED')
+  if (blocklist && obs.addDocuments && obs.requestedDocuments.some((name) => blockedNameReason(name, blocklist) !== null)) issues.push('BLOCKED')
   return issues
 }
 
@@ -67,8 +144,8 @@ export function basicIssues(obs: ReviewDraftObservation): ObservationIssue[] {
   return observationIssues(obs).filter((issue) => issue === 'TYPE' || issue === 'TEXT')
 }
 
-export function requestIssues(obs: ReviewDraftObservation): ObservationIssue[] {
-  return observationIssues(obs).filter((issue) => issue === 'DOCUMENTS' || issue === 'REQUESTED')
+export function requestIssues(obs: ReviewDraftObservation, blocklist?: RequestedNameBlocklist): ObservationIssue[] {
+  return observationIssues(obs, blocklist).filter((issue) => issue === 'DOCUMENTS' || issue === 'REQUESTED' || issue === 'BLOCKED')
 }
 
 export function observationIssueMessage(issue: ObservationIssue): string {
@@ -77,12 +154,9 @@ export function observationIssueMessage(issue: ObservationIssue): string {
     TEXT: `Escribe la observación (máximo ${REVIEW_TEXT_MAX_LENGTH} caracteres).`,
     DOCUMENTS: 'Selecciona al menos un documento a modificar.',
     REQUESTED: 'Agrega al menos un documento solicitado.',
+    BLOCKED: 'Quita o reemplaza los documentos solicitados que ya existen o que ya fueron pedidos.',
   }
   return messages[issue]
-}
-
-export function addedDocumentSuffix(name: string): string {
-  return `\n\nDOCUMENTO A AGREGAR: ${normalizeRequestedName(name)}`
 }
 
 export type ExpandedReviewObservation = NonNullable<CreateProtocolReviewInput['observations']>[number]
@@ -95,7 +169,7 @@ export function expandObservation(obs: ReviewDraftObservation, groupId: string =
   }
   if (obs.addDocuments) {
     for (const name of obs.requestedDocuments) {
-      children.push({ ...base, text: base.text + addedDocumentSuffix(name), requiresNewDocument: true })
+      children.push({ ...base, requiresNewDocument: true, requestedDocumentName: normalizeRequestedName(name) })
     }
   }
   if (children.length === 0) children.push({ ...base })
@@ -110,10 +184,10 @@ export function expandedObservationCount(observations: readonly ReviewDraftObser
   return expandObservations(observations).length
 }
 
-export function validateWizardObservations(observations: readonly ReviewDraftObservation[]): string | null {
+export function validateWizardObservations(observations: readonly ReviewDraftObservation[], blocklist?: RequestedNameBlocklist): string | null {
   if (observations.length === 0) return 'Agrega al menos una observación.'
   for (const [index, obs] of observations.entries()) {
-    const issue = observationIssues(obs)[0]
+    const issue = observationIssues(obs, blocklist)[0]
     if (issue) return `Observación ${index + 1}: ${observationIssueMessage(issue)}`
   }
   const expanded = expandObservations(observations)

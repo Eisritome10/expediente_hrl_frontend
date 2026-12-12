@@ -1,7 +1,7 @@
 import { ProtocolDetailTabs } from './ProtocolDetailTabs'
 import { ProtocolObservations } from './ProtocolObservations'
-import { initialProtocolTab, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
-import { useState, useMemo } from 'react'
+import { initialProtocolTab, hasSubmissionInReview, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
+import { useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Grid, Icon, Skeleton, Stack } from '@hrl/core-ui'
 import { PageActions } from '@/components/shared/page-header'
@@ -20,10 +20,13 @@ import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { useProtocolSubmissions } from '@/features/protocolos/hooks/useProtocolFiles'
 import { useCorrectionDraftQuery } from '@/features/protocolos/hooks/useCorrectionDraft'
 import { formatDateOnly } from '@/lib/date-format'
-import { buildProtocolDetailBreadcrumbs, PROTOCOL_DETAIL_TAB_LABELS } from '@/lib/navigation'
+import type { Crumb } from '@/lib/navigation'
 import { useShellBreadcrumbs } from '@/layouts/shell-breadcrumb.context'
 
+const EMPTY_CRUMBS: Crumb[] = []
+
 export function MyProtocolDetailPage() {
+  useShellBreadcrumbs(EMPTY_CRUMBS)
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const isDesktop = useIsDesktop()
@@ -59,19 +62,14 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
   const draft = useCorrectionDraftQuery(protocol.id, 'mine', { touch: false })
   const [params] = useSearchParams()
   const target = params.get('observacion')
-  const [selectedTab, selectTab] = useState({ target, value: initialProtocolTab(protocol.status, target) })
-  const tab = selectedTab.target === target ? selectedTab.value : initialProtocolTab(protocol.status, target)
+  const tabParam = params.get('pestana')
+  const [selectedTab, selectTab] = useState<{ target: string | null; value: string }>({ target, value: initialProtocolTab(protocol.status, target, tabParam) })
+  const tab = selectedTab.target === target ? selectedTab.value : initialProtocolTab(protocol.status, target, tabParam)
   const setTab = (value: string) => selectTab({ target, value })
   const count = partitionObservations(protocolObservationItems(protocol.reviews)).active.length
+  const hasPendingSubmission = hasSubmissionInReview(submissions.data ?? [])
   const canSubmit = isPrincipal && count > 0
   const [dataOpen, setDataOpen] = useState(true)
-  const breadcrumbs = useMemo(() => buildProtocolDetailBreadcrumbs({
-    baseLabel: 'Mis protocolos',
-    baseTo: '/mis-protocolos',
-    expedientNumber: protocol.expedientNumber,
-    sectionLabel: PROTOCOL_DETAIL_TAB_LABELS[tab] ?? 'Información',
-  }), [protocol.expedientNumber, tab])
-  useShellBreadcrumbs(breadcrumbs)
   const principalName = `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`
   return <>
     <ProtocolDetailHero
@@ -85,7 +83,7 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
         { label: 'Recepción', value: formatDateOnly(protocol.receptionDate) },
       ]}
     />
-    <ProtocolJourney protocol={protocol} isPrincipal={isPrincipal} onJumpToTab={setTab} />
+    <ProtocolJourney protocol={{ ...protocol, hasPendingSubmission }} isPrincipal={isPrincipal} onJumpToTab={setTab} />
     {canSubmit && draft.data?.exists && <Alert action={<Button tone="ghost" className="ex-protocolo-detail__button" onClick={() => navigate(`/mis-protocolos/${protocol.id}/subsanar`)}>Continuar borrador de subsanación</Button>}>Tienes un borrador de subsanación guardado.</Alert>}
     <ProtocolDetailTabs value={tab} onChange={setTab} count={count}
       information={<>

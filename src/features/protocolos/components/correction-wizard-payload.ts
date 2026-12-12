@@ -273,8 +273,3 @@ export function applyUrlObservation(
   const onlyGroup = expand(available[0])
   return onlyGroup.length === available.length ? onlyGroup : []
 }
-
-/** Registro manual de descargo: nunca incorpora archivos ni datos del borrador. */
-export function buildDischargePayload(input: { detail: string; observationIds: readonly string[]; resolution: 'IN_REVIEW' | 'ACCEPTED' }) {
-  return { kind: 'DISCHARGE' as const, detail: input.detail.trim(), observationIds: [...input.observationIds], resolution: input.resolution, entries: [] }
-}

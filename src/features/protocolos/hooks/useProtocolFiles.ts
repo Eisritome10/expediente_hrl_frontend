@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { assessCorrection, type AssessCorrectionInput, addAttachmentFile, deleteProtocolFile, listProtocolFiles, listSubmissions, renameProtocolFile, uploadProtocolFile, uploadAttachmentFile, submitCorrection, type ProtocolFileDeleteResult, type ProtocolFilesScope, type SubmitCorrectionInput } from '@/api/protocol-files'
-import { submitDischarge, registerCorrection, assessCorrectionGroup, type RegisterCorrectionInput, type AssessCorrectionGroupInput } from '@/api/protocol-files'
+import { registerCorrection, assessCorrectionGroup, type RegisterCorrectionInput, type AssessCorrectionGroupInput } from '@/api/protocol-files'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { notify } from '@/lib/notify'
 import type { ProtocolFile } from '@/types/entities'
@@ -91,8 +91,4 @@ export function useRegisterCorrection(protocolId: string) {
 
 export function useAssessCorrectionGroup(protocolId: string) {
   return useFileMutation(protocolId, (input: AssessCorrectionGroupInput) => assessCorrectionGroup(protocolId, input), 'Revisión de subsanación registrada', getProtocolErrorMessage, true)
-}
-
-export function useSubmitDischarge(protocolId: string) {
-  return useFileMutation(protocolId, ({ observationId, detail }: { observationId: string; detail: string }) => submitDischarge(protocolId, observationId, detail), 'Descargo enviado', getProtocolErrorMessage, true)
 }

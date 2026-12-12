@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { Button, Icon, Stack, Tabs } from '@hrl/core-ui'
+import { Button, IconButton, Stack, Tabs } from '@hrl/core-ui'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FileVisual } from '@/components/shared/FileVisual'
 import { FormDialog } from '@/components/shared/FormDialog'
@@ -84,9 +84,7 @@ export function FileDetailsDialog({ file, editable, saving, deleting, downloadin
       </div>
       <div className="ex-protocolo-file-dialog__foot-end">
         <div className="ex-protocolo-file-dialog__viewer">{viewer}</div>
-        <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button ex-protocolo-file-dialog__icon-button" disabled={downloading} onClick={onDownload} aria-label={downloadLabel} title={downloadLabel}>
-          <Icon name="sh-export" aria-hidden="true" />
-        </Button>
+        <IconButton data-slot="button" icon="sh-export" className="ex-protocolo-file-dialog__download" disabled={downloading} onClick={onDownload} aria-label={downloadLabel} title={downloadLabel} />
         {onUpdateVersion && (
           <Button data-slot="button" type="button" tone="ghost" icon="sh-upload" className="ex-protocolo-file-dialog__button ex-protocolo-file-dialog__update" onClick={onUpdateVersion}>Actualizar versión</Button>
         )}

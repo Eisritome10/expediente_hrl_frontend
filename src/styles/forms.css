@@ -22,3 +22,11 @@
 @media (prefers-reduced-motion: reduce) {
   .ex-form-field .ex-textarea { transition: none; }
 }
+.ex-radio-card__extra {
+  min-inline-size: 0;
+  margin-block-start: var(--space-2);
+  padding: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}

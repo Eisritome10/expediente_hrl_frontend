@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { Alert, Checkbox, Grid, Stack } from '@hrl/core-ui'
 import type { CorrectionSubmission, SubmissionObservation } from '@/types/entities'
+import { RadioCardGroup } from '@/components/shared/RadioCardGroup'
 import { SingleFileSlot } from '../SingleFileSlot'
 import { SubmissionDataChanges } from '../SubmissionDataChanges'
 import { SubmissionFilesReview } from '../SubmissionFilesReview'
@@ -114,33 +115,17 @@ export function AssessmentReviewStep({
         </Grid>
       )}
 
-      <fieldset className="ex-correction-fieldset" disabled={busy}>
-        <legend className="ex-correction-legend">Resultado de la evaluación *</legend>
-        <Grid gap={2} columns={1}>
-          <Stack as="label" gap={3} direction="row" className="ex-correction-radio-option">
-            {/* hrl-nativo: el kit no tiene radios; name conserva la navegacion por flechas. */}
-            <input
-              type="radio"
-              name={`${id}-decision`}
-              className="ex-correction-radio"
-              checked={decision === 'ACCEPTED'}
-              onChange={() => onDecisionChange('ACCEPTED')}
-            />
-            <span>{REJECTION_VOCABULARY.acceptDecision}</span>
-          </Stack>
-          <Stack as="label" gap={3} direction="row" className="ex-correction-radio-option">
-            {/* hrl-nativo: el kit no tiene radios; name conserva la navegacion por flechas. */}
-            <input
-              type="radio"
-              name={`${id}-decision`}
-              className="ex-correction-radio"
-              checked={decision === 'REJECTED'}
-              onChange={() => onDecisionChange('REJECTED')}
-            />
-            <span>{REJECTION_VOCABULARY.rejectDecision}</span>
-          </Stack>
-        </Grid>
-      </fieldset>
+      <RadioCardGroup
+        className="ex-correction-required-legend"
+        legend="Resultado de la evaluación"
+        value={decision === '' ? null : decision}
+        onChange={onDecisionChange}
+        disabled={busy}
+        options={[
+          { value: 'ACCEPTED', label: REJECTION_VOCABULARY.acceptDecision },
+          { value: 'REJECTED', label: REJECTION_VOCABULARY.rejectDecision },
+        ]}
+      />
 
       {decision === 'ACCEPTED' && (
         <Stack gap={2} className="ex-correction-observation">

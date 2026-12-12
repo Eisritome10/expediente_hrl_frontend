@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
 import { ListHeading } from '@/components/shared/list/ListHeading'
@@ -55,9 +56,8 @@ export function ObservationTypesPage() {
     }
   }
 
-  const empty = <div data-slot="observation-type-list-empty" className="ex-admin__empty">
-  <strong data-slot="observation-type-list-empty-title" className="ex-admin__empty-title">{searchInput || committee ? 'No se encontraron tipos de observación con los filtros aplicados.' : 'No hay tipos de observación registrados.'}</strong>
-</div>
+  const empty = <EmptyState data-slot="observation-type-list-empty"
+    title={searchInput || committee ? 'No se encontraron tipos de observación con los filtros aplicados.' : 'No hay tipos de observación registrados.'} />
 
   const columns: ColumnDef<ObservationType>[] = [
     {
@@ -88,13 +88,15 @@ export function ObservationTypesPage() {
         searchLabel="Buscar tipo de observación" placeholder="Buscar por nombre o descripción..."
         variant={isDesktop ? 'inline' : 'panel'}
         count={{ total: types.data !== undefined ? filtered.length : undefined, singular: 'tipo', plural: 'tipos' }}
-        filters={<SingleSelectListFilter<Committee> value={committee} onApply={setCommittee}
+        filters={<SingleSelectListFilter<Committee> value={committee} onApply={setCommittee} iconOnly={!isDesktop}
           label="Comité" allLabel="Todos los comités" ariaLabel="Filtrar por comité"
           description="Filtra por comité. Los tipos compartidos se incluyen en ambos comités."
           options={[{ value: 'CIC', label: 'CIC' }, { value: 'CIEI', label: 'CIEI' }]} />}
         chips={committee ? [{ key: 'committee', label: committee }] : []}
+        onClearAll={() => { setSearchInput(''); setCommittee('') }}
+        hasActiveFilters={Boolean(searchInput || committee)}
         onRemoveChip={() => setCommittee('')} />
-      {(error || (types.isError && (isDesktop || types.data !== undefined))) && <Alert tone="error">{error || 'No se pudieron cargar los tipos de observación.'}</Alert>}
+      {error && <Alert tone="error">{error}</Alert>}
       {isDesktop && <ListHeading total={types.data !== undefined ? filtered.length : undefined} />}
       {isDesktop ? (
         <DesktopObservationTypes items={filtered} resetKey={resetKey} columns={columns}
@@ -123,7 +125,6 @@ function DesktopObservationTypes({ items, resetKey, columns, isPending, isError,
   const page = isPending || isError ? requestedPage : Math.min(requestedPage, Math.max(1, Math.ceil(items.length / PAGE_SIZE)))
   if (pagination.resetKey !== resetKey || pagination.page !== page) setPagination({ resetKey, page })
   const visible = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-  if (isError) return null
   return <div data-slot="observation-type-table"
     className="ex-admin__table ex-admin__observation-table"
     onClickCapture={(event) => {
@@ -133,7 +134,8 @@ function DesktopObservationTypes({ items, resetKey, columns, isPending, isError,
       }
     }}>
     <DataTable title="Listado" columns={columns} data={visible} getRowId={(type) => type.id}
-      loading={isPending} loadingRows={PAGE_SIZE} empty={empty}
+      loading={isPending} empty={empty}
+      error={isError ? 'No se pudieron cargar los tipos de observación.' : undefined}
       onRowClick={(type) => { if (canEdit(type)) onEdit(type) }}
       pagination={{ meta: { page, limit: PAGE_SIZE, total: items.length }, onPageChange: (next) => setPagination({ resetKey, page: next }) }} />
   </div>

@@ -9,6 +9,7 @@ export interface SubmitReviewDraftInput {
     text: string
     fileId?: string
     requiresNewDocument?: boolean
+    requestedDocumentName?: string
     editableFields?: string[]
     groupId?: string
   }[]

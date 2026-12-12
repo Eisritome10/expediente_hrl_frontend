@@ -1,6 +1,6 @@
 import { useId, useRef, useLayoutEffect, useSyncExternalStore, type MouseEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef, type ColumnMeta, type Row, type RowData } from '@tanstack/react-table'
-import { Button, DataTable as KitTable, DropdownMenu, Skeleton, Stack, Grid, cx } from '@hrl/core-ui'
+import { Alert, Button, DataTable as KitTable, DropdownMenu, Skeleton, Stack, Grid, cx } from '@hrl/core-ui'
 import { DataTablePagination, type DataTablePaginationProps } from '@/components/shared/data-table/data-table-pagination'
 
 declare module '@tanstack/react-table' {
@@ -21,6 +21,7 @@ export interface DataTableProps<T> {
   loading?: boolean
   loadingRows?: number
   empty?: ReactNode
+  error?: ReactNode
   pagination?: DataTablePaginationProps
   onRowClick?(row: T): void
   enableColumnVisibility?: boolean
@@ -68,8 +69,8 @@ function metaClasses<T>(meta?: ColumnMeta<T, unknown>) {
   return cx(meta?.align === 'right' ? 'ex-data-table__right' : 'ex-data-table__left', meta?.mono && 'ex-data-table__mono', meta?.className)
 }
 
-export function DataTable<T>({ title, columns, data, getRowId, loading = false, loadingRows = 5,
-  empty = 'Sin registros.', pagination, onRowClick, enableColumnVisibility = false,
+export function DataTable<T>({ title, columns, data, getRowId, loading = false, loadingRows = 8,
+  empty = 'Sin registros.', error, pagination, onRowClick, enableColumnVisibility = false,
   initialColumnVisibility, headerActions, toolbar, hideHeaderTitle = false }: DataTableProps<T>) {
   // La instancia de TanStack Table muta y no debe memoizarse.
   'use no memo'
@@ -173,7 +174,11 @@ export function DataTable<T>({ title, columns, data, getRowId, loading = false, 
           </Stack>
         )}
       </div>
-      {mobile ? (
+      {error && !loading ? (
+        <div data-slot="data-table-error" className="ex-data-table__error">
+          <Alert tone="error">{error}</Alert>
+        </div>
+      ) : mobile ? (
         <div data-slot="data-table-cards" role="region" aria-labelledby={titleId} className="ex-data-table__cards">
           {loading ? Array.from({ length: loadingRows }, (_, index) => (
             <div data-slot="data-table-card-loading" key={index} className="ex-data-table__loading"><Skeleton height="calc(var(--space-4) * 5)" /></div>

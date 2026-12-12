@@ -57,3 +57,44 @@ test('el personal mantiene lenguaje neutral y el expediente ausente no muestra u
   assert.equal(observationCorrectionEmail(undefined, documents).subject, 'El número de expediente de tu protocolo')
   assert.equal(observationCorrectionEmail(' 12345/2026 ', documents).subject, '12345/2026')
 })
+
+test('la plantilla de subsanación usa el expediente en el asunto', () => {
+  const email = observationCorrectionEmail('12345/2026', documents)
+  const template = email.templates.correction
+  assert.equal(template.title, 'Subsanación con documentos')
+  assert.equal(template.subject, '12345/2026 – Subsanación')
+  assert.equal(template.to, CIEI_CONTACT_EMAIL)
+  assert.ok(!template.subject.includes('undefined'))
+  assert.ok(template.bodyLines.includes('Expediente: 12345/2026'))
+  assert.equal(template.bodyLines.at(-1), 'Nombre completo del investigador principal')
+  assert.ok(template.bodyLines.includes('Detalle de la corrección:'))
+})
+
+test('la plantilla usa el marcador de expediente cuando no hay número', () => {
+  const email = observationCorrectionEmail(undefined, documents)
+  const template = email.templates.correction
+  assert.equal(template.subject, 'El número de expediente de tu protocolo – Subsanación')
+  assert.ok(!template.subject.includes('undefined'))
+  assert.ok(!template.bodyLines.join('\n').includes('undefined'))
+  assert.ok(template.bodyLines.includes('Expediente: El número de expediente de tu protocolo'))
+})
+
+test('la plantilla de subsanación conserva los adjuntos', () => {
+  const email = observationCorrectionEmail('12345/2026', documents)
+  assert.equal(email.templates.correction.attachments, email.attachments)
+  assert.equal(email.templates.correction.attachments,
+    'Los documentos de corrección solicitados: Protocolo (corrección de v2); Consentimiento (corrección de v1); Instrumentos; Carta de autorización.')
+  const general = { replaceDocuments: [], addDocuments: [], mergedEditableFields: ['title'] }
+  assert.equal(observationCorrectionEmail('9/2026', general).templates.correction.attachments,
+    'Ninguno: responde con una descripción')
+})
+
+test('el mailto codifica asunto y cuerpo y el texto plano parte del asunto', () => {
+  const template = observationCorrectionEmail('12345/2026', documents).templates.correction
+  assert.ok(template.mailto.startsWith(`mailto:${CIEI_CONTACT_EMAIL}?subject=`))
+  assert.equal(template.plainText, `${template.subject}\n\n${template.bodyLines.join('\n')}`)
+  const encoded = template.mailto.slice(`mailto:${CIEI_CONTACT_EMAIL}?`.length)
+  const [subjectPart, bodyPart] = encoded.split('&body=')
+  assert.equal(decodeURIComponent(subjectPart.replace(/^subject=/, '')), template.subject)
+  assert.equal(decodeURIComponent(bodyPart), template.bodyLines.join('\n'))
+})

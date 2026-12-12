@@ -1,6 +1,6 @@
 import { formatDateOnly } from '@/lib/date-format'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, Stack, Switch } from '@hrl/core-ui'
+import { Stack, Switch } from '@hrl/core-ui'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useProtocolsList } from '@/features/protocolos/hooks/useProtocols'
@@ -10,6 +10,7 @@ import { ProtocolCard, ProtocolCardSkeleton } from '@/features/protocolos/compon
 import { DEFAULT_PROTOCOL_LIST_FILTERS } from '@/features/protocolos/components/protocol-list-filters'
 import { buildProtocolListQuery, canIncludeReviewed } from '@/features/protocolos/components/protocol-list-query'
 import { DataTable, DataTableToolbar } from '@/components/shared/data-table'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
 import { ListFiltersPanel } from '@/components/shared/list/ListFiltersPanel'
 import { ListToolbar } from '@/components/shared/list/ListToolbar'
@@ -54,10 +55,9 @@ export function CommitteePendingPage() {
     { accessorKey: 'principalInvestigator', meta: { label: 'Investigador principal' }, cell: ({ row: { original: protocol } }) => `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}` },
     { accessorKey: 'receptionDate', meta: { label: 'Recepción', mono: true }, cell: ({ row: { original: protocol } }) => formatDateOnly(protocol.receptionDate) },
   ]
-  const empty = <Stack gap={2} data-slot="protocol-empty" className="ex-dashboard__empty">
-    <strong data-slot="protocol-empty-title" className="ex-dashboard__empty-title">{searchTerm.trim() ? 'No se encontraron protocolos.' : 'No hay protocolos en esta área.'}</strong>
-    <p data-slot="protocol-empty-body" className="ex-dashboard__empty-body">{searchTerm.trim() ? 'Prueba con otros términos de búsqueda.' : 'Los protocolos asignados al comité aparecerán aquí.'}</p>
-  </Stack>
+  const empty = <EmptyState data-slot="protocol-empty"
+    title={searchTerm.trim() ? 'No se encontraron protocolos.' : 'No hay protocolos en esta área.'}
+    description={searchTerm.trim() ? 'Prueba con otros términos de búsqueda.' : 'Los protocolos asignados al comité aparecerán aquí.'} />
   const applyReviewed = (checked: boolean) => {
     setPage(1)
     setParams((current) => {
@@ -68,7 +68,7 @@ export function CommitteePendingPage() {
     })
   }
   const reviewedFilter = <ListFiltersPanel value={includeReviewed} clearedValue={false}
-    activeCount={includeReviewed ? 1 : 0} onApply={applyReviewed}
+    activeCount={includeReviewed ? 1 : 0} onApply={applyReviewed} iconOnly={!isDesktop}
     ariaLabel="Filtros de la bandeja del comité" description="Incluye los protocolos que ya revisaste.">
     {(draft, setDraft) => <Switch label="Incluir ya revisados por mí" description="" className="ex-dashboard__switch"
       checked={draft} onChange={setDraft} />}
@@ -85,14 +85,18 @@ export function CommitteePendingPage() {
         onSearchChange={(value) => { setSearch(value.slice(0, 150)); setPage(1) }}
         searchLabel="Buscar protocolo" placeholder="Buscar por expediente, título o investigador principal"
         count={{ total: infinite.total, singular: 'protocolo', plural: 'protocolos' }}
+        onClearAll={() => { setSearch(''); applyReviewed(false) }}
+        hasActiveFilters={Boolean(search || includeReviewed)}
         filters={showReviewedSwitch ? reviewedFilter : undefined} />
     )}
-    {isDesktop ? (isError ? <Alert tone="error">No se pudieron cargar los protocolos del comité.</Alert> :
-      <DataTable title="Protocolos" columns={columns} data={data?.data ?? []} getRowId={(protocol) => protocol.id}
-        loading={isPending} loadingRows={PAGE_SIZE}
+    {isDesktop ? (
+      <DataTable title="Listado" columns={columns} data={data?.data ?? []} getRowId={(protocol) => protocol.id}
+        loading={isPending}
+        error={isError ? 'No se pudieron cargar los protocolos del comité.' : undefined}
         empty={empty}
         onRowClick={(protocol) => navigate(`/comite/${protocol.id}`)}
-        pagination={data?.meta ? { meta: data.meta, onPageChange: setPage } : undefined} />) : (
+        pagination={data?.meta ? { meta: data.meta, onPageChange: setPage } : undefined} />
+    ) : (
       <div className="ex-protocolo-mobile-list">
         <InfiniteList list={infinite}
           renderItem={(protocol) => <ProtocolCard protocol={protocol} to={`/comite/${protocol.id}`} note={ethicsNote(protocol)} />}

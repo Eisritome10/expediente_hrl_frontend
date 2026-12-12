@@ -1,6 +1,6 @@
 .ex-correction-data, .ex-correction-documents, .ex-correction-summary,
 .ex-correction-selection, .ex-correction-section, .ex-correction-task,
-.ex-correction-document, .ex-correction-file, .ex-correction-task__text,
+.ex-correction-document, .ex-correction-task__text,
 .ex-correction-exit__description {
   min-inline-size: 0;
 }
@@ -38,6 +38,7 @@
 .ex-correction-change__previous { text-decoration: line-through; }
 .ex-correction-observation__text { white-space: pre-wrap; }
 .ex-correction-selection__status { font-weight: var(--weight-medium); }
+.ex-correction-required-legend .ex-radio-legend::after { content: ' *'; }
 
 .ex-correction-observation {
   min-inline-size: 0;
@@ -81,50 +82,11 @@
 .ex-correction-task__icon { flex-shrink: 0; }
 .ex-correction-task__text { overflow-wrap: anywhere; }
 
-.ex-correction-fieldset {
-  display: grid;
-  gap: var(--space-3);
-  min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.ex-correction-legend {
-  margin: 0 0 var(--space-1);
-  padding: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-}
-.ex-correction-radio {
-  flex: 0 0 auto;
-  inline-size: var(--space-4);
-  block-size: var(--space-4);
-  margin: 0;
-  padding: 0;
-  accent-color: var(--primary);
-  cursor: inherit;
-}
-.ex-correction-radio:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-.ex-correction-radio-option {
-  align-items: center;
-  min-block-size: 44px;
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-.ex-correction-resolution__label {
-  display: flex;
-  align-items: center;
-  min-block-size: 44px;
-}
 .ex-correction-resolution__notice {
   padding: var(--space-4);
   background: var(--muted);
   font-size: var(--text-sm);
 }
-.ex-correction-file { padding: var(--space-3); background: var(--muted); }
 .ex-correction-notice {
   padding: var(--space-3) var(--space-4);
   background: var(--muted);
@@ -140,24 +102,26 @@
   display: grid;
   gap: var(--space-4);
 }
-.ex-correction-page__actions {
-  inline-size: 100%;
+.ex-correction-page__hint {
   max-inline-size: 72rem;
   margin-inline: auto;
-}
-.ex-correction-page__action, .ex-correction-page__back {
-  min-block-size: 44px;
-}
-.ex-correction-page__back { align-self: flex-start; }
-.ex-correction-page__action {
-  block-size: auto;
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  white-space: normal;
+  font-size: var(--text-sm);
   text-align: center;
-  overflow-wrap: anywhere;
+  color: var(--muted-foreground);
 }
-.ex-correction-page__action svg { flex-shrink: 0; }
+.ex-correction-page__hint-count {
+  font-weight: var(--weight-semibold);
+  color: var(--foreground);
+}
+.ex-correction-detail__hint {
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+}
+.ex-correction-detail__counter { text-align: right; }
+.ex-correction-page__back {
+  min-block-size: 44px;
+  align-self: flex-start;
+}
 .ex-correction-page__kind { gap: var(--space-2); }
 .ex-correction-page__kind-option {
   display: flex;
@@ -185,16 +149,121 @@
   margin-block-start: var(--space-2);
 }
 
-@media (min-width: 640px) {
-  .ex-correction-page__actions { gap: var(--space-3); }
+.ex-correction-documents { margin-block-start: 0; }
+.ex-correction-documents__header { min-inline-size: 0; margin-block-start: 0; }
+.ex-correction-documents__hint { max-inline-size: 60ch; }
+.ex-correction-documents__progress { margin-inline-start: auto; }
+.ex-correction-document__limit {
+  font-size: var(--text-sm);
+  color: var(--destructive-text);
 }
-
-.ex-correction-document {
-  padding: var(--space-4);
-  background: color-mix(in srgb, var(--muted) 40%, transparent);
+.ex-correction-document.ex-surface { padding: var(--space-3); }
+.ex-correction-document__header {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  min-inline-size: 0;
 }
-.ex-correction-document__count, .ex-correction-document__limit,
-.ex-correction-document__error { font-size: var(--text-base); }
+.ex-correction-document__state {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+.ex-correction-document__visual {
+  inline-size: 2rem;
+  min-block-size: 2rem;
+  padding: 0;
+  border-radius: var(--radius);
+}
+.ex-correction-document__visual .ex-file-visual__glyph {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+.ex-correction-document__visual .ex-file-visual__extension { display: none; }
+.ex-correction-document__title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ex-correction-document__version {
+  flex-shrink: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+.ex-correction-document__original {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.ex-correction-document__original-label {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* El botón mide 24 px; el pseudo-elemento completa un objetivo táctil de 44 px
+   sin aumentar la altura de la fila. */
+.ex-correction-document__view.hrl-btn {
+  position: relative;
+  flex-shrink: 0;
+  min-height: 24px;
+  min-block-size: 24px;
+  padding-block: 0;
+}
+.ex-correction-document__view.hrl-btn::after {
+  position: absolute;
+  inset: -10px;
+  content: '';
+}
+.ex-correction-document__file { min-inline-size: 0; }
+.ex-correction-document__file.ex-protocolo-files__file {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.ex-correction-document__file .ex-protocolo-files__file-head {
+  gap: var(--space-2);
+  padding: 0;
+}
+.ex-correction-document__file-visual {
+  inline-size: 2rem;
+  min-block-size: 2rem;
+  padding: 0;
+  border-radius: var(--radius);
+}
+.ex-correction-document__file-visual .ex-file-visual__glyph {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+.ex-correction-document__file-visual .ex-file-visual__extension { display: none; }
+.ex-correction-document__file .ex-protocolo-files__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+.ex-correction-document__file .ex-protocolo-files__meta { font-size: var(--text-xs); }
+.ex-correction-document__file-actions.hrl-stack {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  padding: 0;
+  border-top: 0;
+  background: transparent;
+}
+.ex-correction-document__file-actions .hrl-btn { inline-size: auto; }
+/* El aviso vive en un contenedor siempre montado para `aria-live`; cuando está
+   vacío no debe añadir separación en la tarjeta compacta. */
+.ex-correction-document__feedback:empty { margin-block-start: calc(var(--space-2) * -1); }
 .ex-correction-document__name {
   display: grid;
   gap: var(--space-2);
@@ -206,12 +275,31 @@
   min-inline-size: 0;
   min-block-size: 44px;
 }
-.ex-correction-document__actions button,
-.ex-correction-document__original button,
-.ex-correction-document__files > button,
+.ex-correction-document__file-actions .hrl-btn,
 .ex-correction-action, .ex-correction-remove {
+  min-height: 44px;
   min-block-size: 44px;
 }
+/* Zona de carga compacta del paso: más baja que la de los otros wizards y con
+   la pista de formatos dentro de cada zona, acotada a la tarjeta de documento
+   para no alterar Registro ni Observar. */
+.ex-correction-document .ex-protocolo-files__drop {
+  gap: var(--space-2);
+  min-block-size: 72px;
+  padding: var(--space-2) var(--space-3);
+}
+.ex-correction-document .ex-protocolo-files__label { font-size: var(--text-sm); }
+.ex-correction-document .ex-protocolo-files__zone .ex-protocolo-files__meta {
+  margin-block-start: 0;
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.ex-correction-document .ex-protocolo-files__upload {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+.ex-correction-document__unassigned { min-inline-size: 0; }
 .ex-correction-remove { color: var(--destructive-text); }
 .ex-correction-remove:hover { background: var(--destructive-soft); color: var(--destructive-text); }
 
@@ -234,5 +322,5 @@
 @media (prefers-reduced-motion: reduce) {
   .ex-correction-action, .ex-correction-remove,
   .ex-correction-document__input, .ex-correction-detail,
-  .ex-correction-page__action, .ex-correction-page__back { transition: none; }
+  .ex-correction-page__back { transition: none; }
 }

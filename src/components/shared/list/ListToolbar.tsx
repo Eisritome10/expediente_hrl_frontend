@@ -10,7 +10,7 @@ function countText({ total, singular, plural }: ListToolbarCount): string {
 
 export function ListToolbar<K extends string>({
   searchRef, search, onSearchChange, searchLabel, placeholder, filters, chips = [], onRemoveChip,
-  variant = 'inline', count, actions,
+  variant = 'inline', count, actions, onClearAll, hasActiveFilters,
 }: {
   searchRef: RefObject<HTMLInputElement | null>
   search: string
@@ -23,7 +23,11 @@ export function ListToolbar<K extends string>({
   variant?: 'inline' | 'panel'
   count?: ListToolbarCount
   actions?: ReactNode
+  onClearAll?(): void
+  hasActiveFilters?: boolean
 }): JSX.Element {
+  const activeFilters = hasActiveFilters ?? (Boolean(search) || chips.length > 0)
+  const showClear = Boolean(onClearAll) && activeFilters
   const searchField = (
     <div className="ex-list-toolbar__search">
       <Icon name="sh-search" className="ex-list-toolbar__icon" />
@@ -61,23 +65,20 @@ export function ListToolbar<K extends string>({
   if (variant === 'panel') {
     return (
       <Stack gap={2} data-slot="list-toolbar" className="ex-list-toolbar ex-list-toolbar--panel">
-        <Stack direction="row" align="center" gap={2} className="ex-list__row">
+        <Stack direction="row" align="center" gap={2}
+          className={`ex-list__row ex-list-toolbar__panel-row${actions ? '' : ' ex-list-toolbar__panel-row--no-actions'}`}>
           {searchField}
-          {count ? (
-            <div className="ex-list-toolbar__meta">
-              <span className="ex-list-toolbar__count">{countText(count)}</span>
-              <div className="ex-list-toolbar__buttons">
-                {filters}
-                {actions}
-              </div>
-            </div>
-          ) : (
-            <div className="ex-list-toolbar__buttons">
-              {filters}
-              {actions}
-            </div>
-          )}
+          {filters}
+          {actions}
         </Stack>
+        {(count || showClear) && (
+          <div className="ex-list-toolbar__meta">
+            {count ? <span className="ex-list-toolbar__count">{countText(count)}</span> : <span />}
+            {showClear && (
+              <Button type="button" tone="plain" size="sm" onClick={onClearAll}>Limpiar filtros</Button>
+            )}
+          </div>
+        )}
         {chipList}
       </Stack>
     )

@@ -61,6 +61,18 @@ test('solicitudes opcionales y listas conservadas apagadas no bloquean; resumen 
   for (const step of ['observations', 'requests']) assert.equal(reviewStepValidity({ step, observations: [twenty, obs()] }), 'valid')
 })
 
+test('blocklist marca BLOCKED y bloquea solicitudes y resumen', () => {
+  const blocklist = { existing: ['CONSENTIMIENTO INFORMADO'], pending: [] }
+  const blocked = obs({ addDocuments: true, requestedDocuments: ['Consentimiento Informado'] })
+  assert.equal(reviewStepValidity({ step: 'observations', observations: [blocked], blocklist }), 'valid')
+  assert.equal(reviewStepValidity({ step: 'requests', observations: [blocked], blocklist }), 'invalid')
+  assert.equal(reviewStepValidity({ step: 'summary', observations: [blocked], blocklist }), 'invalid')
+  assert.equal(reviewStepValidity({ step: 'requests', observations: [blocked] }), 'valid')
+  assert.equal(reviewStepValidity({ step: 'summary', observations: [blocked] }), 'valid')
+  assert.equal(reviewStepValidity({ step: 'requests', observations: [obs({ addDocuments: true, requestedDocuments: ['Libre'] })], blocklist }), 'valid')
+  assert.equal(reviewStepValidity({ step: 'summary', observations: [obs({ addDocuments: true, requestedDocuments: ['Libre'] })], blocklist }), 'valid')
+})
+
 test('validez de cada paso y resumen; informe opcional y errores de subida', () => {
   for (const observationsError of [null, 'Falta texto']) {
     for (const reportError of [null, 'Archivo inválido']) {

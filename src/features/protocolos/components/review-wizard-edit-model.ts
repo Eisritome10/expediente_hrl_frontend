@@ -1,9 +1,16 @@
 import type { ReviewDraftObservation } from '../../../types/entities.ts'
+import { documentNameKey } from './document-name-key.ts'
 import { mergeObservationGroups } from './observation-merge.ts'
-import { GENERAL_LINK, validateLink } from './observation-document-link.ts'
+import { GENERAL_LINK, linksEqual, validateLink } from './observation-document-link.ts'
 import { changedObservationGroups, pendingObservationGroups, validateEditNote, type EditableObservationGroup, type EditableReview } from './protocol-review-edit.ts'
-import { REVIEW_TEXT_MAX_LENGTH } from './review-wizard-model.ts'
+import { buildBlocklist, REVIEW_TEXT_MAX_LENGTH, type PendingRequestedName } from './review-wizard-model.ts'
 import type { ReviewStepId } from './review-wizard-steps.ts'
+
+export type ReviewEditValidationContext = {
+  initial: readonly EditableObservationGroup[]
+  existingNames: readonly string[]
+  pendingRequests: readonly PendingRequestedName[]
+}
 
 export function initialReviewEditModel(review: EditableReview) {
   return { observations: pendingObservationGroups(review), editNote: '' }
@@ -14,7 +21,9 @@ export function editObservationDraft(observation: EditableObservationGroup, revi
   const members = review.observations.filter((item) => item.id !== null && observation.memberIds.includes(item.id))
   const merged = mergeObservationGroups(members)
   const fileIds = observation.grouped ? merged.flatMap((group) => group.replaceDocuments.flatMap((document) => document.fileId ? [document.fileId] : [])) : observation.link?.mode === 'EXISTING' ? [observation.link.fileId] : []
-  const requestedDocuments = merged.flatMap((group) => group.addDocuments)
+  const requestedDocuments = observation.grouped
+    ? merged.flatMap((group) => group.addDocuments)
+    : observation.link?.mode === 'NEW' && observation.link.documentName ? [observation.link.documentName] : []
   return {
     key: observation.id, typeId: observation.typeId, text: observation.text,
     modifyDocuments: fileIds.length > 0, fileIds,
@@ -27,7 +36,12 @@ export function reviewEditHasChanges(initial: EditableObservationGroup[], curren
   return Boolean(file) || changedObservationGroups(initial, current).length > 0
 }
 
-export function reviewEditStepError(step: ReviewStepId, observations: EditableObservationGroup[], editNote: string): string | null {
+export function reviewEditStepError(
+  step: ReviewStepId,
+  observations: EditableObservationGroup[],
+  editNote: string,
+  context?: ReviewEditValidationContext,
+): string | null {
   if (step === 'observations' || step === 'summary') {
     if (!observations.length) return 'No hay observaciones pendientes.'
     for (const observation of observations) {
@@ -36,10 +50,29 @@ export function reviewEditStepError(step: ReviewStepId, observations: EditableOb
     }
   }
   if (step === 'requests' || step === 'summary') {
+    const initialById = new Map((context?.initial ?? []).map((observation) => [observation.id, observation]))
     for (const observation of observations) {
       if (observation.grouped) continue
-      const error = validateLink(observation.link ?? GENERAL_LINK)
+      const link = observation.link ?? GENERAL_LINK
+      const error = context
+        ? validateLink(link, initialById.get(observation.id)?.link, buildBlocklist(context.existingNames, context.pendingRequests, observation.memberIds))
+        : validateLink(link, link)
       if (error) return error
+    }
+    if (context) {
+      // Solo los vínculos NEW cambiados participan del choque entre sí: las observaciones
+      // antiguas sin cambios pueden repetir nombre y el backend no las revalida.
+      const newLinks = observations
+        .filter((observation) => !observation.grouped)
+        .map((observation) => ({ id: observation.id, link: observation.link ?? GENERAL_LINK }))
+        .filter((item) => item.link.mode === 'NEW')
+        .map((item) => ({ id: item.id, link: item.link, key: documentNameKey(item.link.documentName ?? '') }))
+        .filter((item) => item.key.length > 0)
+      const changedDuplicate = newLinks.some((item) =>
+        !linksEqual(item.link, initialById.get(item.id)?.link ?? GENERAL_LINK)
+        && newLinks.some((other) => other.id !== item.id && other.key === item.key),
+      )
+      if (changedDuplicate) return 'Ya solicitaste un documento con ese nombre.'
     }
   }
   return step === 'summary' ? validateEditNote(editNote) : null

@@ -112,7 +112,7 @@
   font-weight: var(--weight-medium);
 }
 
-.ex-combobox-status:empty {
+.ex-combobox-status:empty:not(.ex-selection-dialog__status) {
   display: none;
 }
 
@@ -219,6 +219,7 @@
 .ex-combobox-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ex-combobox-option-text { flex: 1; overflow-wrap: anywhere; }
 .ex-combobox-option-label { display: block; }
+.ex-combobox-option .ex-selection-dialog__option-label { display: inline-flex; align-items: center; gap: var(--space-1); }
 .ex-combobox-chips .hrl-badge { min-inline-size: 0; }
 .ex-combobox-selection .ex-combobox-value { flex: 1; }
 .ex-combobox-heading { padding: 0; }
@@ -243,3 +244,48 @@
 }
 
 .ex-radio-description { font-size: var(--text-sm); line-height: var(--leading-normal); }
+
+/* Modal de selección compartido: alto estable y una sola zona con scroll. */
+.hrl-modal:has(> .hrl-modal__body > .ex-selection-dialog) {
+  block-size: min(40rem, 90dvh);
+  max-block-size: min(40rem, calc(100dvh - 2rem));
+}
+.ex-selection-dialog .ex-form-dialog__body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ex-selection-dialog__content {
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+.ex-selection-dialog .ex-combobox-options {
+  flex: 1 1 auto;
+  max-block-size: none;
+}
+.ex-selection-dialog__status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--space-5);
+  margin: 0;
+  padding: 0 var(--space-2);
+  text-align: center;
+}
+.ex-selection-dialog__status--error { color: var(--danger); }
+.ex-selection-dialog__status--notice { color: var(--info-text); }
+.ex-selection-dialog__option-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+.ex-selection-dialog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ex-selection-dialog__create { margin-inline-end: auto; }
+.ex-selection-dialog__count { margin-inline: auto; }
+

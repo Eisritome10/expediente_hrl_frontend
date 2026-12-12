@@ -2,7 +2,7 @@ import { effectiveObservationStatus } from './protocol-observation-state.ts'
 import type { SessionUser, UserRole } from '../../../types/auth.ts'
 import type { ProtocolReview, ProtocolStatus, UpdateProtocolReviewInput } from '../../../types/entities.ts'
 import { GENERAL_LINK, linkFromObservation, linksEqual, linkToUpdateFields, type ObservationLink } from './observation-document-link.ts'
-import { ADD_DOCUMENT_MARKER, mergeObservationGroups } from './observation-merge.ts'
+import { ADD_DOCUMENT_MARKER, mergeObservationGroups, stripAddDocumentSuffix } from './observation-merge.ts'
 
 export type EditableReview = Pick<ProtocolReview, 'id' | 'committee' | 'outcome' | 'observations' | 'createdAt'>
 
@@ -28,6 +28,7 @@ export type ReviewObservationUpdate = {
   text: string
   fileId?: string | null
   requiresNewDocument?: boolean
+  requestedDocumentName?: string
   editableFields?: string[]
 }
 
@@ -67,7 +68,7 @@ export function pendingObservationGroups(review: EditableReview): EditableObserv
     return {
       id: group.memberIds[0],
       typeId: first.type?.id ?? '',
-      text: grouped ? group.baseText : first.text,
+      text: grouped ? group.baseText : stripAddDocumentSuffix(first.text),
       link: linkFromObservation(first),
       editableFields: [],
       members: group.members.flatMap((member) => member.id === null ? [] : [{ id: member.id, text: member.text }]),
@@ -84,9 +85,11 @@ function linkChanged(initial: ObservationLink | undefined, current: ObservationL
 }
 
 /**
- * Observaciones de `current` cuyo tipo, texto (comparado sin espacios extremos),
- * vínculo o campos habilitados cambió respecto de `initial`. Los campos de vínculo
- * solo se envían si cambiaron.
+ * Observaciones de `current` cuyo tipo, texto (comparado sin espacios extremos ni
+ * sufijo legado), vínculo o campos habilitados cambió respecto de `initial`.
+ * Si el vínculo final es documento nuevo, se reenvía siempre su nombre explícito
+ * (`linkToUpdateFields`) para no depender del sufijo legado. Los campos de vínculo
+ * solo se envían cuando cambió el vínculo o el modo final es NEW.
  */
 export function changedObservations(
   initial: EditableObservation[],
@@ -96,16 +99,18 @@ export function changedObservations(
   const changed: ReviewObservationUpdate[] = []
   for (const observation of current) {
     const original = byId.get(observation.id)
+    const finalLink = observation.link ?? GENERAL_LINK
     const linkDidChange = linkChanged(original?.link, observation.link)
     const typeDidChange = !original || original.typeId !== observation.typeId
-    const textDidChange = !original || original.text.trim() !== observation.text.trim()
+    const textDidChange = !original
+      || stripAddDocumentSuffix(original.text).trim() !== stripAddDocumentSuffix(observation.text).trim()
     if (!typeDidChange && !textDidChange && !linkDidChange) continue
     const next: ReviewObservationUpdate = {
       id: observation.id,
       typeId: observation.typeId,
       text: observation.text.trim(),
     }
-    if (linkDidChange) Object.assign(next, linkToUpdateFields(observation.link ?? GENERAL_LINK))
+    if (linkDidChange || finalLink.mode === 'NEW') Object.assign(next, linkToUpdateFields(finalLink))
     changed.push(next)
   }
   return changed

@@ -1,52 +1,91 @@
 import type { ProtocolFile } from '../../../types/entities.ts'
+import { documentNameKey } from './document-name-key.ts'
+import { splitAddDocumentText } from './observation-merge.ts'
+import { blockedNameMessage, blockedNameReason, type RequestedNameBlocklist } from './review-wizard-model.ts'
 
 /** Modo del vínculo de una observación con un documento del protocolo. */
 export type ObservationLinkMode = 'GENERAL' | 'EXISTING' | 'NEW'
 
 /** Vínculo observación-documento: general, documento existente o documento nuevo. */
-export type ObservationLink = { mode: ObservationLinkMode; fileId: string }
+export type ObservationLink = { mode: ObservationLinkMode; fileId: string; documentName?: string }
 
 export const GENERAL_LINK: ObservationLink = { mode: 'GENERAL', fileId: '' }
 
+/** Nombre canónico del documento nuevo: trim, espacios colapsados y mayúsculas. */
+function normalizeDocumentName(name: string): string {
+  return name.trim().replace(/\s+/gu, ' ').toUpperCase()
+}
+
 /** Deriva el vínculo desde una observación existente. */
-export function linkFromObservation(observation: { requiresNewDocument?: boolean; document?: { fileId: string } | null }): ObservationLink {
+export function linkFromObservation(observation: {
+  requiresNewDocument?: boolean
+  document?: { fileId: string } | null
+  requestedDocumentName?: string | null
+  text?: string
+}): ObservationLink {
   if (observation.document) return { mode: 'EXISTING', fileId: observation.document.fileId }
-  if (observation.requiresNewDocument) return { mode: 'NEW', fileId: '' }
+  if (observation.requiresNewDocument) {
+    const documentName = (observation.requestedDocumentName ?? splitAddDocumentText(observation.text ?? '').documentName ?? '').trim()
+    return documentName ? { mode: 'NEW', fileId: '', documentName } : { mode: 'NEW', fileId: '' }
+  }
   return GENERAL_LINK
 }
 
-/** Deja el vínculo en su forma canónica: EXISTING sin archivo pasa a GENERAL y los demás modos no guardan fileId. */
+/**
+ * Deja el vínculo en su forma canónica: EXISTING sin archivo pasa a GENERAL, los
+ * demás modos no guardan fileId y solo NEW conserva el nombre normalizado.
+ */
 export function normalizeLink(link: ObservationLink): ObservationLink {
-  if (link.mode === 'EXISTING') return link.fileId ? link : GENERAL_LINK
-  return link.fileId ? { mode: link.mode, fileId: '' } : link
+  if (link.mode === 'EXISTING') return link.fileId ? { mode: 'EXISTING', fileId: link.fileId } : GENERAL_LINK
+  if (link.mode === 'NEW') {
+    const documentName = normalizeDocumentName(link.documentName ?? '')
+    return documentName ? { mode: 'NEW', fileId: '', documentName } : { mode: 'NEW', fileId: '' }
+  }
+  return GENERAL_LINK
 }
 
-/** Compara dos vínculos sobre su forma normalizada. */
+/** Compara dos vínculos sobre su forma normalizada; en NEW compara también el nombre. */
 export function linksEqual(a: ObservationLink, b: ObservationLink): boolean {
   const left = normalizeLink(a)
   const right = normalizeLink(b)
-  return left.mode === right.mode && left.fileId === right.fileId
+  if (left.mode !== right.mode) return false
+  if (left.mode === 'NEW') return documentNameKey(left.documentName ?? '') === documentNameKey(right.documentName ?? '')
+  return left.fileId === right.fileId
 }
 
 /** Campos de vínculo para crear un dictamen. */
-export function linkToCreateFields(link: ObservationLink): { fileId?: string; requiresNewDocument?: boolean } {
+export function linkToCreateFields(link: ObservationLink): { fileId?: string; requiresNewDocument?: boolean; requestedDocumentName?: string } {
   const normalized = normalizeLink(link)
   if (normalized.mode === 'EXISTING') return { fileId: normalized.fileId }
-  if (normalized.mode === 'NEW') return { requiresNewDocument: true }
+  if (normalized.mode === 'NEW') {
+    return { requiresNewDocument: true, ...(normalized.documentName ? { requestedDocumentName: normalized.documentName } : {}) }
+  }
   return {}
 }
 
 /** Campos de vínculo para actualizar un dictamen, incluyendo cómo quitar el vínculo anterior. */
-export function linkToUpdateFields(link: ObservationLink): { fileId: string | null; requiresNewDocument: boolean } {
+export function linkToUpdateFields(link: ObservationLink): { fileId: string | null; requiresNewDocument: boolean; requestedDocumentName?: string } {
   const normalized = normalizeLink(link)
   if (normalized.mode === 'EXISTING') return { fileId: normalized.fileId, requiresNewDocument: false }
-  if (normalized.mode === 'NEW') return { fileId: null, requiresNewDocument: true }
+  if (normalized.mode === 'NEW') {
+    return { fileId: null, requiresNewDocument: true, ...(normalized.documentName ? { requestedDocumentName: normalized.documentName } : {}) }
+  }
   return { fileId: null, requiresNewDocument: false }
 }
 
-/** Primer error del vínculo, o null si es válido. */
-export function validateLink(link: ObservationLink): string | null {
+/**
+ * Primer error del vínculo, o null si es válido. Un documento nuevo solo exige
+ * nombre cuando su vínculo cambió; así se sigue editando el texto de
+ * observaciones antiguas atascadas. El bloqueo compara nombres normalizados.
+ */
+export function validateLink(link: ObservationLink, original?: ObservationLink, blocklist?: RequestedNameBlocklist): string | null {
   if (link.mode === 'EXISTING' && !link.fileId) return 'Selecciona el documento relacionado.'
+  if (link.mode === 'NEW' && (!original || !linksEqual(link, original))) {
+    const documentName = normalizeLink(link).documentName ?? ''
+    if (!documentName) return 'Indica el nombre del documento nuevo.'
+    const reason = blocklist ? blockedNameReason(documentName, blocklist) : null
+    if (reason) return blockedNameMessage(reason, documentName)
+  }
   return null
 }
 

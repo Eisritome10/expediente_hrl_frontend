@@ -10,6 +10,7 @@ export interface MergeableObservation {
   resolvedAt: string | null
   groupId?: string | null
   requiresNewDocument?: boolean
+  requestedDocumentName?: string | null
   editableFields?: readonly string[] | null
   document?: {
     fileId?: string
@@ -47,6 +48,11 @@ export function splitAddDocumentText(text: string): { base: string; documentName
   }
 }
 
+/** Texto base sin el sufijo legado «DOCUMENTO A AGREGAR: …»; solo compatibilidad con datos antiguos. */
+export function stripAddDocumentSuffix(text: string): string {
+  return splitAddDocumentText(text).base
+}
+
 export function mergeObservationGroups<O extends MergeableObservation>(
   observations: readonly O[],
 ): MergedObservation<O>[] {
@@ -78,7 +84,9 @@ export function mergeObservationGroups<O extends MergeableObservation>(
     for (const member of members) {
       const { base, documentName } = splitAddDocumentText(member.text)
       bases.add(base)
-      if (member.requiresNewDocument) addDocuments.add(documentName ?? 'Documento nuevo')
+      if (member.requiresNewDocument) {
+        addDocuments.add(member.requestedDocumentName?.trim() || documentName || 'Documento nuevo')
+      }
       if (member.document) {
         const fileId = member.document.fileId ?? null
         if (!fileIds.has(fileId)) {

@@ -1,10 +1,11 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, Button, Stack } from '@hrl/core-ui'
+import { Button, Stack } from '@hrl/core-ui'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
 import { ListHeading } from '@/components/shared/list/ListHeading'
@@ -50,12 +51,11 @@ export function ResearchLinesListPage() {
     setDeletingResearchLine(null)
   }
 
-  const empty = <Stack gap={3} align="start" data-slot="research-line-list-empty" className="ex-admin__empty">
-    <strong data-slot="research-line-list-empty-title" className="ex-admin__empty-title">{hasCriteria ? 'No se encontraron líneas de investigación con los filtros aplicados.' : 'Aún no hay líneas de investigación registradas.'}</strong>
-    {!hasCriteria && (
+  const empty = <EmptyState data-slot="research-line-list-empty"
+    title={hasCriteria ? 'No se encontraron líneas de investigación con los filtros aplicados.' : 'Aún no hay líneas de investigación registradas.'}
+    action={!hasCriteria && (
       <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar la primera</Button>
-    )}
-  </Stack>
+    )} />
 
   const columns: ColumnDef<ResearchLine>[] = [
     { accessorKey: 'name', meta: { label: 'Nombre' } },
@@ -77,7 +77,7 @@ export function ResearchLinesListPage() {
   ]
 
   const typeFilter = (
-    <SingleSelectListFilter<LineType> value={selectedType} onApply={setSelectedType}
+    <SingleSelectListFilter<LineType> value={selectedType} onApply={setSelectedType} iconOnly={!isDesktop}
       label="Tipo" allLabel="Todos los tipos" ariaLabel="Filtrar por tipo"
       description="Filtra por tipo." options={(Object.keys(lineTypeLabels) as LineType[]).map((type) => ({ value: type, label: lineTypeLabels[type] }))} />
   )
@@ -87,6 +87,8 @@ export function ResearchLinesListPage() {
     filters: typeFilter,
     chips: selectedType ? [{ key: 'type', label: lineTypeLabels[selectedType] }] : [],
     onRemoveChip: () => setSelectedType(''),
+    onClearAll: () => { setSearchInput(''); setSelectedType('') },
+    hasActiveFilters: hasCriteria,
   }
 
   return (
@@ -138,21 +140,18 @@ function DesktopResearchLines({ filters, columns, onEdit, empty }: {
   const list = usePagedResearchLinesList(filters)
   return <>
     <ListHeading total={list.meta?.total} />
-    {list.isError ? (
-      <Alert tone="error">No se pudo cargar la lista de líneas de investigación. Verifica tu conexión e intenta nuevamente.</Alert>
-    ) : (
-      <div className="ex-admin__table" onClickCapture={(event) => {
-        const target = event.target
-        if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
-          target.closest('tr')?.focus()
-        }
-      }}>
-        <DataTable title="Listado" columns={columns} data={list.items}
-          getRowId={(item) => item.id} loading={list.isPending} loadingRows={8}
-          onRowClick={onEdit} empty={empty}
-          pagination={list.meta && { meta: list.meta, onPageChange: list.setPage }} />
-      </div>
-    )}
+    <div className="ex-admin__table" onClickCapture={(event) => {
+      const target = event.target
+      if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
+        target.closest('tr')?.focus()
+      }
+    }}>
+      <DataTable title="Listado" columns={columns} data={list.items}
+        getRowId={(item) => item.id} loading={list.isPending}
+        error={list.isError ? 'No se pudo cargar la lista de líneas de investigación. Verifica tu conexión e intenta nuevamente.' : undefined}
+        onRowClick={onEdit} empty={empty}
+        pagination={list.meta && { meta: list.meta, onPageChange: list.setPage, onPerPageChange: list.setLimit }} />
+    </div>
   </>
 }
 

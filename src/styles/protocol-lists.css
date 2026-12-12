@@ -85,7 +85,6 @@
 .ex-protocolo-empty-title { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
 .ex-protocolo-empty-body { margin: 0; padding: 0; max-inline-size: 65ch; font-size: var(--text-sm); color: var(--muted-foreground); }
 .ex-protocolo-paragraph { margin: 0; padding: 0; }
-.ex-protocolo-empty-actions { text-align: start; }
 .ex-protocolo-certificate-meta { font-family: var(--font-sans); font-size: var(--text-xs); color: var(--muted-foreground); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ex-protocolo-number { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 .ex-protocolo-button.hrl-btn,
@@ -93,6 +92,12 @@
 .ex-protocolo-reviewed.hrl-tema,
 .ex-protocolo-filter .hrl-select-mini,
 .ex-protocolo-filter-fields .hrl-field__control { min-block-size: 44px; }
+.ex-list-toolbar--panel .ex-list-toolbar__icon-button.ex-protocolo-button.hrl-btn {
+  width: var(--touch-target);
+  min-width: var(--touch-target);
+  min-block-size: var(--touch-target);
+  padding: 0;
+}
 .ex-protocolo-reviewed { align-self: flex-start; font-size: var(--text-sm); }
 .ex-protocolo-reviewed .hrl-tema__texto > span:empty { display: none; }
 .ex-protocolo-tabs { min-inline-size: 0; }

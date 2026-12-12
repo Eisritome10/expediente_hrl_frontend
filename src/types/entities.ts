@@ -449,6 +449,8 @@ export interface ProtocolReviewObservation {
   type: ObservationType | null
   text: string
   requiresNewDocument: boolean
+  /** Nombre normalizado del documento nuevo que pide la observación. */
+  requestedDocumentName?: string | null
   /** Campos del protocolo habilitados para corregir desde esta observación. */
   editableFields: string[]
   document: ObservationDocument | null
@@ -502,14 +504,14 @@ export interface ProtocolReview {
 export interface CreateProtocolReviewInput {
   committee: Committee
   outcome: ReviewOutcome
-  observations?: { typeId?: string; text: string; fileId?: string; requiresNewDocument?: boolean; editableFields?: string[]; groupId?: string }[]
+  observations?: { typeId?: string; text: string; fileId?: string; requiresNewDocument?: boolean; requestedDocumentName?: string; editableFields?: string[]; groupId?: string }[]
   riskLevel?: RiskLevel
   reviewTypeId?: string
 }
 
 export interface UpdateProtocolReviewInput {
   editNote: string
-  observations: { id: string; typeId: string; text: string; fileId?: string | null; requiresNewDocument?: boolean; editableFields?: string[] }[]
+  observations: { id: string; typeId: string; text: string; fileId?: string | null; requiresNewDocument?: boolean; requestedDocumentName?: string; editableFields?: string[] }[]
 }
 
 /** Comentario con el que se corrigió un protocolo observado (historial). */

@@ -6,6 +6,7 @@ import { FocusLayout } from '@/components/layout/FocusLayout'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormStepper, type FormStepperStep } from '@/components/shared/form-stepper'
+import { WizardFooter } from '@/components/shared/WizardFooter'
 import { useAuth } from '@/hooks/useAuth'
 import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useAllProtocolReviews } from '@/features/protocolos/hooks/useProtocolReviews'
@@ -386,36 +387,24 @@ function AssessmentWizard({
             />
           }
           footer={
-            <Stack direction="row" wrap align="center" justify="center" gap={2} className="ex-wizard-edit__actions">
-              <Button
-                type="button"
-                tone="ghost"
-                className="ex-wizard-edit__previous"
-                onClick={goPrevious}
-                disabled={busy || currentIndex === 0}
-              >
-                <Icon name="sh-chevron" className="ex-icon--back" />
-                Anterior
-              </Button>
-              <div className="ex-wizard-edit__save-actions">
-                {effectiveActiveId !== 'resumen' ? (
-                  <Button type="button" tone="cta" onClick={goNext} disabled={busy}>
-                    Siguiente <Icon name="sh-chevron" />
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    tone="cta"
-                    loading={busy}
-                    loadingText="Confirmando evaluación"
-                    disabled={busy}
-                    onClick={() => void handleConfirm()}
-                  >
-                    Confirmar evaluación
-                  </Button>
-                )}
-              </div>
-            </Stack>
+            <WizardFooter onPrevious={goPrevious} previousDisabled={busy || currentIndex === 0}>
+              {effectiveActiveId !== 'resumen' ? (
+                <Button type="button" tone="cta" onClick={goNext} disabled={busy}>
+                  Siguiente <Icon name="sh-chevron" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  tone="cta"
+                  loading={busy}
+                  loadingText="Confirmando evaluación"
+                  disabled={busy}
+                  onClick={() => void handleConfirm()}
+                >
+                  Confirmar evaluación
+                </Button>
+              )}
+            </WizardFooter>
           }
         >
           <form onSubmit={(event) => event.preventDefault()} noValidate className="ex-wizard-edit ex-wizard-edit__form">

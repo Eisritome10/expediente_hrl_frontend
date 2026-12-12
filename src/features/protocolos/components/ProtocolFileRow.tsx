@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { downloadProtocolFile, type ProtocolFilesScope } from '@/api/protocol-files'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FileVisual } from '@/components/shared/FileVisual'
-import { Badge, Button, DropdownMenu, Icon, IconButton, Stack, cx, type DropdownItem } from '@hrl/core-ui'
+import { Badge, Button, DropdownMenu, IconButton, Stack, type DropdownItem } from '@hrl/core-ui'
 import { FileViewerDialog } from '@/features/protocolos/components/FileViewerDialog'
 import { ProtocolFileDialog } from '@/features/protocolos/components/ProtocolFileDialog'
 import { ProtocolFileVersionDialog } from '@/features/protocolos/components/ProtocolFileVersionDialog'
@@ -74,6 +74,13 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
     }
   }
 
+  const menuItems: DropdownItem[] = [
+    ...(actions.includes('edit') ? [{ id: 'edit', label: <span className="ex-protocolo-file-row__menu-label">Editar</span>, icon: 'sh-pencil' as const, onSelect: () => { setTimeout(openEdit, 0) } }] : []),
+    ...(actions.includes('version') ? [{ id: 'version', label: <span className="ex-protocolo-file-row__menu-label">Actualizar versión</span>, icon: 'sh-upload' as const, onSelect: () => { setTimeout(() => setUpdating(true), 0) } }] : []),
+    ...(actions.includes('delete') && deleteLabel !== null ? [{ id: 'delete', label: <span className="ex-protocolo-file-row__menu-label">Eliminar</span>, icon: 'sh-trash' as const, tone: 'danger' as const, onSelect: () => { setTimeout(requestDelete, 0) } }] : []),
+    ...(canEditReview ? [{ id: 'review', label: <span className="ex-protocolo-file-row__menu-label">Editar dictamen</span>, icon: 'sh-pencil' as const, onSelect: () => { setTimeout(() => onEditReview?.(), 0) } }] : []),
+  ]
+
   return (
     <>
       <Stack gap={3} className="ex-protocolo-file-row">
@@ -95,30 +102,21 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
             </span>
           </span>
         </Button>
-        {!isReviewReport && (
-          <div className="ex-protocolo-file-row__menu">
+        <Stack direction="row" gap={2} className="ex-protocolo-file-row__actions">
+          {actions.includes('view') && (
+            <IconButton data-slot="button" icon="sh-eye" className="ex-protocolo-file-row__icon"
+              aria-label={`Ver ${file.originalName}`} title={`Ver ${file.originalName}`} onClick={openView} />
+          )}
+          <IconButton data-slot="button" icon="sh-export" className="ex-protocolo-file-row__icon"
+            aria-label={`Descargar ${file.originalName}`} title={`Descargar ${file.originalName}`}
+            disabled={downloadingFile} onClick={() => void download(file)} />
+          {menuItems.length > 0 && (
             <DropdownMenu label={`Opciones de ${file.originalName}`}
-              trigger={<Button data-slot="button" type="button" tone="ghost" size="sm" icon="sh-more" className="ex-protocolo-file-row__options" aria-label={`Opciones de ${file.originalName}`} ref={optionsTriggerRef}>Opciones</Button>}
-              items={[
-                ...(actions.includes('edit') ? [{ id: 'edit', label: <span className="ex-protocolo-file-row__menu-label">Editar</span>, icon: 'sh-pencil', onSelect: () => { setTimeout(openEdit, 0) } }] : []),
-                ...(actions.includes('version') ? [{ id: 'version', label: <span className="ex-protocolo-file-row__menu-label">Actualizar versión</span>, icon: 'sh-upload', onSelect: () => { setTimeout(() => setUpdating(true), 0) } }] : []),
-                ...(actions.includes('view') ? [{ id: 'view', label: <span className="ex-protocolo-file-row__menu-label">Ver</span>, icon: 'sh-eye', onSelect: () => { setTimeout(openView, 0) } }] : []),
-                ...(actions.includes('download') ? [{ id: 'download', label: <span className="ex-protocolo-file-row__menu-label">{downloadingFile ? 'Descargando…' : 'Descargar'}</span>, icon: 'sh-export', disabled: downloadingFile, onSelect: () => { setTimeout(() => void download(file), 0) } }] : []),
-                ...(actions.includes('delete') && deleteLabel !== null ? [{ id: 'delete', label: <span className="ex-protocolo-file-row__menu-label">Eliminar</span>, icon: 'sh-trash', tone: 'danger', onSelect: () => { setTimeout(requestDelete, 0) } }] : []),
-              ] as DropdownItem[]}
+              trigger={<IconButton data-slot="button" icon="sh-more" className="ex-protocolo-file-row__icon" aria-label={`Opciones de ${file.originalName}`} title={`Opciones de ${file.originalName}`} ref={optionsTriggerRef} />}
+              items={menuItems}
             />
-          </div>
-        )}
-        {isReviewReport && (
-          <Stack direction="row" gap={2} className="ex-protocolo-file-row__actions ex-protocolo-file-row__actions--report">
-            {canEditReview && <DropdownMenu label="Más acciones del informe"
-              trigger={<IconButton data-slot="button" icon="sh-more" className="ex-protocolo-file-row__more" aria-label="Más acciones del informe" />}
-              items={[{ id: 'review', label: <span className="ex-protocolo-file-row__menu-label">Editar</span>, icon: 'sh-pencil', onSelect: () => { setTimeout(() => onEditReview?.(), 0) } }]}
-            />}
-            {actions.includes('view') && <Button data-slot="button" type="button" tone="ghost" size="sm" className={cx('ex-protocolo-file-dialog__action', isReviewReport && 'ex-protocolo-file-row__equal')} aria-label={`Ver ${file.originalName}`} onClick={openView}><Icon name="sh-eye" aria-hidden="true" />Ver</Button>}
-            {actions.includes('download') && <Button data-slot="button" type="button" tone="ghost" size="sm" className={cx('ex-protocolo-file-dialog__action', isReviewReport && 'ex-protocolo-file-row__equal')} aria-label={`Descargar ${file.originalName}`} disabled={downloadingFile} onClick={() => void download(file)}><Icon name="sh-export" aria-hidden="true" />{downloadingFile ? 'Descargando…' : 'Descargar'}</Button>}
-          </Stack>
-        )}
+          )}
+        </Stack>
       </Stack>
       {open && (
         <ProtocolFileDialog

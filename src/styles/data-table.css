@@ -28,6 +28,11 @@
 .ex-data-table__actions { margin-top: var(--space-3); padding-top: var(--space-3); }
 .ex-data-table__actions:empty { display: none; }
 .ex-data-table__empty { padding: var(--space-5); text-align: center; font-size: var(--text-sm); color: var(--muted-foreground); }
+.ex-data-table__error { padding: var(--space-4); }
+.ex-empty-state { margin: 0; padding: var(--space-6) var(--space-5); text-align: center; }
+.ex-empty-state__title { margin: 0; padding: 0; font-family: var(--font-sans); font-size: var(--text-md); font-weight: var(--weight-semibold); color: var(--foreground); }
+.ex-empty-state__description { margin: 0; padding: 0; max-width: 60ch; font-family: var(--font-sans); font-size: var(--text-sm); color: var(--muted-foreground); }
+.ex-empty-state__action { margin: 0; padding: 0; }
 .ex-data-table__footer { padding: var(--space-3) var(--space-4); }
 .ex-data-table-pagination__range { margin: 0; padding: 0; }
 .ex-data-table-pagination .hrl-pag__counter { display: none; }

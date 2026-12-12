@@ -6,6 +6,7 @@ import {
   isGeneralObservation,
   observationTasks,
   proposedDocumentName,
+  replaceLegacyAddRequests,
   requestedDocumentName,
   requiredFileCount,
   summarizeTasks,
@@ -23,8 +24,8 @@ const DOCUMENT = {
   superseded: false,
 }
 
-test('el wizard conserva el status real de cada hija para validar descargos', () => {
-  const statuses = ['CREATED', 'REJECTED', 'PENDING_VERIFICATION', 'IN_DISCHARGE']
+test('el wizard conserva el status real de cada hija', () => {
+  const statuses = ['CREATED', 'REJECTED', 'PENDING_VERIFICATION', 'CORRECTED']
   const observations = statuses.map((status) => ({ ...obs(), id: status, status, resolvedAt: null, type: null, text: 'Grupo', groupId: 'g' }))
   const result = wizardObservationsFromReviews([{ id: 'r', committee: 'CIC', observations }], new Set(statuses))
   assert.deepEqual(result.map((o) => o.status), statuses)
@@ -410,4 +411,97 @@ test('el grupo mixto conserva las dos hijas, sus tareas y las ranuras de ambos d
   assert.equal(wizardDocumentSlots(single, []).replace.length, 1)
   assert.equal(wizardDocumentSlots(single, []).add.length, 0)
   assert.equal(groupWizardObservations([...observations, { ...observations[0], id: 'other', reviewId: 'r2' }]).length, 2)
+})
+
+test('requestedDocumentName prioriza el nombre explícito y exige requiresNewDocument', () => {
+  assert.equal(requestedDocumentName({
+    requiresNewDocument: true, requestedDocumentName: '  Ficha  ', text: `X${'\n\n'}DOCUMENTO A AGREGAR: Otra`,
+  }), 'Ficha')
+  assert.equal(requestedDocumentName({
+    requiresNewDocument: true, requestedDocumentName: '   ', text: `X${'\n\n'}DOCUMENTO A AGREGAR: Otra`,
+  }), 'Otra')
+  assert.equal(requestedDocumentName({ requiresNewDocument: true, requestedDocumentName: 'Ficha' }), 'Ficha')
+  assert.equal(requestedDocumentName({
+    requestedDocumentName: 'Ficha', text: `X${'\n\n'}DOCUMENTO A AGREGAR: Otra`,
+  }), null)
+  assert.equal(requestedDocumentName({ requiresNewDocument: false, requestedDocumentName: 'Ficha' }), null)
+  assert.equal(requestedDocumentName({ requiresNewDocument: true }), null)
+})
+
+test('wizardObservationsFromReviews propaga requestedDocumentName solo cuando viene definido', () => {
+  const reviews = [{
+    id: 'r',
+    committee: 'CIC',
+    observations: [
+      obs({ id: 'o1', resolvedAt: null, type: null, requiresNewDocument: true, requestedDocumentName: 'Ficha' }),
+      obs({ id: 'o2', resolvedAt: null, type: null }),
+    ],
+  }]
+  const [first, second] = wizardObservationsFromReviews(reviews, new Set(['o1', 'o2']))
+  assert.equal(first.requestedDocumentName, 'Ficha')
+  assert.equal('requestedDocumentName' in second, false)
+})
+
+test('replaceLegacyAddRequests convierte el alta antigua en reemplazo del adjunto vigente', () => {
+  const add = wizardObs({
+    id: 'add', groupId: 'g1', requiresNewDocument: true,
+    text: 'Corregir\n\nDOCUMENTO A AGREGAR: Consentimiento Informado',
+  })
+  const untouched = wizardObs({ id: 'other', groupId: 'g1', text: 'Otra' })
+  const files = [{
+    id: 'f9', kind: 'ATTACHMENT', documentName: '  consentimiento   informádo ',
+    documentId: 'd9', version: 3, current: true,
+  }]
+  const result = replaceLegacyAddRequests([add, untouched], files)
+  assert.equal(result.length, 2)
+  assert.equal(result[0].requiresNewDocument, false)
+  assert.deepEqual(result[0].document, {
+    fileId: 'f9', documentId: 'd9', kind: 'ATTACHMENT',
+    documentName: '  consentimiento   informádo ', version: 3, superseded: false,
+  })
+  assert.equal(result[1], untouched)
+})
+
+test('replaceLegacyAddRequests no convierte sin adjunto vigente, coincidencia o documento previo', () => {
+  const add = () => wizardObs({
+    id: 'add', requiresNewDocument: true, text: 'Corregir\n\nDOCUMENTO A AGREGAR: Consentimiento',
+  })
+  const file = { id: 'f1', kind: 'ATTACHMENT', documentName: 'Consentimiento', documentId: 'd1', version: 1, current: true }
+  const cases = [
+    [add(), [{ ...file, kind: 'PROTOCOL' }]],
+    [add(), [{ ...file, current: false }]],
+    [add(), [{ ...file, documentName: 'Otro' }]],
+    [add(), [{ ...file, documentName: null }]],
+    [add(), []],
+    [wizardObs({ id: 'add', requiresNewDocument: true, document: DOCUMENT, text: 'Corregir' }), [file]],
+  ]
+  for (const [observation, files] of cases) {
+    const [result] = replaceLegacyAddRequests([observation], files)
+    assert.equal(result, observation)
+    assert.equal(result.requiresNewDocument, true)
+  }
+})
+
+test('un alta antigua convertida pasa a «Archivos a corregir» y ocupa la ranura de reemplazo', () => {
+  const observations = [wizardObs({
+    id: 'add', groupId: 'g1', requiresNewDocument: true,
+    text: 'Corregir\n\nDOCUMENTO A AGREGAR: Consentimiento',
+  })]
+  const files = [{
+    id: 'f1', kind: 'ATTACHMENT', documentName: 'CONSENTIMIENTO',
+    documentId: 'd1', version: 2, current: true,
+  }]
+  const groups = groupWizardObservations(replaceLegacyAddRequests(observations, files))
+  assert.equal(groups.length, 1)
+  assert.deepEqual(groups[0].addDocuments, [])
+  assert.deepEqual(groups[0].replaceDocuments, [
+    { fileId: 'f1', name: 'CONSENTIMIENTO', version: 2, superseded: false },
+  ])
+  assert.deepEqual(wizardChangeSections(groups[0]).map((section) => section.kind), ['REPLACE'])
+  const slots = wizardDocumentSlots(groups, [
+    { id: 'r1', action: 'REPLACE', targetFileId: 'f1', documentName: null },
+  ])
+  assert.equal(slots.replace[0].file.id, 'r1')
+  assert.equal(slots.add.length, 0)
+  assert.deepEqual(slots.unassigned, [])
 })

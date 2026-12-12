@@ -13,13 +13,14 @@ import type { Committee, ProtocolStage } from '@/types/entities'
 const periods: ProtocolPeriod[] = ['all', 'month', 'quarter', 'year', 'custom']
 const committees = (Object.keys(COMMITTEE_COLOR_CLASSES) as Committee[]).sort((a, b) => a.localeCompare(b, 'es'))
 
-export function ProtocolListFiltersPanel({ value, activeCount, onApply }: {
+export function ProtocolListFiltersPanel({ value, activeCount, onApply, iconOnly }: {
   value: ProtocolListFilterState
   activeCount: number
   onApply(next: ProtocolListFilterState): void
+  iconOnly?: boolean
 }): JSX.Element {
   const id = useId()
-  return <ListFiltersPanel value={value} clearedValue={DEFAULT_PROTOCOL_LIST_FILTERS} activeCount={activeCount}
+  return <ListFiltersPanel value={value} clearedValue={DEFAULT_PROTOCOL_LIST_FILTERS} activeCount={activeCount} iconOnly={iconOnly}
     onApply={onApply} ariaLabel="Filtros de protocolos" description="Filtra protocolos por periodo, comité y estado."
     canApply={isFilterStateComplete}>
     {(draft, setDraft) => {

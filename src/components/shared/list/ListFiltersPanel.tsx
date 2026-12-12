@@ -5,7 +5,7 @@ import { FormDialog } from '@/components/shared/FormDialog'
 import { SharedDialogBody } from '@/components/shared/SharedDialogBody'
 import { useIsMobile } from '@/hooks/use-mobile'
 
-export function ListFiltersPanel<T>({ value, clearedValue, activeCount, onApply, ariaLabel, description, canApply, children }: {
+export function ListFiltersPanel<T>({ value, clearedValue, activeCount, onApply, ariaLabel, description, canApply, iconOnly = false, children }: {
   value: T
   clearedValue: T
   activeCount: number
@@ -13,6 +13,7 @@ export function ListFiltersPanel<T>({ value, clearedValue, activeCount, onApply,
   ariaLabel: string
   description: string
   canApply?(draft: T): boolean
+  iconOnly?: boolean
   children(draft: T, setDraft: (value: T) => void): ReactNode
 }) {
   const isMobile = useIsMobile()
@@ -61,10 +62,12 @@ export function ListFiltersPanel<T>({ value, clearedValue, activeCount, onApply,
   const close = () => handleOpenChange(false)
   const trigger = (
     <Button ref={triggerRef} data-slot="list-filters-trigger" type="button" tone="ghost" icon="sh-lines"
+      className={iconOnly ? 'ex-list-toolbar__icon-button ex-list-toolbar__filters-button' : undefined}
       aria-haspopup="dialog" aria-expanded={open} onClick={() => handleOpenChange(!open)}
+      title={iconOnly ? 'Filtros' : undefined}
       aria-label={activeCount > 0 ? `Filtros (${activeCount} activos)` : 'Filtros'}>
-      Filtros
-      {activeCount > 0 && <span className="ex-filters__count">{activeCount}</span>}
+      {!iconOnly && 'Filtros'}
+      {activeCount > 0 && <span className={`ex-filters__count${iconOnly ? ' ex-filters__count--floating' : ''}`}>{activeCount}</span>}
     </Button>
   )
   const fields = children(draft, setDraft)

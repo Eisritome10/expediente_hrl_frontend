@@ -78,7 +78,7 @@ export function ReviewSummaryStep({ observations, observationTypes, documents, r
           )}
         </div>
       ) : (
-        <div className="ex-wizard-summary__doc-row ex-wizard-summary__doc-row--missing">
+        <div className="ex-wizard-summary__doc-row ex-wizard-summary__doc-row--optional">
           <div className="ex-wizard-summary__doc-info">
             <p className="ex-wizard-summary__doc-title">Informe de observación</p>
             <p className="ex-wizard-summary__doc-meta">Sin archivo adjunto</p>

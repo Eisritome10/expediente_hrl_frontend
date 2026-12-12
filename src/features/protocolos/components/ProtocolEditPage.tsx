@@ -6,6 +6,7 @@ import { FocusLayout } from '@/components/layout/FocusLayout'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormStepper } from '@/components/shared/form-stepper'
+import { WizardFooter } from '@/components/shared/WizardFooter'
 import { useAuth } from '@/hooks/useAuth'
 import { notify } from '@/lib/notify'
 import { useProtocolCorrectionForm } from '@/features/protocolos/hooks/useProtocolCorrectionForm'
@@ -260,28 +261,30 @@ function ProtocolEditForm({
             }}
           />}
           footer={
-            <Stack direction="row" wrap align="center" justify="center" gap={2} data-slot="protocol-edit-actions" className="ex-wizard-edit__actions">
-              <Button data-slot="button" type="button" tone="ghost" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0} className="ex-wizard-edit__previous">
-                <Icon name="sh-chevron" className="ex-icon--back" />
-                Anterior
-              </Button>
-              <div data-slot="protocol-edit-save-actions" className="ex-wizard-edit__save-actions">
-                {stepIndex < steps.length - 1 && (
-                  <Button data-slot="button" type="button" tone="plain" onClick={() => goToStep(stepIndex + 1)}>
-                    Siguiente <Icon name="sh-chevron" />
+            <div data-slot="protocol-edit-actions">
+              <WizardFooter
+                onPrevious={() => goToStep(stepIndex - 1)}
+                previousDisabled={stepIndex === 0}
+              >
+                <div data-slot="protocol-edit-save-actions" className="ex-wizard-edit__save-actions">
+                  {stepIndex < steps.length - 1 && (
+                    <Button data-slot="button" type="button" tone="cta" onClick={() => goToStep(stepIndex + 1)}>
+                      Siguiente <Icon name="sh-chevron" />
+                    </Button>
+                  )}
+                  <Button
+                    data-slot="button"
+                    type="button"
+                    tone="cta"
+                    loading={methods.formState.isSubmitting}
+                    loadingText={mode === 'edit' ? 'Guardando…' : 'Guardar y volver'}
+                    onClick={saveAndReturn}
+                  >
+                    {mode === 'edit' ? 'Guardar cambios' : 'Guardar y volver'}
                   </Button>
-                )}
-                <Button
-                  data-slot="button"
-                  type="button"
-                  loading={methods.formState.isSubmitting}
-                  loadingText={mode === 'edit' ? 'Guardando…' : 'Guardar y volver'}
-                  onClick={saveAndReturn}
-                >
-                  {mode === 'edit' ? 'Guardar cambios' : 'Guardar y volver'}
-                </Button>
-              </div>
-            </Stack>
+                </div>
+              </WizardFooter>
+            </div>
           }
         >
           <form data-slot="protocol-edit-form" onSubmit={(e) => e.preventDefault()} noValidate className="ex-wizard-edit ex-wizard-edit__form">

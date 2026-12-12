@@ -1,11 +1,12 @@
 import { useId } from 'react'
 import { Alert, Icon, Stack, cx, type IconName } from '@hrl/core-ui'
 import type { CorrectionDraftFile } from '@/types/entities'
+import { RadioCardGroup, type RadioCardOption } from '@/components/shared/RadioCardGroup'
 import { COMMITTEE_COLOR_CLASSES } from '../committee-colors'
-import { draftFileTitle, type DataChangeRow, type UncoveredTask } from '../correction-wizard-payload'
+import type { DataChangeRow, UncoveredTask } from '../correction-wizard-payload'
 import { groupWizardObservations, wizardChangeSections, type ChangeSection, type WizardObservation } from '../correction-wizard-tasks'
-import type { CorrectionKind } from '../correction-wizard-steps'
-import { formatFileSize } from '../protocol-file-rules'
+import { normalizeDocumentName } from '../protocol-file-rules'
+import { SummaryDocumentRow } from '../steps/ResumenStep'
 
 const TASK_ICONS: Record<ChangeSection['kind'], IconName> = {
   FIELDS: 'sh-pencil',
@@ -15,7 +16,6 @@ const TASK_ICONS: Record<ChangeSection['kind'], IconName> = {
 }
 
 export function CorrectionSummaryStep({
-  kind = 'CORRECTION',
   observations,
   detail,
   onDetailChange,
@@ -31,7 +31,6 @@ export function CorrectionSummaryStep({
   onResolutionChange,
   disabled = false,
 }: {
-  kind?: CorrectionKind
   observations: readonly WizardObservation[]
   detail: string
   onDetailChange: (value: string) => void
@@ -49,46 +48,86 @@ export function CorrectionSummaryStep({
 }) {
   const baseId = useId()
   const detailId = `${baseId}-detail`
+  const detailHintId = `${baseId}-detail-hint`
   const counterId = `${baseId}-counter`
-  const inReviewId = `${baseId}-resolution-in-review`
-  const acceptedId = `${baseId}-resolution-accepted`
   const tooLong = detail.trim().length > detailMaxLength
+  const resolutionOptions: RadioCardOption<'IN_REVIEW' | 'ACCEPTED'>[] = canAccept
+    ? [
+        { value: 'IN_REVIEW', label: 'Dejar en revisión' },
+        { value: 'ACCEPTED', label: 'Marcar como corregida' },
+      ]
+    : [{ value: 'IN_REVIEW', label: 'Dejar en revisión' }]
   const staleIds = new Set(staleFileIds)
   const orderedFiles = [...files].sort((a, b) => a.order - b.order)
+  const groups = groupWizardObservations(observations)
+  const hasDocuments = groups.some((group) => group.replaceDocuments.length > 0 || group.addDocuments.length > 0)
+  const detailHint = hasDocuments
+    ? 'Describe qué corregiste y por qué. Máximo 2000 caracteres.'
+    : 'Responde a la observación del comité. Máximo 2000 caracteres.'
+  const groupFiles = (group: (typeof groups)[number]) => orderedFiles.filter((file) => (file.action === 'REPLACE'
+    ? file.targetFileId !== null && group.replaceDocuments.some((document) => document.fileId === file.targetFileId)
+    : group.addDocuments.some((name) => normalizeDocumentName(name) === normalizeDocumentName(file.documentName ?? ''))))
+  const fileRow = (file: CorrectionDraftFile) => {
+    if (file.action === 'ADD') {
+      return { label: 'Agrega', title: file.documentName ?? 'Documento nuevo' }
+    }
+    const target = file.targetFileId === null
+      ? undefined
+      : currentFiles.find((current) => current.id === file.targetFileId)
+    return { label: 'Reemplaza', title: target ? `${target.documentName ?? 'Protocolo'} (v${target.version})` : 'Documento no disponible' }
+  }
 
   return <Stack as="section" gap={5} aria-label="Resumen de la subsanación" className="ex-correction-summary">
     <Stack as="div" gap={2} className="ex-correction-section">
       <h2 className="ex-correction-heading">1 observación</h2>
       <Stack as="ul" gap={2} className="ex-correction-observations">
-        {groupWizardObservations(observations).map((observation) => <Stack as="li" gap={2} key={observation.id} className="ex-correction-observation">
-          <Stack as="span" gap={2} direction="row" wrap align="center" className="ex-correction-observation__tags">
-            <span className={cx(COMMITTEE_COLOR_CLASSES[observation.committee as keyof typeof COMMITTEE_COLOR_CLASSES] ?? '', 'ex-correction-observation__committee')}>
-              {observation.committee}
-            </span>
-            <span className="ex-correction-observation__type">{observation.typeName ?? 'General'}</span>
+        {groups.map((observation) => {
+          const observationFiles = groupFiles(observation)
+          return <Stack as="li" gap={2} key={observation.id} className="ex-correction-observation">
+            <Stack as="span" gap={2} direction="row" wrap align="center" className="ex-correction-observation__tags">
+              <span className={cx(COMMITTEE_COLOR_CLASSES[observation.committee as keyof typeof COMMITTEE_COLOR_CLASSES] ?? '', 'ex-correction-observation__committee')}>
+                {observation.committee}
+              </span>
+              <span className="ex-correction-observation__type">{observation.typeName ?? 'General'}</span>
+            </Stack>
+            <p className="ex-correction-observation__text">{observation.text}</p>
+            <Stack as="div" gap={2} className="ex-correction-section">
+              <p className="ex-correction-task__heading">Qué vas a corregir</p>
+              {observationFiles.length > 0
+                ? <Stack as="ul" gap={2} className="ex-correction-file-list">
+                    {observationFiles.map((file) => {
+                      const row = fileRow(file)
+                      return <li key={file.id}>
+                        <SummaryDocumentRow
+                          title={row.title}
+                          draftFile={file}
+                          meta={`${row.label} · ${file.originalName}`}
+                          note={staleIds.has(file.id) ? 'Documento no vigente' : undefined}
+                        />
+                      </li>
+                    })}
+                  </Stack>
+                : wizardChangeSections(observation).map((section) => {
+                    const icon = TASK_ICONS[section.kind]
+                    return <Stack as="div" gap={1} key={section.kind} className="ex-correction-task">
+                      <p className="ex-correction-task__heading">{section.title}</p>
+                      <Stack as="ul" gap={1} className="ex-correction-task__items">
+                        {section.items.map((item, itemIndex) => <Stack as="li" gap={2} direction="row" align="start" key={`${section.kind}-${itemIndex}`} className="ex-correction-task__item">
+                          <Icon name={icon} size={16} aria-hidden="true" className="ex-correction-task__icon" />
+                          <span className="ex-correction-task__text">{item}</span>
+                        </Stack>)}
+                      </Stack>
+                    </Stack>
+                  })}
+            </Stack>
           </Stack>
-          <p className="ex-correction-observation__text">{observation.text}</p>
-          {kind !== 'DISCHARGE' && <Stack as="div" gap={2} className="ex-correction-section">
-            <p className="ex-correction-task__heading">Qué vas a corregir</p>
-            {wizardChangeSections(observation).map((section) => {
-              const icon = TASK_ICONS[section.kind]
-              return <Stack as="div" gap={1} key={section.kind} className="ex-correction-task">
-                <p className="ex-correction-task__heading">{section.title}</p>
-                <Stack as="ul" gap={1} className="ex-correction-task__items">
-                  {section.items.map((item, itemIndex) => <Stack as="li" gap={2} direction="row" align="start" key={`${section.kind}-${itemIndex}`} className="ex-correction-task__item">
-                    <Icon name={icon} size={16} aria-hidden="true" className="ex-correction-task__icon" />
-                    <span className="ex-correction-task__text">{item}</span>
-                  </Stack>)}
-                </Stack>
-              </Stack>
-            })}
-          </Stack>}
-        </Stack>)}
+        })}
       </Stack>
     </Stack>
 
     <Stack as="div" gap={2} className="ex-correction-section">
-      <label htmlFor={detailId} className="ex-correction-heading">{kind === 'DISCHARGE' ? 'Detalle del descargo' : 'Detalle de la corrección'}</label>
+      <label htmlFor={detailId} className="ex-correction-heading">Detalle de la corrección</label>
+      <p id={detailHintId} className="ex-correction-detail__hint">{detailHint}</p>
       {/* hrl-nativo: el kit no tiene textarea; conserva id, maxLength y aria-describedby. */}
       <textarea data-slot="textarea" className="ex-textarea ex-correction-detail"
         id={detailId}
@@ -98,14 +137,10 @@ export function CorrectionSummaryStep({
         rows={5}
         required
         disabled={disabled}
-        aria-describedby={counterId}
+        aria-describedby={`${detailHintId} ${counterId}`}
       />
-      <p id={counterId} className="ex-correction-muted">{detail.length}/{detailMaxLength}</p>
-      {detail.trim() === ''
-        ? <p className="ex-correction-muted">{kind === 'DISCHARGE' ? 'Describe la respuesta del investigador.' : 'Describe qué corregiste.'}</p>
-        : tooLong
-          ? <p role="alert" className="ex-correction-error">El detalle admite como máximo {detailMaxLength} caracteres.</p>
-          : null}
+      <p id={counterId} className="ex-correction-muted ex-correction-detail__counter">{detail.length}/{detailMaxLength}</p>
+      {tooLong && <p role="alert" className="ex-correction-error">El detalle admite como máximo {detailMaxLength} caracteres.</p>}
     </Stack>
 
     {dataRows.length > 0 && <Stack as="section" gap={2} aria-label="Datos modificados" className="ex-correction-section">
@@ -121,20 +156,6 @@ export function CorrectionSummaryStep({
       </Stack>
     </Stack>}
 
-    {kind !== 'DISCHARGE' && (['REPLACE', 'ADD'] as const).map((action) => <Stack as="section" gap={2} key={action} aria-label={action === 'REPLACE' ? 'Documentos reemplazados' : 'Documentos agregados'} className="ex-correction-section">
-      <h2 className="ex-correction-heading">{action === 'REPLACE' ? 'Documentos reemplazados' : 'Documentos agregados'}</h2>
-      {orderedFiles.filter((file) => file.action === action).length === 0
-        ? <p className="ex-correction-muted">Sin cambios.</p>
-        : <Stack as="ul" gap={2} className="ex-correction-file-list">
-          {orderedFiles.filter((file) => file.action === action).map((file) => <Stack as="li" gap={1} key={file.id} className="ex-correction-file">
-            <span className="ex-correction-change__label">{draftFileTitle(file, currentFiles)}{action === 'REPLACE' ? ` → ${file.originalName}` : ''}</span>
-            {action === 'ADD' && <span className="ex-correction-message">{file.originalName}</span>}
-            {staleIds.has(file.id) && <span className="ex-correction-error">Documento no vigente</span>}
-            <span className="ex-correction-metadata">{formatFileSize(file.sizeBytes)}</span>
-          </Stack>)}
-        </Stack>}
-    </Stack>)}
-
     {/* hrl-nativo: Alert fija status y envuelve children en p; se conserva alert y la lista. */}
     {uncovered.length > 0 && <Stack gap={1} role="alert" data-slot="alert" className="ex-correction-notice">
       <Stack gap={1} data-slot="alert-description">
@@ -145,28 +166,14 @@ export function CorrectionSummaryStep({
       </Stack>
     </Stack>}
 
-    {scope === 'staff' && <fieldset className="ex-correction-fieldset" disabled={disabled}>
-      <legend className="ex-correction-legend">Resultado del registro</legend>
-      <Stack gap={3} role="radiogroup" data-slot="radio-group" aria-disabled={disabled}>
-        <Stack as="div" gap={3} direction="row" align="center" className="ex-correction-resolution__option">
-          {/* hrl-nativo: radio con ID y name común para conservar selección por teclado. */}
-          <input type="radio" data-slot="radio-group-item" className="ex-correction-radio" name={`${baseId}-resolution`} id={inReviewId} value="IN_REVIEW" checked={(resolution ?? 'IN_REVIEW') === 'IN_REVIEW'} disabled={disabled}
-            onChange={(event) => {
-              const value = event.target.value
-              if (value === 'IN_REVIEW' || value === 'ACCEPTED') onResolutionChange(value)
-            }} />
-          <label htmlFor={inReviewId} className="ex-correction-resolution__label">{kind === 'DISCHARGE' ? 'Pendiente de verificación' : 'Dejar en revisión'}</label>
-        </Stack>
-        {canAccept && <Stack as="div" gap={3} direction="row" align="center" className="ex-correction-resolution__option">
-          {/* hrl-nativo: radio del mismo grupo con ID y disabled. */}
-          <input type="radio" data-slot="radio-group-item" className="ex-correction-radio" name={`${baseId}-resolution`} id={acceptedId} value="ACCEPTED" checked={resolution === 'ACCEPTED'} disabled={disabled}
-            onChange={(event) => {
-              const value = event.target.value
-              if (value === 'IN_REVIEW' || value === 'ACCEPTED') onResolutionChange(value)
-            }} />
-          <label htmlFor={acceptedId} className="ex-correction-resolution__label">{kind === 'DISCHARGE' ? 'Aceptada' : 'Marcar como corregida'}</label>
-        </Stack>}
-      </Stack>
+    {scope === 'staff' && <Stack as="div" gap={3}>
+      <RadioCardGroup
+        legend="Resultado del registro"
+        value={resolution ?? 'IN_REVIEW'}
+        onChange={onResolutionChange}
+        options={resolutionOptions}
+        disabled={disabled}
+      />
       {resolution === 'ACCEPTED' && canAccept && <>
         {dataRows.length > 0 && <p role="status" className="ex-correction-resolution__notice">Los datos propuestos se aplicarán al protocolo al registrar.</p>}
         <p role="status" className="ex-correction-resolution__notice">Se notificará por correo al investigador principal.</p>
@@ -174,6 +181,6 @@ export function CorrectionSummaryStep({
       {resolution === 'ACCEPTED' && !canAccept && <div data-slot="alert"><Alert tone="error">
         <span data-slot="alert-description">Ya no puedes marcar como corregida. Elige dejar en revisión para continuar.</span>
       </Alert></div>}
-    </fieldset>}
+    </Stack>}
   </Stack>
 }

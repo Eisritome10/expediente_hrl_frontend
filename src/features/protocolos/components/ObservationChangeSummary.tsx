@@ -1,9 +1,9 @@
-import { Button, Icon, IconButton, Stack, cx } from '@hrl/core-ui'
+import { Icon, IconButton, Stack, cx } from '@hrl/core-ui'
 import { useState } from 'react'
-import { FormDialog } from '@/components/shared/FormDialog'
 import type { MergeableObservation, MergedObservation } from './observation-merge'
 import { observationChangeLabels, observationChangeLines, type ObservationAudience } from './observation-change-labels.ts'
 import { observationCorrectionEmail } from './observation-correction-email.ts'
+import { ObservationEmailHelpDialog } from './ObservationEmailHelpDialog'
 
 export function ObservationChangeSummary({ merged, className, showEmail = true, audience = 'researcher', expedientNumber }: {
   merged: Pick<MergedObservation<MergeableObservation>, 'mergedEditableFields' | 'replaceDocuments' | 'addDocuments'>
@@ -32,17 +32,8 @@ export function ObservationChangeSummary({ merged, className, showEmail = true, 
       <Stack className="ex-protocolo-observations__email-heading">
         <h5 className="ex-protocolo-observations__title">También puedes subsanar por correo</h5>
         <IconButton icon="sh-info" className="ex-protocolo-observations__icon-action" aria-label="Más información sobre subsanar por correo" onClick={() => setEmailHelpOpen(true)} />
-        {emailHelpOpen && <FormDialog title="Cómo subsanar por correo" description={email.help} onClose={() => setEmailHelpOpen(false)}>
-          <Button type="button" className="ex-protocolo-observations__close" onClick={() => setEmailHelpOpen(false)}>Cerrar</Button>
-        </FormDialog>}
+        {emailHelpOpen && <ObservationEmailHelpDialog templates={email.templates} onClose={() => setEmailHelpOpen(false)} />}
       </Stack>
-      {/* hrl-nativo: enlace mailto con asunto que conserva el destino de correo. */}
-      <p className="ex-protocolo-observations__email-instructions">Envía tu subsanación a <a className="ex-protocolo-observations__email-link" href={`mailto:${email.to}?subject=${encodeURIComponent(email.subject)}`}>{email.to}</a>.</p>
-      <dl className="ex-protocolo-observations__fields">
-        <div><dt className="ex-protocolo-observations__email-term">Asunto: </dt><dd className="ex-protocolo-observations__email-value">{email.subject}</dd></div>
-        <div><dt className="ex-protocolo-observations__email-term">Cuerpo: </dt><dd className="ex-protocolo-observations__email-value">{email.body}</dd></div>
-        <div><dt className="ex-protocolo-observations__email-term">Adjuntos: </dt><dd className="ex-protocolo-observations__email-value">{email.attachments}</dd></div>
-      </dl>
     </Stack>}
   </Stack>
 }

@@ -4,6 +4,7 @@ import {
   ADD_DOCUMENT_MARKER,
   mergeObservationGroups,
   splitAddDocumentText,
+  stripAddDocumentSuffix,
 } from '../src/features/protocolos/components/observation-merge.ts'
 
 const BASE = 'CORREGIR EL PROTOCOLO'
@@ -30,6 +31,13 @@ test('splitAddDocumentText conserva texto sin marcador y separa el primer marcad
   assert.deepEqual(splitAddDocumentText(`${BASE}${ADD_DOCUMENT_MARKER}UNO${ADD_DOCUMENT_MARKER}DOS`), {
     base: BASE, documentName: `UNO${ADD_DOCUMENT_MARKER}DOS`,
   })
+})
+
+test('stripAddDocumentSuffix devuelve el texto base sin el sufijo legado', () => {
+  assert.equal(stripAddDocumentSuffix(`${BASE}${ADD_DOCUMENT_MARKER}ANEXO`), BASE)
+  assert.equal(stripAddDocumentSuffix(`  ${BASE}  \n\ndocumento a agregar: anexo`), BASE)
+  assert.equal(stripAddDocumentSuffix(BASE), BASE)
+  assert.equal(stripAddDocumentSuffix(''), '')
 })
 
 test('fusiona tres hijas con documentos, texto base y campos canónicos conservando las propiedades principales', () => {
@@ -145,4 +153,27 @@ test('no muta entradas congeladas ni sus arrays u objetos anidados', () => {
   Object.freeze(input)
   mergeObservationGroups(input)
   assert.deepEqual(input, before)
+})
+
+test('addDocuments usa requestedDocumentName antes del sufijo del texto', () => {
+  const [explicit] = mergeObservationGroups([observation({
+    requiresNewDocument: true,
+    requestedDocumentName: '  Consentimiento  ',
+    text: `${BASE}${ADD_DOCUMENT_MARKER}OTRO`,
+  })])
+  assert.deepEqual(explicit.addDocuments, ['Consentimiento'])
+
+  const [fallback] = mergeObservationGroups([observation({
+    requiresNewDocument: true,
+    requestedDocumentName: null,
+    text: `${BASE}${ADD_DOCUMENT_MARKER}ANEXO`,
+  })])
+  assert.deepEqual(fallback.addDocuments, ['ANEXO'])
+
+  const [blank] = mergeObservationGroups([observation({
+    requiresNewDocument: true,
+    requestedDocumentName: '   ',
+    text: BASE,
+  })])
+  assert.deepEqual(blank.addDocuments, ['Documento nuevo'])
 })

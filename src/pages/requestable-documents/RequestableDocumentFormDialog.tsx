@@ -16,10 +16,6 @@ const requestableDocumentFormSchema = z.object({
     .min(1, 'Ingresa el nombre del documento solicitable.')
     .max(200, 'Máximo 200 caracteres.'),
   active: z.boolean(),
-  order: z.number({ error: 'Ingresa un número entero entre 0 y 9999.' })
-    .int('Ingresa un número entero.')
-    .min(0, 'El orden debe ser mayor o igual a 0.')
-    .max(9999, 'El orden debe ser menor o igual a 9999.'),
 })
 
 type RequestableDocumentFormValues = z.infer<typeof requestableDocumentFormSchema>
@@ -70,7 +66,6 @@ function RequestableDocumentFormFields({ requestableDocument, onClose, onCreated
     defaultValues: {
       name: requestableDocument?.name ?? '',
       active: requestableDocument?.active ?? true,
-      order: requestableDocument?.order ?? 0,
     },
   })
   const { handleSubmit, formState: { isSubmitting } } = methods
@@ -82,7 +77,7 @@ function RequestableDocumentFormFields({ requestableDocument, onClose, onCreated
         const updated = await updateRequestableDocument.mutateAsync({ id: requestableDocument.id, payload: values })
         onUpdated?.(updated)
       } else {
-        const created = await createRequestableDocument.mutateAsync(values)
+        const created = await createRequestableDocument.mutateAsync({ ...values, active: true })
         onCreated?.(created)
       }
       onClose()
@@ -96,9 +91,7 @@ function RequestableDocumentFormFields({ requestableDocument, onClose, onCreated
       <Grid as="form" columns={1} gap={4} data-slot="catalog-form" className="ex-admin__form ex-admin__touch" onSubmit={handleSubmit(onSubmit)} {...{ noValidate: true }}>
         <FormInput name="name" label="Nombre" required autoFocus maxLength={200}
           placeholder="CONSENTIMIENTO INFORMADO" hint="Se guardará en mayúsculas." />
-        <FormSwitch name="active" label="Activo" />
-        <FormInput name="order" label="Orden" required type="number" inputMode="numeric"
-          min={0} max={9999} step={1} />
+        {requestableDocument && <FormSwitch name="active" label="Activo" />}
 
         {formError && <FormAlert>{formError}</FormAlert>}
 
