@@ -45,14 +45,18 @@ test('pendingObservationGroups fusiona tres hijas con texto base y conserva sus 
   }])
 })
 
-test('pendingObservationGroups conserva sueltas, incluidos vínculos, campos y sufijos', () => {
+test('pendingObservationGroups conserva sueltas con vínculo y limpia el sufijo de la descripción editable', () => {
   const source = review({ observations: [
     { id: 'o1', resolvedAt: null, type: null, text: '  Corregir  ', editableFields: ['title'], document: { fileId: 'f1', documentName: 'Protocolo', version: 1 } },
     { id: 'o2', groupId: 'g2', resolvedAt: null, type: { id: 't1' }, text: 'Corregir\n\nDOCUMENTO A AGREGAR: ANEXO', requiresNewDocument: true },
   ] })
-  assert.deepEqual(pendingObservationGroups(source), pendingObservations(source).map((observation) => ({
-    ...observation, memberIds: [observation.id], members: [{ id: observation.id, text: observation.text }], grouped: false,
-  })))
+  const pending = pendingObservations(source)
+  const groups = pendingObservationGroups(source)
+  assert.deepEqual(groups, [
+    { ...pending[0], memberIds: ['o1'], members: [{ id: 'o1', text: pending[0].text }], grouped: false },
+    { ...pending[1], text: 'Corregir', memberIds: ['o2'], members: [{ id: 'o2', text: pending[1].text }], grouped: false },
+  ])
+  assert.deepEqual(groups[1].link, { mode: 'NEW', fileId: '', documentName: 'ANEXO' })
 })
 
 test('pendingObservationGroups mezcla sueltas y grupos en orden y excluye resueltas e id null', () => {
@@ -208,6 +212,21 @@ test('pendingObservations precarga el vínculo desde document o requiresNewDocum
   ])
 })
 
+test('pendingObservations precarga el nombre del documento nuevo y cae al sufijo del texto', () => {
+  const pending = pendingObservations(
+    review({
+      observations: [
+        { id: 'o1', resolvedAt: null, type: null, text: 'A', requiresNewDocument: true, requestedDocumentName: 'ANEXO' },
+        { id: 'o2', resolvedAt: null, type: null, text: 'B\n\nDOCUMENTO A AGREGAR: CONSENTIMIENTO', requiresNewDocument: true },
+      ],
+    }),
+  )
+  assert.deepEqual(pending.map((observation) => observation.link), [
+    { mode: 'NEW', fileId: '', documentName: 'ANEXO' },
+    { mode: 'NEW', fileId: '', documentName: 'CONSENTIMIENTO' },
+  ])
+})
+
 test('pendingObservations ignora editableFields antiguos', () => {
   const pending = pendingObservations(
     review({
@@ -266,6 +285,47 @@ test('changedObservations envía requiresNewDocument al pasar a documento nuevo'
   const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'GENERAL', fileId: '' } }]
   assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'NEW', fileId: '' } }]), [
     { id: 'o1', typeId: 't1', text: 'Corregir', fileId: null, requiresNewDocument: true },
+  ])
+})
+
+test('changedObservations envía requiresNewDocument y el nombre al renombrar el documento nuevo', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'NEW', fileId: '', documentName: 'ANEXO' } }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'NEW', fileId: '', documentName: 'ANEXO DOS' } }]), [
+    { id: 'o1', typeId: 't1', text: 'Corregir', fileId: null, requiresNewDocument: true, requestedDocumentName: 'ANEXO DOS' },
+  ])
+})
+
+test('changedObservations reenvía el nombre explícito al editar solo el texto de un documento nuevo', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'NEW', fileId: '', documentName: 'AUTORIZACIÓN' } }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Cambiar redacción', link: { mode: 'NEW', fileId: '', documentName: 'autorizacion' } }]), [
+    { id: 'o1', typeId: 't1', text: 'Cambiar redacción', fileId: null, requiresNewDocument: true, requestedDocumentName: 'AUTORIZACION' },
+  ])
+})
+
+test('changedObservations reenvía el vínculo nuevo aunque solo cambie el tipo', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'NEW', fileId: '', documentName: 'ANEXO' } }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't2', text: 'Corregir', link: { mode: 'NEW', fileId: '', documentName: 'ANEXO' } }]), [
+    { id: 'o1', typeId: 't2', text: 'Corregir', fileId: null, requiresNewDocument: true, requestedDocumentName: 'ANEXO' },
+  ])
+})
+
+test('changedObservations compara el texto sin el sufijo legado en ambos lados', () => {
+  const initial = [{ id: 'o1', typeId: 't1', text: 'Corregir\n\nDOCUMENTO A AGREGAR: ANEXO', link: { mode: 'NEW', fileId: '', documentName: 'ANEXO' } }]
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir', link: { mode: 'NEW', fileId: '', documentName: 'ANEXO' } }]), [])
+  assert.deepEqual(changedObservations(initial, [{ id: 'o1', typeId: 't1', text: 'Corregir más', link: { mode: 'NEW', fileId: '', documentName: 'ANEXO' } }]), [
+    { id: 'o1', typeId: 't1', text: 'Corregir más', fileId: null, requiresNewDocument: true, requestedDocumentName: 'ANEXO' },
+  ])
+})
+
+test('las observaciones legadas sin requestedDocumentName conservan el nombre desde el sufijo', () => {
+  const source = review({ observations: [
+    { id: 'o1', resolvedAt: null, type: { id: 't1' }, text: 'Corregir\n\nDOCUMENTO A AGREGAR: ANEXO', requiresNewDocument: true },
+  ] })
+  const [group] = pendingObservationGroups(source)
+  assert.equal(group.text, 'Corregir')
+  assert.deepEqual(group.link, { mode: 'NEW', fileId: '', documentName: 'ANEXO' })
+  assert.deepEqual(changedObservationGroups([group], [{ ...group, text: 'Corregir más' }]), [
+    { id: 'o1', typeId: 't1', text: 'Corregir más', fileId: null, requiresNewDocument: true, requestedDocumentName: 'ANEXO' },
   ])
 })
 

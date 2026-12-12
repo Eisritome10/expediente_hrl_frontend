@@ -1,4 +1,5 @@
-import type { ObservationDocument } from '../../../types/entities.ts'
+import type { ObservationDocument, ProtocolFile } from '../../../types/entities.ts'
+import { documentNameKey } from './document-name-key.ts'
 import { mergeObservationGroups, splitAddDocumentText, type ReplaceDocument } from './observation-merge.ts'
 import { normalizeDocumentName } from './protocol-file-rules.ts'
 
@@ -13,6 +14,7 @@ export type WizardObservation = {
   typeName: string | null
   editableFields: string[]
   requiresNewDocument: boolean
+  requestedDocumentName?: string | null
   document: ObservationDocument | null
 }
 
@@ -28,6 +30,7 @@ type WizardReviewLike = {
     type: { name: string } | null
     text: string
     requiresNewDocument: boolean
+    requestedDocumentName?: string | null
     editableFields: string[]
     document: ObservationDocument | null
   }[]
@@ -54,6 +57,9 @@ export function wizardObservationsFromReviews(
         typeName: observation.type?.name ?? null,
         editableFields: [],
         requiresNewDocument: observation.requiresNewDocument,
+        ...(observation.requestedDocumentName !== undefined
+          ? { requestedDocumentName: observation.requestedDocumentName }
+          : {}),
         document: observation.document,
       })
     }
@@ -152,13 +158,18 @@ export type ObservationTask = { kind: ObservationTaskKind; label: string }
 export const GENERAL_OBSERVATION_COPY = 'Observación general: responde con el detalle de la corrección.'
 
 /** Nombre explícito del pedido; las observaciones antiguas pueden no incluirlo. */
-export function requestedDocumentName(o: { requiresNewDocument?: boolean; text?: string }): string | null {
-  return o.requiresNewDocument ? splitAddDocumentText(o.text ?? '').documentName || null : null
+export function requestedDocumentName(o: {
+  requiresNewDocument?: boolean
+  requestedDocumentName?: string | null
+  text?: string
+}): string | null {
+  if (!o.requiresNewDocument) return null
+  return o.requestedDocumentName?.trim() || splitAddDocumentText(o.text ?? '').documentName || null
 }
 
 /** Propone el primer pedido sin nombre ocupado, conservando uno que ya coincida. */
 export function proposedDocumentName(
-  observations: readonly { requiresNewDocument?: boolean; text?: string }[],
+  observations: readonly { requiresNewDocument?: boolean; requestedDocumentName?: string | null; text?: string }[],
   existingNames: readonly string[],
   currentName: string | null = null,
 ): string | null {
@@ -167,6 +178,39 @@ export function proposedDocumentName(
     .filter((name): name is string => name !== null && !occupied.has(normalizeDocumentName(name)))
   return available.find((name) => currentName !== null && normalizeDocumentName(name) === normalizeDocumentName(currentName))
     ?? available[0] ?? null
+}
+
+/**
+ * Convierte en reemplazo el pedido antiguo de agregar un documento que ya existe vigente.
+ * Solo aplica a ATTACHMENT vigentes y no toca las observaciones que ya tienen documento.
+ */
+export function replaceLegacyAddRequests(
+  observations: readonly WizardObservation[],
+  currentFiles: readonly Pick<ProtocolFile, 'id' | 'kind' | 'documentName' | 'documentId' | 'version' | 'current'>[],
+): WizardObservation[] {
+  return observations.map((observation) => {
+    if (observation.requiresNewDocument !== true || observation.document) return observation
+    const name = requestedDocumentName(observation)
+    if (name === null) return observation
+    const key = documentNameKey(name)
+    const file = currentFiles.find((candidate) => candidate.kind === 'ATTACHMENT'
+      && candidate.current === true
+      && candidate.documentName !== null
+      && documentNameKey(candidate.documentName) === key)
+    if (!file || file.documentName === null) return observation
+    return {
+      ...observation,
+      requiresNewDocument: false,
+      document: {
+        fileId: file.id,
+        documentId: file.documentId,
+        kind: 'ATTACHMENT',
+        documentName: file.documentName,
+        version: file.version,
+        superseded: false,
+      },
+    }
+  })
 }
 
 /** Cada alta consume un archivo; un destino compartido se reemplaza una sola vez. */

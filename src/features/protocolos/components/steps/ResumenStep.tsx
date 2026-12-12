@@ -39,14 +39,30 @@ function SummaryRow({ label, value, wide = false, strong = false, tabular = fals
   )
 }
 
-function SummaryDocumentRow({ title, draftFile, load }: {
+/** Documento del resumen; cubre tanto archivos del borrador como del servidor. */
+export type SummaryDocument = {
+  id?: string
+  originalName: string
+  sizeBytes: number
+  updatedAt?: string
+  kind?: ProtocolDraftFile['kind']
+  documentType?: string | null
+}
+
+/** Fila compartida de documento en los resúmenes de los asistentes. */
+export function SummaryDocumentRow({ title, draftFile, load, meta, note, optional = false }: {
   title: string
-  draftFile?: ProtocolDraftFile | null
+  draftFile?: SummaryDocument | null
   load?: () => Promise<Blob>
+  meta?: string
+  note?: string
+  optional?: boolean
 }) {
   if (!draftFile) {
     return (
-      <div className="ex-wizard-summary__doc-row ex-wizard-summary__doc-row--missing">
+      <div className={optional
+        ? 'ex-wizard-summary__doc-row ex-wizard-summary__doc-row--optional'
+        : 'ex-wizard-summary__doc-row ex-wizard-summary__doc-row--missing'}>
         <div className="ex-wizard-summary__doc-info">
           <p className="ex-wizard-summary__doc-title">{title}</p>
           <p className="ex-wizard-summary__doc-meta">Sin archivo adjunto</p>
@@ -55,7 +71,7 @@ function SummaryDocumentRow({ title, draftFile, load }: {
     )
   }
 
-  const showType = draftFile.kind === 'ATTACHMENT' && shouldShowDocumentTypeBadge(title, draftFile.documentType)
+  const showType = draftFile.kind === 'ATTACHMENT' && shouldShowDocumentTypeBadge(title, draftFile.documentType ?? null)
 
   return (
     <div className="ex-wizard-summary__doc-row">
@@ -69,13 +85,23 @@ function SummaryDocumentRow({ title, draftFile, load }: {
                 <span className="ex-protocolo-files__type-text">{draftFile.documentType}</span>
               </span>
             )}
-            <span className="ex-wizard-summary__doc-meta">{formatFileSize(draftFile.sizeBytes)}</span>
+            <span className="ex-wizard-summary__doc-meta">
+              {meta ? `${meta} · ${formatFileSize(draftFile.sizeBytes)}` : formatFileSize(draftFile.sizeBytes)}
+            </span>
           </div>
+          {note && <p className="ex-wizard-summary__doc-note">{note}</p>}
         </div>
       </div>
       {load && (
         <div className="ex-wizard-summary__doc-actions">
-          <DraftFileActions file={draftFile} load={load} />
+          <DraftFileActions
+            file={{
+              id: draftFile.id ?? draftFile.originalName,
+              originalName: draftFile.originalName,
+              ...(draftFile.updatedAt ? { updatedAt: draftFile.updatedAt } : {}),
+            }}
+            load={load}
+          />
         </div>
       )}
     </div>
@@ -265,15 +291,12 @@ export function ResumenStep({ onEditStep, files, loadDraftFile }: {
           <Stack gap={4}>
             <div className="ex-wizard-summary__subgroup">
               <h4 className="ex-wizard-summary__subheading">Protocolo</h4>
-              {files?.protocol ? (
-                <SummaryDocumentRow
-                  title={files.protocol.originalName}
-                  draftFile={files.protocol}
-                  load={loadDraftFile ? loadDraftFile(files.protocol) : undefined}
-                />
-              ) : (
-                <p className="ex-wizard-summary__empty-note">Sin archivo del protocolo</p>
-              )}
+              <SummaryDocumentRow
+                title={files?.protocol ? files.protocol.originalName : 'Protocolo'}
+                draftFile={files?.protocol ?? null}
+                load={files?.protocol && loadDraftFile ? loadDraftFile(files.protocol) : undefined}
+                optional
+              />
             </div>
 
             <hr className="ex-separator" />

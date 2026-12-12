@@ -1,10 +1,15 @@
 import { Stack } from '@hrl/core-ui'
-import type { ObservationLink } from './observation-document-link'
+import { Combobox } from '@/components/shared/Combobox'
+import { GENERAL_LINK, type ObservationLink } from './observation-document-link'
+import { RequestedDocumentsEditor } from './review-wizard/RequestedDocumentsEditor'
+import { ReviewRequestCard } from './review-wizard/ReviewRequestCard'
 
-const CONTROL_CLASS = 'ex-protocolo-observations__document-select'
-const LABEL_CLASS = 'ex-protocolo-observations__document-label'
+const HINT_CLASS = 'ex-protocolo-observations__hint'
 
-/** Selector controlado del documento relacionado con una observación. */
+/**
+ * Selector controlado del documento relacionado con una observación, con el mismo
+ * patrón del dictado: dos tarjetas excluyentes (documento existente / documento nuevo).
+ */
 export function ObservationDocumentSelect({
   id,
   value,
@@ -12,6 +17,7 @@ export function ObservationDocumentSelect({
   documents,
   loading = false,
   disabled = false,
+  nameError = null,
 }: {
   id: string
   value: ObservationLink
@@ -19,28 +25,44 @@ export function ObservationDocumentSelect({
   documents: { id: string; label: string }[]
   loading?: boolean
   disabled?: boolean
+  nameError?: string | null
 }) {
-  const selectValue = value.mode === 'EXISTING' && value.fileId ? `FILE:${value.fileId}` : value.mode
+  const existing = value.mode === 'EXISTING'
+  const isNew = value.mode === 'NEW'
+  const documentName = value.mode === 'NEW' ? value.documentName ?? '' : ''
+  const selectedLabel = documents.find((document) => document.id === value.fileId)?.label
 
-  function change(next: string) {
-    if (next === 'NEW') onChange({ mode: 'NEW', fileId: '' })
-    else if (next.startsWith('FILE:')) onChange({ mode: 'EXISTING', fileId: next.slice('FILE:'.length) })
-    else onChange({ mode: 'GENERAL', fileId: '' })
+  function changeMode(mode: 'EXISTING' | 'NEW', checked: boolean) {
+    if (!checked) {
+      onChange(GENERAL_LINK)
+      return
+    }
+    if (mode === 'EXISTING') onChange({ mode: 'EXISTING', fileId: existing ? value.fileId : '' })
+    else onChange({ mode: 'NEW', fileId: '', ...(documentName ? { documentName } : {}) })
   }
 
-  return <Stack className="ex-protocolo-observations__document-field">
-    {/* hrl-nativo: el label conserva htmlFor para el id del select. */}
-    <label htmlFor={id} className={LABEL_CLASS}>Documento relacionado</label>
-    {/* hrl-nativo: Input no reenvía id; se conservan el vínculo con label y los optgroup. */}
-    <select id={id} className={CONTROL_CLASS} value={selectValue} disabled={disabled || loading}
-      onChange={(event) => change(event.target.value)}>
-      <option value="GENERAL">General (sin documento)</option>
-      <option value="NEW">Requiere documento nuevo</option>
-      {documents.length > 0 && <optgroup label="Documento existente">
-        {documents.map((document) => <option key={document.id} value={`FILE:${document.id}`}>{document.label}</option>)}
-      </optgroup>}
-    </select>
-    {loading ? <p className="ex-protocolo-observations__hint">Cargando documentos…</p>
-      : documents.length === 0 ? <p className="ex-protocolo-observations__hint">El protocolo no tiene documentos vigentes para vincular.</p> : null}
+  return <Stack gap={4} className="ex-protocolo-observations__document-field">
+    <ReviewRequestCard icon="sh-refresh" title="Modificar documento existente"
+      description="El investigador subirá una versión nueva del documento elegido"
+      checked={existing} onCheckedChange={(checked) => changeMode('EXISTING', checked)}
+      summary={selectedLabel ?? 'Sin documento elegido'}
+      error={nameError ?? undefined} hasStoredContent={existing && Boolean(value.fileId)}>
+      <Combobox id={id} label="Documento a modificar" options={documents}
+        value={existing ? value.fileId : ''}
+        onChange={(fileId) => onChange(fileId ? { mode: 'EXISTING', fileId } : GENERAL_LINK)}
+        loading={loading} disabled={disabled}
+        emptyMessage="El protocolo no tiene documentos vigentes para vincular." />
+      {loading ? <p className={HINT_CLASS}>Cargando documentos…</p>
+        : documents.length === 0 ? <p className={HINT_CLASS}>El protocolo no tiene documentos vigentes para vincular.</p> : null}
+    </ReviewRequestCard>
+    <ReviewRequestCard icon="sh-plus" title="Agregar documento nuevo"
+      description="Nombra el documento que el investigador debe subir"
+      checked={isNew} onCheckedChange={(checked) => changeMode('NEW', checked)}
+      summary={documentName || 'Documento nuevo'}
+      error={nameError ?? undefined} hasStoredContent={isNew && Boolean(documentName)}>
+      <RequestedDocumentsEditor id={`${id}-new`} value={documentName ? [documentName] : []}
+        onChange={(list) => onChange({ mode: 'NEW', fileId: '', ...(list[0] ? { documentName: list[0] } : {}) })}
+        suggestions={[]} showError={Boolean(nameError)} disabled={disabled} maxItems={1} />
+    </ReviewRequestCard>
   </Stack>
 }

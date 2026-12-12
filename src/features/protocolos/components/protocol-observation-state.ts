@@ -21,8 +21,15 @@ export function partitionObservations<T extends { status?: ObservationStatus; re
     history: observations.filter(item => effectiveObservationStatus(item) === 'CORRECTED'),
   }
 }
-export function initialProtocolTab(status: string, observationId?: string | null) {
-  return observationId || ['OBSERVED', 'CIC_OBSERVED', 'CIEI_OBSERVED'].includes(status) ? 'observations' : 'information'
+export function initialProtocolTab(status: string, observationId?: string | null, tab?: string | null): 'information' | 'observations' | 'history' {
+  if (observationId || ['OBSERVED', 'CIC_OBSERVED', 'CIEI_OBSERVED'].includes(status)) return 'observations'
+  if (tab === 'observaciones') return 'observations'
+  if (tab === 'informacion') return 'information'
+  if (tab === 'historial') return 'history'
+  return 'information'
+}
+export function hasSubmissionInReview(submissions: readonly { observations: readonly { status: string }[] }[]): boolean {
+  return submissions.some(submission => submission.observations.some(observation => observation.status === 'IN_REVIEW'))
 }
 
 export function protocolObservationItems(reviews: readonly ResearcherProtocolReview[]) {

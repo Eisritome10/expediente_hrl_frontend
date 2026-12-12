@@ -6,6 +6,7 @@ import {
   CORRECTION_STEP_LABELS,
   CORRECTION_STEP_ORDER,
   clampStep,
+  correctionProgress,
   correctionShortcut,
   correctionStepValidity,
   correctionStepperStates,
@@ -15,38 +16,28 @@ import {
   stepForErrorCode,
   stepApplies,
   visibleCorrectionSteps,
-  dischargeSelectionEligible,
 } from '../src/features/protocolos/components/correction-wizard-steps.ts'
 
-test('descargo staff oculta datos y documentos; mine conserva sus pasos', () => {
+test('staff incluye datos y documentos; mine conserva sus pasos sin data', () => {
   const selection = [obs({ document: DOCUMENT, requiresNewDocument: true })]
-  assert.deepEqual(visibleCorrectionSteps(selection, selection, 'staff', 'DISCHARGE'), ['summary'])
-  assert.deepEqual(visibleCorrectionSteps(selection, [], 'staff', 'DISCHARGE'), ['selection', 'summary'])
+  assert.deepEqual(visibleCorrectionSteps(selection, [], 'staff'), ['selection', 'data', 'replace', 'add', 'summary'])
   assert.deepEqual(visibleCorrectionSteps(selection, selection, 'staff'), ['data', 'replace', 'add', 'summary'])
-  assert.deepEqual(visibleCorrectionSteps(selection, selection, 'mine', 'DISCHARGE'), ['replace', 'add', 'summary'])
-  for (const step of ['data', 'replace', 'add']) assert.equal(stepApplies(step, selection, 'staff', 'DISCHARGE'), false)
-  assert.equal(clampStep('data', ['summary']), 'summary')
+  assert.deepEqual(visibleCorrectionSteps(selection, selection, 'mine'), ['replace', 'add', 'summary'])
+  assert.equal(stepApplies('data', selection, 'mine'), false)
 })
 
-test('resumen de descargo exige texto, límite y un grupo elegible; ignora archivos y datos', () => {
-  const input = { step: 'summary', selectedCount: 1, kind: 'DISCHARGE', selectionEligible: true,
-    detail: 'Respuesta del investigador', dataError: 'Dato inválido', filesInvalid: true, uncoveredTasks: 3 }
-  assert.equal(correctionStepValidity(input), 'valid')
-  for (const detail of ['', '  ', 'x'.repeat(2001)]) {
-    assert.equal(correctionStepValidity({ ...input, detail }), 'invalid')
-  }
-  assert.equal(correctionStepValidity({ ...input, detail: 'x'.repeat(2000) }), 'valid')
-  for (const selectedCount of [0, 2]) assert.equal(correctionStepValidity({ ...input, selectedCount }), 'invalid')
-  assert.equal(correctionStepValidity({ ...input, selectionEligible: false }), 'invalid')
-  assert.equal(correctionStepValidity({ ...input, step: 'selection', selectionEligible: false }), 'invalid')
-})
-
-test('descargo admite solo CREATED y REJECTED en todas las hijas del grupo', () => {
-  assert.equal(dischargeSelectionEligible([]), false)
-  assert.equal(dischargeSelectionEligible([{ status: 'CREATED' }, { status: 'REJECTED' }]), true)
-  for (const status of ['PENDING_VERIFICATION', 'IN_DISCHARGE', 'CORRECTED', undefined, 'UNKNOWN']) {
-    assert.equal(dischargeSelectionEligible([{ status: 'CREATED' }, { status }]), false)
-  }
+test('el investigador valida el resumen de una observación general solo con texto', () => {
+  const observations = [obs({ id: 'o1', text: 'Corregir la observación' })]
+  const visible = visibleCorrectionSteps(observations)
+  assert.deepEqual(visible, ['summary'])
+  assert.equal(correctionStepValidity({
+    step: 'summary',
+    selectedCount: groupWizardObservations(observations).length,
+    dataError: null,
+    filesInvalid: false,
+    uncoveredTasks: 0,
+    detail: 'Respondo a la observación con el detalle de la corrección.',
+  }), 'valid')
 })
 
 const DOCUMENT = {
@@ -615,6 +606,27 @@ test('nextStepLabel indica el destino del avance', () => {
   assert.equal(nextStepLabel('data'), 'Continuar: Datos')
   assert.equal(nextStepLabel('replace'), 'Continuar: Reemplazar documentos')
   assert.equal(nextStepLabel('summary'), 'Continuar: Resumen')
+})
+
+test('correctionProgress suma el paso actual solo cuando es válido', () => {
+  const visible = ['replace', 'summary']
+  assert.equal(correctionProgress({ current: 'replace', visible, currentValidity: 'invalid' }), 0)
+  assert.equal(correctionProgress({ current: 'replace', visible, currentValidity: 'valid' }), 50)
+  assert.equal(correctionProgress({ current: 'summary', visible, currentValidity: 'invalid' }), 50)
+  assert.equal(correctionProgress({ current: 'summary', visible, currentValidity: 'valid' }), 100)
+})
+
+test('correctionProgress reparte el porcentaje entre los pasos visibles', () => {
+  const visible = ['data', 'replace', 'add', 'summary']
+  assert.equal(correctionProgress({ current: 'data', visible, currentValidity: 'valid' }), 25)
+  assert.equal(correctionProgress({ current: 'add', visible, currentValidity: 'incomplete' }), 50)
+  assert.equal(correctionProgress({ current: 'add', visible, currentValidity: 'valid' }), 75)
+})
+
+test('correctionProgress tolera pasos ocultos o listas vacías', () => {
+  assert.equal(correctionProgress({ current: 'data', visible: ['replace', 'summary'], currentValidity: 'invalid' }), 0)
+  assert.equal(correctionProgress({ current: 'data', visible: ['replace', 'summary'], currentValidity: 'valid' }), 50)
+  assert.equal(correctionProgress({ current: 'summary', visible: [], currentValidity: 'valid' }), 0)
 })
 
 test('el objetivo del borrador oculta selection y conserva el avance aplicable al reabrir', () => {

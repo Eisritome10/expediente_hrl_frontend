@@ -164,7 +164,7 @@ export function FileViewerDialog({ name, title = 'Vista de archivo', file, showU
       <header className="ex-protocolo-file-viewer__topbar">
         <div className="ex-protocolo-file-viewer__topbar-left">
           <IconButton data-slot="button" icon="sh-close" className="ex-protocolo-file-viewer__icon-btn"
-            aria-label="Cerrar visor" title="Cerrar (Esc)" onClick={onClose} />
+            aria-label="Cerrar visor" title="Cerrar visor" onClick={onClose} />
           <FileVisual name={name} className="ex-protocolo-file-viewer__file-icon" />
           <div className="ex-protocolo-file-viewer__title-group">
             <span className="ex-protocolo-file-viewer__filename" title={name}>{name}</span>
@@ -174,16 +174,16 @@ export function FileViewerDialog({ name, title = 'Vista de archivo', file, showU
         {kind !== null && !error && (
           <div role="toolbar" aria-label="Controles de zoom" className="ex-protocolo-file-viewer__toolbar">
             <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-file-viewer__tool-btn" disabled={zoom <= ZOOM_MIN}
-              onClick={() => setZoom((current) => zoomOut(current))} aria-label="Alejar" title="Alejar (−)">
+              onClick={() => setZoom((current) => zoomOut(current))} aria-label="Alejar" title="Alejar">
               <span aria-hidden="true">−</span>
             </Button>
             <span role="status" className="ex-protocolo-file-viewer__zoom">{formatZoom(zoom)}</span>
             <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-file-viewer__tool-btn" disabled={zoom >= ZOOM_MAX}
-              onClick={() => setZoom((current) => zoomIn(current))} aria-label="Acercar" title="Acercar (+)">
+              onClick={() => setZoom((current) => zoomIn(current))} aria-label="Acercar" title="Acercar">
               <span aria-hidden="true">+</span>
             </Button>
             <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-file-viewer__tool-btn" onClick={() => setZoom(ZOOM_DEFAULT)}
-              aria-label="Restablecer zoom al 100%" title="Restablecer (0)">
+              aria-label="Restablecer zoom al 100%" title="Restablecer zoom al 100%">
               <Icon name="sh-refresh" aria-hidden="true" />
             </Button>
           </div>
@@ -191,12 +191,12 @@ export function FileViewerDialog({ name, title = 'Vista de archivo', file, showU
         <div className="ex-protocolo-file-viewer__topbar-right">
           {file && (
             <Button data-slot="button" type="button" tone="plain" className={cx('ex-protocolo-file-viewer__action-btn', showDetails && 'ex-protocolo-file-viewer__action-btn--active')}
-              aria-expanded={showDetails} aria-label="Metadatos" onClick={() => setShowDetails((current) => !current)}>
+              aria-expanded={showDetails} aria-label="Metadatos" title="Metadatos" onClick={() => setShowDetails((current) => !current)}>
               <Icon name="sh-info" className="ex-protocolo-file-viewer__action-icon" aria-hidden="true" /><span className="ex-protocolo-file-viewer__action-label">Metadatos</span>
             </Button>
           )}
           <Button data-slot="button" type="button" tone="plain" className="ex-protocolo-file-viewer__action-btn ex-protocolo-file-viewer__download-btn"
-            disabled={!blob} onClick={download} aria-label={`Descargar ${name}`}>
+            disabled={!blob} onClick={download} aria-label={`Descargar ${name}`} title={`Descargar ${name}`}>
             <Icon name="sh-export" aria-hidden="true" /><span className="ex-protocolo-file-viewer__download-label">Descargar</span>
           </Button>
         </div>

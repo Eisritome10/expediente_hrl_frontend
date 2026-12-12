@@ -173,14 +173,34 @@
 .ex-protocolo-observations__change-line { display: flex; min-width: 0; align-items: flex-start; gap: var(--space-2); }
 .ex-protocolo-observations__change-icon { margin-top: calc(var(--space-1) / 2); width: var(--space-4); height: var(--space-4); flex-shrink: 0; }
 .ex-protocolo-observations__superseded { margin-inline-start: var(--space-2); background: var(--muted); padding-inline: calc(var(--space-3) / 2); font-size: var(--text-xs); font-weight: var(--weight-medium); }
-.ex-protocolo-observations__email { min-width: 0; gap: var(--space-2); padding-top: var(--space-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.ex-protocolo-observations__email { min-width: 0; gap: var(--space-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .ex-protocolo-observations__email-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--weight-medium); text-decoration: underline; overflow-wrap: anywhere; }
 .ex-protocolo-observations__email-term,
 .ex-protocolo-observations__email-value { display: inline; }
 .ex-protocolo-observations__email-term { font-weight: var(--weight-semibold); }
 .ex-protocolo-observations__document-label { font-weight: var(--weight-medium); }
-.ex-protocolo-observations__heading,
-.ex-protocolo-observations__email-instructions { margin: 0; padding: 0; }
+.ex-protocolo-observations__heading { margin: 0; padding: 0; }
+.ex-protocolo-observations__email-dialog { min-width: 0; gap: var(--space-3); }
+.ex-protocolo-observations__email-intro,
+.ex-protocolo-observations__email-footer-note { font-size: var(--text-sm); color: var(--muted-foreground); overflow-wrap: anywhere; }
+.ex-protocolo-observations__email-template {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+}
+.ex-protocolo-observations__email-template-title { font-weight: var(--weight-semibold); }
+.ex-protocolo-observations__email-template-fields { display: grid; min-width: 0; gap: var(--space-2); font-size: var(--text-sm); }
+.ex-protocolo-observations__email-template-row { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--space-1); }
+.ex-protocolo-observations__email-line { display: block; overflow-wrap: anywhere; }
+.ex-protocolo-observations__email-template-row .ex-protocolo-observations__email-value { overflow-wrap: anywhere; }
+.ex-protocolo-observations__email-template-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-width: 0; }
+.ex-protocolo-observations__email-action.hrl-btn { min-width: 44px; min-height: 44px; height: auto; white-space: normal; }
+.ex-protocolo-observations__email-dialog-footer { width: 100%; }
+.ex-protocolo-observations__email-template-actions :is(button, a):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .ex-protocolo-observations__document-select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; height: auto; background: var(--muted); color: var(--foreground); border: 0; padding: var(--space-2) var(--space-3); font: inherit; font-size: var(--text-sm); transition: background var(--transition-fast); }
 .ex-protocolo-observations__document-select:disabled { cursor: not-allowed; opacity: 0.5; }
 :where(button, a, select, summary)[class^="ex-protocolo-observations__"]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -196,6 +216,8 @@
   .ex-protocolo-observations__register { align-items: flex-end; }
   .ex-protocolo-observations__responsive-action { width: auto; }
   .ex-protocolo-observations__report-empty { font-size: var(--text-xs); }
+  .ex-protocolo-observations__email-template-row { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); gap: var(--space-3); }
+  .ex-protocolo-observations__email-footer-note { flex: 1; }
 }
 @media (min-width: 768px) {
   .ex-protocolo-observations__group-item { grid-template-columns: repeat(12, minmax(0, 1fr)); }
@@ -215,11 +237,9 @@
 }
 .ex-protocolo-review__footer { width: 100%; }
 .ex-protocolo-review__form,
-.ex-protocolo-review__fieldset,
-.ex-protocolo-review__discharge { display: grid; min-width: 0; gap: var(--space-4); }
+.ex-protocolo-review__fieldset { display: grid; min-width: 0; gap: var(--space-4); }
 .ex-protocolo-review__fieldset,
 .ex-protocolo-submission__fields { margin: 0; padding: 0; border: 0; min-width: 0; }
-.ex-protocolo-review__discharge { gap: var(--space-3); }
 .ex-protocolo-review__text { font-size: var(--text-sm); color: var(--foreground); overflow-wrap: anywhere; }
 .ex-protocolo-review__expedient { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
 .ex-protocolo-review__notice { padding: var(--space-4); background: var(--muted); font-size: var(--text-sm); overflow-wrap: anywhere; }

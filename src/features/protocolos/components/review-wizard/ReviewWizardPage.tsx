@@ -5,6 +5,7 @@ import { FocusLayout } from '@/components/layout/FocusLayout'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormStepper } from '@/components/shared/form-stepper'
+import { WizardFooter } from '@/components/shared/WizardFooter'
 import { downloadReviewDraftReport } from '@/api/review-drafts'
 import { useObservationTypes } from '@/hooks/useObservationTypes'
 import { useAvailableRequestableDocuments } from '@/hooks/useRequestableDocuments'
@@ -91,11 +92,12 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
   const [exitError, setExitError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [reportError, setReportError] = useState<string | null>(null)
-  const [showErrors, setShowErrors] = useState(false)
+  const [errorStep, setErrorStep] = useState<ReviewStepId | null>(null)
   const [serverErrorStep, setServerErrorStep] = useState<ReviewStepId | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const previousStep = useRef(state.step)
   const current = state.step
+  const showErrors = errorStep === current
   const index = REVIEW_STEP_ORDER.indexOf(current)
   const maxIndex = REVIEW_STEP_ORDER.indexOf(state.maxStep)
   const next = nextReviewStep(current)
@@ -103,12 +105,12 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
   const reportBusy = state.uploadingReport || state.removingReport
   const busy = submitting || exiting || reportBusy
   const locked = busy || confirmOpen || exitOpen || !state.hydrated || types.isError
-  const observationsError = validateWizardObservations(state.observations)
+  const observationsError = validateWizardObservations(state.observations, source.blocklist)
   const validity = {
-    observations: reviewStepValidity({ step: 'observations', observations: state.observations }),
-    requests: reviewStepValidity({ step: 'requests', observations: state.observations }),
-    report: reviewStepValidity({ step: 'report', observations: state.observations }),
-    summary: reviewStepValidity({ step: 'summary', observations: state.observations }),
+    observations: reviewStepValidity({ step: 'observations', observations: state.observations, blocklist: source.blocklist }),
+    requests: reviewStepValidity({ step: 'requests', observations: state.observations, blocklist: source.blocklist }),
+    report: reviewStepValidity({ step: 'report', observations: state.observations, blocklist: source.blocklist }),
+    summary: reviewStepValidity({ step: 'summary', observations: state.observations, blocklist: source.blocklist }),
   }
   const expandedCount = expandedObservationCount(state.observations)
   const stepperStates = reviewStepperStates({ current, maxStep: state.maxStep, validity, serverErrorStep })
@@ -144,12 +146,12 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
     : getProtocolErrorMessage(error)
 
   const validateStep = (step: ReviewStepId) => {
-    setShowErrors(true)
+    setErrorStep(step)
     if (validity[step] !== 'invalid') return true
     if (step === 'observations' || step === 'requests') {
       const issuesForStep = step === 'observations' ? basicIssues : requestIssues
-      const observationIndex = state.observations.findIndex((observation) => issuesForStep(observation).length > 0)
-      const issue = observationIndex >= 0 ? issuesForStep(state.observations[observationIndex])[0] : null
+      const observationIndex = state.observations.findIndex((observation) => issuesForStep(observation, source.blocklist).length > 0)
+      const issue = observationIndex >= 0 ? issuesForStep(state.observations[observationIndex], source.blocklist)[0] : null
       setFormError(issue ? `Observación ${observationIndex + 1}: ${observationIssueMessage(issue)}` : observationsError)
     } else setFormError(observationsError)
     return false
@@ -221,7 +223,7 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
       setFormError(errorMessage(error))
       const step = reviewStepForErrorCode(error instanceof ApiError ? error.body?.code : undefined)
       if (step !== null) {
-        setShowErrors(true)
+        setErrorStep(step)
         setServerErrorStep(step)
         state.goTo(step)
       }
@@ -288,20 +290,13 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
         const step = REVIEW_STEP_ORDER.find((step) => step === id)
         if (step && REVIEW_STEP_ORDER.indexOf(step) <= maxIndex) goTo(step)
       }} />}
-    footer={<Stack direction="row" wrap align="center" justify="between" gap={2} data-slot="review-wizard-actions" className="ex-review-page__actions">
-      {prev !== null ? (
-        <Button type="button" tone="ghost" disabled={locked} onClick={() => goTo(prev)}
-          className="ex-review-page__action">
-          <Icon name="sh-chevron" className="ex-icon--back" />Anterior
-        </Button>
-      ) : <span aria-hidden="true" />}
-      {next !== null && <Button type="button" disabled={locked} onClick={handleNext}
-        className="ex-review-page__action">
+    footer={<WizardFooter onPrevious={prev !== null ? () => goTo(prev) : undefined} previousDisabled={locked}>
+      {next !== null && <Button type="button" tone="cta" disabled={locked} onClick={handleNext}>
         <span>Continuar: {REVIEW_STEP_LABELS[next]}</span><Icon name="sh-chevron" />
       </Button>}
-      {current === 'summary' && <Button type="button" tone="cta" className="ex-review-page__action" loading={submitting} loadingText="Revisar y registrar"
+      {current === 'summary' && <Button type="button" tone="cta" loading={submitting} loadingText="Revisar y registrar"
         disabled={locked} onClick={openSubmit}>Revisar y registrar</Button>}
-    </Stack>}>
+    </WizardFooter>}>
     <Stack data-slot="review-wizard-content" gap={4} onKeyDown={handleKeyDown}>
       {types.isError || (!state.hydrated && state.draftQuery.isError) ? <Alert tone="error"
         title="No se pudo cargar el borrador o los tipos de observación"
@@ -333,7 +328,10 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
               onUpdate={state.updateObservation} />}
             {current === 'requests' && <ReviewRequestsStep observations={state.observations}
               documents={source.documents} suggestions={suggestions.data ?? []} showErrors={showErrors}
-              onUpdate={state.updateObservation} />}
+              blocklist={source.blocklist} onUpdate={(key, patch) => {
+                if ('modifyDocuments' in patch || 'addDocuments' in patch) setErrorStep(null)
+                state.updateObservation(key, patch)
+              }} />}
             {current === 'report' && <ReviewReportStep report={state.report} uploading={reportBusy} error={reportError}
               onUpload={(file) => { void changeReport(file) }} onRemove={() => { void changeReport(null) }}
               load={() => downloadReviewDraftReport(source.protocolId, source.committee)} />}

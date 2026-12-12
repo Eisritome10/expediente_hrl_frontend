@@ -351,7 +351,7 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
   justify-content: flex-end;
 }
 .ex-protocolo-file-dialog__button.hrl-btn { min-height: 44px; flex-shrink: 0; }
-.ex-protocolo-file-dialog__icon-button.hrl-btn { width: 44px; min-width: 44px; min-height: 44px; justify-content: center; }
+.ex-protocolo-file-dialog__download.hrl-iconbtn { width: 44px; min-width: 44px; min-height: 44px; flex-shrink: 0; }
 .ex-protocolo-file-dialog__viewer { display: contents; }
 .ex-protocolo-file-dialog__viewer > button { width: 44px; min-width: 44px; min-height: 44px; }
 .ex-protocolo-file-dialog__info {
@@ -727,13 +727,9 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
 .ex-protocolo-file-row__caption { display: block; font-size: var(--text-xs); color: var(--muted-foreground); }
 .ex-protocolo-file-row__filename { display: block; font-size: var(--text-sm); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .ex-protocolo-file-row__metadata { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--muted-foreground); }
-.ex-protocolo-file-row__menu { width: 100%; }
-.ex-protocolo-file-row__menu > span { width: 100%; }
-.ex-protocolo-file-row__options.hrl-btn { min-height: 44px; width: 100%; justify-content: center; }
+.ex-protocolo-file-row__actions { width: 100%; min-width: 0; }
+.ex-protocolo-file-row__icon.hrl-iconbtn { min-height: 44px; min-width: 44px; flex-shrink: 0; }
 .ex-protocolo-file-row__hidden { display: none; }
-.ex-protocolo-file-row__actions--report { width: 100%; min-width: 0; }
-.ex-protocolo-file-row__more.hrl-iconbtn { min-height: 44px; min-width: 44px; flex-shrink: 0; }
-.ex-protocolo-file-row__equal.hrl-btn { flex: 1; }
 .hrl-menu__item:has(.ex-protocolo-file-row__menu-label) { min-height: 44px; }
 @media (pointer: coarse) {
   .ex-protocolo-file-row__open.hrl-btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -760,7 +756,7 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
     min-width: 0;
   }
   .ex-protocolo-file-dialog__viewer > button { width: 100%; min-width: 0; }
-  .ex-protocolo-file-dialog__icon-button.hrl-btn {
+  .ex-protocolo-file-dialog__download.hrl-iconbtn {
     flex: 1 1 calc(50% - var(--space-2));
     width: auto;
     min-width: 0;
@@ -779,11 +775,7 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
 }
 @media (min-width: 768px) {
   .ex-protocolo-file-row.hrl-stack { flex-direction: row; align-items: center; }
-  .ex-protocolo-file-row__menu { width: auto; flex-shrink: 0; }
-  .ex-protocolo-file-row__menu > span { width: auto; }
-  .ex-protocolo-file-row__options.hrl-btn { width: auto; }
-  .ex-protocolo-file-row__actions--report { width: auto; flex-shrink: 0; }
-  .ex-protocolo-file-row__equal.hrl-btn { flex: none; }
+  .ex-protocolo-file-row__actions { width: auto; flex-shrink: 0; }
 }
 @media (min-width: 1024px) {
   .ex-protocolo-files__gallery { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }

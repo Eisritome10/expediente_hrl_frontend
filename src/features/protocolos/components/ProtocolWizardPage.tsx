@@ -8,6 +8,7 @@ import gsap from 'gsap'
 import { Button, Icon, Stack } from '@hrl/core-ui'
 import { FocusLayout } from '@/components/layout/FocusLayout'
 import { FormStepper } from '@/components/shared/form-stepper'
+import { WizardFooter } from '@/components/shared/WizardFooter'
 import { AutosaveBadge } from '@/features/protocolos/components/AutosaveBadge'
 import { notify } from '@/lib/notify'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
@@ -486,33 +487,34 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         }}
       />}
       footer={
-        <Stack direction="row" wrap align="center" justify="between" gap={2} data-slot="protocol-wizard-actions" className="ex-wizard-page__actions">
-          {stepIndex > 0 ? (
-            <Button data-slot="button" type="button" tone="ghost" onClick={goBack} disabled={registrationBusy || createProtocol.isSuccess} className="ex-wizard-page__previous">
-              <Icon name="sh-chevron" className="ex-icon--back" />
-              Anterior
-            </Button>
-          ) : <span aria-hidden="true" />}
-          {isLastStep ? (
-            <Button data-slot="button" type="button" disabled={externalChange !== null || registrationBusy || createProtocol.isSuccess
-              || checkingRegistration || registeredExpedient.isFetching || reviewingReferences || registeredProtocolId !== null}
-              onClick={() => { void openRegistration() }}>
-              {uploadingFiles ? 'Subiendo archivos…' : 'Registrar protocolo'}
-            </Button>
-          ) : (
-            <Button data-slot="button" type="button" onClick={goNext} disabled={registrationBusy || createProtocol.isSuccess} className="ex-wizard-page__continue">
-              {returnToSummary ? (
-                <>
-                  <span className="ex-wizard-page__compact-label">Guardar</span>
-                  <span className="ex-wizard-page__full-label">Guardar y volver al resumen</span>
-                </>
-              ) : (
-                <span>Continuar<span className="ex-wizard-page__full-label">: {STEPS[stepIndex + 1].label}</span></span>
-              )}
-              <Icon name="sh-chevron" />
-            </Button>
-          )}
-        </Stack>
+        <div data-slot="protocol-wizard-actions">
+          <WizardFooter
+            onPrevious={stepIndex > 0 ? goBack : undefined}
+            previousDisabled={registrationBusy || createProtocol.isSuccess}
+          >
+            {isLastStep ? (
+              <Button data-slot="button" type="button" tone="cta"
+                disabled={externalChange !== null || registrationBusy || createProtocol.isSuccess
+                  || checkingRegistration || registeredExpedient.isFetching || reviewingReferences || registeredProtocolId !== null}
+                onClick={() => { void openRegistration() }}>
+                {uploadingFiles ? 'Subiendo archivos…' : 'Registrar protocolo'}
+              </Button>
+            ) : (
+              <Button data-slot="button" type="button" tone="cta" onClick={goNext}
+                disabled={registrationBusy || createProtocol.isSuccess} className="ex-wizard-page__continue">
+                {returnToSummary ? (
+                  <>
+                    <span className="ex-wizard-page__compact-label">Guardar</span>
+                    <span className="ex-wizard-page__full-label">Guardar y volver al resumen</span>
+                  </>
+                ) : (
+                  <span>Continuar<span className="ex-wizard-page__full-label">: {STEPS[stepIndex + 1].label}</span></span>
+                )}
+                <Icon name="sh-chevron" />
+              </Button>
+            )}
+          </WizardFooter>
+        </div>
       }
     >
       <Stack data-slot="protocol-wizard-content" gap={4} className="ex-wizard-page">

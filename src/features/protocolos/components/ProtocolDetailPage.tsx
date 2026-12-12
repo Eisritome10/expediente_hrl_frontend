@@ -78,10 +78,11 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
   const [reviewAction, setReviewAction] = useState<'approve' | null>(null)
   const [ethicsDialogOpen, setEthicsDialogOpen] = useState(false)
   const targetObservation = new URLSearchParams(location.search).get('observacion')
+  const tabParam = new URLSearchParams(location.search).get('pestana')
   const [selectedTab, selectTab] = useState<{ target: string | null; value: string } | null>(null)
   const tab = selectedTab?.target === targetObservation ? selectedTab.value : null
   const setTab = (value: string) => selectTab({ target: targetObservation, value })
-  const activeTab = tab ?? (protocol ? initialProtocolTab(protocol.status, targetObservation) : 'information')
+  const activeTab = tab ?? (protocol ? initialProtocolTab(protocol.status, targetObservation, tabParam) : 'information')
   const [dataOpen, setDataOpen] = useState(true)
   const autoOpenedFor = useRef<string | null>(null)
   useEffect(() => {

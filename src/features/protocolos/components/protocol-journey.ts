@@ -108,9 +108,11 @@ export function buildJourney(protocol: JourneyProtocol, isPrincipal: boolean = t
   if (concluded) {
     detail = 'Tu protocolo completó todas las etapas y cuenta con aprobación ética.'
   } else if (needsAction) {
-    detail = isPrincipal
-      ? `El ${committee} pidió cambios. Revisa las observaciones en la pestaña «Observaciones»; el investigador principal puede enviar el documento corregido de las que estén pendientes de corrección.`
-      : `El ${committee} pidió cambios. Revisa las observaciones en la pestaña «Observaciones». Solo el investigador principal puede enviar la subsanación.`
+    detail = audience === 'researcher' && protocol.hasPendingSubmission
+      ? `Tu subsanación fue enviada. El ${committee} la está verificando; no necesitas hacer nada por ahora.`
+      : isPrincipal
+        ? `El ${committee} pidió cambios. Corrige las observaciones y envía tu subsanación.`
+        : `El ${committee} pidió cambios. Solo el investigador principal puede enviar la subsanación.`
   } else if (corrected) {
     detail = `Las observaciones ya fueron corregidas. El ${committee} volverá a evaluar tu protocolo.`
   } else {
@@ -132,9 +134,15 @@ export function buildJourney(protocol: JourneyProtocol, isPrincipal: boolean = t
   const nextStep = concluded
     ? null
     : needsAction
-      ? audience === 'staff' && protocol.hasPendingSubmission
-        ? `Evaluar la subsanación en «Observaciones» para continuar con el ${committee}`
-        : `Corregir las observaciones y volver a la evaluación del ${committee}`
+      ? audience === 'staff'
+        ? protocol.hasPendingSubmission
+          ? `Evaluar la subsanación en «Observaciones» para continuar con el ${committee}`
+          : `Corregir las observaciones y volver a la evaluación del ${committee}`
+        : protocol.hasPendingSubmission
+          ? `Evaluación de la subsanación por el ${committee}`
+          : isPrincipal
+            ? 'Enviar la subsanación para que el comité vuelva a evaluarla'
+            : 'Esperar a que el investigador principal envíe la subsanación'
       : inEthics
         ? 'Conclusión del proceso con la aprobación ética'
         : `Evaluación del ${ETHICS}`

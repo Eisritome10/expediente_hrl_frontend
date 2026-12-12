@@ -407,6 +407,10 @@
   background: var(--warning-soft);
   border-color: color-mix(in srgb, var(--warning) 40%, var(--border));
 }
+.ex-wizard-summary__doc-row--optional {
+  background: var(--surface-sunken);
+  border-color: var(--border);
+}
 .ex-wizard-summary__doc-lead {
   display: flex;
   align-items: center;
@@ -443,6 +447,13 @@
   font-size: var(--text-sm);
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
+}
+.ex-wizard-summary__doc-note {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--destructive-text);
+  overflow-wrap: anywhere;
 }
 .ex-wizard-summary__doc-actions {
   display: flex;
@@ -504,12 +515,9 @@
 }
 .ex-wizard-edit { min-inline-size: 0; }
 .ex-wizard-page, .ex-wizard-page__panel { min-inline-size: 0; }
-.ex-wizard-page__actions { inline-size: 100%; max-inline-size: 62rem; margin-inline: auto; }
-.ex-wizard-page__actions .hrl-btn, .ex-wizard-page .hrl-btn { min-block-size: 44px; }
-.ex-wizard-page__actions .hrl-btn { max-inline-size: 100%; }
+.ex-wizard-page .hrl-btn { min-block-size: 44px; }
 .ex-wizard-page__continue.hrl-btn { block-size: auto; min-inline-size: 0; white-space: normal; text-align: center; }
 .ex-wizard-page__continue > span { min-inline-size: 0; overflow-wrap: anywhere; }
-.ex-wizard-page__actions svg { flex-shrink: 0; }
 .ex-wizard-page__compact-label { display: inline; }
 .ex-wizard-page__full-label { display: none; }
 .ex-wizard-page__upload-status {
@@ -527,19 +535,14 @@
 .ex-wizard-page__step-title:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--radius-xs); }
 .ex-wizard-page__step-description { margin: 0; font-size: var(--text-sm); color: var(--muted-foreground); }
 .ex-wizard-notice .hrl-btn { min-block-size: 44px; }
-.ex-wizard-page [hidden], .ex-wizard-page__actions[hidden], .ex-wizard-notice[hidden] { display: none; }
-@media (max-width: 639px) {
-  .ex-wizard-page__actions { gap: var(--space-2); }
-  .ex-wizard-page__actions > .hrl-btn { flex: 1 1 0; justify-content: center; }
-}
+.ex-wizard-page [hidden], .ex-wizard-notice[hidden] { display: none; }
 @media (min-width: 640px) {
   .ex-wizard-card, .ex-wizard-picker, .ex-wizard-expediente__surface, .ex-wizard-summary__section { padding: var(--space-5); }
-  .ex-wizard-page__actions { gap: var(--space-3); }
   .ex-wizard-page__compact-label { display: none; }
   .ex-wizard-page__full-label { display: inline; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ex-wizard-page__actions .hrl-btn, .ex-wizard-notice .hrl-btn { transition: none; }
+  .ex-wizard-notice .hrl-btn { transition: none; }
 }
 .ex-wizard-edit__title, .ex-wizard-edit__help, .ex-wizard-edit__rule, .ex-wizard-edit__step-title { margin: 0; padding: 0; }
 .ex-wizard-edit__title { font-size: var(--text-md); font-weight: var(--weight-semibold); }
@@ -547,21 +550,14 @@
 .ex-wizard-edit__rule { color: var(--muted-foreground); font-size: var(--text-sm); }
 .ex-wizard-edit__step-title { margin-block-end: var(--space-3); font-size: var(--text-md); font-weight: var(--weight-semibold); }
 .ex-wizard-edit__form > * + * { margin-block-start: var(--space-4); }
-.ex-wizard-edit__actions { inline-size: 100%; max-inline-size: 72rem; margin-inline: auto; }
-.ex-wizard-edit__actions .hrl-btn { min-block-size: 44px; gap: var(--space-1); padding-inline: var(--space-2); font-size: var(--text-xs); }
-/* Texto oscuro fijo sobre ámbar en ambos temas, como .hrl-banda--aviso. */
-.ex-wizard-edit__previous.hrl-btn { background: var(--warning); color: var(--mascota-tinta); }
-.ex-wizard-edit__previous.hrl-btn:hover { background: var(--warning); color: var(--mascota-tinta); opacity: .9; }
 .ex-wizard-edit__save-actions { display: contents; }
 .ex-wizard-edit [hidden], .ex-wizard-summary [hidden], .ex-wizard-exit__actions[hidden] { display: none; }
 @media (min-width: 640px) {
   .ex-wizard-exit__actions { flex-direction: row; align-items: center; justify-content: space-between; }
   .ex-wizard-exit__primary-group { flex-direction: row; align-items: center; inline-size: auto; }
   .ex-wizard-exit__actions .hrl-btn { inline-size: auto; }
-  .ex-wizard-edit__actions { gap: var(--space-3); }
-  .ex-wizard-edit__actions .hrl-btn { gap: var(--space-2); padding-inline: var(--space-4); font-size: var(--text-sm); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ex-wizard-summary .hrl-btn, .ex-wizard-exit__actions .hrl-btn,
-  .ex-wizard-expedient-notice__actions .hrl-btn, .ex-wizard-edit__actions .hrl-btn { transition: none; }
+  .ex-wizard-expedient-notice__actions .hrl-btn { transition: none; }
 }

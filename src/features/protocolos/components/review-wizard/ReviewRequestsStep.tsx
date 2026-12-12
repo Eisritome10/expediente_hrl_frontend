@@ -1,7 +1,8 @@
 import { useEffect, useId } from 'react'
 import { MultiCombobox } from '@/components/shared/MultiCombobox'
 import { Stack } from '@hrl/core-ui'
-import { REQUESTED_DOCUMENTS_MAX, requestIssues } from '@/features/protocolos/components/review-wizard-model'
+import { REQUESTED_DOCUMENTS_MAX, blockedNameMessage, blockedNameReason, requestIssues } from '@/features/protocolos/components/review-wizard-model'
+import type { RequestedNameBlocklist } from '@/features/protocolos/components/review-wizard-model'
 import { RequestedDocumentsEditor } from './RequestedDocumentsEditor'
 import { ReviewRequestCard } from './ReviewRequestCard'
 import type { RequestableDocument, ReviewDraftObservation } from '@/types/entities'
@@ -11,6 +12,7 @@ interface ReviewRequestsStepProps {
   documents: { id: string; label: string }[]
   suggestions: RequestableDocument[]
   showErrors: boolean
+  blocklist: RequestedNameBlocklist
   onUpdate: (key: string, patch: Partial<Omit<ReviewDraftObservation, 'key'>>) => void
 }
 
@@ -18,7 +20,7 @@ function countLabel(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`
 }
 
-export function ReviewRequestsStep({ observations, documents, suggestions, showErrors,
+export function ReviewRequestsStep({ observations, documents, suggestions, showErrors, blocklist,
   onUpdate }: ReviewRequestsStepProps) {
   const id = useId()
   const observation = observations[0]
@@ -31,9 +33,18 @@ export function ReviewRequestsStep({ observations, documents, suggestions, showE
 
   if (!observation) return <p className="ex-review-note">Completa la observación para configurar sus solicitudes.</p>
 
-  const issues = showErrors ? requestIssues(observation) : []
+  const issues = requestIssues(observation, blocklist)
   const documentsCount = documents.filter((document) => observation.fileIds.includes(document.id)).length
   const requestedCount = observation.requestedDocuments.length
+  const blockedNames = observation.requestedDocuments.flatMap((name) => {
+    const reason = blockedNameReason(name, blocklist)
+    return reason ? [blockedNameMessage(reason, name)] : []
+  })
+  const docsError = showErrors && issues.includes('DOCUMENTS')
+  const requestedEmpty = showErrors && issues.includes('REQUESTED')
+  const requestedError = issues.includes('BLOCKED')
+    ? blockedNames.join(' ')
+    : requestedEmpty ? 'Agrega al menos un documento' : undefined
   const update = (patch: Partial<Omit<ReviewDraftObservation, 'key'>>) => onUpdate(observation.key, patch)
 
   return <Stack gap={4}>
@@ -44,10 +55,10 @@ export function ReviewRequestsStep({ observations, documents, suggestions, showE
           description="El investigador subirá una versión nueva de cada documento"
           checked={observation.modifyDocuments} onCheckedChange={(modifyDocuments) => update({ modifyDocuments })}
           summary={countLabel(documentsCount, 'documento elegido', 'documentos elegidos')}
-          error={issues.includes('DOCUMENTS') ? 'Elige al menos un documento' : undefined}
+          error={docsError ? 'Elige al menos un documento' : undefined}
           hasStoredContent={observation.fileIds.length > 0}>
           <label className="ex-form-label" htmlFor={`${id}-files`}>Documentos a modificar</label>
-          <MultiCombobox id={`${id}-files`} label="Documentos a modificar" options={documents} value={observation.fileIds} onChange={(fileIds) => update({ fileIds })} placeholder="Agregar documento..." aria-invalid={issues.includes('DOCUMENTS')} />
+          <MultiCombobox id={`${id}-files`} label="Documentos a modificar" options={documents} value={observation.fileIds} onChange={(fileIds) => update({ fileIds })} placeholder="Agregar documento..." aria-invalid={docsError} />
           <p className="ex-review-requests__count" aria-live="polite">{countLabel(documentsCount, 'documento elegido', 'documentos elegidos')}</p>
         </ReviewRequestCard>
       )}
@@ -55,12 +66,12 @@ export function ReviewRequestsStep({ observations, documents, suggestions, showE
         description="Nombra los documentos que el investigador debe subir"
         checked={observation.addDocuments} onCheckedChange={(addDocuments) => update({ addDocuments })}
         summary={countLabel(requestedCount, 'documento nuevo', 'documentos nuevos')}
-        error={issues.includes('REQUESTED') ? 'Agrega al menos un documento' : undefined}
+        error={requestedError}
         hasStoredContent={requestedCount > 0}>
         <label className="ex-form-label" htmlFor={`${id}-requested`}>Documentos a agregar</label>
         <RequestedDocumentsEditor id={`${id}-requested`} value={observation.requestedDocuments}
           onChange={(requestedDocuments) => update({ requestedDocuments })}
-          suggestions={suggestions} showError={issues.includes('REQUESTED')} />
+          suggestions={suggestions} showError={requestedEmpty} blocklist={blocklist} />
         <p aria-live="polite" aria-atomic="true" className="ex-review-requests__limit">
           {countLabel(requestedCount, 'documento nuevo', 'documentos nuevos')} · {requestedCount} de {REQUESTED_DOCUMENTS_MAX}
         </p>

@@ -3,6 +3,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { Alert, Badge, Button, Stack, cx } from '@hrl/core-ui'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
 import { ListHeading } from '@/components/shared/list/ListHeading'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
@@ -124,10 +125,8 @@ export function TeamMembersListPage() {
   ]
 
   const empty = (
-    <Stack gap={3} align="start" data-slot="team-member-list-empty" className="ex-admin__empty">
-      <strong className="ex-admin__empty-title">Aún no hay integrantes registrados.</strong>
-      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar el primero</Button>
-    </Stack>
+    <EmptyState data-slot="team-member-list-empty" title="Aún no hay integrantes registrados."
+      action={<Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar el primero</Button>} />
   )
 
   return (
@@ -136,14 +135,15 @@ export function TeamMembersListPage() {
         <Button data-slot="button" type="button" icon="sh-plus" onClick={openCreateDialog}>Nuevo integrante</Button>
       </Stack>
       <ListHeading total={members.length} />
-      {query.isError ? (
-        <Alert tone="error">No se pudo cargar el equipo público. Verifica tu conexión e intenta nuevamente.</Alert>
-      ) : isDesktop ? (
+      {isDesktop ? (
         <div className="ex-admin__table">
           <DataTable title="Listado" columns={columns} data={members}
-            getRowId={(item) => item.id} loading={query.isPending} loadingRows={6}
+            getRowId={(item) => item.id} loading={query.isPending}
+            error={query.isError ? 'No se pudo cargar el equipo público. Verifica tu conexión e intenta nuevamente.' : undefined}
             onRowClick={openEditDialog} empty={empty} />
         </div>
+      ) : query.isError ? (
+        <Alert tone="error">No se pudo cargar el equipo público. Verifica tu conexión e intenta nuevamente.</Alert>
       ) : (
         <Stack gap={2}>
           {query.isPending ? Array.from({ length: 4 }, (_, i) => <EntityCardSkeleton key={i} />)
@@ -151,8 +151,8 @@ export function TeamMembersListPage() {
             : members.map((member, index) => (
               <EntityCard key={member.id} kind="Nombre" title={member.name} onOpen={() => openEditDialog(member)}
                 actionsLabel={`Acciones de ${member.name}`} actions={[
-                  { label: 'Mover arriba', icon: 'sh-arrow-right', onSelect: () => void move(member, -1), disabled: index === 0 || busyId !== null },
-                  { label: 'Mover abajo', icon: 'sh-arrow-right', onSelect: () => void move(member, 1), disabled: index === members.length - 1 || busyId !== null },
+                  { label: 'Subir', icon: 'sh-arrow-right', onSelect: () => void move(member, -1), disabled: index === 0 || busyId !== null },
+                  { label: 'Bajar', icon: 'sh-arrow-right', onSelect: () => void move(member, 1), disabled: index === members.length - 1 || busyId !== null },
                   { label: 'Editar', icon: 'sh-pencil', onSelect: () => openEditDialog(member) },
                   { label: member.isVisible ? 'Ocultar del público' : 'Mostrar en público', icon: member.isVisible ? 'sh-eye-off' : 'sh-eye', onSelect: () => void toggleVisibility(member, !member.isVisible), disabled: busyId !== null },
                   { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => setDeletingMember(member) },

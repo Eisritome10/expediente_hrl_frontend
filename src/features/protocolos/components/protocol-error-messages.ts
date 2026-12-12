@@ -147,7 +147,7 @@ export function getProtocolErrorMessage(error: unknown): string {
       case 'CORRECTION_SUBMISSION_FILES_PENDING':
         return correctionErrorMessage(error.body.code) as string
       case 'PROTOCOL_REVIEW_OBSERVATION_DOCUMENT_INVALID':
-        return correctionErrorMessage(error.body.code) as string
+        return error.body.detail?.trim() || (correctionErrorMessage(error.body.code) as string)
       case 'CORRECTION_SUBMISSION_DATA_INVALID':
         return correctionErrorMessage(error.body.code) as string
       case 'CORRECTION_SUBMISSION_DATA_STALE':

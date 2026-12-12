@@ -1,8 +1,9 @@
-import { Alert, Button, Icon, Grid } from '@hrl/core-ui'
+import { Grid } from '@hrl/core-ui'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
-import { DataTable } from '@/components/shared/data-table'
+import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
 import { useClientBatches } from '@/hooks/useClientBatches'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
@@ -52,30 +53,27 @@ export function MyCertificatesPage() {
     {
       id: 'actions', header: 'Constancia', meta: { label: 'Constancia', align: 'right' },
       cell: ({ row: { original: protocol } }) => (
-        <Button type="button" className="ex-protocolo-button" onClick={() => download(protocol)}><Icon name="sh-export" />Descargar constancia</Button>
+        <DataTableRowActions label={`Acciones de ${protocol.expedientNumber}`} actions={[
+          { label: 'Descargar constancia', icon: 'sh-export', onSelect: () => download(protocol) },
+        ]} />
       ),
     },
   ]
 
   const empty = (
-    <Grid columns={1} gap={2} data-slot="protocol-empty" className="ex-protocolo-empty">
-      <strong data-slot="protocol-empty-title" className="ex-protocolo-empty-title">Aún no tienes constancias.</strong>
-      <p data-slot="protocol-empty-body" className="ex-protocolo-empty-body">Aparecerán cuando un protocolo tuyo sea finalizado.</p>
-    </Grid>
+    <EmptyState data-slot="protocol-empty" title="Aún no tienes constancias."
+      description="Aparecerán cuando un protocolo tuyo sea finalizado." />
   )
 
   return (
     <Grid columns={1} gap={5} data-slot="my-certificates" className="ex-protocolo-page">
       {isNotLinked ? (
-        <Grid columns={1} gap={2} data-slot="protocol-empty" className="ex-protocolo-empty">
-          <strong data-slot="protocol-empty-title" className="ex-protocolo-empty-title">Tu cuenta aún no está vinculada a un investigador</strong>
-          <p data-slot="protocol-empty-body" className="ex-protocolo-empty-body">Comunícate con la oficina de investigación para que vinculen tu cuenta a tu registro de investigador (persona).</p>
-        </Grid>
-      ) : isError && isDesktop ? (
-        <Alert tone="error">No se pudo cargar tu lista de constancias. Verifica tu conexión e intenta nuevamente.</Alert>
+        <EmptyState data-slot="protocol-empty" title="Tu cuenta aún no está vinculada a un investigador"
+          description="Comunícate con la oficina de investigación para que vinculen tu cuenta a tu registro de investigador (persona)." />
       ) : isDesktop ? (
         <DataTable title="Listado" columns={columns} data={visible} getRowId={(protocol) => protocol.id}
-          loading={isPending} loadingRows={PAGE_SIZE}
+          loading={isPending}
+          error={isError ? 'No se pudo cargar tu lista de constancias. Verifica tu conexión e intenta nuevamente.' : undefined}
           onRowClick={(protocol) => navigate(`/mis-protocolos/${protocol.id}`)}
           empty={empty}
           pagination={meta.total > 0 ? { meta, onPageChange: setPage } : undefined} />

@@ -8,12 +8,13 @@ export type MyProtocolFilters = { committee: Committee | ''; stage: ProtocolStag
 
 const EMPTY_FILTERS: MyProtocolFilters = { committee: '', stage: '' }
 
-export function MyProtocolFiltersPanel({ value, activeCount, onApply }: {
+export function MyProtocolFiltersPanel({ value, activeCount, onApply, iconOnly }: {
   value: MyProtocolFilters
   activeCount: number
   onApply(next: MyProtocolFilters): void
+  iconOnly?: boolean
 }) {
-  return <ListFiltersPanel value={value} clearedValue={EMPTY_FILTERS} activeCount={activeCount}
+  return <ListFiltersPanel value={value} clearedValue={EMPTY_FILTERS} activeCount={activeCount} iconOnly={iconOnly}
     onApply={onApply} ariaLabel="Filtros de mis protocolos" description="Filtra los protocolos por comité y estado.">
     {(draft, setDraft) => <Stack gap={4} data-slot="my-protocol-filter-fields" className="ex-protocolo-filter-fields">
       <Input kind="select" label="Comité" value={draft.committee || 'all'} onChange={(event) => {

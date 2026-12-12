@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Icon, Skeleton, Stack } from '@hrl/core-ui'
 import { FocusLayout } from '@/components/layout/FocusLayout'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormStepper } from '@/components/shared/form-stepper'
+import { WizardFooter } from '@/components/shared/WizardFooter'
 import { FormAlert } from '@/components/shared/FormAlert'
-import { useRegisterCorrection } from '@/features/protocolos/hooks/useProtocolFiles'
 import type { ProtocolFilesScope } from '@/api/protocol-files'
 import { notify } from '@/lib/notify'
 import { ApiError } from '@/types/common'
@@ -18,8 +18,8 @@ import { useCorrectionWizardState } from '@/features/protocolos/hooks/useCorrect
 import { useCorrectionLineOptions } from '@/features/protocolos/hooks/useCorrectionLineOptions'
 import {
   CORRECTION_STEP_LABELS,
-  dischargeSelectionEligible,
   clampStep,
+  correctionProgress,
   correctionShortcut,
   correctionStepValidity,
   correctionStepperStates,
@@ -33,7 +33,6 @@ import {
 } from '@/features/protocolos/components/correction-wizard-steps'
 import {
   dataChangeRows,
-  buildDischargePayload,
   draftFilesToEntries,
   staleDraftFileIds,
   uncoveredDocumentTasks,
@@ -126,9 +125,6 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
     }
   }, [legacyDraft, state.savedAt, location.pathname, location.search, navigate])
   const { submit } = useCorrectionDraftMutations(source.protocolId, scope)
-  const register = useRegisterCorrection(source.protocolId)
-  const isDischarge = scope === 'staff' && state.kind === 'DISCHARGE'
-  const selectionEligible = !isDischarge || dischargeSelectionEligible(state.selected)
   const submitLock = useRef(false)
   const [submitting, setSubmitting] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -147,10 +143,10 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
 
   const reservations = pendingReservations(source.submissions)
   const requiresFiles = requiresCorrectionFiles(state.selected)
-  const draftFiles = isDischarge ? [] : state.draftFiles
+  const draftFiles = state.draftFiles
   const staleIds = staleDraftFileIds(draftFiles, source.currentFiles)
-  const uncovered = isDischarge ? [] : uncoveredDocumentTasks(state.selected, draftFiles, source.currentFiles)
-  const documentsError = isDischarge ? null : validateCorrectionEntries({
+  const uncovered = uncoveredDocumentTasks(state.selected, draftFiles, source.currentFiles)
+  const documentsError = validateCorrectionEntries({
     entries: draftFilesToEntries(draftFiles),
     requiresFiles,
     currentFiles: source.currentFiles,
@@ -184,10 +180,8 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
       entries: draftFilesToEntries(stepFiles), requiresFiles: false,
       currentFiles: source.currentFiles, attachedDocuments: source.attachedDocuments, reservations,
     }) : documentsError
-    validity[step] = !stepApplies(step, state.selected, scope, state.kind) ? 'valid' : correctionStepValidity({
+    validity[step] = !stepApplies(step, state.selected, scope) ? 'valid' : correctionStepValidity({
       step,
-      kind: state.kind,
-      selectionEligible,
       selectedCount: groupWizardObservations(state.selected).length,
       dataError,
       filesInvalid: stepDocumentsError !== null || slots.unassigned.length > 0
@@ -205,7 +199,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   }, [serverErrorStep, state.step])
 
   const current = clampStep(state.step, state.visibleSteps)
-  const applies = stepApplies(current, state.selected, scope, state.kind)
+  const applies = stepApplies(current, state.selected, scope)
   const index = state.visibleSteps.indexOf(current)
   const total = state.visibleSteps.length
   const maxIndex = state.visibleSteps.indexOf(clampStep(state.maxStep, state.visibleSteps))
@@ -213,6 +207,27 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   const next = nextStep(current, state.visibleSteps)
   const prev = prevStep(current, state.visibleSteps)
   const busy = submitting || exiting || draftFilesBusy
+
+  // Motivo puntual del botón deshabilitado; se oculta cuando el paso es válido.
+  const hintId = useId()
+  const detailLength = state.detail.trim().length
+  const stepHint: { text: string; count?: number } | null = (() => {
+    if (busy) return null
+    if (isLast) {
+      if (validity.summary === 'valid') return null
+      if (detailLength === 0) return { text: 'Escribe el detalle de la corrección para enviar.' }
+      if (detailLength > 2000) return { text: 'El detalle supera los 2000 caracteres.' }
+      return null
+    }
+    if (next === null || validity[current] === 'valid') return null
+    if (current === 'replace' || current === 'add') {
+      const missing = slotMissing[current]
+      if (missing > 0) {
+        return { text: 'Carga el archivo corregido de cada documento para continuar.', count: missing }
+      }
+    }
+    return null
+  })()
 
   // El paso de documentos eleva su estado de ocupado; el aviso del navegador
   // debe sobrevivir al desmontaje de ese paso.
@@ -240,13 +255,12 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   }, [current])
 
   const stepErrorMessage = (step: CorrectionStepId): string | null => {
-    if (!selectionEligible) return 'El descargo solo admite grupos con todas sus observaciones creadas o rechazadas.'
     if (step === 'selection') return 'Elige una observación para continuar.'
     if (step === 'data') return dataError
     if (step === 'replace' || step === 'add') return documentsError ?? 'Hay archivos que ya no se pueden aplicar. Quítalos o cámbialos para continuar.'
     return state.selectedIds.length === 0
       ? 'Elige una observación para continuar.'
-      : isDischarge ? 'Describe el descargo en el detalle (máximo 2000 caracteres).' : 'Describe la corrección en el detalle (máximo 2000 caracteres).'
+      : 'Describe la corrección en el detalle (máximo 2000 caracteres).'
   }
 
   // Los atajos respetan el estado ocupado y la validez del paso actual.
@@ -279,7 +293,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
         return
       }
     }
-    if (!isDischarge && !stepApplies('replace', state.selected) && !stepApplies('add', state.selected) && (documentsError !== null || staleIds.length > 0)) {
+    if (!stepApplies('replace', state.selected) && !stepApplies('add', state.selected) && (documentsError !== null || staleIds.length > 0)) {
       setFormError(stepErrorMessage('replace'))
       state.goTo('summary')
       return
@@ -296,33 +310,14 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
     try {
       // El envío lleva el payload completo; flush evita que un autoguardado en vuelo recree el borrador.
       await state.flush()
-      if (isDischarge) {
-        if (!dischargeSelectionEligible(state.selected)) {
-          setConfirmOpen(false)
-          setFormError('Las observaciones seleccionadas ya no admiten descargo.')
-          return
-        }
-        await register.mutateAsync(buildDischargePayload({
-          detail: state.detail,
-          observationIds: state.selectedIds,
-          resolution: effectiveResolution ?? 'IN_REVIEW',
-        }))
-        // El registro ya terminó: un fallo de limpieza no debe permitir repetirlo.
-        try {
-          await state.discardDraft()
-        } catch {
-          notify.error('El descargo se registró, pero no se pudo eliminar el borrador anterior.')
-        }
-      } else {
-        const proposedData = buildProposedData(source.values, state.values, state.dataFields)
-        await submit.mutateAsync({
-          detail: state.detail.trim(),
-          observationIds: [...state.selectedIds],
-          proposedData,
-          resolution: scope === 'staff' ? (effectiveResolution ?? 'IN_REVIEW') : undefined,
-        })
-        notify.success(scope === 'mine' ? 'Subsanación enviada.' : 'Subsanación registrada.')
-      }
+      const proposedData = buildProposedData(source.values, state.values, state.dataFields)
+      await submit.mutateAsync({
+        detail: state.detail.trim(),
+        observationIds: [...state.selectedIds],
+        proposedData,
+        resolution: scope === 'staff' ? (effectiveResolution ?? 'IN_REVIEW') : undefined,
+      })
+      notify.success(scope === 'mine' ? 'Subsanación enviada.' : 'Subsanación registrada.')
       navigate(source.detailPath)
     } catch (error) {
       setConfirmOpen(false)
@@ -411,6 +406,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
       status={<AutosaveBadge savedAt={state.savedAt ? state.savedAt.toISOString() : null} storageFailed={state.saveFailed} paused={false} />}
       aside={<FormStepper
         label="Pasos de la subsanación"
+        percent={correctionProgress({ current, visible: state.visibleSteps, currentValidity: validity[current] })}
         steps={stepperStates.map((step, visibleIndex) => ({
           id: step.id,
           label: CORRECTION_STEP_LABELS[step.id],
@@ -428,27 +424,36 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
         }}
       />}
       footer={
-        <Stack direction="row" wrap align="center" justify="center" gap={2} data-slot="correction-wizard-actions" className="ex-correction-page__actions">
-          <Button type="button" tone="ghost" onClick={handlePrev} disabled={busy || prev === null}
-            className="ex-correction-page__action">
-            <Icon name="sh-chevron" className="ex-icon--back" />
-            Anterior
-          </Button>
-          {!isLast && next !== null && (
-            <Button type="button" onClick={handleNext} disabled={busy || next === null || validity[current] !== 'valid'}
-              className="ex-correction-page__action">
-              <span>{nextStepLabel(next)}</span>
-              <Icon name="sh-chevron" />
-            </Button>
-          )}
-          {isLast && (
-            <Button type="button" className="ex-correction-page__action" loading={submitting}
-              loadingText={scope === 'mine' ? 'Enviar subsanación' : isDischarge ? 'Registrar descargo' : 'Registrar subsanación'}
-              disabled={busy || validity.summary !== 'valid'} onClick={openSubmit}>
-              {scope === 'mine' ? 'Enviar subsanación' : isDischarge ? 'Registrar descargo' : 'Registrar subsanación'}
-            </Button>
-          )}
-        </Stack>
+        <div data-slot="correction-wizard-footer">
+          <WizardFooter
+            onPrevious={handlePrev}
+            previousDisabled={busy || prev === null}
+            hint={stepHint ? (
+              <span id={hintId}>
+                {stepHint.text}
+                {stepHint.count !== undefined && <> <span className="ex-correction-page__hint-count">Faltan {stepHint.count}</span></>}
+              </span>
+            ) : undefined}
+          >
+            <Stack direction="row" wrap align="center" gap={2} data-slot="correction-wizard-actions">
+              {!isLast && next !== null && (
+                <Button type="button" tone="cta" onClick={handleNext} disabled={busy || next === null || validity[current] !== 'valid'}
+                  aria-describedby={stepHint ? hintId : undefined}>
+                  <span>{nextStepLabel(next)}</span>
+                  <Icon name="sh-chevron" />
+                </Button>
+              )}
+              {isLast && (
+                <Button type="button" tone="cta" loading={submitting}
+                  loadingText={scope === 'mine' ? 'Enviar subsanación' : 'Registrar subsanación'}
+                  aria-describedby={stepHint ? hintId : undefined}
+                  disabled={busy || validity.summary !== 'valid'} onClick={openSubmit}>
+                  {scope === 'mine' ? 'Enviar subsanación' : 'Registrar subsanación'}
+                </Button>
+              )}
+            </Stack>
+          </WizardFooter>
+        </div>
       }
     >
       <Stack gap={4} data-slot="correction-wizard-content" className="ex-correction-page" onKeyDown={handleKeyDown}>
@@ -469,42 +474,10 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                 </p>
               </Stack>
             )}
-            {scope === 'staff' && <fieldset className="ex-correction-fieldset ex-correction-page__kind" disabled={busy}>
-              <legend className="ex-correction-legend">Tipo de respuesta recibida</legend>
-              <Stack gap={3} role="radiogroup" data-slot="radio-group" aria-disabled={busy} aria-describedby="correction-kind-help">
-                {/* hrl-nativo: los tipos de Stack no declaran htmlFor; se conserva la asociación explícita. */}
-                <label className="ex-correction-page__kind-option" htmlFor="correction-kind-documents">
-                  {/* hrl-nativo: radio con id, name común y disabled para conservar teclado y selección. */}
-                  <input type="radio" data-slot="radio-group-item" className="ex-correction-radio" name="correction-kind" id="correction-kind-documents" value="CORRECTION" checked={state.kind === 'CORRECTION'} disabled={busy}
-                    onChange={(event) => {
-                      const value = event.target.value
-                      if (value === 'CORRECTION' || value === 'DISCHARGE') {
-                        setFormError(null)
-                        setServerErrorStep(null)
-                        state.setKind(value)
-                      }
-                    }} />Corrección con documentos
-                </label>
-                <label className="ex-correction-page__kind-option" htmlFor="correction-kind-discharge">
-                  {/* hrl-nativo: radio del mismo grupo; onChange solo se dispara si cambia la selección. */}
-                  <input type="radio" data-slot="radio-group-item" className="ex-correction-radio" name="correction-kind" id="correction-kind-discharge" value="DISCHARGE" checked={state.kind === 'DISCHARGE'} disabled={busy}
-                    onChange={(event) => {
-                      const value = event.target.value
-                      if (value === 'CORRECTION' || value === 'DISCHARGE') {
-                        setFormError(null)
-                        setServerErrorStep(null)
-                        state.setKind(value)
-                      }
-                    }} />Descargo (solo texto)
-                </label>
-              </Stack>
-              <p id="correction-kind-help" className="ex-correction-muted">Descargo: el investigador respondió que la observación no corresponde o ya fue atendida; solo se registra el texto.</p>
-              <p className="ex-correction-metadata">El tipo de respuesta se elige de nuevo al reabrir el borrador.</p>
-            </fieldset>}
             <Stack as="section" gap={3} aria-labelledby="correction-step-title" className="ex-correction-page__step">
               <p role="status" className="ex-protocolo-sr-only">Paso {index + 1} de {total}</p>
               <h2 id="correction-step-title" ref={headingRef} tabIndex={-1}
-                className="ex-correction-page__title">
+                className="ex-correction-page__title ex-protocolo-sr-only">
                 {CORRECTION_STEP_LABELS[current]}
               </h2>
               {scope === 'staff' && current === 'selection' && <p className="ex-correction-metadata">Registras una corrección recibida del investigador por correo u otro medio.</p>}
@@ -513,7 +486,6 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                 {!applies && <p className="ex-correction-muted">No aplica a lo seleccionado</p>}
                 {current === 'selection' && <CorrectionTasksStep
                   observations={state.observations}
-                  kind={state.kind}
                   selectedIds={state.selectedIds}
                   onChange={state.setSelectedIds}
                   droppedCount={state.restoredDroppedCount}
@@ -529,7 +501,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                   lineError={lineOptions.isError}
                   disabled={busy}
                 />}
-                {!isDischarge && ((current === 'replace' || current === 'add') && applies || current === 'summary' && slots.unassigned.length > 0) && <CorrectionDocumentsStep
+                {((current === 'replace' || current === 'add') && applies || current === 'summary' && slots.unassigned.length > 0) && <CorrectionDocumentsStep
                   key={`${state.selectedIds.join('-')}-${current}`}
                   mode={current === 'replace' ? 'replace' : 'add'}
                   protocolId={source.protocolId}
@@ -544,7 +516,6 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                 />}
                 {current === 'summary' && documentsError && <p role="alert" className="ex-correction-error">{documentsError}</p>}
                 {current === 'summary' && <CorrectionSummaryStep
-                  kind={state.kind}
                   observations={state.selected}
                   detail={state.detail}
                   onDetailChange={state.setDetail}
@@ -585,7 +556,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
             </>
           ) : (
             <>
-              <p className="ex-correction-page__confirmation-text">Se registrará {isDischarge ? 'el descargo' : 'la subsanación'} en nombre del investigador principal, a quien se notificará por correo.</p>
+              <p className="ex-correction-page__confirmation-text">Se registrará la subsanación en nombre del investigador principal, a quien se notificará por correo.</p>
               {effectiveResolution === 'ACCEPTED' ? (
                 <>
                   <p className="ex-correction-page__confirmation-text">La observación se marcará como corregida.</p>

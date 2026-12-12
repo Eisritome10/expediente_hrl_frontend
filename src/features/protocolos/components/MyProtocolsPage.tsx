@@ -1,10 +1,11 @@
-import { Alert, Stack, Grid } from '@hrl/core-ui'
+import { Stack, Grid } from '@hrl/core-ui'
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ProtocolFilters } from './ProtocolFilters'
 import { MyProtocolFiltersPanel } from './MyProtocolFiltersPanel'
 import { DataTable, DataTableToolbar } from '@/components/shared/data-table'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
 import { ListToolbar } from '@/components/shared/list/ListToolbar'
 import { listMyProtocols } from '@/api/protocols'
@@ -126,26 +127,18 @@ export function MyProtocolsPage() {
   ]
 
   const empty = isFiltering ? (
-    <Grid columns={1} gap={2} data-slot="protocol-empty" className="ex-protocolo-empty">
-      <strong data-slot="protocol-empty-title" className="ex-protocolo-empty-title">Ningún protocolo coincide</strong>
-      <p data-slot="protocol-empty-body" className="ex-protocolo-empty-body">Prueba con otro término de búsqueda o quita los filtros de comité y estado.</p>
-    </Grid>
+    <EmptyState data-slot="protocol-empty" title="Ningún protocolo coincide"
+      description="Prueba con otro término de búsqueda o quita los filtros de comité y estado." />
   ) : (
-    <Grid columns={1} gap={2} data-slot="protocol-empty" className="ex-protocolo-empty">
-      <strong data-slot="protocol-empty-title" className="ex-protocolo-empty-title">Aún no participas en ningún protocolo</strong>
-      <p data-slot="protocol-empty-body" className="ex-protocolo-empty-body">Cuando la oficina de investigación te registre como parte de un protocolo, aparecerá en esta lista con su estado.</p>
-    </Grid>
+    <EmptyState data-slot="protocol-empty" title="Aún no participas en ningún protocolo"
+      description="Cuando la oficina de investigación te registre como parte de un protocolo, aparecerá en esta lista con su estado." />
   )
 
   return (
     <Grid columns={1} gap={5} data-slot="my-protocols" className="ex-protocolo-page">
       {isNotLinked ? (
-        <Grid columns={1} gap={2} data-slot="protocol-empty" className="ex-protocolo-empty">
-          <strong data-slot="protocol-empty-title" className="ex-protocolo-empty-title">Tu cuenta aún no está vinculada a un investigador</strong>
-          <p data-slot="protocol-empty-body" className="ex-protocolo-empty-body">Comunícate con la oficina de investigación para que vinculen tu cuenta a tu registro de investigador (persona).</p>
-        </Grid>
-      ) : isError && (isDesktop || isSearching) ? (
-        <Alert tone="error">No se pudo cargar tu lista de protocolos. Verifica tu conexión e intenta nuevamente.</Alert>
+        <EmptyState data-slot="protocol-empty" title="Tu cuenta aún no está vinculada a un investigador"
+          description="Comunícate con la oficina de investigación para que vinculen tu cuenta a tu registro de investigador (persona)." />
       ) : (
         <>
           {isDesktop ? (
@@ -164,8 +157,10 @@ export function MyProtocolsPage() {
               searchLabel="Buscar protocolo" placeholder="Buscar por expediente, título o investigador"
               count={{ total: isSearching ? searchList.total : infinite.total, singular: 'protocolo', plural: 'protocolos' }}
               filters={<MyProtocolFiltersPanel value={{ committee, stage }}
-                activeCount={(committee ? 1 : 0) + (stage ? 1 : 0)}
+                activeCount={(committee ? 1 : 0) + (stage ? 1 : 0)} iconOnly
                 onApply={(next) => { setCommittee(next.committee); setStage(next.stage); resetPage() }} />}
+              onClearAll={() => { setSearchInput(''); setCommittee(''); setStage(''); resetPage() }}
+              hasActiveFilters={Boolean(searchInput || committee || stage)}
               chips={[
                 ...(committee ? [{ key: 'committee' as const, label: committee }] : []),
                 ...(stage ? [{ key: 'stage' as const, label: PROTOCOL_STAGE_CONFIG[stage].label }] : []),
@@ -179,7 +174,8 @@ export function MyProtocolsPage() {
 
           {isDesktop ? (
             <DataTable title="Listado" columns={columns} data={visible} getRowId={(protocol) => protocol.id}
-              loading={isPending} loadingRows={PAGE_SIZE}
+              loading={isPending}
+              error={isError ? 'No se pudo cargar tu lista de protocolos. Verifica tu conexión e intenta nuevamente.' : undefined}
               onRowClick={(protocol) => navigate(`/mis-protocolos/${protocol.id}`)}
               empty={empty}
               pagination={meta ? { meta, onPageChange: setPage } : undefined} />

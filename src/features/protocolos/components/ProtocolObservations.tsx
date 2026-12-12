@@ -1,15 +1,14 @@
-import { Alert, Badge, Button, Grid, Icon, Stack } from '@hrl/core-ui'
+import { Alert, Button, Grid, Icon, Stack } from '@hrl/core-ui'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { FormDialog } from '@/components/shared/FormDialog'
 import { useAuth } from '@/hooks/useAuth'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { formatInstant } from '@/lib/date-format'
 import type { CorrectionSubmission, ProtocolStatus, ResearcherProtocolReview } from '@/types/entities'
 import { protocolObservationItems, canRespondToObservation, effectiveObservationStatus, observationStates, partitionObservations } from './protocol-observation-state.ts'
 import { ObservationChangeSummary } from './ObservationChangeSummary'
 import { ObservationReports } from './ObservationReports'
 import { ReviewEditNote } from './ReviewEditNote'
-import { DischargeDialog } from './DischargeDialog'
 import { SubmissionFilesReview } from './SubmissionFilesReview'
 import { SubmissionDataChanges } from './SubmissionDataChanges'
 import { correctionSubmissionOriginLabels, reviewableObservations, sortCorrectionSubmissions } from './protocol-correction-submissions'
@@ -61,7 +60,6 @@ function ObservationItem({ item, protocolId, expedientNumber, submissions, proto
   const targeted = Boolean(target && item.memberIds.includes(target))
   const [expansion, setExpansion] = useState({ target, open: targeted || autoExpand })
   const expanded = expansion.target === target ? expansion.open : (targeted || autoExpand)
-  const [dialog, setDialog] = useState<'discharge' | 'register' | null>(null)
   const heading = useRef<HTMLButtonElement>(null)
   const contentId = useId()
   useEffect(() => {
@@ -91,7 +89,7 @@ function ObservationItem({ item, protocolId, expedientNumber, submissions, proto
       <Button tone="plain" ref={heading} type="button" className="ex-protocolo-observations__observation-toggle" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpansion({ target, open: !expanded })}>
         <span className="ex-protocolo-observations__title">{item.type?.name ?? 'Observación'}</span>
         <span className="ex-protocolo-observations__hint">{item.review.committee} · {formatReviewDate(item.review.createdAt)}</span>
-        <Badge tone={state.variant === 'outline' ? 'none' : state.variant === 'secondary' ? 'warn' : state.variant === 'destructive' ? 'crit' : 'ok'} label={state.label} />
+        <StatusBadge tone={state.variant === 'outline' ? 'neutral' : state.variant === 'secondary' ? 'warning' : state.variant === 'destructive' ? 'danger' : 'success'}>{state.label}</StatusBadge>
         <Icon name="sh-chevron-down" className={`ex-protocolo-observations__chevron${expanded ? ' ex-protocolo-observations__chevron--open' : ''}`} />
       </Button>
     </h4>
@@ -122,7 +120,6 @@ function ObservationItem({ item, protocolId, expedientNumber, submissions, proto
               <span className="ex-protocolo-observations__title">
                 {activeSubmission.kind === 'DISCHARGE' ? 'Descargo recibido' : 'Subsanación recibida'} · Envío {activeSubmissionNumber}
               </span>
-              <Badge tone="warn" label="Pendiente de verificación" />
             </Stack>
             <time dateTime={activeSubmission.createdAt} className="ex-protocolo-observations__timestamp ex-protocolo-observations__hint">
               {formatInstant(activeSubmission.createdAt, 'datetime')}
@@ -156,28 +153,16 @@ function ObservationItem({ item, protocolId, expedientNumber, submissions, proto
         || (staff && canRespond && canRegister && responseId)) && (
         <Stack direction="row" wrap gap={2} className="ex-protocolo-observations__response-actions">
           {!staff && canRespond && responseId && onCorrect && (
-            <>
-              <Button size="sm" onClick={() => onCorrect(responseId)}>Subsanar</Button>
-              <Button tone="ghost" size="sm" onClick={() => setDialog('discharge')}>Presentar descargo</Button>
-            </>
+            <Button size="sm" onClick={() => onCorrect(responseId)}>Subsanar</Button>
           )}
           {staff && status === 'CREATED' && reports?.canEdit(item.review.id) && (
             <Button tone="ghost" size="sm" icon="sh-pencil" onClick={() => reports.edit(item.review.id)}>Editar dictamen</Button>
           )}
           {staff && canRespond && canRegister && responseId && (
-            <Button tone="ghost" size="sm" onClick={() => setDialog('register')}>Registrar subsanación recibida</Button>
+            <Button tone="ghost" size="sm" onClick={() => onCorrect?.(responseId)}>Registrar subsanación recibida</Button>
           )}
         </Stack>
       )}
     </div>
-    {dialog === 'discharge' && responseId && <DischargeDialog protocolId={protocolId} observationId={responseId} staff={staff} onClose={() => setDialog(null)} />}
-    {dialog === 'register' && responseId && (
-      <FormDialog title="Registrar subsanación recibida" description="Selecciona el tipo de respuesta recibida por correo." onClose={() => setDialog(null)}>
-        <Stack className="ex-protocolo-observations__dialog-actions">
-          <Button onClick={() => onCorrect?.(responseId)}>Corrección con documentos</Button>
-          <Button tone="ghost" onClick={() => setDialog('discharge')}>Descargo (solo texto)</Button>
-        </Stack>
-      </FormDialog>
-    )}
   </article>
 }

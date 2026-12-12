@@ -1,11 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Alert, Button, Stack } from '@hrl/core-ui'
+import { Button, Stack } from '@hrl/core-ui'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { useQuerySearch } from '@/hooks/useQuerySearch'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
 import { ListHeading } from '@/components/shared/list/ListHeading'
@@ -53,14 +54,13 @@ export function InstitutionsListPage({ routedFormOpen = false }: { routedFormOpe
     setDeletingInstitution(null)
   }
 
-  const empty = <Stack gap={3} align="start" data-slot="institution-list-empty" className="ex-admin__empty">
-    <strong data-slot="institution-list-empty-title" className="ex-admin__empty-title">{hasCriteria
+  const empty = <EmptyState data-slot="institution-list-empty"
+    title={hasCriteria
       ? 'No se encontraron instituciones con los filtros aplicados.'
-      : 'Aún no hay instituciones registradas.'}</strong>
-    {!hasCriteria && (
+      : 'Aún no hay instituciones registradas.'}
+    action={!hasCriteria && (
       <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar la primera</Button>
-    )}
-  </Stack>
+    )} />
 
   const columns: ColumnDef<Institution>[] = [
     { accessorKey: 'name', meta: { label: 'Nombre' } },
@@ -88,7 +88,7 @@ export function InstitutionsListPage({ routedFormOpen = false }: { routedFormOpe
   ]
 
   const typeFilter = (
-    <SingleSelectListFilter<InstitutionType> value={selectedType} onApply={setSelectedType}
+    <SingleSelectListFilter<InstitutionType> value={selectedType} onApply={setSelectedType} iconOnly={!isDesktop}
       label="Tipo" allLabel="Todos los tipos" ariaLabel="Filtrar por tipo"
       description="Filtra por tipo." options={INSTITUTION_TYPES.map((type) => ({ value: type, label: INSTITUTION_TYPE_LABELS[type] }))} />
   )
@@ -98,6 +98,8 @@ export function InstitutionsListPage({ routedFormOpen = false }: { routedFormOpe
     filters: typeFilter,
     chips: selectedType ? [{ key: 'type', label: INSTITUTION_TYPE_LABELS[selectedType] }] : [],
     onRemoveChip: () => setSelectedType(''),
+    onClearAll: () => { setSearchInput(''); setSelectedType('') },
+    hasActiveFilters: hasCriteria,
   }
 
   return (
@@ -141,21 +143,18 @@ function DesktopInstitutions({ filters, columns, onEdit, empty }: {
   const list = usePagedInstitutionsList(filters)
   return <>
     <ListHeading total={list.meta?.total} />
-    {list.isError ? (
-      <Alert tone="error">No se pudo cargar la lista de instituciones. Verifica tu conexión e intenta nuevamente.</Alert>
-    ) : (
-      <div className="ex-admin__table" onClickCapture={(event) => {
-        const target = event.target
-        if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
-          target.closest('tr')?.focus()
-        }
-      }}>
-        <DataTable title="Listado" columns={columns} data={list.items}
-          getRowId={(item) => item.id} loading={list.isPending} loadingRows={8}
-          onRowClick={onEdit} empty={empty}
-          pagination={list.meta && { meta: list.meta, onPageChange: list.setPage }} />
-      </div>
-    )}
+    <div className="ex-admin__table" onClickCapture={(event) => {
+      const target = event.target
+      if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
+        target.closest('tr')?.focus()
+      }
+    }}>
+      <DataTable title="Listado" columns={columns} data={list.items}
+        getRowId={(item) => item.id} loading={list.isPending}
+        error={list.isError ? 'No se pudo cargar la lista de instituciones. Verifica tu conexión e intenta nuevamente.' : undefined}
+        onRowClick={onEdit} empty={empty}
+        pagination={list.meta && { meta: list.meta, onPageChange: list.setPage, onPerPageChange: list.setLimit }} />
+    </div>
   </>
 }
 

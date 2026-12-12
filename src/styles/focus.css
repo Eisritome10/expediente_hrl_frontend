@@ -230,6 +230,33 @@
   .ex-stepper .hrl-paso { flex: 1 1 0; min-height: 64px; }
   .ex-stepper .hrl-paso:last-child { border-bottom: 0; }
 }
+.ex-wizard-footer {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 62rem;
+  margin-inline: auto;
+}
+.ex-wizard-footer .hrl-btn {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  white-space: normal;
+}
+.ex-wizard-footer__spacer { flex: 1 1 0; }
+.ex-wizard-footer__actions { min-inline-size: 0; margin-inline-start: auto; }
+.ex-wizard-footer__hint {
+  flex: 1 0 100%;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+@media (max-width: 639px) {
+  .ex-wizard-footer { flex-direction: column; }
+  .ex-wizard-footer > .hrl-btn,
+  .ex-wizard-footer__actions { inline-size: 100%; }
+  .ex-wizard-footer__actions .hrl-btn { flex: 1 1 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .ex-focus *, .ex-stepper *, .ex-auth-screen * { animation: none; transition: none; }
 }

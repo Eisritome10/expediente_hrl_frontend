@@ -4,7 +4,7 @@ import type { Committee, ProtocolFile } from '@/types/entities'
 import { linkableDocuments } from '@/features/protocolos/components/observation-document-link'
 import { canEditReview, type EditableReview } from '@/features/protocolos/components/protocol-review-edit'
 import { groupProtocolFiles } from '@/features/protocolos/components/protocol-file-rules'
-import { canObserveProtocol, isCicClosed, reviewCommitteeFor } from '@/features/protocolos/components/review-wizard-model'
+import { canObserveProtocol, isCicClosed, reviewCommitteeFor, buildBlocklist, currentDocumentNames, pendingRequestedNames, type PendingRequestedName, type RequestedNameBlocklist } from '@/features/protocolos/components/review-wizard-model'
 import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useAllProtocolReviews } from '@/features/protocolos/hooks/useProtocolReviews'
 import { useProtocolFiles } from '@/features/protocolos/hooks/useProtocolFiles'
@@ -18,6 +18,9 @@ export type ReviewWizardSource = {
   review?: EditableReview
   report?: ProtocolFile | null
   detailPath: string
+  existingNames: string[]
+  pendingRequests: PendingRequestedName[]
+  blocklist: RequestedNameBlocklist
 }
 
 export type ReviewWizardSourceResult =
@@ -62,6 +65,8 @@ export function useReviewWizardSource(
     const document = observation.document
     if (document && !documents.some((item) => item.id === document.fileId)) documents.push({ id: document.fileId, label: `${document.documentName ?? 'Protocolo'} · v${document.version}` })
   }
+  const existingNames = currentDocumentNames(filesQuery.data ?? [], protocol.attachedDocuments)
+  const pendingRequests = pendingRequestedNames(reviews)
   return {
     status: 'ready',
     source: {
@@ -73,6 +78,9 @@ export function useReviewWizardSource(
       documents,
       fileIds: documents.map((document) => document.id),
       detailPath: committeeRoute ? `/comite/${id}` : `/protocolos/${id}`,
+      existingNames,
+      pendingRequests,
+      blocklist: buildBlocklist(existingNames, pendingRequests),
     },
   }
 }

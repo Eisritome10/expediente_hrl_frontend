@@ -9,6 +9,8 @@ export interface DataTablePaginationProps {
   pageSizes?: number[]
 }
 
+export const DEFAULT_PAGE_SIZES = [8, 15, 25, 50]
+
 export function DataTablePagination({ meta, onPageChange, onPerPageChange, pageSizes }: DataTablePaginationProps) {
   const totalPages = Math.max(1, Math.ceil(meta.total / meta.limit))
   const page = Math.min(totalPages, Math.max(1, meta.page))
@@ -30,7 +32,7 @@ export function DataTablePagination({ meta, onPageChange, onPerPageChange, pageS
         <p data-slot="data-table-pagination-range" className="ex-data-table-pagination__range" aria-live="polite">
           {meta.total === 0 ? 'Sin resultados' : `Mostrando ${from} al ${to} de ${meta.total}`}
         </p>
-        <Pagination page={page} totalPages={totalPages} perPage={meta.limit} totalItems={meta.total} onChange={onPageChange} onPerPageChange={onPerPageChange} sizes={pageSizes} />
+        <Pagination page={page} totalPages={totalPages} perPage={meta.limit} totalItems={meta.total} onChange={onPageChange} onPerPageChange={onPerPageChange} sizes={pageSizes ?? (onPerPageChange ? DEFAULT_PAGE_SIZES : undefined)} />
       </Stack>
     </nav>
   )

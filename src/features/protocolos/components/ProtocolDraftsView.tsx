@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { discardProtocolDraftFiles } from '@/api/protocol-drafts'
 import { formatInstant } from '@/lib/date-format'
 import { protocolDraftProgress, removeProtocolDraft, type ProtocolDraftEntry, type ProtocolDraftList } from '@/features/protocolos/components/protocol-wizard-draft'
@@ -34,7 +35,8 @@ export function ProtocolDraftsView({ userId, result, loading, refresh }: {
     { id: 'step', meta: { label: 'Paso' }, cell: ({ row: { original: { draft } } }) =>
       PROTOCOL_WIZARD_STEPS[protocolDraftProgress(draft.stepIndex, draft.maxStepReached).stepIndex].label },
     { id: 'savedAt', meta: { label: 'Guardado', mono: true }, cell: ({ row: { original: { draft } } }) => formatInstant(draft.savedAt, 'datetime') },
-    { id: 'actions', meta: { label: 'Acciones' }, cell: ({ row: { original: { draftId } } }) => <DataTableRowActions label="Acciones del borrador" actions={[
+    { id: 'actions', meta: { label: 'Acciones' }, cell: ({ row: { original: { draftId, draft } } }) => <DataTableRowActions
+      label={`Acciones de ${draft.values.expedientNumber.trim() || draft.values.title.trim() || 'borrador'}`} actions={[
       { label: 'Continuar', onSelect: () => navigate(continuePath(draftId)) },
       { label: 'Descartar', destructive: true, onSelect: () => requestDiscard(draftId) },
     ]} /> },
@@ -46,10 +48,9 @@ export function ProtocolDraftsView({ userId, result, loading, refresh }: {
     </Alert>}
     {error && discardId === null && <Alert tone="error">{error}</Alert>}
     <DataTable title="Borradores" columns={columns} data={result.drafts} getRowId={({ draftId }) => draftId}
-      loading={loading} empty={<Stack align="start" gap={3} data-slot="protocol-drafts-empty" className="ex-protocolo-empty-actions">
-        <p data-slot="protocol-drafts-empty-message" className="ex-protocolo-paragraph">{result.status === 'unavailable' ? 'No se pueden consultar los borradores.' : 'Aún no tienes borradores.'}</p>
-        <Button type="button" className="ex-protocolo-button" tone="plain" onClick={() => navigate('/protocolos/nuevo')}>Crear un protocolo</Button>
-      </Stack>} />
+      loading={loading} empty={<EmptyState data-slot="protocol-drafts-empty"
+        title={result.status === 'unavailable' ? 'No se pueden consultar los borradores.' : 'Aún no tienes borradores.'}
+        action={<Button type="button" className="ex-protocolo-button" tone="plain" onClick={() => navigate('/protocolos/nuevo')}>Crear un protocolo</Button>} />} />
     {result.invalid.map(({ draftId }) => <Alert key={draftId} tone="warning" title="Borrador dañado o incompatible" action={<Button type="button" className="ex-protocolo-button" tone="danger" onClick={() => requestDiscard(draftId)}>Descartar</Button>}>
         Este borrador no se puede abrir. Puedes eliminarlo para liberar espacio.
     </Alert>)}

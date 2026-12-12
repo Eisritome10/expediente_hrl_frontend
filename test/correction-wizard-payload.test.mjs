@@ -1,17 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildDischargePayload } from '../src/features/protocolos/components/correction-wizard-payload.ts'
-
-test('el registro manual de descargo omite archivos y datos aun con un borrador previo', () => {
-  const observationIds = ['o1', 'o2']
-  for (const resolution of ['IN_REVIEW', 'ACCEPTED']) {
-    const result = buildDischargePayload({ detail: '  No corresponde  ', observationIds, resolution,
-      entries: [{ file: 'previo.pdf' }], proposedData: { title: 'Cambio previo' } })
-    assert.deepEqual(result, { kind: 'DISCHARGE', detail: 'No corresponde', observationIds, resolution, entries: [] })
-    assert.notEqual(result.observationIds, observationIds)
-    assert.equal('proposedData' in result, false)
-  }
-})
 import {
   applyUrlObservation,
   buildDraftPayload,

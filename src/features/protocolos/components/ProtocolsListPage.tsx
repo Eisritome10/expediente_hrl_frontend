@@ -10,6 +10,7 @@ import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { usePagedList } from '@/hooks/usePagedList'
 import { listProtocols } from '@/api/protocols'
 import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { ProtocolStatusBadge } from '@/features/protocolos/components/ProtocolStatusBadge'
 import { ProtocolCommitteeBadge } from '@/features/protocolos/components/ProtocolCommitteeBadge'
 import { useResetScrollOnChange } from '@/hooks/useResetScrollOnChange'
@@ -249,12 +250,11 @@ function ProtocolsListContent() {
   }, [fetchNextPage])
   useResetScrollOnChange(JSON.stringify(queryFilters))
 
-  const empty = <Stack align="start" gap={3} data-slot="protocol-list-empty" className="ex-protocolo-empty-actions">
-    <p data-slot="protocol-list-empty-message" className="ex-protocolo-paragraph">{hasCriteria
-      ? 'No se encontraron protocolos con los filtros aplicados.'
-      : 'Aún no hay protocolos registrados.'}</p>
-    {!hasCriteria && <Button type="button" className="ex-protocolo-button" tone="plain" onClick={() => navigate('/protocolos/nuevo')}>Registrar el primero</Button>}
-  </Stack>
+  const empty = <EmptyState data-slot="protocol-list-empty"
+    title={hasCriteria ? 'No se encontraron protocolos con los filtros aplicados.' : 'Aún no hay protocolos registrados.'}
+    action={!hasCriteria && (
+      <Button type="button" className="ex-protocolo-button" tone="plain" onClick={() => navigate('/protocolos/nuevo')}>Registrar el primero</Button>
+    )} />
 
   async function handleDownload() {
     setDownloadError('')
@@ -273,22 +273,29 @@ function ProtocolsListContent() {
     }
   }
 
-  const exportAction = (
+  const exportButton = (iconOnly: boolean) => (
     <Stack align="start" gap={1} data-slot="protocol-report-action" className="ex-protocolo-report-action">
-      <Button type="button" className="ex-protocolo-button" tone="ghost" aria-label="Exportar Excel" title="Exporta los resultados filtrados actuales" aria-describedby={reportHintId} onClick={handleDownload}
+      <Button type="button" className={`ex-protocolo-button${iconOnly ? ' ex-list-toolbar__icon-button' : ''}`}
+        tone={iconOnly ? 'plain' : 'ghost'}
+        aria-label={iconOnly ? 'Descargar Excel' : 'Exportar Excel'}
+        title={iconOnly ? 'Descargar Excel' : 'Exporta los resultados filtrados actuales'}
+        aria-describedby={reportHintId} onClick={handleDownload}
         disabled={report.isFetching || report.isError || !report.data}>
-        <Icon name="sh-export" /><span className="ex-protocolo-mobile-label">Excel</span><span className="ex-protocolo-desktop-label">Exportar Excel</span>
+        <Icon name="sh-export" />
+        {!iconOnly && <><span className="ex-protocolo-mobile-label">Excel</span><span className="ex-protocolo-desktop-label">Exportar Excel</span></>}
       </Button>
       <p id={reportHintId} data-slot="protocol-report-hint" className="ex-protocolo-sr-only">Exporta los resultados filtrados actuales</p>
     </Stack>
   )
+  const exportAction = exportButton(false)
+  const mobileExportAction = exportButton(true)
 
-  const filterControl = <ProtocolListFiltersPanel value={filters} activeCount={activeFilterChips(filters).length} onApply={setFilters} />
+  const filterControl = (iconOnly: boolean) => <ProtocolListFiltersPanel value={filters} activeCount={activeFilterChips(filters).length} onApply={setFilters} iconOnly={iconOnly} />
 
   const desktopToolbar = (
     <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
       searchLabel="Buscar protocolo" placeholder="Expediente, título o investigador"
-      filters={filterControl}
+      filters={filterControl(false)}
       chips={activeFilterChips(filters)} onRemoveChip={(key) => setFilters(removeProtocolFilter(filters, key))} />
   )
 
@@ -296,7 +303,9 @@ function ProtocolsListContent() {
     <ListToolbar variant="panel" searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
       searchLabel="Buscar protocolo" placeholder="Expediente, título o investigador"
       count={{ total, singular: 'protocolo', plural: 'protocolos' }}
-      filters={filterControl} actions={exportAction}
+      filters={filterControl(true)} actions={mobileExportAction}
+      onClearAll={() => { setSearchInput(''); setFilters(DEFAULT_PROTOCOL_LIST_FILTERS) }}
+      hasActiveFilters={hasCriteria}
       chips={activeFilterChips(filters)} onRemoveChip={(key) => setFilters(removeProtocolFilter(filters, key))} />
   )
 
@@ -313,12 +322,12 @@ function ProtocolsListContent() {
         }} />}
       {(downloadError || report.isError) && <Alert tone="error">{downloadError || 'No se pudo cargar el periodo de protocolos.'}</Alert>}
 
-      {isDesktop ? paged.isError ? (
-        <Alert tone="error">No se pudo cargar la lista de protocolos. Verifica tu conexión e intenta nuevamente.</Alert>
-      ) : (
+      {isDesktop ? (
         <div className="ex-protocolo-table">
-          <DataTable title="Protocolos" hideHeaderTitle columns={columns} data={paged.items} getRowId={(protocol) => protocol.id}
-            loading={paged.isPending} loadingRows={8} empty={empty}
+          <DataTable title="Listado" hideHeaderTitle columns={columns} data={paged.items} getRowId={(protocol) => protocol.id}
+            loading={paged.isPending}
+            error={paged.isError ? 'No se pudo cargar la lista de protocolos. Verifica tu conexión e intenta nuevamente.' : undefined}
+            empty={empty}
             enableColumnVisibility
             initialColumnVisibility={{ institution: false, modality: false, researchLine: false }}
             toolbar={desktopToolbar}
