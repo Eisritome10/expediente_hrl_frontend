@@ -6,17 +6,22 @@ import { Combobox, type ComboboxOption } from '@/components/shared/Combobox'
 import { FormCombobox } from '@/components/shared/form'
 import { useInstitutionFaculties, useInstitutionsList } from '@/hooks/useInstitutions'
 import { InstitutionFormDialog } from '@/pages/institutions/InstitutionFormDialog'
+import { InstitutionFacultyFormDialog } from '@/pages/institutions/InstitutionFacultyFormDialog'
 import type { ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
 import { mergeCreatedOptions } from '@/features/protocolos/components/wizard-quick-create'
-import type { Institution } from '@/types/entities'
+import type { Faculty, Institution } from '@/types/entities'
 
 const CATALOG_LIMIT = 100
 
 export function InstitucionStep() {
   const { user } = useAuth()
-  const canCreateCatalog = (user?.roles ?? (user?.role ? [user.role] : [])).includes('SUPERADMIN')
+  const userRoles = user?.roles ?? (user?.role ? [user.role] : [])
+  const canCreateCatalog = userRoles.includes('SUPERADMIN')
+  const canCreateFaculty = userRoles.includes('SUPERADMIN') || userRoles.includes('ADMIN')
   const [openInstitutionDialog, setOpenInstitutionDialog] = useState(false)
+  const [openFacultyDialog, setOpenFacultyDialog] = useState(false)
   const [createdInstitutions, setCreatedInstitutions] = useState<Institution[]>([])
+  const [createdFaculties, setCreatedFaculties] = useState<Faculty[]>([])
 
   const {
     control,
@@ -38,7 +43,10 @@ export function InstitucionStep() {
     id: institution.id,
     label: institution.name,
   }))
-  const facultyOptions: ComboboxOption[] = (faculties.data ?? []).map((faculty) => ({
+  const facultyOptions: ComboboxOption[] = mergeCreatedOptions(
+    faculties.data ?? [],
+    createdFaculties.filter((faculty) => faculty.institutionId === institutionId),
+  ).map((faculty) => ({
     id: faculty.id,
     label: faculty.name,
   }))
@@ -90,6 +98,8 @@ export function InstitucionStep() {
           <FormCombobox name="facultyId" control={control} label="Facultad" id="facultyId"
             defaultValue="" shouldUnregister={false}
             options={facultyOptions} loading={faculties.isPending}
+            createLabel="Nueva facultad"
+            onCreateNew={canCreateFaculty && institutionId ? () => setOpenFacultyDialog(true) : undefined}
             placeholder={facultyOptions.length === 0 && !faculties.isPending
               ? 'Esta universidad aún no tiene facultades' : 'Selecciona la facultad (opcional)'} />
         )}
@@ -105,6 +115,17 @@ export function InstitucionStep() {
             setCreatedInstitutions((prev) => mergeCreatedOptions(prev, [created]))
             setValue('institutionId', created.id, { shouldValidate: true, shouldDirty: true })
             setValue('facultyId', '')
+          }}
+        />
+      )}
+      {openFacultyDialog && institutionId && (
+        <InstitutionFacultyFormDialog
+          open={openFacultyDialog}
+          institutionId={institutionId}
+          onClose={() => setOpenFacultyDialog(false)}
+          onCreated={(created) => {
+            setCreatedFaculties((prev) => mergeCreatedOptions(prev, [created]))
+            setValue('facultyId', created.id, { shouldValidate: true, shouldDirty: true })
           }}
         />
       )}

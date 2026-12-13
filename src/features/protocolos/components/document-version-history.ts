@@ -1,5 +1,6 @@
 import type { ProtocolFile, SubmissionFile } from '@/types/entities'
 import { submissionFileStatus, versionLabel } from './correction-submission-files.ts'
+import { documentDisplayNames } from './document-labels.ts'
 import { documentNameUpperCase } from './document-name.ts'
 
 export type VersionScope = 'staff' | 'mine'
@@ -66,39 +67,35 @@ export function groupVersionsByDocument(
 ): DocumentVersionGroup[] {
   const byDocument = new Map<string, ProtocolFile[]>()
   for (const file of files) {
-    if (file.kind !== 'PROTOCOL' && file.kind !== 'ATTACHMENT') continue
+    if (file.kind !== 'ATTACHMENT') continue
     if (file.documentId === null || file.documentId === undefined) continue
     const group = byDocument.get(file.documentId)
     if (group) group.push(file)
     else byDocument.set(file.documentId, [file])
   }
 
-  const entries: { group: DocumentVersionGroup; isProtocol: boolean }[] = []
+  const displayNames = documentDisplayNames(files.filter((file) => file.kind === 'ATTACHMENT' && file.documentId))
+  const groups: DocumentVersionGroup[] = []
   for (const [documentId, documentFiles] of byDocument) {
     const sorted = [...documentFiles].sort((a, b) => b.version - a.version)
-    const isProtocol = sorted.some((file) => file.kind === 'PROTOCOL')
-    entries.push({
-      isProtocol,
-      group: {
-        documentId,
-        title: isProtocol ? 'Protocolo' : documentNameUpperCase(sorted[0]?.documentName ?? 'Documento'),
-        versions: sorted.map((file) => ({
-          file,
-          version: file.version,
-          isCurrent: file.current,
-          label: versionBadgeLabel(file),
-          date: file.replacedAt ?? file.createdAt,
-          uploadedByName: scope === 'mine' ? null : file.uploadedBy?.fullName ?? null,
-        })),
-      },
+    const displayName = sorted[0]?.documentName
+      ? displayNames.get(sorted[0].id) ?? sorted[0].documentName
+      : 'Documento'
+    groups.push({
+      documentId,
+      title: documentNameUpperCase(displayName),
+      versions: sorted.map((file) => ({
+        file,
+        version: file.version,
+        isCurrent: file.current,
+        label: versionBadgeLabel(file),
+        date: file.replacedAt ?? file.createdAt,
+        uploadedByName: scope === 'mine' ? null : file.uploadedBy?.fullName ?? null,
+      })),
     })
   }
 
-  entries.sort((a, b) => {
-    if (a.isProtocol !== b.isProtocol) return a.isProtocol ? -1 : 1
-    return a.group.title.localeCompare(b.group.title, 'es')
-  })
-  return entries.map((entry) => entry.group)
+  return groups.sort((a, b) => a.title.localeCompare(b.title, 'es'))
 }
 
 export function hasHistory(group: Pick<DocumentVersionGroup, 'versions'>): boolean {
@@ -122,7 +119,7 @@ export function submissionItemView(entry: SubmissionFile): SubmissionItemView {
     actionLabel: ACTION_LABELS[entry.action],
     documentLabel: documentNameUpperCase(
       entry.documentName
-        ?? (entry.replaces?.kind === 'PROTOCOL' ? 'Protocolo' : entry.replaces?.documentName)
+        ?? entry.replaces?.documentName
         ?? 'Documento',
     ),
     versionText: entry.action === 'REPLACE'

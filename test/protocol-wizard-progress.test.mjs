@@ -35,7 +35,7 @@ function totalPercent(values, options) {
 
 test('el porcentaje crece dinámicamente con cada campo agregado (obligatorios y opcionales)', () => {
   const base = createProtocolFormDefaultValues()
-  const opts = { maxStepReached: 1, hasProtocolFile: false, attachmentFiles: [] }
+  const opts = { maxStepReached: 1, attachmentFiles: [] }
 
   const p0 = totalPercent(base, opts)
   const p1 = totalPercent({ ...base, expedientNumber: '542/2026' }, opts)
@@ -67,6 +67,21 @@ test('al completar todos los pasos de captura y llegar a documentos o resumen al
     receiptType: 'BOLETA',
     reviewReceipt: 'B001-00001234',
   }
-  assert.equal(totalPercent(complete, { maxStepReached: 3, hasProtocolFile: false, attachmentFiles: [] }) < 100, true)
-  assert.equal(totalPercent(complete, { maxStepReached: 4, hasProtocolFile: false, attachmentFiles: [] }), 100)
+  assert.equal(totalPercent(complete, { maxStepReached: 3, attachmentFiles: [] }) < 100, true)
+  assert.equal(totalPercent(complete, { maxStepReached: 4, attachmentFiles: [] }), 100)
+})
+
+test('los adjuntos repetidos con archivo no se penalizan y las filas sin archivo quedan pendientes', () => {
+  const base = { ...createProtocolFormDefaultValues(), attachedDocuments: [{ value: 'X' }, { value: 'X' }] }
+  const both = computeProtocolWizardFieldProgress(base, { maxStepReached: 4, attachmentFiles: [{}, {}] })
+  assert.deepEqual(both.documentos, { done: 2, total: 2 })
+
+  const missing = computeProtocolWizardFieldProgress(base, { maxStepReached: 4, attachmentFiles: [{}, null] })
+  assert.deepEqual(missing.documentos, { done: 1, total: 2 })
+
+  const emptyName = computeProtocolWizardFieldProgress(
+    { ...base, attachedDocuments: [{ value: 'X' }, { value: '' }] },
+    { maxStepReached: 4, attachmentFiles: [{}, {}] },
+  )
+  assert.deepEqual(emptyName.documentos, { done: 1, total: 2 })
 })

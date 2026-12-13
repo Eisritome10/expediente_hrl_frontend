@@ -37,13 +37,13 @@ export function ProtocolFileDialog({ protocolId, scope, file, status, canUploadV
   const editable = canManageProtocolFiles(user, status)
     && scope === 'staff'
     && shown.current
-    && (shown.kind === 'PROTOCOL' || shown.kind === 'ATTACHMENT')
+    && shown.kind === 'ATTACHMENT'
   const canUpdateVersion = canUploadVersion
     && scope === 'staff'
     && status !== 'FINALIZED'
     && shown.current
     && shown.replacedAt == null
-    && (shown.kind === 'PROTOCOL' || shown.kind === 'ATTACHMENT')
+    && shown.kind === 'ATTACHMENT'
   const deleteLabel = deleteLabelFor(shown.removal)
   const uploadedByName = shown.uploadedBy?.fullName ?? null
 

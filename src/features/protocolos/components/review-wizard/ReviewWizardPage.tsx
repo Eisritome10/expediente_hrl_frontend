@@ -13,7 +13,7 @@ import { notify } from '@/lib/notify'
 import { ApiError } from '@/types/common'
 import { AutosaveBadge } from '@/features/protocolos/components/AutosaveBadge'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
-import { basicIssues, expandedObservationCount, expandObservations, observationIssueMessage, requestIssues, validateWizardObservations } from '@/features/protocolos/components/review-wizard-model'
+import { expandedObservationCount, expandObservations, stepObservationsError, validateWizardObservations } from '@/features/protocolos/components/review-wizard-model'
 import {
   REVIEW_STEP_LABELS, REVIEW_STEP_ORDER, nextReviewStep, prevReviewStep,
   reviewShortcut, reviewStepForErrorCode, reviewStepValidity, reviewStepperStates,
@@ -28,6 +28,9 @@ import { ReviewReportStep } from '@/features/protocolos/components/review-wizard
 import { ReviewSummaryStep } from '@/features/protocolos/components/review-wizard/ReviewSummaryStep'
 import { ReviewWizardExitDialog } from '@/features/protocolos/components/review-wizard/ReviewWizardExitDialog'
 import { ReviewEditWizard } from './ReviewEditWizard'
+
+/** Miga raíz del asistente: el comité usa «Protocolos del comité», como la evaluación. */
+const protocolsCrumbLabel = (path: string): string => path.startsWith('/comite') ? 'Protocolos del comité' : 'Protocolos'
 
 export function ReviewWizardPage({ committee = false }: { committee?: boolean }) {
   const { id } = useParams<{ id: string }>()
@@ -47,7 +50,7 @@ function WizardStatusScreen({ status, backTo, editing }: {
   backTo: string
 }) {
   const navigate = useNavigate()
-  return <FocusLayout breadcrumbs={[{ label: 'Protocolos', to: backTo }, { label: editing ? 'Editar dictamen' : 'Observar' }]}
+  return <FocusLayout breadcrumbs={[{ label: protocolsCrumbLabel(backTo), to: backTo }, { label: editing ? 'Editar dictamen' : 'Observar' }]}
     onNavigateCrumb={(to) => navigate(to)} onExit={() => navigate(backTo)}>
     <Stack data-slot="review-wizard-status" gap={4}>
       {status === 'loading' ? <div role="status" data-slot="skeleton"><span className="ex-protocolo-sr-only">Cargando…</span><Skeleton height="10rem" /></div> : <>
@@ -106,6 +109,7 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
   const busy = submitting || exiting || reportBusy
   const locked = busy || confirmOpen || exitOpen || !state.hydrated || types.isError
   const observationsError = validateWizardObservations(state.observations, source.blocklist)
+  const stepRequirementsError = stepObservationsError(state.observations, source.blocklist)
   const validity = {
     observations: reviewStepValidity({ step: 'observations', observations: state.observations, blocklist: source.blocklist }),
     requests: reviewStepValidity({ step: 'requests', observations: state.observations, blocklist: source.blocklist }),
@@ -114,6 +118,15 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
   }
   const expandedCount = expandedObservationCount(state.observations)
   const stepperStates = reviewStepperStates({ current, maxStep: state.maxStep, validity, serverErrorStep })
+
+  /**
+   * Mensaje del banner: en Observaciones y Documentos solo entran los requisitos del paso, porque el
+   * detalle por observación se muestra bajo su campo. En Resumen no hay campos visibles y se conserva completo.
+   */
+  const stepIssueMessage = (step: ReviewStepId): string | null =>
+    step === 'observations' || step === 'requests' ? stepRequirementsError : observationsError
+  const stepError = showErrors ? stepIssueMessage(current) : null
+  const bannerError = formError ?? stepError
 
   useEffect(() => {
     if (!state.restoredDropped || droppedNotified.current) return
@@ -147,14 +160,7 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
 
   const validateStep = (step: ReviewStepId) => {
     setErrorStep(step)
-    if (validity[step] !== 'invalid') return true
-    if (step === 'observations' || step === 'requests') {
-      const issuesForStep = step === 'observations' ? basicIssues : requestIssues
-      const observationIndex = state.observations.findIndex((observation) => issuesForStep(observation, source.blocklist).length > 0)
-      const issue = observationIndex >= 0 ? issuesForStep(state.observations[observationIndex], source.blocklist)[0] : null
-      setFormError(issue ? `Observación ${observationIndex + 1}: ${observationIssueMessage(issue)}` : observationsError)
-    } else setFormError(observationsError)
-    return false
+    return validity[step] !== 'invalid'
   }
 
   const handleNext = () => {
@@ -281,7 +287,7 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
   }
 
   return <FocusLayout
-    breadcrumbs={[{ label: 'Protocolos', to: backTo }, { label: `Protocolo ${source.expedientNumber}`, to: source.detailPath }, { label: 'Observar' }]}
+    breadcrumbs={[{ label: protocolsCrumbLabel(backTo), to: backTo }, { label: `Protocolo ${source.expedientNumber}`, to: source.detailPath }, { label: 'Observar' }]}
     onNavigateCrumb={openExit} onExit={() => openExit()} exitDisabled={busy || confirmOpen}
     status={<AutosaveBadge savedAt={state.savedAt?.toISOString() ?? null} storageFailed={state.saveFailed} paused={false} />}
     aside={<FormStepper label="Pasos de la observación" activeId={current}
@@ -322,13 +328,15 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
               className="ex-review-page__title">{REVIEW_STEP_LABELS[current]}</h2>
             <p className="ex-review-page__description">{REVIEW_STEP_DESCRIPTIONS[current]}</p>
           </header>
+          {bannerError && <FormAlert>{bannerError}</FormAlert>}
           <fieldset disabled={locked} inert={locked} className="ex-review-page__fieldset">
             {current === 'observations' && <ReviewObservationsStep committee={source.committee} observations={state.observations} observationTypes={types.data ?? []}
               showErrors={showErrors} expandedCount={expandedCount}
               onUpdate={state.updateObservation} />}
             {current === 'requests' && <ReviewRequestsStep observations={state.observations}
               documents={source.documents} suggestions={suggestions.data ?? []} showErrors={showErrors}
-              blocklist={source.blocklist} onUpdate={(key, patch) => {
+              existing={source.existing} pendingNames={source.pendingRequests.map((request) => request.name)}
+              onUpdate={(key, patch) => {
                 if ('modifyDocuments' in patch || 'addDocuments' in patch) setErrorStep(null)
                 state.updateObservation(key, patch)
               }} />}
@@ -339,7 +347,6 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
               documents={source.documents} report={state.report} loadReport={() => downloadReviewDraftReport(source.protocolId, source.committee)} expandedCount={expandedCount} onEdit={goTo} />}
           </fieldset>
         </Stack>
-        {formError && <FormAlert>{formError}</FormAlert>}
       </form>}
     </Stack>
     {confirmOpen && <ConfirmDialog open onClose={() => { if (!submitLock.current) setConfirmOpen(false) }}

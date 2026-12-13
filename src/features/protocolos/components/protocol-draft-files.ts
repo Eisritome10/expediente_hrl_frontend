@@ -1,11 +1,10 @@
 import type { ProtocolDraftFile } from '../../../types/entities.ts'
 import { documentNameUpperCase } from './document-name.ts'
-import { normalizeDocumentName, documentNameFromFile, splitFileName } from './protocol-file-rules.ts'
+import { normalizeDocumentName, splitFileName } from './protocol-file-rules.ts'
 
 export type DocumentRow = { value: string }
 
 export type WizardDraftFiles = {
-  protocol: ProtocolDraftFile | null
   attachments: (ProtocolDraftFile | null)[]
 }
 
@@ -16,7 +15,7 @@ function truncateCodePoints(value: string, maxLength: number): string {
   return (points.length > maxLength ? points.slice(0, maxLength).join('') : value).trimEnd()
 }
 
-/** Adjuntos del borrador emparejados por nombre normalizado con las filas del paso. */
+/** Adjuntos del borrador emparejados uno a uno por nombre normalizado con las filas del paso. */
 export function matchDraftAttachments(
   rows: readonly DocumentRow[],
   files: readonly ProtocolDraftFile[],
@@ -38,7 +37,6 @@ export function buildWizardDraftFiles(
   files: readonly ProtocolDraftFile[],
 ): WizardDraftFiles {
   return {
-    protocol: files.find((file) => file.kind === 'PROTOCOL') ?? null,
     attachments: matchDraftAttachments(rows, files),
   }
 }
@@ -66,34 +64,14 @@ export function incompleteWizardRows(files: WizardDraftFiles, rows: readonly Doc
 }
 
 export function hasWizardDraftFiles(files: WizardDraftFiles): boolean {
-  return files.protocol !== null || files.attachments.some((file) => file !== null)
+  return files.attachments.some((file) => file !== null)
 }
 
-export function defaultDraftFileName(
-  slot: 'protocol' | 'attachment',
-  fileName: string,
-  existingNames: readonly string[],
-): string {
-  if (slot === 'protocol') {
-    const base = documentNameUpperCase(splitFileName(fileName).base.trim())
-    return truncateCodePoints(base || 'PROTOCOLO', DEFAULT_DRAFT_FILE_NAME_MAX_LENGTH)
-  }
-
-  const name = documentNameUpperCase(documentNameFromFile(fileName, existingNames))
-  if (Array.from(name).length <= DEFAULT_DRAFT_FILE_NAME_MAX_LENGTH) return name
-
-  const base = truncateCodePoints(
-    documentNameUpperCase(fileName.replace(/\.[^.]*$/, '').trim() || 'DOCUMENTO'),
-    DEFAULT_DRAFT_FILE_NAME_MAX_LENGTH,
-  )
-  const used = new Set(existingNames.map(normalizeDocumentName))
-  let candidate = base
-  let number = 2
-  while (used.has(normalizeDocumentName(candidate))) {
-    const suffix = ` (${number++})`
-    candidate = `${truncateCodePoints(base, DEFAULT_DRAFT_FILE_NAME_MAX_LENGTH - suffix.length)}${suffix}`
-  }
-  return candidate
+/** Nombre por defecto de un adjunto: el del archivo sin extensión, en MAYÚSCULAS y sin sufijos. */
+export function defaultDraftFileName(fileName: string): string {
+  const base = fileName.replace(/\.[^.]*$/, '').trim()
+  const name = documentNameUpperCase(base || 'DOCUMENTO')
+  return truncateCodePoints(name, DEFAULT_DRAFT_FILE_NAME_MAX_LENGTH)
 }
 
 export function draftFileExtension(name: string): string {

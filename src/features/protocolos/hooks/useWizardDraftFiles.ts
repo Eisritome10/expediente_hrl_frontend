@@ -9,18 +9,22 @@ import {
   unadoptedDraftAttachments,
 } from '@/features/protocolos/components/protocol-draft-files'
 import { documentNameUpperCase } from '@/features/protocolos/components/document-name'
-import { normalizeDocumentName } from '@/features/protocolos/components/protocol-file-rules'
+import { findRepeatedDocument, type RepeatableDocument } from '@/features/protocolos/components/document-repeat'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { notify } from '@/lib/notify'
 import type { ProtocolDraftFile } from '@/types/entities'
 import { useProtocolDraftFileMutations, useProtocolDraftFilesList } from './useProtocolDraftFiles'
+import { useRepeatedDocumentConfirm } from './useRepeatedDocumentConfirm'
 
-export type WizardDraftFileSlot = 'protocol' | 'attachment'
+/** Documento ya cargado en el borrador, listo para comparar repeticiones. */
+export type DraftDocument = RepeatableDocument & { id: string }
 
 type WizardDraftUploadItem = {
   file: File
   rowIndex: number | null
 }
+
+type WizardDraftUpload = WizardDraftUploadItem & { name: string }
 
 const EMPTY_ROWS: ProtocolFormValues['attachedDocuments'] = []
 
@@ -32,15 +36,21 @@ function dialogErrorMessage(error: unknown): string {
 export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, draftId: string) {
   const query = useProtocolDraftFilesList(draftId)
   const mutations = useProtocolDraftFileMutations(draftId)
+  const { confirmRepeated, dialog: repeatDialog } = useRepeatedDocumentConfirm()
   const watchedRows = useWatch<ProtocolFormValues, 'attachedDocuments'>({
     control: methods.control,
     name: 'attachedDocuments',
   })
   const rows = watchedRows ?? EMPTY_ROWS
   const files = useMemo(() => buildWizardDraftFiles(rows, query.data ?? []), [rows, query.data])
-  const attachmentNames = rows.map((row) => row.value).filter((value) => value.trim() !== '')
+  const documents = useMemo<DraftDocument[]>(
+    () => (query.data ?? [])
+      .filter((file) => file.kind === 'ATTACHMENT')
+      .map((file) => ({ id: file.id, name: file.documentName, type: file.documentType })),
+    [query.data],
+  )
 
-  const [uploading, setUploading] = useState<{ slot: WizardDraftFileSlot; current: number; total: number; name: string } | null>(null)
+  const [uploading, setUploading] = useState<{ current: number; total: number; name: string } | null>(null)
   const [reviewQueue, setReviewQueue] = useState<ProtocolDraftFile[]>([])
   const [reviewProgress, setReviewProgress] = useState<{ current: number; total: number } | null>(null)
   const [saving, setSaving] = useState(false)
@@ -64,7 +74,6 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
 
   const busy = saving
     || uploading !== null
-    || mutations.uploadProtocol.isPending
     || mutations.uploadAttachment.isPending
     || mutations.remove.isPending
     || mutations.discard.isPending
@@ -87,37 +96,33 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
     ))
   }
 
-  const uploadBatch = async (slot: WizardDraftFileSlot, items: WizardDraftUploadItem[]) => {
+  const uploadBatch = async (items: WizardDraftUploadItem[]) => {
     if (items.length === 0) return
     uploadingRef.current = true
-    const usedNames = slot === 'attachment' ? attachmentNames.map(documentNameUpperCase) : []
     const uploaded: ProtocolDraftFile[] = []
     try {
-      for (const [index, item] of items.entries()) {
-        setUploading({ slot, current: index + 1, total: items.length, name: item.file.name })
-        let name: string
-        if (slot === 'protocol') {
-          name = documentNameUpperCase(defaultDraftFileName('protocol', item.file.name, []))
-        } else if (item.rowIndex === null) {
-          name = documentNameUpperCase(defaultDraftFileName('attachment', item.file.name, usedNames))
-          usedNames.push(name)
-        } else {
-          const rowValue = documentNameUpperCase((methods.getValues(`attachedDocuments.${item.rowIndex}.value`) ?? '').trim())
-          name = rowValue || documentNameUpperCase(defaultDraftFileName('attachment', item.file.name, usedNames))
-          if (!rowValue) usedNames.push(name)
-        }
+      const known: RepeatableDocument[] = [...documents]
+      const pending: WizardDraftUpload[] = []
+      for (const item of items) {
+        const rowValue = item.rowIndex === null
+          ? ''
+          : documentNameUpperCase((methods.getValues(`attachedDocuments.${item.rowIndex}.value`) ?? '').trim())
+        const name = rowValue || documentNameUpperCase(defaultDraftFileName(item.file.name))
+        const repeated = findRepeatedDocument({ name }, known)
+        if (repeated && !(await confirmRepeated(repeated, 'file'))) continue
+        known.push({ name })
+        pending.push({ ...item, name })
+      }
+      for (const [index, item] of pending.entries()) {
+        setUploading({ current: index + 1, total: pending.length, name: item.file.name })
         try {
-          const file = slot === 'protocol'
-            ? await mutations.uploadProtocol.mutateAsync({ file: item.file, name })
-            : await mutations.uploadAttachment.mutateAsync({ file: item.file, name })
+          const file = await mutations.uploadAttachment.mutateAsync({ file: item.file, name: item.name })
           uploaded.push(file)
-          if (slot === 'attachment') {
-            if (item.rowIndex === null) {
-              const currentRows = methods.getValues('attachedDocuments')
-              methods.setValue('attachedDocuments', [...currentRows, { value: name }], { shouldDirty: true })
-            } else if (methods.getValues(`attachedDocuments.${item.rowIndex}.value`) !== name) {
-              methods.setValue(`attachedDocuments.${item.rowIndex}.value`, name, { shouldDirty: true })
-            }
+          if (item.rowIndex === null) {
+            const currentRows = methods.getValues('attachedDocuments')
+            methods.setValue('attachedDocuments', [...currentRows, { value: item.name }], { shouldDirty: true })
+          } else if (methods.getValues(`attachedDocuments.${item.rowIndex}.value`) !== item.name) {
+            methods.setValue(`attachedDocuments.${item.rowIndex}.value`, item.name, { shouldDirty: true })
           }
         } catch (error) {
           notify.error(dialogErrorMessage(error))
@@ -133,19 +138,14 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
     }
   }
 
-  const enqueue = (slot: WizardDraftFileSlot, incoming: File[], rowIndex?: number) => {
+  const enqueue = (incoming: File[], rowIndex?: number) => {
     if (uploadingRef.current || incoming.length === 0) return
-    let accepted: File[]
-    if (slot === 'protocol') {
-      accepted = files.protocol ? [] : incoming.slice(0, 1)
-    } else if (rowIndex === undefined) {
-      accepted = incoming.slice(0, Math.max(0, ATTACHED_DOCUMENTS_MAX - rows.length))
-    } else {
-      accepted = incoming.slice(0, 1)
-    }
+    const accepted = rowIndex === undefined
+      ? incoming.slice(0, Math.max(0, ATTACHED_DOCUMENTS_MAX - rows.length))
+      : incoming.slice(0, 1)
     if (accepted.length === 0) return
     setDialogError(null)
-    void uploadBatch(slot, accepted.map((file) => ({ file, rowIndex: rowIndex ?? null })))
+    void uploadBatch(accepted.map((file) => ({ file, rowIndex: rowIndex ?? null })))
   }
 
   const startEdit = (file: ProtocolDraftFile) => {
@@ -173,13 +173,10 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
       await mutations.rename.mutateAsync({
         fileId: target.id,
         name: upperName,
-        // Solo los adjuntos tienen tipo de documento; en el protocolo se omite.
         documentType: target.kind === 'ATTACHMENT' ? documentType : undefined,
       })
       if (target.kind === 'ATTACHMENT') {
-        const currentRows = methods.getValues('attachedDocuments')
-        const previousName = normalizeDocumentName(target.documentName ?? '')
-        const index = currentRows.findIndex((row) => normalizeDocumentName(row.value) === previousName)
+        const index = files.attachments.findIndex((file) => file?.id === target.id)
         if (index >= 0) methods.setValue(`attachedDocuments.${index}.value`, upperName, { shouldDirty: true, shouldTouch: true })
       }
       if (fromEditing) setEditing(null)
@@ -199,28 +196,14 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
     setDialogError(null)
     try {
       await mutations.remove.mutateAsync(target.id)
-      if (target.kind === 'ATTACHMENT') {
-        const currentRows = methods.getValues('attachedDocuments')
-        const name = normalizeDocumentName(target.documentName ?? '')
-        const index = currentRows.findIndex((row) => normalizeDocumentName(row.value) === name)
-        if (index >= 0) removeRow(index)
-      }
+      const index = files.attachments.findIndex((file) => file?.id === target.id)
+      if (index >= 0) removeRow(index)
       if (fromEditing) setEditing(null)
       else advanceReview()
     } catch (error) {
       notify.error(dialogErrorMessage(error))
     } finally {
       setSaving(false)
-    }
-  }
-
-  const removeProtocol = async () => {
-    const protocol = files.protocol
-    if (!protocol) return
-    try {
-      await mutations.remove.mutateAsync(protocol.id)
-    } catch (error) {
-      notify.error(getProtocolErrorMessage(error))
     }
   }
 
@@ -238,15 +221,6 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
     }
   }
 
-  const removeAll = async (removeRows: () => void) => {
-    try {
-      await mutations.discard.mutateAsync()
-      removeRows()
-    } catch (error) {
-      notify.error(getProtocolErrorMessage(error))
-    }
-  }
-
   const discardServer = async (): Promise<boolean> => {
     try {
       await mutations.discard.mutateAsync()
@@ -258,6 +232,7 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
 
   return {
     files,
+    documents,
     loading: query.isPending,
     loadFailed: query.isError,
     reload: () => { void query.refetch() },
@@ -266,17 +241,15 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
     uploading,
     reviewing: editing ?? reviewQueue[0] ?? null,
     reviewProgress: editing ? undefined : (reviewProgress ?? undefined),
-    attachmentNames,
     saving,
     dialogError,
+    repeatDialog,
     enqueue,
     startEdit,
     cancelEdit,
     confirmEdit,
     deleteReviewing,
-    removeProtocol,
     removeAttachment,
-    removeAll,
     discardServer,
     loadFile: (file: ProtocolDraftFile) => () => downloadProtocolDraftFile(draftId, file.id),
   }

@@ -184,3 +184,29 @@ test('RHF 7.87 conserva el valor de un Controller desmontado sin shouldUnregiste
   control.register('facultyId', { value: '' })
   assert.equal(control._formValues.facultyId, '')
 })
+
+test('acepta documentos adjuntos repetidos y hasta 11 entradas', () => {
+  const duplicated = {
+    ...completeValues(),
+    attachedDocuments: [{ value: 'CONSENTIMIENTO INFORMADO' }, { value: 'Consentimiento informado' }],
+  }
+  assert.equal(protocolFormSchema.safeParse(duplicated).success, true)
+
+  const eleven = { ...completeValues(), attachedDocuments: Array.from({ length: 11 }, () => ({ value: 'X' })) }
+  assert.equal(protocolFormSchema.safeParse(eleven).success, true)
+
+  const twelve = { ...completeValues(), attachedDocuments: Array.from({ length: 12 }, () => ({ value: 'X' })) }
+  const errors = issues(protocolFormSchema, twelve)
+  assert.ok(errors.some((issue) => issue.path[0] === 'attachedDocuments'))
+})
+
+test('la edición acepta documentos adjuntos repetidos', () => {
+  const initial = {
+    ...completeValues(),
+    departmentDirectedPermission: '', hasEthicsCertificate: false,
+    ethicsCertificateId: '', ethicsCertificateDate: '', correctionComment: '',
+    attachedDocuments: [{ value: 'X' }],
+  }
+  const schema = createProtocolCorrectionSchema({ initial, initialModalityFee: 100, getModalityFee: () => 100 })
+  assert.equal(schema.safeParse({ ...initial, attachedDocuments: [{ value: 'X' }, { value: 'x' }] }).success, true)
+})

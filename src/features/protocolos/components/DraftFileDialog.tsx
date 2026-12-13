@@ -3,24 +3,22 @@ import { Button, Stack, Icon } from '@hrl/core-ui'
 import { FileVisual } from '@/components/shared/FileVisual'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormDialog } from '@/components/shared/FormDialog'
-import type { ProtocolDraftFileKind } from '@/types/entities'
 import { FileViewerDialog } from './FileViewerDialog'
 import { DocumentTypeField } from './DocumentTypeField'
 import { normalizeDocumentType } from './document-type-field'
 import { documentNameUpperCase } from './document-name'
-import { formatFileSize, isDuplicateDocumentName, splitFileName, validateFileBaseName, viewerKind } from './protocol-file-rules'
-
-const DUPLICATE_DOCUMENT_NAME_MESSAGE = 'Ya existe un documento con ese nombre.'
+import { findRepeatedDocument, type RepeatableDocument } from './document-repeat'
+import { formatFileSize, splitFileName, validateFileBaseName, viewerKind } from './protocol-file-rules'
+import { useRepeatedDocumentConfirm } from '@/features/protocolos/hooks/useRepeatedDocumentConfirm'
 
 /** Modal presentacional con los datos del archivo de borrador y la edición de su nombre y tipo. */
-export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, initialDocumentType, existingNames, saving, error,
+export function DraftFileDialog({ fileName, sizeBytes, initialName, initialDocumentType, existing, saving, error,
   progress, load, onSubmit, onCancel, onRemove }: {
-  kind: ProtocolDraftFileKind
   fileName: string
   sizeBytes: number
   initialName: string
   initialDocumentType?: string | null
-  existingNames: readonly string[]
+  existing: readonly RepeatableDocument[]
   saving: boolean
   error: string | null
   progress?: { current: number; total: number }
@@ -33,7 +31,9 @@ export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, initia
   const [name, setName] = useState(documentNameUpperCase(initialName))
   const [documentType, setDocumentType] = useState<string | null>(initialDocumentType ?? null)
   const [hasEdited, setHasEdited] = useState(false)
+  const [checking, setChecking] = useState(false)
   const [viewing, setViewing] = useState(false)
+  const { confirmRepeated, dialog: repeatedDialog } = useRepeatedDocumentConfirm()
   // FileViewerDialog recarga cada vez que cambia la identidad de `load`; la ref
   // mantiene una función estable que siempre llama al `load` vigente.
   const loadRef = useRef(load)
@@ -49,22 +49,32 @@ export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, initia
   const inputId = useId()
   const errorId = `${inputId}-error`
   const trimmedName = name.trim()
-  const baseError = validateFileBaseName(name)
-  const validationError = baseError ?? (kind === 'ATTACHMENT' && isDuplicateDocumentName(name, existingNames)
-    ? DUPLICATE_DOCUMENT_NAME_MESSAGE
-    : null)
+  const validationError = validateFileBaseName(name)
   const unchanged = trimmedName === initialName.trim()
-    && (kind !== 'ATTACHMENT' || normalizeDocumentType(documentType) === normalizeDocumentType(initialDocumentType))
+    && normalizeDocumentType(documentType) === normalizeDocumentType(initialDocumentType)
   const showSave = !unchanged && validationError === null
-  const canSubmit = !saving && showSave
+  const canSubmit = !saving && !checking && showSave
   const showValidationError = hasEdited && validationError !== null
-  const roleLabel = kind === 'PROTOCOL' ? 'Protocolo' : 'Documento adjunto'
   const sizeLabel = formatFileSize(sizeBytes)
   const previewName = `${trimmedName || initialName.trim()}${extension}`
 
-  function submit() {
+  async function submit() {
     if (!canSubmit) return
-    onSubmit(trimmedName, kind === 'ATTACHMENT' ? normalizeDocumentType(documentType) : null)
+    const nextType = normalizeDocumentType(documentType)
+    // Solo se confirma la repetición que genera el nombre o el tipo que cambió.
+    const repeated = findRepeatedDocument({
+      name: trimmedName !== initialName.trim() ? trimmedName : null,
+      type: nextType !== normalizeDocumentType(initialDocumentType) ? nextType : null,
+    }, existing)
+    if (repeated) {
+      setChecking(true)
+      try {
+        if (!(await confirmRepeated(repeated, 'file'))) return
+      } finally {
+        setChecking(false)
+      }
+    }
+    onSubmit(trimmedName, nextType)
   }
 
   // El cierre con X, Esc o clic fuera descarta el cambio de nombre.
@@ -72,25 +82,26 @@ export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, initia
     onCancel()
   }
 
+  const busy = saving || checking
   const footer = (
     <>
       <Button data-slot="button" type="button" tone="danger" className="ex-protocolo-file-dialog__button ex-protocolo-file-dialog__remove"
-        disabled={saving} onClick={onRemove}>
+        disabled={busy} onClick={onRemove}>
         <Icon name="sh-trash" aria-hidden="true" />Eliminar
       </Button>
       {showSave ? (
         <>
           <Button data-slot="button" type="button" tone="ghost" className="ex-protocolo-file-dialog__button"
-            disabled={saving} onClick={onCancel}>
+            disabled={busy} onClick={onCancel}>
             Cancelar
           </Button>
-          <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button" loading={saving} loadingText="Guardar" onClick={submit}>
+          <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button" loading={busy} loadingText="Guardar" onClick={() => void submit()}>
             Guardar cambios
           </Button>
         </>
       ) : (
         <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button"
-          disabled={saving} onClick={onCancel}>
+          disabled={busy} onClick={onCancel}>
           Listo
         </Button>
       )}
@@ -99,7 +110,7 @@ export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, initia
 
   return (
     <>
-      <FormDialog size="md" dismissible={!saving} title="Documento del borrador"
+      <FormDialog size="md" dismissible={!busy} title="Documento del borrador"
         description={progress ? `Archivo ${progress.current} de ${progress.total}` : undefined}
         onClose={close} footer={footer}>
         <Stack gap={4} className="ex-protocolo-file-dialog">
@@ -108,14 +119,14 @@ export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, initia
             <div className="ex-protocolo-file-dialog__hero-body">
               <p className="ex-protocolo-file-dialog__filename">{previewName}</p>
               <p className="ex-protocolo-file-dialog__hero-meta">
-                <span>{roleLabel}</span>
+                <span>Documento adjunto</span>
                 <span aria-hidden="true"> · </span>
                 <span>{sizeLabel}</span>
               </p>
             </div>
             {canView && (
               <Button data-slot="button" type="button" tone="ghost" size="sm" className="ex-protocolo-file-dialog__preview-btn"
-                aria-label={`Ver ${fileName}`} disabled={saving} onClick={() => setViewing(true)}>
+                aria-label={`Ver ${fileName}`} disabled={busy} onClick={() => setViewing(true)}>
                 <Icon name="sh-eye" aria-hidden="true" />Ver
               </Button>
             )}
@@ -130,7 +141,7 @@ export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, initia
                   id={inputId}
                   value={name}
                   data-form-autofocus
-                  disabled={saving}
+                  disabled={busy}
                   aria-invalid={validationError !== null}
                   aria-describedby={showValidationError ? errorId : undefined}
                   onChange={(event) => {
@@ -140,31 +151,30 @@ export function DraftFileDialog({ kind, fileName, sizeBytes, initialName, initia
                   onKeyDown={(event) => {
                     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
                     event.preventDefault()
-                    submit()
+                    void submit()
                   }}
                 />
                 <span className="ex-protocolo-file-dialog__extension" aria-hidden="true">{extension || '—'}</span>
               </div>
               {showValidationError && <p id={errorId} role="alert" className="ex-protocolo-file-dialog__error">{validationError}</p>}
               {!unchanged && !showValidationError && <p className="ex-protocolo-file-dialog__hint">Pulsa Guardar cambios o Enter para aplicar.</p>}
-              {kind === 'ATTACHMENT' && <p className="ex-protocolo-file-dialog__small">Este nombre figurará en la constancia de ética.</p>}
+              <p className="ex-protocolo-file-dialog__small">Este nombre figurará en la constancia de ética.</p>
             </Stack>
 
-            {kind === 'ATTACHMENT' && (
-              <DocumentTypeField
-                id={`${inputId}-document-type`}
-                label="Tipo de documento"
-                value={documentType}
-                onChange={setDocumentType}
-                disabled={saving}
-                hint="Opcional. Si falta un tipo en el catálogo, puedes crearlo desde el selector."
-              />
-            )}
+            <DocumentTypeField
+              id={`${inputId}-document-type`}
+              label="Tipo de documento"
+              value={documentType}
+              onChange={setDocumentType}
+              disabled={busy}
+              hint="Opcional. Si falta un tipo en el catálogo, puedes crearlo desde el selector."
+            />
           </Stack>
 
           {error !== null && <FormAlert>{error}</FormAlert>}
         </Stack>
       </FormDialog>
+      {repeatedDialog}
       {viewing && <FileViewerDialog name={fileName} load={stableLoad} onClose={() => setViewing(false)} />}
     </>
   )

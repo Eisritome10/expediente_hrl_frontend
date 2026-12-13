@@ -203,7 +203,7 @@ export type ProtocolStage = 'CREATED' | 'CLEAR' | 'OBSERVED' | 'FINALIZED'
 
 export type Committee = 'CIC' | 'CIEI'
 
-export type ProtocolFileKind = 'PROTOCOL' | 'ATTACHMENT' | 'REVIEW_REPORT' | 'CORRECTION_SUBMISSION' | 'CORRECTION_REPORT'
+export type ProtocolFileKind = 'ATTACHMENT' | 'REVIEW_REPORT' | 'CORRECTION_SUBMISSION' | 'CORRECTION_REPORT'
 
 export interface FileAuthor {
   id: string
@@ -235,7 +235,7 @@ export interface ProtocolFile {
   uploadedBy?: FileAuthor | null
 }
 
-export type ProtocolDraftFileKind = Extract<ProtocolFileKind, 'PROTOCOL' | 'ATTACHMENT'>
+export type ProtocolDraftFileKind = 'ATTACHMENT'
 
 export interface ProtocolDraftFile {
   id: string
@@ -313,6 +313,8 @@ export interface CorrectionDraftFile {
   action: 'REPLACE' | 'ADD'
   targetFileId: string | null
   documentName: string | null
+  /** Tipo de documento del adjunto nuevo; `null` si aún no se especificó. */
+  documentType: string | null
   originalName: string
   mimeType: string
   sizeBytes: number
@@ -333,6 +335,8 @@ export interface CorrectionDraftItemInput {
   action: 'REPLACE' | 'ADD'
   targetFileId?: string
   documentName?: string
+  /** `null` limpia el tipo ya guardado; `undefined` lo conserva. */
+  documentType?: string | null
 }
 
 export interface SubmissionObservation {

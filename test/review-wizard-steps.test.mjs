@@ -61,6 +61,15 @@ test('solicitudes opcionales y listas conservadas apagadas no bloquean; resumen 
   for (const step of ['observations', 'requests']) assert.equal(reviewStepValidity({ step, observations: [twenty, obs()] }), 'valid')
 })
 
+test('sin blocklist un nombre vigente o ya pedido no bloquea las solicitudes ni el resumen', () => {
+  const repeated = obs({ addDocuments: true, requestedDocuments: ['Consentimiento Informado'] })
+  assert.equal(reviewStepValidity({ step: 'observations', observations: [repeated] }), 'valid')
+  assert.equal(reviewStepValidity({ step: 'requests', observations: [repeated] }), 'valid')
+  assert.equal(reviewStepValidity({ step: 'summary', observations: [repeated] }), 'valid')
+  assert.equal(reviewStepValidity({ step: 'requests', observations: [obs({ addDocuments: true, requestedDocuments: ['Libre'] })] }), 'valid')
+  assert.equal(reviewStepValidity({ step: 'summary', observations: [obs({ addDocuments: true, requestedDocuments: ['Libre'] })] }), 'valid')
+})
+
 test('blocklist marca BLOCKED y bloquea solicitudes y resumen', () => {
   const blocklist = { existing: ['CONSENTIMIENTO INFORMADO'], pending: [] }
   const blocked = obs({ addDocuments: true, requestedDocuments: ['Consentimiento Informado'] })

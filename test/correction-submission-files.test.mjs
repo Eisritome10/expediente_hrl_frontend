@@ -22,28 +22,21 @@ import {
 } from '../src/features/protocolos/components/correction-submission-files.ts'
 import {
   PROTOCOL_FILE_EMPTY_MESSAGE,
-  PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE,
   PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE,
   PROTOCOL_FILE_TOO_LARGE_MESSAGE,
-  validateProtocolFile,
 } from '../src/features/protocolos/components/protocol-file-rules.ts'
 
 const entry = (name, size, item) => ({ file: { name, size }, item })
 
-test('acceptFor limita el reemplazo de PROTOCOL y valida TXT al elegir ese destino', () => {
-  const item = { action: 'REPLACE', target: { kind: 'PROTOCOL' } }
-  assert.equal(acceptFor(item), '.pdf,.docx')
-  assert.equal(acceptFor(item).split(',').includes('.txt'), false)
-  assert.equal(validateProtocolFile({ name: 'correccion.txt', size: 1 }, 'protocol'), PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE)
-  for (const name of ['correccion.PDF', 'correccion.docx']) {
-    assert.equal(validateProtocolFile({ name, size: 1 }, 'protocol'), null)
-  }
+test('acceptFor acepta los mismos tipos para cualquier destino', () => {
+  const all = '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
+  assert.equal(acceptFor({ action: 'REPLACE', target: { kind: 'ATTACHMENT' } }), all)
+  assert.equal(acceptFor({ action: 'REPLACE', target: null }), all)
 })
 
 test('acceptFor conserva todos los tipos para altas, adjuntos e informes', () => {
   const all = '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
   assert.equal(acceptFor({ action: 'ADD' }), all)
-  assert.equal(acceptFor({ action: 'ADD', target: { kind: 'PROTOCOL' } }), all)
   for (const kind of ['ATTACHMENT', 'REVIEW_REPORT', 'CORRECTION_REPORT']) {
     assert.equal(acceptFor({ action: 'REPLACE', target: { kind } }), all)
   }
@@ -51,7 +44,7 @@ test('acceptFor conserva todos los tipos para altas, adjuntos e informes', () =>
 })
 
 test('resolveCurrentTarget devuelve la versión vigente del documento observado en v1', () => {
-  const v1 = { id: 'v1', documentId: 'documento', kind: 'PROTOCOL', current: false, replacedAt: '2026-12-01' }
+  const v1 = { id: 'v1', documentId: 'documento', kind: 'ATTACHMENT', current: false, replacedAt: '2026-12-01' }
   const v2 = { ...v1, id: 'v2', current: true, replacedAt: null }
   const observation = { document: { fileId: v1.id, documentId: v1.documentId } }
   assert.equal(resolveCurrentTarget(observation.document.documentId, [v1, v2]), v2)
@@ -84,14 +77,18 @@ test('fitsInOneSubmission acepta hasta 11 archivos y 100 MB inclusive', () => {
   assert.equal(fitsInOneSubmission(12, CORRECTION_TOTAL_MAX_BYTES + 1), false)
 })
 
-test('buildCorrectionItems conserva el orden y recorta solo el nombre de los ADD', () => {
+test('buildCorrectionItems conserva el orden, recorta nombre y tipo, y omite el tipo vacío', () => {
   const items = buildCorrectionItems([
-    entry('a.pdf', 1, { action: 'ADD', documentName: '  Consentimiento  ' }),
+    entry('a.pdf', 1, { action: 'ADD', documentName: '  Consentimiento  ', documentType: '  Consentimiento informado  ' }),
     entry('b.pdf', 1, { action: 'REPLACE', targetFileId: 'file-1' }),
+    entry('c.pdf', 1, { action: 'ADD', documentName: 'Anexo', documentType: '   ' }),
+    entry('d.pdf', 1, { action: 'ADD', documentName: 'Sin tipo' }),
   ])
   assert.deepEqual(items, [
-    { action: 'ADD', documentName: 'Consentimiento' },
+    { action: 'ADD', documentName: 'Consentimiento', documentType: 'Consentimiento informado' },
     { action: 'REPLACE', targetFileId: 'file-1' },
+    { action: 'ADD', documentName: 'Anexo' },
+    { action: 'ADD', documentName: 'Sin tipo' },
   ])
   assert.deepEqual(buildCorrectionItems([]), [])
 })
@@ -104,7 +101,7 @@ test('buildCorrectionFormData envía detalle, observaciones, resolución, archiv
     observationIds: ['o2', 'o1'],
     resolution: 'IN_REVIEW',
     entries: [
-      { file: first, item: { action: 'ADD', documentName: ' Nuevo ' } },
+      { file: first, item: { action: 'ADD', documentName: ' Nuevo ', documentType: ' Consentimiento Informado ' } },
       { file: second, item: { action: 'REPLACE', targetFileId: 'file-2' } },
     ],
   })
@@ -113,7 +110,7 @@ test('buildCorrectionFormData envía detalle, observaciones, resolución, archiv
   assert.equal(formData.get('resolution'), 'IN_REVIEW')
   assert.deepEqual(formData.getAll('files').map((file) => file.name), ['uno.pdf', 'dos.txt'])
   assert.equal(formData.get('items'), JSON.stringify([
-    { action: 'ADD', documentName: 'Nuevo' },
+    { action: 'ADD', documentName: 'Nuevo', documentType: 'Consentimiento Informado' },
     { action: 'REPLACE', targetFileId: 'file-2' },
   ]))
 })
@@ -157,9 +154,9 @@ test('requiresCorrectionFiles exige archivo por marca o por documento vinculado'
   assert.equal(requiresCorrectionFiles([{}, { requiresNewDocument: false }]), false)
 })
 
-const managedProtocol = { id: 'protocol', kind: 'PROTOCOL', documentName: null, current: true }
+const managedProtocol = { id: 'protocol', kind: 'ATTACHMENT', documentName: null, current: true }
 const managedAttachment = { id: 'consent', kind: 'ATTACHMENT', documentName: 'Consentimiento', current: true }
-const staleProtocol = { id: 'old', kind: 'PROTOCOL', documentName: null, current: false }
+const staleProtocol = { id: 'old', kind: 'ATTACHMENT', documentName: null, current: false }
 const baseInput = () => ({
   requiresFiles: false,
   currentFiles: [managedProtocol, managedAttachment, staleProtocol],
@@ -211,9 +208,9 @@ test('validateCorrectionEntries rechaza un documento reservado por otro intento 
   assert.equal(validateCorrectionEntries({ ...baseInput(), entries, reservations }), 'El documento está siendo reemplazado por otra subsanación en revisión.')
 })
 
-test('validateCorrectionEntries exige PDF o DOCX al reemplazar el protocolo', () => {
+test('validateCorrectionEntries acepta cualquier tipo admitido al reemplazar un documento', () => {
   const txt = [entry('x.txt', 1, { action: 'REPLACE', targetFileId: 'protocol' })]
-  assert.equal(validateCorrectionEntries({ ...baseInput(), entries: txt }), PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE)
+  assert.equal(validateCorrectionEntries({ ...baseInput(), entries: txt }), null)
   const docx = [entry('x.docx', 1, { action: 'REPLACE', targetFileId: 'protocol' })]
   assert.equal(validateCorrectionEntries({ ...baseInput(), entries: docx }), null)
 })
@@ -223,20 +220,20 @@ test('validateCorrectionEntries valida el nombre de cada ADD', () => {
   assert.equal(validateCorrectionEntries({ ...baseInput(), entries }), PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE)
 })
 
-test('validateCorrectionEntries rechaza nombres duplicados con adjuntos y entre los ADD', () => {
+test('validateCorrectionEntries acepta ADD repetidos y con el mismo nombre de un adjunto', () => {
   const withAttachment = [entry('x.pdf', 1, { action: 'ADD', documentName: ' consentimiento ' })]
-  assert.equal(validateCorrectionEntries({ ...baseInput(), entries: withAttachment }), 'Ya existe un documento con ese nombre en el protocolo o se repite en este envío.')
+  assert.equal(validateCorrectionEntries({ ...baseInput(), entries: withAttachment }), null)
   const repeated = [
     entry('x.pdf', 1, { action: 'ADD', documentName: 'Nuevo' }),
     entry('y.pdf', 1, { action: 'ADD', documentName: 'nuevo' }),
   ]
-  assert.equal(validateCorrectionEntries({ ...baseInput(), entries: repeated }), 'Ya existe un documento con ese nombre en el protocolo o se repite en este envío.')
+  assert.equal(validateCorrectionEntries({ ...baseInput(), entries: repeated }), null)
 })
 
-test('validateCorrectionEntries rechaza un nombre reservado por otro intento en revisión', () => {
+test('validateCorrectionEntries no bloquea un ADD cuyo nombre coincide con uno reservado', () => {
   const entries = [entry('x.pdf', 1, { action: 'ADD', documentName: 'Nuevo' })]
   const reservations = { targetFileIds: [], documentNames: [' nuevo '] }
-  assert.equal(validateCorrectionEntries({ ...baseInput(), entries, reservations }), 'Ese nombre de documento está reservado por otra subsanación en revisión.')
+  assert.equal(validateCorrectionEntries({ ...baseInput(), entries, reservations }), null)
 })
 
 test('validateCorrectionEntries cuenta el tope de adjuntos con reservas y ADD, sin contar REPLACE', () => {
@@ -248,7 +245,7 @@ test('validateCorrectionEntries cuenta el tope de adjuntos con reservas y ADD, s
   const reservations = { targetFileIds: [], documentNames: ['Reservado'] }
   assert.equal(
     validateCorrectionEntries({ ...baseInput(), attachedDocuments, reservations, entries }),
-    'Se alcanzó el máximo de 10 documentos adicionales del protocolo.',
+    `Se alcanzó el máximo de ${ATTACHED_DOCUMENTS_MAX} documentos adicionales del protocolo.`,
   )
   const replaceOnly = [entry('x.pdf', 1, { action: 'REPLACE', targetFileId: 'protocol' })]
   const fullAttachments = Array.from({ length: ATTACHED_DOCUMENTS_MAX }, (_, index) => `Adjunto ${index}`)

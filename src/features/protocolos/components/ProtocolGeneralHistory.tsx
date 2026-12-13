@@ -112,7 +112,7 @@ function GeneralHistoryEntryDetail({ entry, protocol, reviews, submissions, repo
       return <ProtocolChangeEntryDetail entry={entry.ref.change} />
     case 'DOCUMENT': {
       const file = entry.ref.file
-      const title = file.kind === 'PROTOCOL' ? 'Protocolo' : documentNameUpperCase(file.documentName ?? file.originalName)
+      const title = documentNameUpperCase(file.documentName ?? 'Documento')
       return <ProtocolFileRow protocolId={protocol.id} scope={scope} file={file} status={protocol.status} title={title} showVersion />
     }
     default:

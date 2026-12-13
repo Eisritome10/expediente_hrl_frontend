@@ -53,14 +53,23 @@ test('agrupa por documentId y ordena las versiones de forma descendente', () => 
   assert.deepEqual(groups[0].versions.map((entry) => entry.version), [3, 2, 1])
 })
 
-test('coloca el grupo PROTOCOL primero y luego ordena por título en español', () => {
+test('ordena los grupos por título en español', () => {
   const groups = groupVersionsByDocument([
     protocolFile({ id: 'z', documentName: 'Zeta', documentId: 'doc-z' }),
-    protocolFile({ id: 'p', kind: 'PROTOCOL', documentName: null, documentId: 'doc-p' }),
+    protocolFile({ id: 'p', kind: 'ATTACHMENT', documentName: null, documentId: 'doc-p' }),
     protocolFile({ id: 'a', documentName: 'Alfa', documentId: 'doc-a' }),
   ], 'staff')
 
-  assert.deepEqual(groups.map((group) => group.title), ['Protocolo', 'ALFA', 'ZETA'])
+  assert.deepEqual(groups.map((group) => group.title), ['ALFA', 'DOCUMENTO', 'ZETA'])
+})
+
+test('numera los documentos con el mismo nombre', () => {
+  const groups = groupVersionsByDocument([
+    protocolFile({ id: 'x1', documentId: 'doc-x1', documentName: 'X', createdAt: '2026-01-01T00:00:00.000Z' }),
+    protocolFile({ id: 'x2', documentId: 'doc-x2', documentName: 'X', createdAt: '2026-01-02T00:00:00.000Z' }),
+  ], 'staff')
+
+  assert.deepEqual(groups.map((group) => group.title).sort(), ['X', 'X (2)'])
 })
 
 test('ignora REVIEW_REPORT y los archivos sin documentId', () => {
@@ -213,13 +222,13 @@ test('submissionItemView usa el documento reemplazado como respaldo del nombre',
   assert.equal(submissionItemView(submissionFile({ replaces: null })).canViewCurrent, false)
 })
 
-test("submissionItemView devuelve 'Protocolo' cuando reemplaza un PROTOCOL", () => {
+test("submissionItemView usa «Documento» cuando no hay nombre ni documento de respaldo", () => {
   const view = submissionItemView(submissionFile({
     action: 'REPLACE',
     documentName: null,
     replaces: protocolFile({ kind: 'PROTOCOL', documentName: null }),
   }))
-  assert.equal(view.documentLabel, 'PROTOCOLO')
+  assert.equal(view.documentLabel, 'DOCUMENTO')
 })
 
 test('etiqueta la versión reemplazada cuando el intento fue promovido', () => {

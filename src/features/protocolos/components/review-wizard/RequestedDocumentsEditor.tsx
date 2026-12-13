@@ -6,11 +6,12 @@ import type { SelectionDialogOption } from '@/components/shared/SelectionDialog'
 import { useAuth } from '@/hooks/useAuth'
 import { RequestableDocumentFormDialog } from '@/pages/requestable-documents/RequestableDocumentFormDialog'
 import type { RequestableDocument } from '@/types/entities'
+import type { RepeatableDocument } from '@/features/protocolos/components/document-repeat'
+import { useRepeatedDocumentConfirm } from '@/features/protocolos/hooks/useRepeatedDocumentConfirm'
 import {
-  REQUESTED_DOCUMENTS_MAX, addRequestedName, blockedNameMessage, blockedNameReason, normalizeRequestedName,
-  offerableRequestNames, removeRequestedName, renameRequestedName,
+  REQUESTED_DOCUMENTS_MAX, addRequestedName, normalizeRequestedName,
+  removeRequestedName, renameRequestedName, repeatedRequestCandidate,
 } from '@/features/protocolos/components/review-wizard-model'
-import type { RequestedNameBlocklist } from '@/features/protocolos/components/review-wizard-model'
 
 interface RequestedDocumentsEditorProps {
   id?: string
@@ -19,7 +20,10 @@ interface RequestedDocumentsEditorProps {
   suggestions: RequestableDocument[]
   showError: boolean
   disabled?: boolean
-  blocklist?: RequestedNameBlocklist
+  /** Documentos vigentes del protocolo para confirmar un nombre repetido. */
+  existing?: readonly RepeatableDocument[]
+  /** Nombres ya pedidos en otras observaciones pendientes. */
+  pendingNames?: readonly string[]
   maxItems?: number
 }
 
@@ -30,16 +34,16 @@ function nameKey(name: string) {
 }
 
 export function RequestedDocumentsEditor({ id: controlId, value, onChange, suggestions, showError,
-  disabled = false, blocklist, maxItems = REQUESTED_DOCUMENTS_MAX }: RequestedDocumentsEditorProps) {
+  disabled = false, existing = [], pendingNames = [], maxItems = REQUESTED_DOCUMENTS_MAX }: RequestedDocumentsEditorProps) {
   const generatedId = useId()
   const id = controlId ?? generatedId
+  const { confirmRepeated, dialog } = useRepeatedDocumentConfirm()
   const { user } = useAuth()
   const userRoles = user?.roles ?? (user?.role ? [user.role] : [])
-  const canCreateCatalog = userRoles.includes('SUPERADMIN') || userRoles.includes('ADMIN')
+  const canCreateCatalog = userRoles.some((role) => ['SUPERADMIN', 'ADMIN', 'CIC', 'CIEI'].includes(role))
   const [open, setOpen] = useState(false)
   const [catalogDialog, setCatalogDialog] = useState<{ open: boolean } | null>(null)
   const [selectionMessage, setSelectionMessage] = useState<SelectionMessage | null>(null)
-  const [typed, setTyped] = useState('')
   const [notice, setNotice] = useState<{ message: string } | null>(null)
   useEffect(() => {
     if (!notice) return
@@ -48,19 +52,14 @@ export function RequestedDocumentsEditor({ id: controlId, value, onChange, sugge
   }, [notice])
   const emptyError = showError && value.length === 0
   const limit = maxItems ?? REQUESTED_DOCUMENTS_MAX
-  const limitReached = value.length >= limit
   const suggestionByKey = new Map(suggestions.map((suggestion) => [nameKey(suggestion.name), suggestion]))
-  const optionNames = offerableRequestNames([...suggestions.map((suggestion) => suggestion.name),
-    ...value.filter((item) => !suggestionByKey.has(nameKey(item)))], value, blocklist)
+  const optionNames = [...suggestions.map((suggestion) => suggestion.name),
+    ...value.filter((item) => !suggestionByKey.has(nameKey(item)))]
   const selectedIds = value.map(nameKey)
   const options: SelectionDialogOption[] = optionNames.map((optionName) => ({
     id: nameKey(optionName),
     label: optionName,
   }))
-  const typedTrimmed = typed.trim()
-  const typedReason = typedTrimmed && blocklist ? blockedNameReason(typedTrimmed, blocklist) : null
-  const typedSelected = typedTrimmed ? value.some((item) => nameKey(item) === nameKey(typedTrimmed)) : false
-  const blockedHint = typedReason && !typedSelected ? blockedNameMessage(typedReason, typedTrimmed) : null
 
   function openDialog() {
     if (disabled) return
@@ -71,7 +70,6 @@ export function RequestedDocumentsEditor({ id: controlId, value, onChange, sugge
   function closeDialog() {
     setOpen(false)
     setSelectionMessage(null)
-    setTyped('')
   }
 
   function openCatalogDialog() {
@@ -82,24 +80,40 @@ export function RequestedDocumentsEditor({ id: controlId, value, onChange, sugge
   }
 
   /** Una sola banda de estado en el pie del modal de selección. */
-  function commitName(candidate: string): boolean {
+  async function commitName(candidate: string): Promise<boolean> {
     if (disabled) return false
     const result = limit === 1 && value.length > 0
-      ? renameRequestedName(value, 0, candidate, blocklist)
-      : addRequestedName(value, candidate, blocklist, limit)
+      ? renameRequestedName(value, 0, candidate)
+      : addRequestedName(value, candidate, limit)
     if (result.error) {
       setSelectionMessage({ text: result.error })
       return false
+    }
+    const alreadySelected = value.some((item) => nameKey(item) === nameKey(candidate))
+    const repeated = alreadySelected ? null : repeatedRequestCandidate(candidate, existing, pendingNames)
+    if (repeated) {
+      // El diálogo se monta en un portal y el selector se oculta mientras tanto,
+      // para no superponer dos modales.
+      if (open) setOpen(false)
+      const confirmed = await confirmRepeated(repeated.label, repeated.source)
+      if (open) setOpen(true)
+      if (!confirmed) return false
     }
     onChange(result.list)
     setSelectionMessage(null)
     return true
   }
 
+  function commitOnSelect(candidate: string, message: string) {
+    void commitName(candidate).then((committed) => {
+      if (committed) setNotice({ message })
+    })
+  }
+
   function toggle(optionId: string) {
     if (disabled) return
     if (optionId.startsWith('custom:')) {
-      if (commitName(optionId.slice('custom:'.length))) setNotice({ message: 'Documento agregado.' })
+      commitOnSelect(optionId.slice('custom:'.length), 'Documento agregado.')
       return
     }
     const index = value.findIndex((item) => nameKey(item) === optionId)
@@ -115,7 +129,7 @@ export function RequestedDocumentsEditor({ id: controlId, value, onChange, sugge
       return
     }
     const optionName = optionNames.find((item) => nameKey(item) === optionId) ?? optionId
-    if (commitName(optionName)) setNotice({ message: 'Documento agregado.' })
+    commitOnSelect(optionName, 'Documento agregado.')
   }
 
   function removeChip(index: number) {
@@ -152,19 +166,8 @@ export function RequestedDocumentsEditor({ id: controlId, value, onChange, sugge
         selectedIds={selectedIds}
         multiple
         disabled={disabled}
-        error={selectionMessage?.text ?? blockedHint ?? null}
-        customOption={(text) => {
-          if (blocklist && blockedNameReason(text, blocklist) !== null) return null
-          return {
-            id: `custom:${text}`,
-            label: `Agregar «${text}»`,
-            icon: 'sh-plus',
-            custom: true,
-            disabled: disabled || limitReached,
-          }
-        }}
-        onQueryChange={setTyped}
-        createLabel={canCreateCatalog ? 'Crear en catálogo' : undefined}
+        error={selectionMessage?.text ?? null}
+        createLabel={canCreateCatalog ? 'Crear documento' : undefined}
         onCreateNew={canCreateCatalog ? openCatalogDialog : undefined}
         onToggle={toggle}
         onClose={closeDialog}
@@ -179,11 +182,12 @@ export function RequestedDocumentsEditor({ id: controlId, value, onChange, sugge
             setTimeout(() => setOpen(true), 0)
           }}
           onCreated={(created) => {
-            if (commitName(created.name)) setNotice({ message: 'Documento creado y agregado.' })
+            commitOnSelect(created.name, 'Documento creado y agregado.')
           }}
         />,
         document.body,
       )}
+    {dialog && createPortal(dialog, document.body)}
     <div id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true" className="ex-review-status">
       {notice?.message && <p className="ex-review-note">{notice.message}</p>}
     </div>

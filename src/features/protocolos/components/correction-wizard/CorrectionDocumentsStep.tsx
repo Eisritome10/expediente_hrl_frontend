@@ -2,14 +2,17 @@ import { useEffect, useState } from 'react'
 import { downloadProtocolFile, type ProtocolFilesScope } from '@/api/protocol-files'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FileVisual } from '@/components/shared/FileVisual'
-import { Badge, Button, Stack } from '@hrl/core-ui'
+import { Badge, DropdownMenu, IconButton, Stack } from '@hrl/core-ui'
 import { useFileDragActive } from '@/features/protocolos/hooks/useFileDragActive'
+import { useRepeatedDocumentConfirm } from '@/features/protocolos/hooks/useRepeatedDocumentConfirm'
 import { useCorrectionDraftFiles } from '../../hooks/useCorrectionDraftFiles'
 import type { CorrectionDraftFile, ProtocolFile } from '@/types/entities'
 import type { CorrectionReservations } from '../correction-submission-files'
 import { CORRECTION_MAX_FILES, validateCorrectionEntries } from '../correction-submission-files'
 import { groupWizardObservations, wizardDocumentSlots, type WizardObservation } from '../correction-wizard-tasks'
 import { draftFilesToEntries } from '../correction-wizard-payload'
+import { documentDisplayNames } from '../document-labels'
+import { findRepeatedDocument, type RepeatableDocument } from '../document-repeat'
 import { FileDropZone } from '../FileDropZone'
 import { FileViewButton } from '../FilePreviewButton'
 import { fileTypeLabel, formatFileSize } from '../protocol-file-rules'
@@ -34,7 +37,17 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
   const [names, setNames] = useState<Record<string, string>>({})
   const [uploadingKey, setUploadingKey] = useState<string | null>(null)
   const [removing, setRemoving] = useState<{ key: string; file: CorrectionDraftFile } | null>(null)
+  const repeated = useRepeatedDocumentConfirm()
   const slots = wizardDocumentSlots(groupWizardObservations(observations), files)
+  const displayNames = documentDisplayNames(currentFiles)
+  const knownDocuments: RepeatableDocument[] = [
+    ...currentFiles
+      .filter((file) => file.kind === 'ATTACHMENT' && file.current)
+      .map((file) => ({ name: file.documentName, type: file.documentType })),
+    ...files
+      .filter((file) => file.action === 'ADD')
+      .map((file) => ({ name: file.documentName, type: file.documentName })),
+  ]
   const visible = mode === 'replace' ? slots.replace : slots.add
   const loaded = visible.filter((slot) => slot.file !== null).length
   const complete = visible.length > 0 && loaded === visible.length
@@ -45,9 +58,6 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
   return <Stack gap={2} className="ex-correction-documents">
     {dragging && <div aria-hidden="true" className="ex-wizard-drag-overlay" />}
     <Stack as="div" gap={2} direction="row" wrap align="center" justify="between" className="ex-correction-documents__header">
-      <p className="ex-correction-muted ex-correction-documents__hint">{mode === 'replace'
-        ? 'Carga la versión corregida de cada documento que pidió el comité.'
-        : 'Carga un archivo por cada documento solicitado. El nombre identifica el documento que se agregará.'}</p>
       <span role="status" aria-live="polite" className="ex-correction-documents__progress">
         <Badge label={progressLabel} tone={complete ? 'ok' : 'none'} />
       </span>
@@ -57,7 +67,10 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
       const original = slot.action === 'REPLACE' ? currentFiles.find((file) => file.id === slot.document.fileId) : undefined
       const blocked = slot.action === 'REPLACE' && (slot.document.superseded || !original?.current)
       const file = slot.file
-      const name = slot.action === 'REPLACE' ? slot.document.name : slot.name
+      const baseName = slot.action === 'REPLACE' ? slot.document.name : slot.name
+      const name = slot.action === 'REPLACE' && original?.documentName
+        ? displayNames.get(original.id) ?? original.documentName
+        : baseName
       const fileError = file ? validateCorrectionEntries({
         entries: draftFilesToEntries([file]), requiresFiles: false, currentFiles,
         attachedDocuments: [...attachedDocuments], reservations,
@@ -92,14 +105,14 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
                 <p className="ex-protocolo-files__meta">{fileTypeLabel(file.originalName)} · {formatFileSize(file.sizeBytes)}</p>
                 <p className="ex-protocolo-sr-only">Para cambiarlo, quita este archivo y carga su reemplazo.</p>
               </Stack>
-            </Stack>
-            <Stack as="div" gap={2} direction="row" wrap align="center" justify="between" className="ex-protocolo-files__file-toolbar ex-correction-document__file-actions">
-              <FileViewButton label="Ver" ariaLabel={`Ver archivo cargado de ${name}`} name={file.originalName} variant="ghost" load={docs.loadFile(file)} />
-              <Button data-slot="button" type="button" tone="plain" className="ex-correction-remove" disabled={inactive} onClick={() => setRemoving({ key: slot.key, file })}>Quitar</Button>
+              <FileViewButton iconOnly label="Ver" ariaLabel={`Ver ${file.originalName}`} name={file.originalName} variant="ghost" className="ex-correction-document__icon" load={docs.loadFile(file)} />
+              <DropdownMenu label={`Opciones de ${file.originalName}`} trigger={<IconButton data-slot="button" icon="sh-more" className="ex-correction-document__icon" aria-label={`Opciones de ${file.originalName}`} title={`Opciones de ${file.originalName}`} disabled={inactive} />} items={[{ id: 'remove', label: 'Quitar', icon: 'sh-trash', tone: 'danger', disabled: inactive, onSelect: () => { setTimeout(() => setRemoving({ key: slot.key, file }), 0) } }]} />
             </Stack>
           </Stack>
           : <FileDropZone slot="attachment" multiple={false} remainingSlots={1}
             disabled={inactive || blocked || files.length >= CORRECTION_MAX_FILES}
+            uploading={uploadingKey === slot.key}
+            uploadingLabel={`Subiendo «${documentName}»…`}
             pageDragging={dragging}
             label={`Cargar ${name}`}
             prompt={slot.action === 'REPLACE' ? 'Arrastra el archivo corregido o haz clic' : 'Arrastra el documento solicitado o haz clic'}
@@ -108,17 +121,26 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
             onFiles={(incoming) => {
               const next = incoming[0]
               if (!next) return
-              setUploadingKey(slot.key)
-              setErrors((current) => ({ ...current, [slot.key]: null }))
-              void docs.uploadToSlot(next, slot.action === 'REPLACE'
-                ? { action: 'REPLACE', targetFileId: slot.document.fileId ?? '' }
-                : { action: 'ADD', documentName: documentName.trim() }).then((error) => {
-                  setErrors((current) => ({ ...current, [slot.key]: error }))
-                  setUploadingKey(null)
-                })
+              const upload = async () => {
+                if (slot.action === 'ADD') {
+                  const repeatedLabel = findRepeatedDocument({ name: documentName, type: documentName.trim() }, knownDocuments)
+                  if (repeatedLabel && !(await repeated.confirmRepeated(repeatedLabel, 'file'))) return
+                }
+                setUploadingKey(slot.key)
+                setErrors((current) => ({ ...current, [slot.key]: null }))
+                const error = await docs.uploadToSlot(next, slot.action === 'REPLACE'
+                  ? { action: 'REPLACE', targetFileId: slot.document.fileId ?? '' }
+                  : {
+                      action: 'ADD',
+                      documentName: documentName.trim(),
+                      documentType: documentName.trim(),
+                    })
+                setErrors((current) => ({ ...current, [slot.key]: error }))
+                setUploadingKey(null)
+              }
+              void upload()
             }} />}
         <div aria-live="polite" className="ex-correction-document__feedback">
-          {uploadingKey === slot.key && <p className="ex-correction-message">Subiendo archivo…</p>}
           {slotError && <p role="alert" className="ex-correction-error">{slotError}</p>}
         </div>
       </Stack>
@@ -133,14 +155,13 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
             <p className="ex-protocolo-files__name">{file.originalName}</p>
             <p className="ex-protocolo-files__meta">{fileTypeLabel(file.originalName)} · {formatFileSize(file.sizeBytes)}</p>
           </Stack>
-        </Stack>
-        <Stack as="div" gap={2} direction="row" wrap align="center" className="ex-protocolo-files__file-toolbar ex-correction-document__file-actions">
-          <FileViewButton label="Ver documento" name={file.originalName} variant="ghost" load={docs.loadFile(file)} />
-          <Button data-slot="button" type="button" tone="plain" className="ex-correction-remove" disabled={inactive} onClick={() => setRemoving({ key: file.id, file })}>Quitar</Button>
+          <FileViewButton iconOnly label="Ver" ariaLabel={`Ver ${file.originalName}`} name={file.originalName} variant="ghost" className="ex-correction-document__icon" load={docs.loadFile(file)} />
+          <DropdownMenu label={`Opciones de ${file.originalName}`} trigger={<IconButton data-slot="button" icon="sh-more" className="ex-correction-document__icon" aria-label={`Opciones de ${file.originalName}`} title={`Opciones de ${file.originalName}`} disabled={inactive} />} items={[{ id: 'remove', label: 'Quitar', icon: 'sh-trash', tone: 'danger', disabled: inactive, onSelect: () => { setTimeout(() => setRemoving({ key: file.id, file }), 0) } }]} />
         </Stack>
         {errors[file.id] && <p role="alert" className="ex-correction-error">{errors[file.id]}</p>}
       </Stack>)}
     </Stack>}
+    {repeated.dialog}
     {removing && <ConfirmDialog open onClose={() => setRemoving(null)} title="Quitar archivo" confirmLabel="Quitar"
       description={`Se quitará «${removing.file.originalName}» del borrador.`}
       onConfirm={() => {

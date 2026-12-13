@@ -47,7 +47,7 @@ export function FileDetailsDialog({ file, editable, saving, deleting, downloadin
     && (!isAttachment || normalizedDocumentType === normalizeDocumentType(file.documentType))
   const canSave = editable && !saving && !unchanged && error === null
   const saveLabel = isAttachment ? 'Guardar cambios' : 'Guardar nombre'
-  const roleLabel = file.kind === 'PROTOCOL' ? 'Protocolo' : isAttachment ? 'Documento adjunto' : 'Informe'
+  const roleLabel = isAttachment ? 'Documento adjunto' : 'Informe'
   const sizeLabel = formatFileSize(file.sizeBytes)
   const downloadLabel = downloading ? `Descargando ${file.originalName}…` : `Descargar ${file.originalName}`
   const hasVersions = versions != null && versions !== false

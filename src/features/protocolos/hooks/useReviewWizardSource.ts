@@ -2,9 +2,10 @@ import { useAuth } from '@/hooks/useAuth'
 import { ApiError } from '@/types/common'
 import type { Committee, ProtocolFile } from '@/types/entities'
 import { linkableDocuments } from '@/features/protocolos/components/observation-document-link'
+import type { RepeatableDocument } from '@/features/protocolos/components/document-repeat'
 import { canEditReview, type EditableReview } from '@/features/protocolos/components/protocol-review-edit'
 import { groupProtocolFiles } from '@/features/protocolos/components/protocol-file-rules'
-import { canObserveProtocol, isCicClosed, reviewCommitteeFor, buildBlocklist, currentDocumentNames, pendingRequestedNames, type PendingRequestedName, type RequestedNameBlocklist } from '@/features/protocolos/components/review-wizard-model'
+import { buildBlocklist, canObserveProtocol, currentDocuments, isCicClosed, pendingRequestedNames, reviewCommitteeFor, type PendingRequestedName, type RequestedNameBlocklist } from '@/features/protocolos/components/review-wizard-model'
 import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useAllProtocolReviews } from '@/features/protocolos/hooks/useProtocolReviews'
 import { useProtocolFiles } from '@/features/protocolos/hooks/useProtocolFiles'
@@ -18,7 +19,7 @@ export type ReviewWizardSource = {
   review?: EditableReview
   report?: ProtocolFile | null
   detailPath: string
-  existingNames: string[]
+  existing: RepeatableDocument[]
   pendingRequests: PendingRequestedName[]
   blocklist: RequestedNameBlocklist
 }
@@ -65,8 +66,12 @@ export function useReviewWizardSource(
     const document = observation.document
     if (document && !documents.some((item) => item.id === document.fileId)) documents.push({ id: document.fileId, label: `${document.documentName ?? 'Protocolo'} · v${document.version}` })
   }
-  const existingNames = currentDocumentNames(filesQuery.data ?? [], protocol.attachedDocuments)
+  const existing = currentDocuments(filesQuery.data ?? [], protocol.attachedDocuments)
   const pendingRequests = pendingRequestedNames(reviews)
+  const blocklist = buildBlocklist(
+    existing.map((document) => document.name),
+    pendingRequests,
+  )
   return {
     status: 'ready',
     source: {
@@ -78,9 +83,9 @@ export function useReviewWizardSource(
       documents,
       fileIds: documents.map((document) => document.id),
       detailPath: committeeRoute ? `/comite/${id}` : `/protocolos/${id}`,
-      existingNames,
+      existing,
       pendingRequests,
-      blocklist: buildBlocklist(existingNames, pendingRequests),
+      blocklist,
     },
   }
 }

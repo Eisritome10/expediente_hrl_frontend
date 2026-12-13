@@ -74,7 +74,7 @@ export function FocusLayout({ breadcrumbs, onNavigateCrumb, status, onExit, exit
         >
           <ThemeIcon theme={theme} />
         </button>
-        <Button data-form-dismiss type="button" tone="ghost" size="sm" className="ex-focus__action" disabled={exitDisabled} onClick={onExit}>
+        <Button data-form-dismiss type="button" tone="danger" size="sm" className="ex-focus__action" disabled={exitDisabled} onClick={onExit}>
           <Icon name="sh-logout" size={14} aria-hidden="true" />
           Salir
         </Button>

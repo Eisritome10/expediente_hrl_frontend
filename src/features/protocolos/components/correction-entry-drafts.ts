@@ -4,6 +4,7 @@ import {
   type CorrectionEntry,
   type CorrectionReservations,
 } from './correction-submission-files.ts'
+import { documentDisplayNames } from './document-labels.ts'
 
 export type EntryDraftAction = 'REPLACE' | 'ADD' | ''
 
@@ -21,7 +22,18 @@ export type SuggestedAction = {
   targetFileId: string
 }
 
-export type CorrectionCurrentFileLike = Pick<ProtocolFile, 'id' | 'kind' | 'documentName' | 'current' | 'version' | 'documentId'>
+export type CorrectionCurrentFileLike = Pick<ProtocolFile, 'id' | 'kind' | 'documentName' | 'current' | 'version' | 'documentId'> & {
+  createdAt?: string
+}
+
+function currentFileDisplayNames(files: readonly CorrectionCurrentFileLike[]): Map<string, string> {
+  return documentDisplayNames(files.map((file) => ({
+    id: file.id,
+    documentId: file.documentId ?? null,
+    documentName: file.documentName,
+    createdAt: file.createdAt ?? '',
+  })))
+}
 
 export type ReplaceableDocument = {
   id: string
@@ -67,21 +79,19 @@ export function replaceableDocuments(
   keepIds: readonly string[] = [],
 ): ReplaceableDocument[] {
   const reserved = new Set(reservations.targetFileIds.filter((id) => !keepIds.includes(id)))
+  const displayNames = currentFileDisplayNames(currentFiles)
   const documents: ReplaceableDocument[] = []
   for (const file of currentFiles) {
     if (file.current !== true) continue
-    if (file.kind !== 'PROTOCOL' && file.kind !== 'ATTACHMENT') continue
+    if (file.kind !== 'ATTACHMENT') continue
     if (reserved.has(file.id)) continue
     documents.push({
       id: file.id,
       kind: file.kind,
-      label: `${file.documentName ?? 'Protocolo'} · v${file.version}`,
+      label: `${file.documentName ? displayNames.get(file.id) ?? file.documentName : 'Documento'} · v${file.version}`,
     })
   }
-  return documents.sort((a, b) => {
-    const kindOrder = (a.kind === 'PROTOCOL' ? 0 : 1) - (b.kind === 'PROTOCOL' ? 0 : 1)
-    return kindOrder !== 0 ? kindOrder : a.label.localeCompare(b.label, 'es')
-  })
+  return documents.sort((a, b) => a.label.localeCompare(b.label, 'es'))
 }
 
 /** Documentos que las observaciones seleccionadas piden reemplazar o agregar. */
@@ -89,6 +99,7 @@ export function observationDocumentHints(
   observations: readonly ObservationWithDocument[],
   currentFiles: readonly CorrectionCurrentFileLike[],
 ): ObservationDocumentHint[] {
+  const displayNames = currentFileDisplayNames(currentFiles)
   const hints: ObservationDocumentHint[] = []
   for (const observation of observations) {
     const document = observation.document
@@ -97,11 +108,14 @@ export function observationDocumentHints(
         && (document.documentId !== null
           ? file.documentId === document.documentId
           : file.id === document.fileId))
+      const label = current?.documentName
+        ? displayNames.get(current.id) ?? current.documentName
+        : document.documentName ?? 'Documento'
       hints.push({
         observationId: observation.id,
         kind: 'REPLACE',
         targetFileId: current?.id ?? null,
-        label: `Reemplazar «${document.documentName ?? 'Protocolo'}»`,
+        label: `Reemplazar «${label}»`,
       })
     }
     if (observation.requiresNewDocument === true) {

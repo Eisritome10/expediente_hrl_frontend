@@ -37,12 +37,12 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
   const editable = canManageProtocolFiles(user, status)
     && scope === 'staff'
     && file.current
-    && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT')
+    && file.kind === 'ATTACHMENT'
   const versionable = canUploadVersion
     && scope === 'staff'
     && file.current
     && file.replacedAt == null
-    && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT')
+    && file.kind === 'ATTACHMENT'
   const viewable = viewerKind(file.originalName) !== null
   const deleteLabel = deleteLabelFor(file.removal)
   const actions = fileRowActions({ editable, viewable, removal: file.removal, versionable })
@@ -96,7 +96,7 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
             {(title || isReviewReport) && <span className="ex-protocolo-file-row__caption">{title ?? 'Informe del comité'}</span>}
             <span className="ex-protocolo-file-row__filename">{file.originalName}</span>
             <span className="ex-protocolo-file-row__metadata">
-              {showVersion && file.version > 1 && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT') && <Badge label={`v${file.version}`} tone="none" />}
+              {showVersion && file.version > 1 && file.kind === 'ATTACHMENT' && <Badge label={`v${file.version}`} tone="none" />}
               {file.kind === 'ATTACHMENT' && shouldShowDocumentTypeBadge(file.originalName, file.documentType) && file.documentType && <Badge label={file.documentType} tone="none" />}
               <span className="ex-protocolo-file-dialog__wrap">{formatFileSize(file.sizeBytes)} · {formatReviewDate(file.createdAt)}{file.committee ? ` · ${file.committee}` : ''}</span>
             </span>

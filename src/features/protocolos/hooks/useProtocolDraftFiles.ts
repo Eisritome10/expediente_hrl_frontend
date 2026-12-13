@@ -5,7 +5,6 @@ import {
   listProtocolDraftFiles,
   renameProtocolDraftFile,
   uploadProtocolDraftAttachment,
-  uploadProtocolDraftProtocol,
 } from '@/api/protocol-drafts'
 import type { ProtocolDraftFile } from '@/types/entities'
 
@@ -29,11 +28,6 @@ export function useProtocolDraftFileMutations(draftId: string) {
   const updateFiles = (update: (files: ProtocolDraftFile[]) => ProtocolDraftFile[]) =>
     queryClient.setQueryData<ProtocolDraftFile[]>(key, (current) => update(current ?? []))
 
-  const uploadProtocol = useMutation({
-    mutationFn: ({ file, name }: { file: File; name: string }) => uploadProtocolDraftProtocol(draftId, file, name),
-    onSuccess: (file) => updateFiles((files) => [...files.filter((item) => item.kind !== 'PROTOCOL'), file]),
-  })
-
   const uploadAttachment = useMutation({
     mutationFn: ({ file, name, documentType }: { file: File; name: string; documentType?: string | null }) => uploadProtocolDraftAttachment(draftId, file, name, documentType),
     onSuccess: (file) => updateFiles((files) => [...files, file]),
@@ -54,5 +48,5 @@ export function useProtocolDraftFileMutations(draftId: string) {
     onSuccess: () => updateFiles(() => []),
   })
 
-  return { uploadProtocol, uploadAttachment, rename, remove, discard }
+  return { uploadAttachment, rename, remove, discard }
 }

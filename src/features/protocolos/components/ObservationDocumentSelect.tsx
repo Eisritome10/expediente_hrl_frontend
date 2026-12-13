@@ -1,5 +1,6 @@
 import { Stack } from '@hrl/core-ui'
 import { Combobox } from '@/components/shared/Combobox'
+import type { RepeatableDocument } from './document-repeat'
 import { GENERAL_LINK, type ObservationLink } from './observation-document-link'
 import { RequestedDocumentsEditor } from './review-wizard/RequestedDocumentsEditor'
 import { ReviewRequestCard } from './review-wizard/ReviewRequestCard'
@@ -18,6 +19,8 @@ export function ObservationDocumentSelect({
   loading = false,
   disabled = false,
   nameError = null,
+  existing = [],
+  pendingNames = [],
 }: {
   id: string
   value: ObservationLink
@@ -26,8 +29,10 @@ export function ObservationDocumentSelect({
   loading?: boolean
   disabled?: boolean
   nameError?: string | null
+  existing?: readonly RepeatableDocument[]
+  pendingNames?: readonly string[]
 }) {
-  const existing = value.mode === 'EXISTING'
+  const isExisting = value.mode === 'EXISTING'
   const isNew = value.mode === 'NEW'
   const documentName = value.mode === 'NEW' ? value.documentName ?? '' : ''
   const selectedLabel = documents.find((document) => document.id === value.fileId)?.label
@@ -37,18 +42,18 @@ export function ObservationDocumentSelect({
       onChange(GENERAL_LINK)
       return
     }
-    if (mode === 'EXISTING') onChange({ mode: 'EXISTING', fileId: existing ? value.fileId : '' })
+    if (mode === 'EXISTING') onChange({ mode: 'EXISTING', fileId: isExisting ? value.fileId : '' })
     else onChange({ mode: 'NEW', fileId: '', ...(documentName ? { documentName } : {}) })
   }
 
   return <Stack gap={4} className="ex-protocolo-observations__document-field">
     <ReviewRequestCard icon="sh-refresh" title="Modificar documento existente"
       description="El investigador subirá una versión nueva del documento elegido"
-      checked={existing} onCheckedChange={(checked) => changeMode('EXISTING', checked)}
+      checked={isExisting} onCheckedChange={(checked) => changeMode('EXISTING', checked)}
       summary={selectedLabel ?? 'Sin documento elegido'}
-      error={nameError ?? undefined} hasStoredContent={existing && Boolean(value.fileId)}>
+      error={nameError ?? undefined} hasStoredContent={isExisting && Boolean(value.fileId)}>
       <Combobox id={id} label="Documento a modificar" options={documents}
-        value={existing ? value.fileId : ''}
+        value={isExisting ? value.fileId : ''}
         onChange={(fileId) => onChange(fileId ? { mode: 'EXISTING', fileId } : GENERAL_LINK)}
         loading={loading} disabled={disabled}
         emptyMessage="El protocolo no tiene documentos vigentes para vincular." />
@@ -62,7 +67,8 @@ export function ObservationDocumentSelect({
       error={nameError ?? undefined} hasStoredContent={isNew && Boolean(documentName)}>
       <RequestedDocumentsEditor id={`${id}-new`} value={documentName ? [documentName] : []}
         onChange={(list) => onChange({ mode: 'NEW', fileId: '', ...(list[0] ? { documentName: list[0] } : {}) })}
-        suggestions={[]} showError={Boolean(nameError)} disabled={disabled} maxItems={1} />
+        suggestions={[]} showError={Boolean(nameError)} disabled={disabled} maxItems={1}
+        existing={existing} pendingNames={pendingNames} />
     </ReviewRequestCard>
   </Stack>
 }

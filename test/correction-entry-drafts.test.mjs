@@ -12,7 +12,7 @@ import {
 } from '../src/features/protocolos/components/correction-entry-drafts.ts'
 
 const currentFiles = [
-  { id: 'protocol', kind: 'PROTOCOL', documentName: null, current: true, version: 2, documentId: 'doc-protocol' },
+  { id: 'protocol', kind: 'ATTACHMENT', documentName: null, current: true, version: 2, documentId: 'doc-protocol' },
   { id: 'consent', kind: 'ATTACHMENT', documentName: 'Consentimiento', current: true, version: 1, documentId: 'doc-consent' },
   { id: 'anexo', kind: 'ATTACHMENT', documentName: 'Anexo', current: true, version: 3, documentId: 'doc-anexo' },
   { id: 'old', kind: 'ATTACHMENT', documentName: 'Borrador', current: false, version: 1, documentId: 'doc-old' },
@@ -24,11 +24,11 @@ const noReservations = { targetFileIds: [], documentNames: [] }
 const draft = (overrides) => ({ ...emptyDraft(newDraftKey()), ...overrides })
 const hint = (overrides) => ({ observationId: 'o1', kind: 'REPLACE', targetFileId: 'consent', label: 'Reemplazar «Consentimiento»', ...overrides })
 
-test('replaceableDocuments solo ofrece vigentes PROTOCOL/ATTACHMENT en orden de protocolo y nombre', () => {
+test('replaceableDocuments solo ofrece adjuntos vigentes ordenados por nombre', () => {
   assert.deepEqual(replaceableDocuments(currentFiles, noReservations), [
-    { id: 'protocol', kind: 'PROTOCOL', label: 'Protocolo · v2' },
     { id: 'anexo', kind: 'ATTACHMENT', label: 'Anexo · v3' },
     { id: 'consent', kind: 'ATTACHMENT', label: 'Consentimiento · v1' },
+    { id: 'protocol', kind: 'ATTACHMENT', label: 'Documento · v2' },
   ])
 })
 
@@ -38,6 +38,31 @@ test('replaceableDocuments excluye reservados salvo los keepIds de la propia fil
     { id: 'anexo', kind: 'ATTACHMENT', label: 'Anexo · v3' },
   ])
   assert.deepEqual(replaceableDocuments(currentFiles, reservations, ['consent']).map((document) => document.id), ['anexo', 'consent'])
+})
+
+test('replaceableDocuments numera los documentos con el mismo nombre', () => {
+  const duplicated = [
+    { id: 'x1', kind: 'ATTACHMENT', documentName: 'X', current: true, version: 1, documentId: 'doc-x1', createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'x2', kind: 'ATTACHMENT', documentName: 'X', current: true, version: 1, documentId: 'doc-x2', createdAt: '2026-01-02T00:00:00.000Z' },
+  ]
+  const documents = replaceableDocuments(duplicated, noReservations)
+  assert.deepEqual(new Set(documents.map((document) => document.label)), new Set(['X · v1', 'X (2) · v1']))
+})
+
+test('observationDocumentHints numera el documento repetido del vínculo', () => {
+  const duplicated = [
+    { id: 'x1', kind: 'ATTACHMENT', documentName: 'X', current: true, version: 1, documentId: 'doc-x1', createdAt: '2026-01-01T00:00:00.000Z' },
+    { id: 'x2', kind: 'ATTACHMENT', documentName: 'X', current: true, version: 1, documentId: 'doc-x2', createdAt: '2026-01-02T00:00:00.000Z' },
+  ]
+  const hints = observationDocumentHints([
+    { id: 'o1', document: { fileId: 'x2', documentId: 'doc-x2', documentName: 'X', kind: 'ATTACHMENT' } },
+  ], duplicated)
+  assert.deepEqual(hints, [{
+    observationId: 'o1',
+    kind: 'REPLACE',
+    targetFileId: 'x2',
+    label: 'Reemplazar «X (2)»',
+  }])
 })
 
 test('replaceableDocuments ignora archivos no vigentes y tipos no reemplazables', () => {
@@ -65,7 +90,7 @@ test('observationDocumentHints deja targetFileId nulo cuando ya no hay archivo v
     { id: 'o2', document: { fileId: 'old', documentId: null, documentName: 'Borrador', kind: 'ATTACHMENT' } },
   ], currentFiles)
   assert.deepEqual(hints, [
-    { observationId: 'o1', kind: 'REPLACE', targetFileId: null, label: 'Reemplazar «Protocolo»' },
+    { observationId: 'o1', kind: 'REPLACE', targetFileId: null, label: 'Reemplazar «Documento»' },
     { observationId: 'o2', kind: 'REPLACE', targetFileId: null, label: 'Reemplazar «Borrador»' },
   ])
 })
@@ -127,8 +152,8 @@ test('attachmentCounter suma adjuntos, reservas y altas del intento', () => {
       draft({ action: 'REPLACE', targetFileId: 'consent' }),
       draft({ action: 'ADD' }),
     ],
-  }), { used: 5, max: 10 })
-  assert.deepEqual(attachmentCounter({ attachedDocuments: [], reservations: noReservations, drafts: [] }), { used: 0, max: 10 })
+  }), { used: 5, max: 11 })
+  assert.deepEqual(attachmentCounter({ attachedDocuments: [], reservations: noReservations, drafts: [] }), { used: 0, max: 11 })
 })
 
 test('newDraftKey produce keys únicas y emptyDraft nace vacío', () => {

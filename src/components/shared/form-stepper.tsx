@@ -78,7 +78,7 @@ export function FormStepper({ steps, activeId, onSelect, label, percent: percent
             const noteText = isActive && step.state === 'error'
               ? 'En curso · Con errores'
               : isActive && step.completed && !step.isSummary
-                ? 'En curso · Completo'
+                ? 'En curso'
                 : meta.label
             const isComplete = step.state === 'complete'
 

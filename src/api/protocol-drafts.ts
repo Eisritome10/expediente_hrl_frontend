@@ -9,13 +9,6 @@ export function listProtocolDraftFiles(draftId: string) {
   return apiFetch<ProtocolDraftFile[]>(`${draftsPath(draftId)}/files`, { skipConfirm: true })
 }
 
-export function uploadProtocolDraftProtocol(draftId: string, file: File, name: string) {
-  const body = new FormData()
-  body.append('file', file)
-  body.append('name', name)
-  return apiFetch<ProtocolDraftFile>(`${draftsPath(draftId)}/files/protocol`, { method: 'PUT', body, skipConfirm: true })
-}
-
 export function uploadProtocolDraftAttachment(draftId: string, file: File, name: string, documentType?: string | null) {
   const body = new FormData()
   body.append('file', file)

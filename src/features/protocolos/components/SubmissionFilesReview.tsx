@@ -1,4 +1,4 @@
-import { Badge, Button, Stack, type BadgeTone } from '@hrl/core-ui'
+import { Badge, IconButton, Stack, type BadgeTone } from '@hrl/core-ui'
 import { downloadProtocolFile, type ProtocolFilesScope } from '@/api/protocol-files'
 import { FileVisual } from '@/components/shared/FileVisual'
 import { formatInstant } from '@/lib/date-format'
@@ -76,20 +76,17 @@ export function SubmissionFilesReview({ protocolId, scope, files }: {
             </span>
           </Stack>
         </Stack>
-        <Stack direction="row" wrap align="center" gap={2}>
+        <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-submission__slot-actions">
           {viewNode}
-          <Button
-            type="button"
-            tone="ghost"
-            size="sm"
+          <IconButton
+            data-slot="button"
             icon="sh-export"
-            className="ex-protocolo-files__action"
+            className="ex-protocolo-files__action ex-protocolo-files__action--icon"
             aria-label={downloadLabel}
+            title={downloadLabel}
             disabled={downloading !== null}
             onClick={() => void download(file)}
-          >
-            {downloading === file.id ? 'Descargando…' : 'Descargar'}
-          </Button>
+          />
         </Stack>
       </Stack>
     )
@@ -127,6 +124,8 @@ export function SubmissionFilesReview({ protocolId, scope, files }: {
                 name={replaces.originalName}
                 load={() => downloadProtocolFile(protocolId, replaces.id, scope)}
                 variant="outline"
+                iconOnly
+                ariaLabel={`Ver ${replaces.originalName}`}
               />
             ),
           })}
@@ -136,7 +135,7 @@ export function SubmissionFilesReview({ protocolId, scope, files }: {
             file: entry.file,
             downloadLabel: `Descargar ${entry.file.originalName}`,
             viewNode: (
-              <FilePreviewButton protocolId={protocolId} scope={scope} file={entry.file} variant="outline" />
+              <FilePreviewButton protocolId={protocolId} scope={scope} file={entry.file} variant="outline" iconOnly ariaLabel={`Ver ${entry.file.originalName}`} />
             ),
           })}
         </div>

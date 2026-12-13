@@ -117,7 +117,7 @@ test('preserva orden de primera aparición con grupos intercalados y textos base
   assert.deepEqual(mergeObservationGroups([]), [])
 })
 
-test('deduplica documentos y nombres, toma el primer documento y une campos de todas las hijas', () => {
+test('deduplica documentos, conserva un alta por miembro y usa «Documento» como etiqueta', () => {
   const input = [
     observation({ groupId: 'g', requiresNewDocument: true }),
     observation({ id: null, groupId: 'g', document: { ...DOCUMENT, documentName: null, superseded: undefined }, editableFields: ['title', 'unknown'] }),
@@ -128,12 +128,12 @@ test('deduplica documentos y nombres, toma el primer documento y une campos de t
   ]
   const [merged] = mergeObservationGroups(input)
   assert.deepEqual(merged.replaceDocuments, [
-    { fileId: 'f1', name: 'Protocolo', version: 2, superseded: false },
-    { fileId: null, name: 'Protocolo', version: 1, superseded: false },
+    { fileId: 'f1', name: 'Documento', version: 2, superseded: false },
+    { fileId: null, name: 'Documento', version: 1, superseded: false },
   ])
   assert.equal(merged.document, input[1].document)
   assert.deepEqual(merged.memberIds, ['o1', 'o3', 'o4', 'o5', 'o6'])
-  assert.deepEqual(merged.addDocuments, ['Documento nuevo', 'ANEXO'])
+  assert.deepEqual(merged.addDocuments, ['Documento nuevo', 'ANEXO', 'ANEXO'])
   assert.deepEqual(merged.mergedEditableFields, ['title', 'executionLocation'])
 })
 

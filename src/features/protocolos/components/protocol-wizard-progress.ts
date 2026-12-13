@@ -11,7 +11,6 @@ export type CaptureStepKey = Exclude<ProtocolStepKey, 'resumen'>
 
 export interface WizardProgressOptions {
   maxStepReached: number
-  hasProtocolFile: boolean
   attachmentFiles: readonly (unknown | null)[]
 }
 
@@ -103,25 +102,12 @@ export function computeProtocolWizardFieldProgress(
 
   const documentos: StepProgressUnits = { done: 0, total: 0 }
   const rowCount = Math.max(values.attachedDocuments.length, options.attachmentFiles.length)
-  const seenDocNames = new Set<string>()
-  let hasCompleteFiles = options.hasProtocolFile
-  if (options.hasProtocolFile) {
-    addUnit(documentos, true)
-  }
   for (let i = 0; i < rowCount; i += 1) {
-    const rawName = values.attachedDocuments[i]?.value ?? ''
-    const trimmed = rawName.trim()
-    const normalized = trimmed.toUpperCase()
-    const duplicate = Boolean(normalized) && seenDocNames.has(normalized)
-    if (normalized) seenDocNames.add(normalized)
-    const validName =
-      hasText(trimmed) && trimmed.length <= ATTACHED_DOCUMENT_MAX_LENGTH && !duplicate
-    const hasFile = Boolean(options.attachmentFiles[i])
-    const rowComplete = validName && hasFile
-    if (rowComplete) hasCompleteFiles = true
-    addUnit(documentos, rowComplete)
+    const trimmed = values.attachedDocuments[i]?.value.trim() ?? ''
+    const validName = hasText(trimmed) && trimmed.length <= ATTACHED_DOCUMENT_MAX_LENGTH
+    addUnit(documentos, validName && Boolean(options.attachmentFiles[i]))
   }
-  if (!hasCompleteFiles && documentos.total === 0) {
+  if (documentos.total === 0) {
     // Antes de llegar al Paso 5 no regala el avance de esa sección; al visitarla queda lista.
     addUnit(documentos, options.maxStepReached >= 4)
   }

@@ -194,9 +194,6 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
 
   const [serverErrorStep, setServerErrorStep] = useState<CorrectionStepId | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
-  useEffect(() => {
-    if (serverErrorStep !== null && state.step !== serverErrorStep) setServerErrorStep(null)
-  }, [serverErrorStep, state.step])
 
   const current = clampStep(state.step, state.visibleSteps)
   const applies = stepApplies(current, state.selected, scope)
@@ -266,7 +263,9 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   // Los atajos respetan el estado ocupado y la validez del paso actual.
   const handleKeyDown = (event: Parameters<typeof state.onKeyDown>[0]) => {
     if (busy) return
-    if (validity[current] !== 'valid' && correctionShortcut(event) === 'next') return
+    const shortcut = correctionShortcut(event)
+    if (validity[current] !== 'valid' && shortcut === 'next') return
+    if ((shortcut === 'next' && next !== null) || (shortcut === 'prev' && prev !== null)) setServerErrorStep(null)
     state.onKeyDown(event)
   }
 
@@ -276,11 +275,13 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
       return
     }
     setFormError(null)
+    setServerErrorStep(null)
     state.goNext()
   }
 
   const handlePrev = () => {
     setFormError(null)
+    setServerErrorStep(null)
     state.goPrev()
   }
 
@@ -289,12 +290,14 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
     for (const step of state.visibleSteps) {
       if (validity[step] !== 'valid') {
         setFormError(stepErrorMessage(step))
+        setServerErrorStep(null)
         state.goTo(step)
         return
       }
     }
     if (!stepApplies('replace', state.selected) && !stepApplies('add', state.selected) && (documentsError !== null || staleIds.length > 0)) {
       setFormError(stepErrorMessage('replace'))
+      setServerErrorStep(null)
       state.goTo('summary')
       return
     }
@@ -419,6 +422,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
           if (targetIndex >= 0 && targetIndex <= maxIndex && id !== current
             && (targetIndex < index || state.visibleSteps.slice(0, targetIndex).every((step) => validity[step] === 'valid'))) {
             setFormError(null)
+            setServerErrorStep(null)
             state.goTo(state.visibleSteps[targetIndex])
           }
         }}
@@ -480,6 +484,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                 className="ex-correction-page__title ex-protocolo-sr-only">
                 {CORRECTION_STEP_LABELS[current]}
               </h2>
+              {formError && <FormAlert>{formError}</FormAlert>}
               {scope === 'staff' && current === 'selection' && <p className="ex-correction-metadata">Registras una corrección recibida del investigador por correo u otro medio.</p>}
               {legacyDraft && current === 'selection' && <p className="ex-correction-metadata">Se recuperaron el comentario y los datos compatibles de la edición. Revisa los cambios de datos en el paso Datos.</p>}
               <div ref={panelRef}>
@@ -532,7 +537,6 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                 />}
               </div>
             </Stack>
-            {formError && <FormAlert>{formError}</FormAlert>}
           </form>
         )}
       </Stack>

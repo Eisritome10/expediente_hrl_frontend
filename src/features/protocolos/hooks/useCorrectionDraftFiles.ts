@@ -31,7 +31,11 @@ export function useCorrectionDraftFiles({ protocolId, scope, files, currentFiles
     const error = validateCorrectionEntries({
       entries: [...draftFilesToEntries(files), { file, item: item.action === 'REPLACE'
         ? { action: 'REPLACE', targetFileId: item.targetFileId ?? '' }
-        : { action: 'ADD', documentName: item.documentName ?? '' } }], requiresFiles: false,
+        : {
+            action: 'ADD',
+            documentName: item.documentName ?? '',
+            ...(item.documentType ? { documentType: item.documentType } : {}),
+          } }], requiresFiles: false,
       currentFiles, attachedDocuments: [...attachedDocuments], reservations,
     })
     if (error) return error
@@ -39,6 +43,20 @@ export function useCorrectionDraftFiles({ protocolId, scope, files, currentFiles
     setBusy(true)
     try {
       await mutations.uploadFile.mutateAsync({ file, item })
+      return null
+    } catch (error) {
+      return error instanceof TypeError ? 'No se pudo conectar con el servidor.' : getProtocolErrorMessage(error)
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+  const updateDocumentType = async (file: CorrectionDraftFile, documentType: string | null): Promise<string | null> => {
+    if (lock.current) return 'Espera a que termine la operación actual.'
+    lock.current = true
+    setBusy(true)
+    try {
+      await mutations.updateFile.mutateAsync({ fileId: file.id, item: { action: 'ADD', documentType } })
       return null
     } catch (error) {
       return error instanceof TypeError ? 'No se pudo conectar con el servidor.' : getProtocolErrorMessage(error)
@@ -61,6 +79,6 @@ export function useCorrectionDraftFiles({ protocolId, scope, files, currentFiles
       setBusy(false)
     }
   }
-  return { busy, uploadToSlot, removeFile,
+  return { busy, uploadToSlot, updateDocumentType, removeFile,
     loadFile: (file: CorrectionDraftFile) => () => downloadCorrectionDraftFile(protocolId, scope, file.id) }
 }

@@ -10,8 +10,8 @@ function observation(id, link, overrides = {}) {
   }
 }
 
-function context(initial, existingNames = [], pendingRequests = []) {
-  return { initial, existingNames, pendingRequests }
+function context(initial) {
+  return { initial }
 }
 
 test('exige el nombre al cambiar una observación a documento nuevo', () => {
@@ -20,38 +20,32 @@ test('exige el nombre al cambiar una observación a documento nuevo', () => {
   assert.equal(reviewEditStepError('requests', current, '', context(initial)), 'Indica el nombre del documento nuevo.')
 })
 
-test('bloquea un nombre que ya existe vigente en el protocolo', () => {
+test('un nombre que ya existe vigente no bloquea: se confirma en el diálogo', () => {
   const initial = [observation('o1', { mode: 'GENERAL', fileId: '' })]
   const current = [{ ...initial[0], link: { mode: 'NEW', fileId: '', documentName: 'consentimiento  informado' } }]
-  assert.equal(
-    reviewEditStepError('requests', current, '', context(initial, ['Consentimiento Informado'])),
-    '«CONSENTIMIENTO INFORMADO» ya existe como documento vigente del protocolo. Pídelo en «Modificar documentos existentes» en lugar de agregarlo.',
-  )
+  assert.equal(reviewEditStepError('requests', current, '', context(initial)), null)
 })
 
-test('bloquea un nombre pendiente de otra observación', () => {
+test('un nombre pendiente de otra observación no bloquea: se confirma en el diálogo', () => {
   const initial = [observation('o1', { mode: 'GENERAL', fileId: '' })]
   const current = [{ ...initial[0], link: { mode: 'NEW', fileId: '', documentName: 'ANEXO' } }]
-  assert.equal(
-    reviewEditStepError('requests', current, '', context(initial, [], [{ observationId: 'otra', name: 'ANEXO' }])),
-    '«ANEXO» ya está pedido en otra observación pendiente.',
-  )
+  assert.equal(reviewEditStepError('requests', current, '', context(initial)), null)
 })
 
 test('no bloquea el nombre pendiente de la propia observación', () => {
   const initial = [observation('o1', { mode: 'GENERAL', fileId: '' })]
   const current = [{ ...initial[0], link: { mode: 'NEW', fileId: '', documentName: 'ANEXO' } }]
-  assert.equal(reviewEditStepError('requests', current, '', context(initial, [], [{ observationId: 'o1', name: 'ANEXO' }])), null)
+  assert.equal(reviewEditStepError('requests', current, '', context(initial)), null)
 })
 
 test('no bloquea el nombre cuando el vínculo nuevo no cambió, aunque esté vacío', () => {
   const initial = [observation('o1', { mode: 'NEW', fileId: '' })]
   assert.equal(reviewEditStepError('requests', initial, '', context(initial)), null)
   const named = [observation('o1', { mode: 'NEW', fileId: '', documentName: 'ANEXO' })]
-  assert.equal(reviewEditStepError('requests', named, '', context(named, ['ANEXO'])), null)
+  assert.equal(reviewEditStepError('requests', named, '', context(named)), null)
 })
 
-test('rechaza dos observaciones con el mismo nombre de documento nuevo', () => {
+test('dos observaciones que piden el mismo documento nuevo se rechazan', () => {
   const initial = [observation('o1', { mode: 'GENERAL', fileId: '' }), observation('o2', { mode: 'GENERAL', fileId: '' })]
   const current = [
     { ...initial[0], link: { mode: 'NEW', fileId: '', documentName: 'anexo' } },
@@ -77,7 +71,7 @@ test('el vínculo es excluyente: un archivo no satisface el modo documento nuevo
 test('un vínculo existente ignora el nombre del documento nuevo', () => {
   const initial = [observation('o1', { mode: 'GENERAL', fileId: '' })]
   const current = [{ ...initial[0], link: { mode: 'EXISTING', fileId: 'f1', documentName: 'ANEXO' } }]
-  assert.equal(reviewEditStepError('requests', current, '', context(initial, ['ANEXO'])), null)
+  assert.equal(reviewEditStepError('requests', current, '', context(initial)), null)
 })
 
 test('no bloquea dos documentos nuevos sin cambios con el mismo nombre', () => {
@@ -89,7 +83,7 @@ test('no bloquea dos documentos nuevos sin cambios con el mismo nombre', () => {
   assert.equal(reviewEditStepError('requests', current, '', context(initial)), null)
 })
 
-test('bloquea una observación cambiada que repite el nombre de otra', () => {
+test('una observación cambiada que repite el nombre de otra se rechaza', () => {
   const initial = [
     observation('o1', { mode: 'NEW', fileId: '', documentName: 'ANEXO' }),
     observation('o2', { mode: 'GENERAL', fileId: '' }),
@@ -99,4 +93,10 @@ test('bloquea una observación cambiada que repite el nombre de otra', () => {
     { ...initial[1], link: { mode: 'NEW', fileId: '', documentName: ' anexo ' } },
   ]
   assert.equal(reviewEditStepError('requests', current, '', context(initial)), 'Ya solicitaste un documento con ese nombre.')
+})
+
+test('el resumen exige el motivo del cambio', () => {
+  const initial = [observation('o1', { mode: 'GENERAL', fileId: '' })]
+  assert.equal(reviewEditStepError('summary', initial, '', context(initial)), 'Indica el motivo del cambio.')
+  assert.equal(reviewEditStepError('summary', initial, 'Corrige el tipo', context(initial)), null)
 })

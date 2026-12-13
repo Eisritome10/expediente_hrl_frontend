@@ -288,39 +288,25 @@ export function ResumenStep({ onEditStep, files, loadDraftFile }: {
         </SummarySection>
 
         <SummarySection title="Protocolo y documentos" incomplete={documentsIncomplete} onEdit={() => onEditStep('documentos')}>
-          <Stack gap={4}>
-            <div className="ex-wizard-summary__subgroup">
-              <h4 className="ex-wizard-summary__subheading">Protocolo</h4>
-              <SummaryDocumentRow
-                title={files?.protocol ? files.protocol.originalName : 'Protocolo'}
-                draftFile={files?.protocol ?? null}
-                load={files?.protocol && loadDraftFile ? loadDraftFile(files.protocol) : undefined}
-                optional
-              />
-            </div>
-
-            <hr className="ex-separator" />
-
-            <div className="ex-wizard-summary__subgroup">
-              <h4 className="ex-wizard-summary__subheading">
-                Documentos adjuntos{attachmentEntries.length > 0 ? ` (${attachmentEntries.length})` : ''}
-              </h4>
-              {attachmentEntries.length > 0 ? (
-                <div className="ex-wizard-summary__doc-list">
-                  {attachmentEntries.map((entry) => (
-                    <SummaryDocumentRow
-                      key={entry.file?.id ?? entry.index}
-                      title={entry.title}
-                      draftFile={entry.file}
-                      load={entry.file && loadDraftFile ? loadDraftFile(entry.file) : undefined}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <p className="ex-wizard-summary__empty-note">Sin documentos adjuntos</p>
-              )}
-            </div>
-          </Stack>
+          <div className="ex-wizard-summary__subgroup">
+            <h4 className="ex-wizard-summary__subheading">
+              Documentos adjuntos{attachmentEntries.length > 0 ? ` (${attachmentEntries.length})` : ''}
+            </h4>
+            {attachmentEntries.length > 0 ? (
+              <div className="ex-wizard-summary__doc-list">
+                {attachmentEntries.map((entry) => (
+                  <SummaryDocumentRow
+                    key={entry.file?.id ?? entry.index}
+                    title={entry.title}
+                    draftFile={entry.file}
+                    load={entry.file && loadDraftFile ? loadDraftFile(entry.file) : undefined}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="ex-wizard-summary__empty-note">Sin documentos adjuntos</p>
+            )}
+          </div>
         </SummarySection>
       </div>
     </Stack>

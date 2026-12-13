@@ -46,6 +46,7 @@ function draftFile(overrides = {}) {
     action: 'ADD',
     targetFileId: null,
     documentName: null,
+    documentType: null,
     originalName: 'archivo.pdf',
     mimeType: 'application/pdf',
     sizeBytes: 1024,
@@ -326,16 +327,16 @@ test('payloadsEqual detecta diferencias en detail, resolution, step, maxStep y p
 
 test('draftFilesToEntries ordena por order y mapea REPLACE/ADD con null a cadena vacía', () => {
   const entries = draftFilesToEntries([
-    draftFile({ id: 'd', action: 'ADD', documentName: 'Anexo', originalName: 'anexo.pdf', sizeBytes: 1234, order: 2 }),
+    draftFile({ id: 'd', action: 'ADD', documentName: 'Anexo', documentType: '  Consentimiento informado  ', originalName: 'anexo.pdf', sizeBytes: 1234, order: 2 }),
     draftFile({ id: 'b', action: 'REPLACE', targetFileId: 'pf1', originalName: 'protocolo.pdf', sizeBytes: 2048, order: 0 }),
     draftFile({ id: 'c', action: 'REPLACE', targetFileId: null, originalName: 'otro.pdf', sizeBytes: 512, order: 1 }),
-    draftFile({ id: 'e', action: 'ADD', documentName: null, originalName: 'nuevo.pdf', sizeBytes: 100, order: 3 }),
+    draftFile({ id: 'e', action: 'ADD', documentName: null, documentType: '   ', originalName: 'nuevo.pdf', sizeBytes: 100, order: 3 }),
   ])
 
   assert.deepEqual(entries, [
     { file: { name: 'protocolo.pdf', size: 2048 }, item: { action: 'REPLACE', targetFileId: 'pf1' } },
     { file: { name: 'otro.pdf', size: 512 }, item: { action: 'REPLACE', targetFileId: '' } },
-    { file: { name: 'anexo.pdf', size: 1234 }, item: { action: 'ADD', documentName: 'Anexo' } },
+    { file: { name: 'anexo.pdf', size: 1234 }, item: { action: 'ADD', documentName: 'Anexo', documentType: 'Consentimiento informado' } },
     { file: { name: 'nuevo.pdf', size: 100 }, item: { action: 'ADD', documentName: '' } },
   ])
 })
@@ -349,7 +350,7 @@ test('draftFilesToEntries produce entradas válidas para validateCorrectionEntri
   const message = validateCorrectionEntries({
     entries,
     requiresFiles: true,
-    currentFiles: [{ id: 'pf1', kind: 'PROTOCOL', documentName: 'Protocolo', current: true }],
+    currentFiles: [{ id: 'pf1', kind: 'ATTACHMENT', documentName: 'Protocolo', current: true }],
     attachedDocuments: [],
     reservations: { targetFileIds: [], documentNames: [] },
   })
@@ -385,13 +386,13 @@ test('draftFileTitle describe un REPLACE con el documento vigente', () => {
   assert.equal(title, 'Reemplaza: Consentimiento (v2)')
 })
 
-test('draftFileTitle usa «Protocolo» cuando documentName es null', () => {
+test('draftFileTitle usa «Documento» cuando documentName es null', () => {
   const title = draftFileTitle(
     { action: 'REPLACE', targetFileId: 'f1', documentName: null },
     [{ id: 'f1', documentName: null, version: 1 }],
   )
 
-  assert.equal(title, 'Reemplaza: Protocolo (v1)')
+  assert.equal(title, 'Reemplaza: Documento (v1)')
 })
 
 test('draftFileTitle indica documento no disponible si el destino no existe', () => {

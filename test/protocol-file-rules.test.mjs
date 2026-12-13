@@ -1,24 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { documentNameFromFile, viewableMimeType, PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE } from '../src/features/protocolos/components/protocol-file-rules.ts'
+import { documentNameFromFile, viewableMimeType } from '../src/features/protocolos/components/protocol-file-rules.ts'
 import { validateProtocolFile, PROTOCOL_FILE_MAX_BYTES, PROTOCOL_FILE_TOO_LARGE_MESSAGE, PROTOCOL_FILE_EMPTY_MESSAGE, PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE, groupProtocolFiles, matchProtocolAttachments, normalizeDocumentName } from '../src/features/protocolos/components/protocol-file-rules.ts'
-import { viewerKind, splitFileName, validateFileBaseName, isDuplicateDocumentName, formatFileSize, canManageProtocolFiles, canUploadProtocolFiles, PROTOCOL_FILE_NAME_EMPTY_MESSAGE, PROTOCOL_FILE_NAME_TOO_LONG_MESSAGE, PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE, buildRenameBody, deleteLabelFor, fileRowActions, docxContainerClassName, filterDroppedFiles, PROTOCOL_FILE_LIMIT_MESSAGE } from '../src/features/protocolos/components/protocol-file-rules.ts'
+import { viewerKind, splitFileName, validateFileBaseName, formatFileSize, canManageProtocolFiles, canUploadProtocolFiles, PROTOCOL_FILE_NAME_EMPTY_MESSAGE, PROTOCOL_FILE_NAME_TOO_LONG_MESSAGE, PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE, buildRenameBody, deleteLabelFor, fileRowActions, docxContainerClassName, filterDroppedFiles, PROTOCOL_FILE_LIMIT_MESSAGE } from '../src/features/protocolos/components/protocol-file-rules.ts'
 import { describeAcceptedTypes, fileTypeLabel, isVigenteFile } from '../src/features/protocolos/components/protocol-file-rules.ts'
 
 test('describeAcceptedTypes explica los formatos de cada destino', () => {
-  assert.equal(describeAcceptedTypes('protocol'), 'PDF o DOCX')
   assert.equal(describeAcceptedTypes('attachment'), 'JPG, PNG, WebP, PDF, DOCX o TXT')
   assert.equal(describeAcceptedTypes('report'), 'JPG, PNG, WebP, PDF, DOCX o TXT')
 })
 
-test('isVigenteFile solo acepta protocolos y adjuntos actuales sin reemplazo', () => {
-  for (const kind of ['PROTOCOL', 'ATTACHMENT', 'CORRECTION_SUBMISSION', 'REVIEW_REPORT', 'CORRECTION_REPORT']) {
+test('isVigenteFile solo acepta adjuntos actuales sin reemplazo', () => {
+  for (const kind of ['ATTACHMENT', 'CORRECTION_SUBMISSION', 'REVIEW_REPORT', 'CORRECTION_REPORT']) {
     for (const current of [true, false, undefined]) {
       for (const replacedAt of [null, undefined, '2026-12-05T12:00:00.000Z']) {
         const file = { kind }
         if (current !== undefined) file.current = current
         if (replacedAt !== undefined) file.replacedAt = replacedAt
-        const expected = ['PROTOCOL', 'ATTACHMENT'].includes(kind)
+        const expected = kind === 'ATTACHMENT'
           && current !== false && replacedAt == null
         assert.equal(isVigenteFile(file), expected, JSON.stringify({ kind, current, replacedAt }))
       }
@@ -32,23 +31,12 @@ test('adjuntos aceptan todos los formatos permitidos sin distinguir mayúsculas'
   }
 })
 
-test('protocolo solo admite PDF o DOCX y tiene un mensaje propio', () => {
-  for (const name of ['protocolo.pdf', 'PROTOCOLO.PDF', 'protocolo.DoCx']) {
-    assert.equal(validateProtocolFile({ name, size: 1 }, 'protocol'), null)
-  }
-  assert.equal(PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE, 'El archivo del protocolo debe ser PDF o DOCX')
-  for (const name of ['foto.jpg', 'foto.JPEG', 'foto.png', 'foto.webp', 'texto.txt', 'archivo.doc', 'archivo', 'archivo.pdf.exe', 'archivo.pdf.']) {
-    assert.equal(validateProtocolFile({ name, size: 1 }, 'protocol'), PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE)
-  }
-})
-
-test('ambos tipos rechazan archivos vacíos y mayores de 20 MB antes de validar extensión', () => {
-  for (const slot of ['protocol', 'attachment']) {
-    assert.equal(validateProtocolFile({ name: 'archivo.pdf', size: PROTOCOL_FILE_MAX_BYTES }, slot), null)
-    assert.equal(validateProtocolFile({ name: 'archivo.exe', size: PROTOCOL_FILE_MAX_BYTES + 1 }, slot), PROTOCOL_FILE_TOO_LARGE_MESSAGE)
-    for (const size of [0, -1]) {
-      assert.equal(validateProtocolFile({ name: 'archivo.exe', size }, slot), PROTOCOL_FILE_EMPTY_MESSAGE)
-    }
+test('adjuntos rechazan archivos vacíos y mayores de 20 MB antes de validar extensión', () => {
+  const slot = 'attachment'
+  assert.equal(validateProtocolFile({ name: 'archivo.pdf', size: PROTOCOL_FILE_MAX_BYTES }, slot), null)
+  assert.equal(validateProtocolFile({ name: 'archivo.exe', size: PROTOCOL_FILE_MAX_BYTES + 1 }, slot), PROTOCOL_FILE_TOO_LARGE_MESSAGE)
+  for (const size of [0, -1]) {
+    assert.equal(validateProtocolFile({ name: 'archivo.exe', size }, slot), PROTOCOL_FILE_EMPTY_MESSAGE)
   }
 })
 
@@ -102,8 +90,8 @@ test('20 MB es inclusivo y el mensaje reutilizable de 413 explica el límite', (
 
 test('agrupa todos los archivos sin perder versiones ni subsanaciones', () => {
   const files = [
-    { id: 'protocolo', current: true, kind: 'PROTOCOL' },
-    { id: 'anterior', current: false, kind: 'PROTOCOL' },
+    { id: 'vigente', current: true, kind: 'ATTACHMENT' },
+    { id: 'anterior', current: false, kind: 'ATTACHMENT' },
     { id: 'retirado', current: false, kind: 'ATTACHMENT' },
     { id: 'subsanacion', current: true, kind: 'CORRECTION_SUBMISSION' },
   ]
@@ -111,14 +99,30 @@ test('agrupa todos los archivos sin perder versiones ni subsanaciones', () => {
   assert.deepEqual(groupProtocolFiles([]), { current: [], previous: [] })
 })
 
-test('empareja adjuntos vigentes con trim y mayúsculas, sin duplicar nombres', () => {
-  const old = { id: 'old', kind: 'ATTACHMENT', documentName: 'CONSENTIMIENTO', current: false }
-  const file = { id: 'current', kind: 'ATTACHMENT', documentName: ' consentimiento ', current: true }
-  const report = { id: 'report', kind: 'REVIEW_REPORT', documentName: 'Otro', current: true }
+test('empareja adjuntos uno a uno por createdAt con claves únicas', () => {
+  const older = { id: 'a1', kind: 'ATTACHMENT', documentName: 'X', current: true, createdAt: '2026-12-01T00:00:00.000Z' }
+  const newer = { id: 'a2', kind: 'ATTACHMENT', documentName: ' X ', current: true, createdAt: '2026-12-02T00:00:00.000Z' }
+  const other = { id: 'o1', kind: 'ATTACHMENT', documentName: 'OTRO', current: true, createdAt: '2026-12-03T00:00:00.000Z' }
+  const old = { id: 'old', kind: 'ATTACHMENT', documentName: 'CONSENTIMIENTO', current: false, createdAt: '2026-11-01T00:00:00.000Z' }
+  const report = { id: 'report', kind: 'REVIEW_REPORT', documentName: 'X', current: true, createdAt: '2026-11-02T00:00:00.000Z' }
   assert.equal(normalizeDocumentName(' ábc '), 'ÁBC')
-  assert.deepEqual(matchProtocolAttachments([' Consentimiento ', 'CONSENTIMIENTO', 'Otro', ' '], [old, file, report]), [
-    { documentName: 'Consentimiento', file }, { documentName: 'Otro', file: undefined },
+  assert.deepEqual(matchProtocolAttachments(['X', 'x', 'Otro', ' '], [newer, report, old, other, older]), [
+    { key: 'a1', documentName: 'X', file: older },
+    { key: 'a2', documentName: 'x', file: newer },
+    { key: 'o1', documentName: 'Otro', file: other },
   ])
+})
+
+test('matchProtocolAttachments deja huecos con clave nombre#índice y no reutiliza archivos', () => {
+  const file = { id: 'a1', kind: 'ATTACHMENT', documentName: 'X', current: true, createdAt: '2026-12-01T00:00:00.000Z' }
+  const legacy = { id: 'l1', kind: 'ATTACHMENT', documentName: 'X', createdAt: '2026-12-02T00:00:00.000Z' }
+  assert.deepEqual(matchProtocolAttachments(['X', 'X', 'X'], [file, legacy]), [
+    { key: 'a1', documentName: 'X', file },
+    { key: 'l1', documentName: 'X', file: legacy },
+    { key: 'X#2', documentName: 'X', file: undefined },
+  ])
+  assert.deepEqual(matchProtocolAttachments([], [file]), [])
+  assert.deepEqual(matchProtocolAttachments(['Y'], [file]), [{ key: 'Y#0', documentName: 'Y', file: undefined }])
 })
 
 test('viewerKind detecta el visor por extensión sin distinguir mayúsculas', () => {
@@ -179,15 +183,6 @@ test('buildRenameBody envía solo el nombre base porque el backend agrega la ext
 test('buildRenameBody conserva el nombre base vacío y delega la validación al diálogo', () => {
   assert.deepEqual(buildRenameBody('', '.pdf'), { name: '' })
   assert.deepEqual(buildRenameBody('   ', '.pdf'), { name: '   ' })
-})
-
-test('isDuplicateDocumentName compara trim y mayúsculas y trata el vacío como no duplicado', () => {
-  const existing = [' Consentimiento ', 'ÁNEXO']
-  assert.equal(isDuplicateDocumentName('consentimiento', existing), true)
-  assert.equal(isDuplicateDocumentName('  ánexo  ', existing), true)
-  assert.equal(isDuplicateDocumentName('otro', existing), false)
-  assert.equal(isDuplicateDocumentName('', existing), false)
-  assert.equal(isDuplicateDocumentName('   ', existing), false)
 })
 
 test('formatFileSize usa B, KB y MB con un decimal sin .0', () => {

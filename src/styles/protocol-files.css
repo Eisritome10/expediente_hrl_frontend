@@ -406,6 +406,9 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
 .ex-protocolo-file-dialog__filename { min-width: 0; overflow-wrap: anywhere; font-size: var(--text-base); font-weight: var(--weight-semibold); line-height: var(--leading-tight); color: var(--foreground); }
 .ex-protocolo-file-dialog__wrap { overflow-wrap: anywhere; }
 /* Visor a pantalla completa estilo Google Drive (100% x 100dvh, barra superior única). */
+/* Excepción de color documentada: el visor a pantalla completa usa un fondo oscuro fijo
+   porque el kit no tiene token equivalente para esa superficie.
+   La paleta del visor (#1c2028, #14171d, #f1f5f9, #e2e8f0, #f8fafc, #94a3b8 y los rgba(255, 255, 255, …) del visor) es la misma excepción, porque el visor es oscuro en ambos temas. */
 .hrl-modal-overlay:has(> .hrl-modal > .hrl-modal__body > .ex-protocolo-file-viewer-dialog) {
   padding: 0;
   overflow: hidden;
@@ -434,6 +437,7 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
   overflow: hidden;
   padding: 0;
 }
+/* Excepción de color documentada: la paleta del visor (#1c2028, #14171d, #f1f5f9, #e2e8f0, #f8fafc, #94a3b8 y los rgba(255, 255, 255, …)) es la misma excepción del visor a pantalla completa, porque el visor es oscuro en ambos temas. */
 .ex-protocolo-file-viewer__shell {
   display: flex;
   flex: 1;

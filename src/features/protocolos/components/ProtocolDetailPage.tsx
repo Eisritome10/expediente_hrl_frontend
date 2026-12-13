@@ -305,7 +305,7 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
                       label="Documentos adjuntados"
                       value={
                         <ul data-slot="protocol-documents" className="ex-protocolo-detail__documents">
-                          {protocol.attachedDocuments.map((document) => <li key={document}>{document}</li>)}
+                          {protocol.attachedDocuments.map((document, index) => <li key={`${document}#${index}`}>{document}</li>)}
                         </ul>
                       }
                     />

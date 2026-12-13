@@ -1,7 +1,7 @@
 import type { ProtocolFile } from '../../../types/entities.ts'
+import { documentDisplayNames } from './document-labels.ts'
 import { documentNameKey } from './document-name-key.ts'
 import { splitAddDocumentText } from './observation-merge.ts'
-import { blockedNameMessage, blockedNameReason, type RequestedNameBlocklist } from './review-wizard-model.ts'
 
 /** Modo del vínculo de una observación con un documento del protocolo. */
 export type ObservationLinkMode = 'GENERAL' | 'EXISTING' | 'NEW'
@@ -76,38 +76,41 @@ export function linkToUpdateFields(link: ObservationLink): { fileId: string | nu
 /**
  * Primer error del vínculo, o null si es válido. Un documento nuevo solo exige
  * nombre cuando su vínculo cambió; así se sigue editando el texto de
- * observaciones antiguas atascadas. El bloqueo compara nombres normalizados.
+ * observaciones antiguas atascadas. Un nombre que ya existe o ya fue pedido no
+ * bloquea: el diálogo de documento repetido se encarga de confirmarlo.
  */
-export function validateLink(link: ObservationLink, original?: ObservationLink, blocklist?: RequestedNameBlocklist): string | null {
+export function validateLink(link: ObservationLink, original?: ObservationLink): string | null {
   if (link.mode === 'EXISTING' && !link.fileId) return 'Selecciona el documento relacionado.'
   if (link.mode === 'NEW' && (!original || !linksEqual(link, original))) {
     const documentName = normalizeLink(link).documentName ?? ''
     if (!documentName) return 'Indica el nombre del documento nuevo.'
-    const reason = blocklist ? blockedNameReason(documentName, blocklist) : null
-    if (reason) return blockedNameMessage(reason, documentName)
   }
   return null
 }
 
-type LinkableProtocolFile = Pick<ProtocolFile, 'id' | 'kind' | 'documentName' | 'version' | 'current'>
+type LinkableProtocolFile = Pick<ProtocolFile, 'id' | 'kind' | 'documentName' | 'version' | 'current'> & {
+  documentId?: string | null
+  createdAt?: string
+}
 
 /** Documentos vigentes vinculables (protocolo y adjuntos), con el vínculo previo agregado al final si ya no está vigente. */
 export function linkableDocuments(
   files: readonly LinkableProtocolFile[],
   keep?: { fileId: string; label: string } | null,
 ): { id: string; label: string }[] {
+  const displayNames = documentDisplayNames(files.map((file) => ({
+    id: file.id,
+    documentId: file.documentId ?? null,
+    documentName: file.documentName,
+    createdAt: file.createdAt ?? '',
+  })))
   const documents = files
-    .filter((file) => file.current === true && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT'))
+    .filter((file) => file.current === true && file.kind === 'ATTACHMENT')
     .map((file) => ({
       id: file.id,
-      kind: file.kind,
-      label: `${file.documentName ?? 'Protocolo'} · v${file.version}`,
+      label: `${file.documentName ? displayNames.get(file.id) ?? file.documentName : 'Documento'} · v${file.version}`,
     }))
-    .sort((a, b) => {
-      const kindOrder = (a.kind === 'PROTOCOL' ? 0 : 1) - (b.kind === 'PROTOCOL' ? 0 : 1)
-      return kindOrder !== 0 ? kindOrder : a.label.localeCompare(b.label, 'es')
-    })
-    .map(({ id, label }) => ({ id, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'es'))
   if (keep && !documents.some((document) => document.id === keep.fileId)) {
     documents.push({ id: keep.fileId, label: keep.label })
   }
@@ -120,7 +123,7 @@ export function observationDocumentLabel(
 ): { text: string; superseded: boolean } | null {
   if (observation.document) {
     return {
-      text: `Documento: ${observation.document.documentName ?? 'Protocolo'} (v${observation.document.version})`,
+      text: `Documento: ${observation.document.documentName ?? 'Documento'} (v${observation.document.version})`,
       superseded: observation.document.superseded,
     }
   }
