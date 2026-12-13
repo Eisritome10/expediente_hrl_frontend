@@ -12,7 +12,6 @@ import type { ProtocolCorrectionFormValues } from '@/features/protocolos/schemas
 import { AppliedFieldChangesList } from '../SubmissionAppliedChanges'
 import { SubmissionFilesReview } from '../SubmissionFilesReview'
 import { SubmissionDataChanges } from '../SubmissionDataChanges'
-import { REJECTION_VOCABULARY } from '../protocol-review-labels'
 import { previewAppliedProtocolChanges, type ProtocolPatchCatalogNames } from './protocol-patch-preview'
 
 const CATALOG_LIMIT = 100
@@ -115,10 +114,12 @@ export function AssessmentSummaryStep({
             <Badge tone="warn" label="Sin seleccionar" />
           )}
         </Stack>
-        <p className="ex-correction-message">
-          Observaciones incluidas ({selectedObservations.length}):{' '}
-          {selectedObservations.map((o) => `${o.committee} · ${o.text}`).join(' | ')}
-        </p>
+        <h3 className="ex-correction-heading">Observaciones incluidas ({selectedObservations.length})</h3>
+        <ul className="ex-correction-summary__list">
+          {selectedObservations.map((o) => (
+            <li key={o.id} className="ex-correction-summary__item">{o.committee} · {o.text}</li>
+          ))}
+        </ul>
         {detail.trim() && (
           <p className="ex-correction-observation__text">
             <strong>Comentario de revisión: </strong>{detail.trim()}
@@ -130,10 +131,6 @@ export function AssessmentSummaryStep({
           </p>
         )}
       </Stack>
-
-      {decision === 'REJECTED' && (
-        <Alert tone="warning">{REJECTION_VOCABULARY.notApplied}</Alert>
-      )}
 
       {decision === 'ACCEPTED' && submission.kind !== 'DISCHARGE' && submission.files.length > 0 && (
         <Stack gap={3}>

@@ -332,6 +332,7 @@
   .ex-protocolo-submission__file,
   .ex-protocolo-submission__slot { padding: var(--space-2); }
 }
+.ex-protocolo-submission__slot.ex-protocolo-submission__slot--file { border: 0; background: transparent; padding: 0; }
 @media (min-width: 768px) {
   .ex-protocolo-submission__compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

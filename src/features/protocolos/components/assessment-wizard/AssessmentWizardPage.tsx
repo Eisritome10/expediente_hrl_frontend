@@ -84,6 +84,7 @@ const STRUCTURE_STEPS: EditSectionStep[] = [
 
 type WizardStepId = 'aprobacion' | EditSectionStep['id'] | 'resumen'
 
+const DEFAULT_ACCEPTED_DETAIL = 'Subsanación aceptada.'
 const RESULT_REQUIRED_MESSAGE = 'Selecciona el resultado de la evaluación.'
 const COMMENT_REQUIRED_MESSAGES: readonly string[] = [
   'Escribe un comentario de revisión.',
@@ -139,8 +140,8 @@ export function AssessmentWizardPage({ committee = false }: { committee?: boolea
   return (
     <FocusLayout
       breadcrumbs={committee
-        ? [{ label: 'Protocolos del comité', to: '/comite/protocolos' }, { label: 'Detalle', to: detailPath }, { label: 'Evaluar envío' }]
-        : [{ label: 'Protocolos', to: '/protocolos' }, { label: 'Detalle', to: detailPath }, { label: 'Evaluar envío' }]}
+        ? [{ label: 'Protocolos del comité', to: '/comite/protocolos' }, { label: 'Detalle', to: detailPath }, { label: 'Evaluar subsanación' }]
+        : [{ label: 'Protocolos', to: '/protocolos' }, { label: 'Detalle', to: detailPath }, { label: 'Evaluar subsanación' }]}
       onNavigateCrumb={(to) => navigate(to)}
       onExit={() => navigate(detailPath)}
     >
@@ -238,7 +239,7 @@ function AssessmentWizard({
   const reviewStepError = (() => {
     if (!selectionComplete || chosenIds.length === 0) return 'Debes incluir todas las observaciones requeridas del envío.'
     if (!decision) return 'Selecciona el resultado de la evaluación.'
-    if (!detail.trim()) return decision === 'REJECTED' ? 'Escribe un comentario para rechazar el envío.' : 'Escribe un comentario de revisión.'
+    if (decision === 'REJECTED' && !detail.trim()) return 'Escribe un comentario para rechazar el envío.'
     if (reportFile) return validateProtocolFile(reportFile, 'attachment')
     return null
   })()
@@ -248,7 +249,8 @@ function AssessmentWizard({
    * en cuanto el campo deja de estar incompleto.
    */
   const resultError = formError === RESULT_REQUIRED_MESSAGE && !decision ? RESULT_REQUIRED_MESSAGE : null
-  const commentError = COMMENT_REQUIRED_MESSAGES.includes(formError) && !detail.trim() ? formError : null
+  const commentError = decision === 'REJECTED' && COMMENT_REQUIRED_MESSAGES.includes(formError) && !detail.trim() ? formError : null
+  const effectiveDetail = detail.trim() || (decision === 'ACCEPTED' ? DEFAULT_ACCEPTED_DETAIL : '')
 
   /**
    * Error vigente del banner, derivado en render para no limpiar el estado dentro de un efecto:
@@ -332,13 +334,17 @@ function AssessmentWizard({
     setExitOpen(true)
   }
 
+  /** Un paso de destino deja la evaluación cuando aparece después de 'aprobacion'. */
+  const leavesReviewStep = (targetId: WizardStepId) =>
+    visibleStepIds.indexOf(targetId) > visibleStepIds.indexOf('aprobacion')
+
   const goNext = () => {
-    setFormError('')
-    if (effectiveActiveId === 'aprobacion' && reviewStepError) {
+    const next = visibleStepIds[currentIndex + 1]
+    if (next && reviewStepError && leavesReviewStep(next)) {
       setFormError(reviewStepError)
       return
     }
-    const next = visibleStepIds[currentIndex + 1]
+    setFormError('')
     if (next) setActiveId(next)
   }
 
@@ -361,7 +367,7 @@ function AssessmentWizard({
       const shared = {
         submissionId: submission.id,
         decision,
-        detail: detail.trim(),
+        detail: effectiveDetail,
         file: reportFile ?? undefined,
         protocolPatch: decision === 'ACCEPTED' && editStructure ? validatedPatch : undefined,
       }
@@ -422,7 +428,7 @@ function AssessmentWizard({
   }
 
   const selectedObservationItems = observations.filter((o) => chosenIds.includes(o.id))
-  const currentStepTitle = stepperSteps.find((s) => s.id === effectiveActiveId)?.label ?? 'Evaluar envío'
+  const currentStepTitle = stepperSteps.find((s) => s.id === effectiveActiveId)?.label ?? 'Evaluar subsanación'
 
   const chosenCount = chosenIds.length
   const chosenNoun = chosenCount === 1 ? 'observación' : 'observaciones'
@@ -442,8 +448,8 @@ function AssessmentWizard({
       <FormProvider {...methods}>
         <FocusLayout
           breadcrumbs={committee
-            ? [{ label: 'Protocolos del comité', to: '/comite/protocolos' }, { label: `Protocolo ${protocol.expedientNumber}`, to: detailPath }, { label: 'Evaluar envío' }]
-            : [{ label: 'Protocolos', to: '/protocolos' }, { label: `Protocolo ${protocol.expedientNumber}`, to: detailPath }, { label: 'Evaluar envío' }]}
+            ? [{ label: 'Protocolos del comité', to: '/comite/protocolos' }, { label: `Protocolo ${protocol.expedientNumber}`, to: detailPath }, { label: 'Evaluar subsanación' }]
+            : [{ label: 'Protocolos', to: '/protocolos' }, { label: `Protocolo ${protocol.expedientNumber}`, to: detailPath }, { label: 'Evaluar subsanación' }]}
           onNavigateCrumb={requestLeave}
           onExit={() => requestLeave(detailPath)}
           exitDisabled={busy}
@@ -453,8 +459,13 @@ function AssessmentWizard({
               activeId={effectiveActiveId}
               steps={stepperSteps}
               onSelect={(nextId) => {
+                const target = nextId as WizardStepId
+                if (reviewStepError && leavesReviewStep(target)) {
+                  setFormError(reviewStepError)
+                  return
+                }
                 setFormError('')
-                setActiveId(nextId as WizardStepId)
+                setActiveId(target)
               }}
             />
           }
@@ -480,16 +491,11 @@ function AssessmentWizard({
           }
         >
           <form onSubmit={(event) => event.preventDefault()} noValidate className="ex-wizard-edit ex-wizard-edit__form">
-            <Stack gap={1}>
-              <h1 className="ex-wizard-edit__title">
-                Evaluar subsanación <span className="ex-wizard-code">{protocol.expedientNumber}</span>
-              </h1>
-              <p className="ex-wizard-edit__help">
-                Revisa los cambios enviados por el investigador, dicta tu evaluación y, si hace falta, actualiza la estructura del protocolo.
-              </p>
-            </Stack>
+            <h1 className="ex-wizard-edit__title ex-protocolo-sr-only">Evaluar subsanación</h1>
 
-            <h2 className="ex-wizard-edit__step-title">{currentStepTitle}</h2>
+            {effectiveActiveId !== 'aprobacion' && (
+              <h2 className="ex-wizard-edit__step-title">{currentStepTitle}</h2>
+            )}
 
             {visibleError && (
               <div ref={formAlertRef} tabIndex={-1}>
@@ -544,7 +550,7 @@ function AssessmentWizard({
                 submission={submission}
                 selectedObservations={selectedObservationItems}
                 decision={decision}
-                detail={detail}
+                detail={effectiveDetail}
                 reportFile={reportFile}
                 editStructure={editStructure}
                 initial={initial}

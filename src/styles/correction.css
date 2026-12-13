@@ -323,6 +323,39 @@
 
 [class^='ex-correction-'][hidden] { display: none; }
 
+/* Lista sin estilos por defecto para las filas compactas de la evaluación. */
+.ex-correction-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Cada archivo del envío usa la tarjeta estándar del proyecto; aquí solo se resetea el ítem de lista. */
+.ex-correction-file {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Lista de observaciones incluidas del resumen de evaluación. */
+.ex-correction-summary__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+.ex-correction-summary__item {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 640px) {
   .ex-correction-exit__actions { flex-direction: row; justify-content: space-between; }
 }

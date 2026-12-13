@@ -62,7 +62,7 @@ export function SubmissionFilesReview({ protocolId, scope, files }: {
     return (
       <Stack
         gap={2}
-        className={`ex-protocolo-submission__slot ex-protocolo-submission__slot--${tone}`}
+        className={`ex-protocolo-submission__slot ex-protocolo-submission__slot--${tone} ex-protocolo-submission__slot--file`}
       >
         <span className={`ex-protocolo-submission__slot-label ex-protocolo-submission__slot-label--${tone}`}>
           {label}
