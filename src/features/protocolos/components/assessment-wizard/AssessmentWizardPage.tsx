@@ -490,7 +490,7 @@ function AssessmentWizard({
             </WizardFooter>
           }
         >
-          <form onSubmit={(event) => event.preventDefault()} noValidate className="ex-wizard-edit ex-wizard-edit__form">
+          <form onSubmit={(event) => event.preventDefault()} noValidate className="ex-wizard-edit ex-wizard-edit__form ex-assessment__form">
             <h1 className="ex-wizard-edit__title ex-protocolo-sr-only">Evaluar subsanación</h1>
 
             {effectiveActiveId !== 'aprobacion' && (

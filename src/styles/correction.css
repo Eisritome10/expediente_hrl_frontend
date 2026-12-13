@@ -365,3 +365,6 @@
   .ex-correction-document__input, .ex-correction-detail,
   .ex-correction-page__back { transition: none; }
 }
+
+/* Contiene los elementos absolutos (.ex-protocolo-files__sr) para que no extiendan el documento. */
+.ex-assessment__form { position: relative; }
