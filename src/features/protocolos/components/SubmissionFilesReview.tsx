@@ -1,4 +1,4 @@
-import { Badge, IconButton, Stack, type BadgeTone } from '@hrl/core-ui'
+import { Badge, Button, Icon, Stack, type BadgeTone } from '@hrl/core-ui'
 import { downloadProtocolFile, type ProtocolFilesScope } from '@/api/protocol-files'
 import { FileVisual } from '@/components/shared/FileVisual'
 import { formatInstant } from '@/lib/date-format'
@@ -67,27 +67,25 @@ export function SubmissionFilesReview({ protocolId, scope, files }: {
         <span className={`ex-protocolo-submission__slot-label ex-protocolo-submission__slot-label--${tone}`}>
           {label}
         </span>
-        <Stack direction="row" align="start" gap={3} className="ex-protocolo-submission__slot-file">
-          <FileVisual name={file.originalName} />
-          <Stack gap={1} className="ex-protocolo-submission__slot-info">
-            <span className="ex-protocolo-submission__filename">{file.originalName}</span>
-            <span className="ex-protocolo-submission__slot-meta">
-              {formatFileSize(file.sizeBytes)} · {formatInstant(file.createdAt, 'date')}
-            </span>
-          </Stack>
-        </Stack>
-        <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-submission__slot-actions">
-          {viewNode}
-          <IconButton
-            data-slot="button"
-            icon="sh-export"
-            className="ex-protocolo-files__action ex-protocolo-files__action--icon"
-            aria-label={downloadLabel}
-            title={downloadLabel}
-            disabled={downloading !== null}
-            onClick={() => void download(file)}
-          />
-        </Stack>
+        <div className="ex-protocolo-files__file">
+          <div className="ex-protocolo-files__file-head">
+            <FileVisual name={file.originalName} />
+            <Stack gap={1} className="ex-protocolo-files__body">
+              <p className="ex-protocolo-files__name">{file.originalName}</p>
+              <p className="ex-protocolo-files__meta">{formatFileSize(file.sizeBytes)} · {formatInstant(file.createdAt, 'date')}</p>
+            </Stack>
+          </div>
+          <div className="ex-protocolo-files__file-toolbar">
+            <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-files__actions">
+              {viewNode}
+              <Button data-slot="button" type="button" tone="ghost" size="sm" className="ex-protocolo-files__action"
+                aria-label={downloadLabel} title={downloadLabel} disabled={downloading !== null}
+                onClick={() => void download(file)}>
+                <Icon name="sh-export" />Descargar
+              </Button>
+            </Stack>
+          </div>
+        </div>
       </Stack>
     )
   }
@@ -124,7 +122,6 @@ export function SubmissionFilesReview({ protocolId, scope, files }: {
                 name={replaces.originalName}
                 load={() => downloadProtocolFile(protocolId, replaces.id, scope)}
                 variant="outline"
-                iconOnly
                 ariaLabel={`Ver ${replaces.originalName}`}
               />
             ),
@@ -135,7 +132,7 @@ export function SubmissionFilesReview({ protocolId, scope, files }: {
             file: entry.file,
             downloadLabel: `Descargar ${entry.file.originalName}`,
             viewNode: (
-              <FilePreviewButton protocolId={protocolId} scope={scope} file={entry.file} variant="outline" iconOnly ariaLabel={`Ver ${entry.file.originalName}`} />
+              <FilePreviewButton protocolId={protocolId} scope={scope} file={entry.file} variant="outline" ariaLabel={`Ver ${entry.file.originalName}`} />
             ),
           })}
         </div>
