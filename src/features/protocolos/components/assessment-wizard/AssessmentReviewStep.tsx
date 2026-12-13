@@ -24,6 +24,10 @@ export interface AssessmentReviewStepProps {
   onReportFileChange: (file: File | null) => void
   editStructure: boolean
   onEditStructureChange: (enabled: boolean) => void
+  /** Error de campo del resultado de la evaluación; se muestra bajo el grupo. */
+  resultError?: string | null
+  /** Error de campo del comentario de revisión; se muestra bajo el textarea. */
+  commentError?: string | null
   busy: boolean
 }
 
@@ -42,10 +46,14 @@ export function AssessmentReviewStep({
   onReportFileChange,
   editStructure,
   onEditStructureChange,
+  resultError = null,
+  commentError = null,
   busy,
 }: AssessmentReviewStepProps) {
   const id = useId()
   const switchId = useId()
+  const resultErrorId = `${id}-result-error`
+  const commentErrorId = `${id}-detail-error`
   const requiredIds = new Set(split.required)
   const isDischarge = submission.kind === 'DISCHARGE'
   const notice = acceptanceNotice(submission.files)
@@ -115,17 +123,22 @@ export function AssessmentReviewStep({
         </Grid>
       )}
 
-      <RadioCardGroup
-        className="ex-correction-required-legend"
-        legend="Resultado de la evaluación"
-        value={decision === '' ? null : decision}
-        onChange={onDecisionChange}
-        disabled={busy}
-        options={[
-          { value: 'ACCEPTED', label: REJECTION_VOCABULARY.acceptDecision },
-          { value: 'REJECTED', label: REJECTION_VOCABULARY.rejectDecision },
-        ]}
-      />
+      {/* RadioCardGroup no expone aria-invalid ni aria-describedby: el estado inválido va en el contenedor
+          del grupo con role="group", que sí los admite, y el texto de error, con role="alert", se anuncia al aparecer. */}
+      <Stack gap={2} role="group" aria-invalid={resultError ? true : undefined} aria-describedby={resultError ? resultErrorId : undefined}>
+        <RadioCardGroup
+          className="ex-correction-required-legend"
+          legend="Resultado de la evaluación"
+          value={decision === '' ? null : decision}
+          onChange={onDecisionChange}
+          disabled={busy}
+          options={[
+            { value: 'ACCEPTED', label: REJECTION_VOCABULARY.acceptDecision },
+            { value: 'REJECTED', label: REJECTION_VOCABULARY.rejectDecision },
+          ]}
+        />
+        {resultError && <p role="alert" id={resultErrorId} className="ex-review-error">{resultError}</p>}
+      </Stack>
 
       {decision === 'ACCEPTED' && (
         <Stack gap={2} className="ex-correction-observation">
@@ -174,8 +187,11 @@ export function AssessmentReviewStep({
           maxLength={2000}
           rows={4}
           required
+          aria-invalid={commentError ? true : undefined}
+          aria-describedby={commentError ? commentErrorId : undefined}
           disabled={busy}
         />
+        {commentError && <p role="alert" id={commentErrorId} className="ex-review-error">{commentError}</p>}
       </Grid>
 
       <SingleFileSlot

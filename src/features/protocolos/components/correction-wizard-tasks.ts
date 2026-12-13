@@ -1,5 +1,4 @@
-import type { ObservationDocument, ProtocolFile } from '../../../types/entities.ts'
-import { documentNameKey } from './document-name-key.ts'
+import type { ObservationDocument } from '../../../types/entities.ts'
 import { mergeObservationGroups, splitAddDocumentText, type ReplaceDocument } from './observation-merge.ts'
 import { normalizeDocumentName } from './protocol-file-rules.ts'
 
@@ -167,52 +166,6 @@ export function requestedDocumentName(o: {
   return o.requestedDocumentName?.trim() || splitAddDocumentText(o.text ?? '').documentName || null
 }
 
-/** Propone el primer pedido sin nombre ocupado, conservando uno que ya coincida. */
-export function proposedDocumentName(
-  observations: readonly { requiresNewDocument?: boolean; requestedDocumentName?: string | null; text?: string }[],
-  existingNames: readonly string[],
-  currentName: string | null = null,
-): string | null {
-  const occupied = new Set(existingNames.map(normalizeDocumentName))
-  const available = observations.map(requestedDocumentName)
-    .filter((name): name is string => name !== null && !occupied.has(normalizeDocumentName(name)))
-  return available.find((name) => currentName !== null && normalizeDocumentName(name) === normalizeDocumentName(currentName))
-    ?? available[0] ?? null
-}
-
-/**
- * Convierte en reemplazo el pedido antiguo de agregar un documento que ya existe vigente.
- * Solo aplica a ATTACHMENT vigentes y no toca las observaciones que ya tienen documento.
- */
-export function replaceLegacyAddRequests(
-  observations: readonly WizardObservation[],
-  currentFiles: readonly Pick<ProtocolFile, 'id' | 'kind' | 'documentName' | 'documentId' | 'version' | 'current'>[],
-): WizardObservation[] {
-  return observations.map((observation) => {
-    if (observation.requiresNewDocument !== true || observation.document) return observation
-    const name = requestedDocumentName(observation)
-    if (name === null) return observation
-    const key = documentNameKey(name)
-    const file = currentFiles.find((candidate) => candidate.kind === 'ATTACHMENT'
-      && candidate.current === true
-      && candidate.documentName !== null
-      && documentNameKey(candidate.documentName) === key)
-    if (!file || file.documentName === null) return observation
-    return {
-      ...observation,
-      requiresNewDocument: false,
-      document: {
-        fileId: file.id,
-        documentId: file.documentId,
-        kind: 'ATTACHMENT',
-        documentName: file.documentName,
-        version: file.version,
-        superseded: false,
-      },
-    }
-  })
-}
-
 /** Cada alta consume un archivo; un destino compartido se reemplaza una sola vez. */
 export function requiredFileCount(tasks: readonly (Pick<ObservationTask, 'kind'> & { targetFileId?: string | null })[]): number {
   const targets = new Set<string>()
@@ -235,7 +188,7 @@ export function observationTasks(
 ): ObservationTask[] {
   const tasks: ObservationTask[] = []
   if (o.document) {
-    tasks.push({ kind: 'REPLACE', label: `Reemplazar «${o.document.documentName ?? 'Protocolo'}»` })
+    tasks.push({ kind: 'REPLACE', label: `Reemplazar «${o.document.documentName ?? 'Documento'}»` })
   }
   if (o.requiresNewDocument) {
     const name = requestedDocumentName(o)

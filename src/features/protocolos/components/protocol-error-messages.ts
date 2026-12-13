@@ -42,8 +42,6 @@ export function getProtocolErrorMessage(error: unknown): string {
         return 'El archivo debe ser JPG, PNG, WebP, PDF, DOCX o TXT UTF-8 y su contenido debe corresponder a su extensión.'
       case 'PROTOCOL_FILE_NAME_INVALID':
         return 'El nombre del archivo no es válido. Evita los caracteres / \\ < > : " | ? * y usa hasta 180 caracteres.'
-      case 'PROTOCOL_FILE_NAME_DUPLICATE':
-        return 'Ya existe un documento con ese nombre en este protocolo.'
       case 'PROTOCOL_FILE_IN_USE':
         return 'Este archivo forma parte del historial de revisión y no se puede eliminar.'
       case 'PROTOCOL_FILE_LIMIT_REACHED':

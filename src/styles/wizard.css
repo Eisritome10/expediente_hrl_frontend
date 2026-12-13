@@ -196,6 +196,33 @@
   font-variant-numeric: tabular-nums;
 }
 .ex-wizard-payment-fields input { text-align: start !important; }
+.ex-wizard-payment-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-block-start: 0;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 240ms ease,
+    margin-block-start 240ms ease,
+    opacity 240ms ease,
+    visibility 240ms;
+}
+.ex-wizard-payment-collapse[data-open='false'] {
+  grid-template-rows: 0fr;
+  margin-block-start: calc(var(--space-4) * -1);
+  opacity: 0;
+  visibility: hidden;
+}
+.ex-wizard-payment-collapse__inner {
+  min-block-size: 0;
+  overflow: hidden;
+  margin-inline: -2px;
+  padding-inline: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ex-wizard-payment-collapse { transition: none; }
+}
 .ex-wizard-receipt input, .ex-wizard-certificate-code input { text-transform: uppercase; }
 .ex-wizard-certificate-heading { font-size: var(--text-sm); }
 .ex-wizard-description, .ex-wizard-file-progress, .ex-wizard-draft-note, .ex-wizard-file-warning {
@@ -560,4 +587,67 @@
 @media (prefers-reduced-motion: reduce) {
   .ex-wizard-summary .hrl-btn, .ex-wizard-exit__actions .hrl-btn,
   .ex-wizard-expedient-notice__actions .hrl-btn { transition: none; }
+}
+
+/* Técnicas e instrumentos: lista de una columna con filas y grupo dependiente de HC. */
+.ex-hc-list {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.ex-hc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  min-inline-size: 0;
+  padding-block: var(--space-3);
+}
+.ex-hc-row:first-child { padding-block-start: 0; }
+.ex-hc-row + .ex-hc-row,
+.ex-hc-row + .ex-hc-dependents,
+.ex-hc-dependents + .ex-hc-row { border-top: 1px solid var(--border); }
+.ex-hc-row__text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+  min-block-size: 44px;
+}
+.ex-hc-row__text .ex-form-label {
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.ex-hc-row__control {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+.ex-hc-dependents {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin-inline-start: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-inline-start: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+}
+.ex-hc-dependents .ex-hc-row { padding-block: var(--space-2); }
+.ex-hc-payment {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ex-hc-payment > * { min-inline-size: 0; }
+@media (max-width: 639px) {
+  .ex-hc-row { gap: var(--space-2) var(--space-3); }
+  .ex-hc-dependents {
+    margin-inline-start: var(--space-2);
+    padding-inline: var(--space-3);
+  }
 }

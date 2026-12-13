@@ -10,7 +10,7 @@ import { canMarkCorrected, canRegisterCorrection, registrationObservations } fro
 import { observationStatus } from '../components/observation-status'
 import { pendingReviews } from '../components/pending-reviews'
 import { resolveCurrentTarget } from '../components/correction-submission-files'
-import { wizardObservationsFromReviews, replaceLegacyAddRequests, type WizardObservation } from '../components/correction-wizard-tasks'
+import { wizardObservationsFromReviews, type WizardObservation } from '../components/correction-wizard-tasks'
 import {
   editableValuesFromProtocol,
   editableValuesFromResearcher,
@@ -37,7 +37,7 @@ export type WizardSourceResult =
   | { status: 'ready'; source: WizardSource }
 
 function withCurrentTargets(observations: WizardObservation[], files: readonly ProtocolFile[]): WizardObservation[] {
-  const result = observations.map((observation) => {
+  return observations.map((observation) => {
     const document = observation.document
     if (!document) return observation
     const target = resolveCurrentTarget(document.documentId, files)
@@ -53,7 +53,6 @@ function withCurrentTargets(observations: WizardObservation[], files: readonly P
       },
     }
   })
-  return replaceLegacyAddRequests(result, files)
 }
 
 export function useCorrectionWizardSource(

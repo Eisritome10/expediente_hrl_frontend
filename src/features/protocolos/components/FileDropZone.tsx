@@ -7,7 +7,7 @@ const MULTIPLE_PROMPT = 'Arrastra uno o más archivos aquí o haz clic para sele
 
 /** Zona de carga con arrastre HTML5 nativo, validación y avisos accesibles. */
 export function FileDropZone({ slot, multiple, remainingSlots, disabled = false, uploading = false, uploadingLabel, pageDragging = false, label, description, prompt, limitMessage, onFiles }: {
-  slot: 'protocol' | 'attachment'
+  slot: 'attachment'
   multiple: boolean
   remainingSlots: number
   disabled?: boolean
@@ -29,13 +29,9 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
   const [announcement, setAnnouncement] = useState('')
   const [rejected, setRejected] = useState<{ name: string; message: string }[]>([])
   const resolvedPrompt = prompt ?? (multiple ? MULTIPLE_PROMPT : SINGLE_PROMPT)
-  const resolvedDescription = description ?? (
-    slot === 'protocol'
-      ? 'Solo 1 archivo · PDF o DOCX, hasta 20 MB.'
-      : 'JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB.'
-  )
+  const resolvedDescription = description ?? 'JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB.'
   const describedBy = descriptionId
-  const accept = slot === 'protocol' ? '.pdf,.docx' : '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
+  const accept = '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
   const isDisabled = disabled || uploading
   const surface = pageDragging && !isDisabled
     ? cx('ex-dropzone--pulse', isDragging ? 'ex-protocolo-files__ring--active' : 'ex-protocolo-files__ring')
@@ -134,10 +130,7 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
         aria-describedby={describedBy}
         aria-disabled={isDisabled}
         aria-busy={uploading || undefined}
-        onClick={(event) => {
-          if (event.target === inputRef.current) return
-          openFilePicker()
-        }}
+        onClick={() => openFilePicker()}
         onKeyDown={handleKeyDown}
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
@@ -160,19 +153,19 @@ export function FileDropZone({ slot, multiple, remainingSlots, disabled = false,
           </p>
           <p id={descriptionId} className="ex-protocolo-files__meta">{resolvedDescription}</p>
         </div>
-        {/* hrl-nativo: input file oculto con accept, ref y reseteo nativos. */}
-        <input
-          ref={inputRef}
-          type="file"
-          className="ex-protocolo-files__sr"
-          tabIndex={-1}
-          aria-hidden="true"
-          multiple={multiple}
-          accept={accept}
-          disabled={isDisabled}
-          onChange={handleInputChange}
-        />
       </Stack>
+      {/* hrl-nativo: input file oculto con accept, ref y reseteo nativos. */}
+      <input
+        ref={inputRef}
+        type="file"
+        className="ex-protocolo-files__sr"
+        tabIndex={-1}
+        aria-hidden="true"
+        multiple={multiple}
+        accept={accept}
+        disabled={isDisabled}
+        onChange={handleInputChange}
+      />
       <div
         role="status"
         aria-live="polite"

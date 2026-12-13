@@ -76,7 +76,7 @@ export function mergeObservationGroups<O extends MergeableObservation>(
   return groups.map((members) => {
     const first = members[0]
     const bases = new Set<string>()
-    const addDocuments = new Set<string>()
+    const addDocuments: string[] = []
     const replaceDocuments: ReplaceDocument[] = []
     const fileIds = new Set<string | null>()
     let resolvedAt: string | null = null
@@ -85,7 +85,7 @@ export function mergeObservationGroups<O extends MergeableObservation>(
       const { base, documentName } = splitAddDocumentText(member.text)
       bases.add(base)
       if (member.requiresNewDocument) {
-        addDocuments.add(member.requestedDocumentName?.trim() || documentName || 'Documento nuevo')
+        addDocuments.push(member.requestedDocumentName?.trim() || documentName || 'Documento nuevo')
       }
       if (member.document) {
         const fileId = member.document.fileId ?? null
@@ -93,7 +93,7 @@ export function mergeObservationGroups<O extends MergeableObservation>(
           fileIds.add(fileId)
           replaceDocuments.push({
             fileId,
-            name: member.document.documentName ?? 'Protocolo',
+            name: member.document.documentName ?? 'Documento',
             version: member.document.version,
             superseded: member.document.superseded ?? false,
           })
@@ -120,7 +120,7 @@ export function mergeObservationGroups<O extends MergeableObservation>(
       members,
       baseText,
       replaceDocuments,
-      addDocuments: [...addDocuments],
+      addDocuments,
       mergedEditableFields,
       resolvedAt: members.every((member) => member.resolvedAt !== null) ? resolvedAt : null,
     }

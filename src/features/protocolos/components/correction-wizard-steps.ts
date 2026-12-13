@@ -11,6 +11,15 @@ export const CORRECTION_STEP_LABELS: Record<CorrectionStepId, string> = {
   selection: 'Elegir observación', data: 'Datos', replace: 'Reemplazar documentos', add: 'Agregar documentos', summary: 'Resumen y envío',
 }
 
+/** Descripciones visibles de cada paso. */
+export const CORRECTION_STEP_DESCRIPTIONS: Record<CorrectionStepId, string> = {
+  selection: 'Elige las observaciones que vas a corregir.',
+  data: 'Revisa los datos que quieres proponer cambiar. Es opcional.',
+  replace: 'Carga la versión corregida de cada documento que pidió el comité.',
+  add: 'Carga el documento solicitado en cada ranura.',
+  summary: 'Revisa la corrección antes de enviarla.',
+}
+
 /** Validez de un paso respecto de sus requisitos. */
 export type StepValidity = 'valid' | 'incomplete' | 'invalid'
 

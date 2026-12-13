@@ -5,11 +5,9 @@ export const PROTOCOL_FILE_MAX_BYTES = 20 * 1024 * 1024
 export const PROTOCOL_FILE_TOO_LARGE_MESSAGE = 'El archivo supera el máximo permitido de 20 MB.'
 export const PROTOCOL_FILE_EMPTY_MESSAGE = 'El archivo está vacío. Selecciona un archivo con contenido.'
 export const PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE = 'Selecciona un archivo JPG, PNG, WebP, PDF, DOCX o TXT UTF-8.'
-export const PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE = 'El archivo del protocolo debe ser PDF o DOCX'
 export const PROTOCOL_FILE_NAME_EMPTY_MESSAGE = 'El nombre del archivo no puede estar vacío.'
 export const PROTOCOL_FILE_NAME_TOO_LONG_MESSAGE = 'El nombre del archivo admite hasta 180 caracteres.'
 export const PROTOCOL_FILE_NAME_INVALID_CHARS_MESSAGE = 'El nombre del archivo contiene caracteres no permitidos.'
-export const PROTOCOL_FILE_SINGLE_PROTOCOL_MESSAGE = 'Solo puedes subir un archivo de protocolo a la vez.'
 export const PROTOCOL_FILE_LIMIT_MESSAGE = 'Se alcanzó el máximo de documentos adicionales.'
 
 const PROTOCOL_FILE_FORBIDDEN_CHARACTERS = '/\\<>:"|?*'
@@ -86,12 +84,6 @@ export function validateFileBaseName(base: string): string | null {
   return null
 }
 
-export function isDuplicateDocumentName(name: string, existing: readonly string[]): boolean {
-  const key = normalizeDocumentName(name)
-  if (!key) return false
-  return existing.some((item) => normalizeDocumentName(item) === key)
-}
-
 function formatSizeValue(value: number): string {
   const rounded = Math.round(value * 10) / 10
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
@@ -150,19 +142,12 @@ export function fileRowActions({ editable, viewable, removal, versionable = fals
 
 export function filterDroppedFiles<T extends { name: string; size: number }>(
   files: readonly T[],
-  slot: 'protocol' | 'attachment',
+  slot: 'attachment',
   remainingSlots: number,
   limitMessage: string = PROTOCOL_FILE_LIMIT_MESSAGE,
 ): { accepted: T[]; rejected: { name: string; message: string }[] } {
-  if (slot === 'protocol') {
-    if (files.length === 0) return { accepted: [], rejected: [] }
-    const [first, ...rest] = files
-    const rejected = rest.map((file) => ({ name: file.name, message: PROTOCOL_FILE_SINGLE_PROTOCOL_MESSAGE }))
-    const message = validateProtocolFile(first, 'protocol')
-    return message
-      ? { accepted: [], rejected: [{ name: first.name, message }, ...rejected] }
-      : { accepted: [first], rejected }
-  }
+  // Solo existe la ranura de adjunto; el parámetro se conserva por contrato.
+  void slot
   const available = Math.max(0, remainingSlots)
   const accepted: T[] = []
   const rejected: { name: string; message: string }[] = []
@@ -183,16 +168,18 @@ export function hasFiles(types: ArrayLike<string> | null | undefined): boolean {
   return false
 }
 
-export function validateProtocolFile(file: { name: string; size: number }, slot: 'protocol' | 'attachment'): string | null {
+export function validateProtocolFile(file: { name: string; size: number }, slot: 'attachment'): string | null {
+  // Solo existe la ranura de adjunto; el parámetro se conserva por contrato.
+  void slot
   if (file.size <= 0) return PROTOCOL_FILE_EMPTY_MESSAGE
   if (file.size > PROTOCOL_FILE_MAX_BYTES) return PROTOCOL_FILE_TOO_LARGE_MESSAGE
-  if (slot === 'protocol' && !/\.(pdf|docx)$/i.test(file.name)) return PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE
   if (!/\.(jpg|jpeg|png|webp|pdf|docx|txt)$/i.test(file.name)) return PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE
   return null
 }
 
-export function describeAcceptedTypes(target: 'protocol' | 'attachment' | 'report'): string {
-  return target === 'protocol' ? 'PDF o DOCX' : 'JPG, PNG, WebP, PDF, DOCX o TXT'
+export function describeAcceptedTypes(target: 'attachment' | 'report'): string {
+  void target
+  return 'JPG, PNG, WebP, PDF, DOCX o TXT'
 }
 
 export function viewableMimeType(name: string): string | null {
@@ -221,7 +208,7 @@ export function documentNameFromFile(name: string, existing: readonly string[]):
 }
 
 export function isVigenteFile(file: ProtocolFile): boolean {
-  return (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT')
+  return file.kind === 'ATTACHMENT'
     && (file.current === true || file.current === undefined)
     && file.replacedAt == null
 }
@@ -234,14 +221,44 @@ export function normalizeDocumentName(name: string) {
   return name.trim().toUpperCase()
 }
 
-export function matchProtocolAttachments(names: readonly string[], files: readonly ProtocolFile[]) {
-  const unique = new Map<string, string>()
-  names.forEach((name) => {
-    const key = normalizeDocumentName(name)
-    if (key && !unique.has(key)) unique.set(key, name.trim())
+export interface ProtocolAttachmentMatch {
+  /** Clave única de React: el id del archivo o `nombre#índice` cuando falta el archivo. */
+  key: string
+  documentName: string
+  file?: ProtocolFile
+}
+
+function createdAtTime(file: ProtocolFile): number {
+  const parsed = Date.parse(file.createdAt)
+  return Number.isNaN(parsed) ? 0 : parsed
+}
+
+/**
+ * Empareja cada nombre declarado con un archivo vigente distinto, de forma uno a uno y
+ * del más antiguo al más reciente por `createdAt`. Así dos documentos con el mismo
+ * nombre se muestran como dos filas separadas en lugar de ocultarse entre sí. Las
+ * apariciones sin archivo quedan como huecos con una clave propia.
+ */
+export function matchProtocolAttachments(
+  names: readonly string[],
+  files: readonly ProtocolFile[],
+): ProtocolAttachmentMatch[] {
+  const available = files
+    .filter((file) => file.kind === 'ATTACHMENT' && file.current !== false)
+    .map((file, index) => ({ file, index }))
+    .sort((a, b) => createdAtTime(a.file) - createdAtTime(b.file) || a.index - b.index)
+    .map((entry) => entry.file)
+  const used = new Set<string>()
+  const matches: ProtocolAttachmentMatch[] = []
+  names.forEach((rawName, index) => {
+    const documentName = rawName.trim()
+    if (!documentName) return
+    const key = normalizeDocumentName(documentName)
+    const file = available.find(
+      (candidate) => !used.has(candidate.id) && normalizeDocumentName(candidate.documentName ?? '') === key,
+    )
+    if (file) used.add(file.id)
+    matches.push({ key: file?.id ?? `${documentName}#${index}`, documentName, file })
   })
-  return [...unique].map(([key, documentName]) => ({
-    documentName,
-    file: files.find((file) => file.current && file.kind === 'ATTACHMENT' && normalizeDocumentName(file.documentName ?? '') === key),
-  }))
+  return matches
 }

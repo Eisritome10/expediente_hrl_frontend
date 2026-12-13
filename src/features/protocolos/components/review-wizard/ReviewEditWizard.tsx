@@ -27,6 +27,9 @@ import { ReviewRequestSummary } from './ReviewRequestSummary'
 import { ReviewWizardExitDialog } from './ReviewWizardExitDialog'
 import { ApiError } from '@/types/common'
 
+/** Miga raíz del asistente: el comité usa «Protocolos del comité», como la evaluación. */
+const protocolsCrumbLabel = (path: string): string => path.startsWith('/comite') ? 'Protocolos del comité' : 'Protocolos'
+
 export function ReviewEditWizard({ source, review }: { source: ReviewWizardSource; review: EditableReview }) {
   const navigate = useNavigate()
   const types = useObservationTypes(review.committee)
@@ -46,7 +49,13 @@ export function ReviewEditWizard({ source, review }: { source: ReviewWizardSourc
   const locked = busy || exitTo !== null
   const changed = changedObservationGroups(initial.observations, observations)
   const dirty = reviewEditHasChanges(initial.observations, observations, file) || editNote !== ''
-  const validationContext = { initial: initial.observations, existingNames: source.existingNames, pendingRequests: source.pendingRequests }
+  const validationContext = { initial: initial.observations, blocklist: source.blocklist }
+  const pendingNames = [
+    ...source.pendingRequests.map((request) => request.name),
+    ...observations.flatMap((observation) => !observation.grouped && observation.link?.mode === 'NEW' && observation.link.documentName
+      ? [observation.link.documentName]
+      : []),
+  ]
   const drafts = observations.map((observation) => editObservationDraft(observation, review))
   const resolved = review.observations.filter((observation) => effectiveObservationStatus(observation) !== 'CREATED')
   const resolvedGroups = mergeObservationGroups(resolved)
@@ -115,7 +124,7 @@ export function ReviewEditWizard({ source, review }: { source: ReviewWizardSourc
   }
   const previous = prevReviewStep(step)
   const next = nextReviewStep(step)
-  return <FocusLayout breadcrumbs={[{ label: 'Protocolos', to: source.detailPath.startsWith('/comite/') ? '/comite/protocolos' : '/protocolos' }, { label: `Protocolo ${source.expedientNumber}`, to: source.detailPath }, { label: 'Editar dictamen' }]}
+  return <FocusLayout breadcrumbs={[{ label: protocolsCrumbLabel(source.detailPath), to: source.detailPath.startsWith('/comite/') ? '/comite/protocolos' : '/protocolos' }, { label: `Protocolo ${source.expedientNumber}`, to: source.detailPath }, { label: 'Editar dictamen' }]}
     onNavigateCrumb={exit} onExit={() => exit()} exitDisabled={locked}
     aside={<FormStepper label="Pasos de la edición del dictamen" activeId={step} steps={REVIEW_STEP_ORDER.map((id) => ({ id, label: REVIEW_STEP_LABELS[id], state: id === step ? 'current' : 'pending', disabled: locked }))} onSelect={(id) => { const target = REVIEW_STEP_ORDER.find((item) => item === id); if (target) goTo(target) }} />}
     footer={<WizardFooter onPrevious={previous ? () => goTo(previous) : undefined} previousDisabled={locked}>
@@ -146,7 +155,8 @@ export function ReviewEditWizard({ source, review }: { source: ReviewWizardSourc
         {step === 'requests' && observations.map((observation, index) => <Stack as="section" gap={3} key={observation.id} className="ex-review-edit__request">
           <ReviewRequestSummary observation={drafts[index]} typeName={typeName(observation.typeId)} documents={source.documents} onEditObservation={() => goTo('observations')} />
           {observation.grouped ? <p className="ex-review-note">Las solicitudes de documentos de este grupo de {observation.memberIds.length} observaciones ya emitidas se conservan. Solo puedes editar el tipo y la descripción.</p> : <>
-            <ObservationDocumentSelect id={`edit-link-${observation.id}`} value={observation.link ?? GENERAL_LINK} documents={source.documents} nameError={requestError(observation)} onChange={(link) => {
+            <ObservationDocumentSelect id={`edit-link-${observation.id}`} value={observation.link ?? GENERAL_LINK} documents={source.documents}
+              existing={source.existing} pendingNames={pendingNames} nameError={requestError(observation)} onChange={(link) => {
               if (link.mode !== observation.link?.mode) setErrorStep(null)
               patch(observation.id, { link })
             }} />

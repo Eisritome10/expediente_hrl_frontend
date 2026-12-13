@@ -1,9 +1,7 @@
 import type { CorrectionSubmission, ProtocolFile, SubmissionFile } from '../../../types/entities.ts'
 import {
   PROTOCOL_FILE_EMPTY_MESSAGE,
-  PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE,
   PROTOCOL_FILE_TOO_LARGE_MESSAGE,
-  normalizeDocumentName,
   validateFileBaseName,
   validateProtocolFile,
 } from './protocol-file-rules.ts'
@@ -11,7 +9,7 @@ import {
 export const CORRECTION_MAX_FILES = 11
 export const CORRECTION_FILE_MAX_BYTES = 20 * 1024 * 1024
 export const CORRECTION_TOTAL_MAX_BYTES = 100 * 1024 * 1024
-export const ATTACHED_DOCUMENTS_MAX = 10
+export const ATTACHED_DOCUMENTS_MAX = 11
 
 /** Anticipa si el pedido cabe; el tamaño solo se conoce al elegir los archivos. */
 export function fitsInOneSubmission(fileCount: number, totalBytes = 0): boolean {
@@ -20,7 +18,7 @@ export function fitsInOneSubmission(fileCount: number, totalBytes = 0): boolean 
 
 export type CorrectionItem =
   | { action: 'REPLACE'; targetFileId: string }
-  | { action: 'ADD'; documentName: string }
+  | { action: 'ADD'; documentName: string; documentType?: string }
 
 export type CorrectionEntry<F extends { name: string; size: number } = File> = {
   file: F
@@ -34,11 +32,9 @@ export type CorrectionReservations = {
 
 export type CorrectionCurrentFile = Pick<ProtocolFile, 'id' | 'kind' | 'documentName' | 'current'>
 
-/** El destino se resuelve antes de elegir los tipos admitidos del ítem. */
-export function acceptFor(item: { action: 'REPLACE' | 'ADD'; target?: Pick<ProtocolFile, 'kind'> | null }): string {
-  return item.action === 'REPLACE' && item.target?.kind === 'PROTOCOL'
-    ? '.pdf,.docx'
-    : '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
+/** Todos los documentos aceptan los mismos tipos, sin distinción de destino. */
+export function acceptFor(_item: { action: 'REPLACE' | 'ADD'; target?: Pick<ProtocolFile, 'kind'> | null }): string {
+  return '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
 }
 
 /** Busca por identidad del documento, independientemente de la versión observada. */
@@ -48,7 +44,7 @@ export function resolveCurrentTarget<T extends Pick<ProtocolFile, 'documentId' |
 ): T | null {
   if (documentId == null) return null
   return files.find((file) => file.documentId === documentId
-    && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT')
+    && file.kind === 'ATTACHMENT'
     && file.current !== false && file.replacedAt == null) ?? null
 }
 
@@ -58,16 +54,17 @@ const REPLACE_MESSAGES = {
   busy: 'El documento está siendo reemplazado por otra subsanación en revisión.',
 }
 
-const ADD_MESSAGES = {
-  duplicate: 'Ya existe un documento con ese nombre en el protocolo o se repite en este envío.',
-  busy: 'Ese nombre de documento está reservado por otra subsanación en revisión.',
-}
-
 /** Ítems de la subsanación en el mismo orden que los archivos, con el nombre ADD recortado. */
 export function buildCorrectionItems<F extends { name: string; size: number }>(entries: readonly CorrectionEntry<F>[]): CorrectionItem[] {
-  return entries.map((entry) => entry.item.action === 'ADD'
-    ? { action: 'ADD', documentName: entry.item.documentName.trim() }
-    : { action: 'REPLACE', targetFileId: entry.item.targetFileId })
+  return entries.map((entry) => {
+    if (entry.item.action !== 'ADD') return { action: 'REPLACE', targetFileId: entry.item.targetFileId }
+    const documentType = entry.item.documentType?.trim()
+    return {
+      action: 'ADD',
+      documentName: entry.item.documentName.trim(),
+      ...(documentType ? { documentType } : {}),
+    }
+  })
 }
 
 /** Cuerpo multipart de la subsanación; `items` siempre viaja, aunque no haya archivos. */
@@ -148,7 +145,7 @@ export function validateCorrectionEntries({
   }
   if (totalBytes > CORRECTION_TOTAL_MAX_BYTES) return 'Los archivos superan el máximo total de 100 MB por subsanación.'
 
-  const managed = currentFiles.filter((file) => file.current === true && (file.kind === 'PROTOCOL' || file.kind === 'ATTACHMENT'))
+  const managed = currentFiles.filter((file) => file.current === true && file.kind === 'ATTACHMENT')
   const replacedIds = new Set<string>()
   for (const entry of entries) {
     const item = entry.item
@@ -158,20 +155,12 @@ export function validateCorrectionEntries({
     if (replacedIds.has(item.targetFileId)) return REPLACE_MESSAGES.repeated
     replacedIds.add(item.targetFileId)
     if (reservations.targetFileIds.includes(item.targetFileId)) return REPLACE_MESSAGES.busy
-    if (target.kind === 'PROTOCOL' && !/\.(pdf|docx)$/i.test(entry.file.name)) return PROTOCOL_FILE_INVALID_PROTOCOL_TYPE_MESSAGE
   }
 
-  const attachedNames = new Set(attachedDocuments.map(normalizeDocumentName))
-  const addedNames = new Set<string>()
   for (const entry of entries) {
-    const item = entry.item
-    if (item.action !== 'ADD') continue
-    const nameMessage = validateFileBaseName(item.documentName)
+    if (entry.item.action !== 'ADD') continue
+    const nameMessage = validateFileBaseName(entry.item.documentName)
     if (nameMessage !== null) return nameMessage
-    const normalized = normalizeDocumentName(item.documentName)
-    if (attachedNames.has(normalized) || addedNames.has(normalized)) return ADD_MESSAGES.duplicate
-    addedNames.add(normalized)
-    if (reservations.documentNames.some((name) => normalizeDocumentName(name) === normalized)) return ADD_MESSAGES.busy
   }
 
   const addedCount = entries.filter((entry) => entry.item.action === 'ADD').length

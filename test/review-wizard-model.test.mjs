@@ -6,8 +6,8 @@ import {
   observationIssues, observationIssueMessage, expandObservation, expandObservations,
   expandedObservationCount, validateWizardObservations, canObserveProtocol, reviewCommitteeFor, isCicClosed,
   observationSummaryLines, basicIssues, requestIssues,
-  requestedNameKey, blockedNameReason, blockedNameMessage, buildBlocklist, currentDocumentNames, pendingRequestedNames, EMPTY_BLOCKLIST,
-  offerableRequestNames,
+  requestedNameKey, blockedNameReason, blockedNameMessage, buildBlocklist, currentDocuments, pendingRequestedNames,
+  repeatedRequestCandidate, EMPTY_BLOCKLIST,
 } from '../src/features/protocolos/components/review-wizard-model.ts'
 
 function obs(overrides = {}) {
@@ -121,15 +121,15 @@ test('agregar nombres normaliza y rechaza vacíos, largos, duplicados con tildes
 
 test('addRequestedName respeta un máximo configurado', () => {
   const single = Object.freeze(['UNO'])
-  assert.deepEqual(addRequestedName(single, 'DOS', undefined, 1), {
+  assert.deepEqual(addRequestedName(single, 'DOS', 1), {
     list: single, error: 'Puedes solicitar como máximo 1 documento por observación.',
   })
-  assert.deepEqual(addRequestedName([], ' dos ', undefined, 1), { list: ['DOS'], error: null })
-  assert.equal(addRequestedName([], 'LIBRE', undefined, 1).list.length, 1)
+  assert.deepEqual(addRequestedName([], ' dos ', 1), { list: ['DOS'], error: null })
+  assert.equal(addRequestedName([], 'LIBRE', 1).list.length, 1)
   const full = Array.from({ length: 10 }, (_, i) => `DOC ${i}`)
-  assert.equal(addRequestedName(full, 'NUEVO', undefined, 10).error, 'Puedes solicitar como máximo 10 documentos por observación.')
-  assert.equal(addRequestedName(full.slice(0, 9), 'NUEVO', undefined, 10).error, null)
-  assert.equal(addRequestedName([], 'x'.repeat(201), undefined, 1).error, `El nombre admite como máximo ${REQUESTED_DOCUMENT_MAX_LENGTH} caracteres.`)
+  assert.equal(addRequestedName(full, 'NUEVO', 10).error, 'Puedes solicitar como máximo 10 documentos por observación.')
+  assert.equal(addRequestedName(full.slice(0, 9), 'NUEVO', 10).error, null)
+  assert.equal(addRequestedName([], 'x'.repeat(201), 1).error, `El nombre admite como máximo ${REQUESTED_DOCUMENT_MAX_LENGTH} caracteres.`)
 })
 
 test('renombrar y quitar son puros; renombrar permite el mismo nombre y valida duplicados', () => {
@@ -261,16 +261,51 @@ test('buildBlocklist descarta vacíos y excluye observaciones propias', () => {
   assert.deepEqual(buildBlocklist([], [], []), EMPTY_BLOCKLIST)
 })
 
-test('currentDocumentNames une adjuntos vigentes con attachedDocuments sin vacíos', () => {
+test('currentDocuments devuelve nombre y tipo de los adjuntos vigentes y los nombres declarados', () => {
   const files = [
-    { kind: 'ATTACHMENT', documentName: 'Consentimiento', current: true },
-    { kind: 'ATTACHMENT', documentName: 'Reemplazado', current: false },
-    { kind: 'ATTACHMENT', documentName: null, current: true },
-    { kind: 'PROTOCOL', documentName: 'Protocolo', current: true },
+    { kind: 'ATTACHMENT', documentName: 'Consentimiento', documentType: 'CONSENTIMIENTO INFORMADO', current: true },
+    { kind: 'ATTACHMENT', documentName: 'Reemplazado', documentType: null, current: false },
+    { kind: 'ATTACHMENT', documentName: null, documentType: 'SIN NOMBRE', current: true },
+    { kind: 'PROTOCOL', documentName: 'Protocolo', documentType: null, current: true },
   ]
-  assert.deepEqual(currentDocumentNames(files, ['Consentimiento', 'Institución', ' ']), ['Consentimiento', 'Institución'])
-  assert.deepEqual(currentDocumentNames(files), ['Consentimiento'])
-  assert.deepEqual(currentDocumentNames([], ['A', 'B']), ['A', 'B'])
+  assert.deepEqual(currentDocuments(files, ['Institución', ' ']), [
+    { name: 'Consentimiento', type: 'CONSENTIMIENTO INFORMADO' },
+    { name: 'Institución' },
+  ])
+  assert.deepEqual(currentDocuments(files), [{ name: 'Consentimiento', type: 'CONSENTIMIENTO INFORMADO' }])
+  assert.deepEqual(currentDocuments([], ['A', 'B']), [{ name: 'A' }, { name: 'B' }])
+})
+
+test('repeatedRequestCandidate distingue un archivo vigente de un pedido pendiente', () => {
+  const existing = [{ name: 'Consentimiento Informado', type: 'CONSENTIMIENTO INFORMADO' }]
+  assert.deepEqual(repeatedRequestCandidate('consentimiento informado', existing, []), {
+    label: 'Consentimiento Informado', source: 'file',
+  })
+  // Coincide también por el tipo del documento vigente.
+  assert.deepEqual(repeatedRequestCandidate('CONSENTIMIENTO INFORMADO', existing, []), {
+    label: 'Consentimiento Informado', source: 'file',
+  })
+  assert.deepEqual(repeatedRequestCandidate('ANEXO', existing, ['anexo']), { label: 'anexo', source: 'request' })
+  assert.equal(repeatedRequestCandidate('Libre', existing, ['ANEXO']), null)
+  // El archivo vigente tiene prioridad sobre un pedido pendiente con el mismo nombre.
+  assert.deepEqual(repeatedRequestCandidate('Consentimiento Informado', existing, ['Consentimiento Informado']), {
+    label: 'Consentimiento Informado', source: 'file',
+  })
+})
+
+test('un nombre repetido se puede pedir: solo se confirma antes de agregarlo', () => {
+  const existing = [{ name: 'Consentimiento Informado' }]
+  const repeated = repeatedRequestCandidate('Consentimiento Informado', existing, [])
+  assert.deepEqual(repeated, { label: 'Consentimiento Informado', source: 'file' })
+  // Tras confirmar en el diálogo, agregar el nombre no tiene error.
+  assert.deepEqual(addRequestedName(['OTRO'], 'Consentimiento Informado'), {
+    list: ['OTRO', 'CONSENTIMIENTO INFORMADO'], error: null,
+  })
+})
+
+test('currentDocuments alimenta la detección de repetidos con lo declarado en attachedDocuments', () => {
+  const existing = currentDocuments([], ['PROTOCOLO'])
+  assert.deepEqual(repeatedRequestCandidate('protocolo', existing, []), { label: 'PROTOCOLO', source: 'file' })
 })
 
 test('pendingRequestedNames usa el campo, cae al sufijo del texto y descarta inválidas', () => {
@@ -291,29 +326,33 @@ test('pendingRequestedNames usa el campo, cae al sufijo del texto y descarta inv
   assert.deepEqual(pendingRequestedNames([]), [])
 })
 
-test('addRequestedName y renameRequestedName respetan la lista de bloqueo', () => {
-  const blocklist = { existing: ['CONSENTIMIENTO INFORMADO'], pending: ['CRONOGRAMA'] }
-  const existingError = '«CONSENTIMIENTO INFORMADO» ya existe como documento vigente del protocolo. Pídelo en «Modificar documentos existentes» en lugar de agregarlo.'
-  const pendingError = '«CRONOGRAMA» ya está pedido en otra observación pendiente.'
-  const list = Object.freeze(['OTRO'])
-
-  assert.deepEqual(addRequestedName(list, ' consentimiento informado ', blocklist), { list, error: existingError })
-  assert.deepEqual(addRequestedName(list, 'cronograma', blocklist), { list, error: pendingError })
-  assert.deepEqual(addRequestedName(list, 'Libre', blocklist), { list: ['OTRO', 'LIBRE'], error: null })
-
-  assert.deepEqual(renameRequestedName(list, 0, 'Cronograma', blocklist), { list, error: pendingError })
-  assert.deepEqual(renameRequestedName(list, 0, 'Libre', blocklist), { list: ['LIBRE'], error: null })
-
-  // Sin blocklist el comportamiento no cambia.
-  assert.deepEqual(addRequestedName([], 'consentimiento informado'), { list: ['CONSENTIMIENTO INFORMADO'], error: null })
-  assert.deepEqual(renameRequestedName(['OTRO'], 0, 'CRONOGRAMA'), { list: ['CRONOGRAMA'], error: null })
+test('addRequestedName y renameRequestedName no bloquean nombres vigentes ni pendientes', () => {
+  const existing = [{ name: 'Consentimiento Informado' }]
+  const repeated = repeatedRequestCandidate('CONSENTIMIENTO INFORMADO', existing, ['CRONOGRAMA'])
+  // El diálogo se ocupa de confirmar; la lista de nombres no rechaza el repetido.
+  assert.deepEqual(repeated, { label: 'Consentimiento Informado', source: 'file' })
+  assert.deepEqual(addRequestedName(['OTRO'], 'consentimiento informado'), {
+    list: ['OTRO', 'CONSENTIMIENTO INFORMADO'], error: null,
+  })
+  assert.deepEqual(addRequestedName(['OTRO'], 'cronograma'), { list: ['OTRO', 'CRONOGRAMA'], error: null })
+  assert.deepEqual(renameRequestedName(['CRONOGRAMA'], 0, 'Consentimiento Informado'), {
+    list: ['CONSENTIMIENTO INFORMADO'], error: null,
+  })
 })
 
-test('los errores previos ganan sobre el bloqueo', () => {
-  const blocklist = { existing: ['CONSENTIMIENTO INFORMADO'], pending: [] }
-  assert.equal(addRequestedName([], '', blocklist).error, 'Ingresa el nombre del documento.')
-  assert.equal(addRequestedName([], 'x'.repeat(201), blocklist).error, `El nombre admite como máximo ${REQUESTED_DOCUMENT_MAX_LENGTH} caracteres.`)
-  assert.equal(addRequestedName(['CONSENTIMIENTO INFORMADO'], 'consentimiento informado', blocklist).error, 'Ya solicitaste un documento con ese nombre.')
+test('los errores previos siguen ganando sobre la confirmación', () => {
+  assert.equal(addRequestedName([], '').error, 'Ingresa el nombre del documento.')
+  assert.equal(addRequestedName([], 'x'.repeat(201)).error, `El nombre admite como máximo ${REQUESTED_DOCUMENT_MAX_LENGTH} caracteres.`)
+  assert.equal(addRequestedName(['CONSENTIMIENTO INFORMADO'], 'consentimiento informado').error, 'Ya solicitaste un documento con ese nombre.')
+})
+
+test('sin blocklist un nombre vigente o pendiente no agrega el problema BLOCKED', () => {
+  const blocked = obs({ addDocuments: true, requestedDocuments: ['Consentimiento informado'] })
+  assert.deepEqual(observationIssues(blocked), [])
+  assert.deepEqual(requestIssues(blocked), [])
+  assert.deepEqual(basicIssues(blocked), [])
+  assert.equal(validateWizardObservations([blocked]), null)
+  assert.deepEqual(observationIssues(obs({ addDocuments: true, requestedDocuments: ['Libre'] })), [])
 })
 
 test('BLOCKED aparece en issues de solicitudes y en la validación del asistente', () => {
@@ -340,26 +379,5 @@ test('expandObservation agrega requestedDocumentName normalizado sin sufijo en e
   }])
 })
 
-test('offerableRequestNames oculta bloqueados no seleccionados y conserva los seleccionados', () => {
-  const blocklist = { existing: ['Consentimiento Informado'], pending: ['Cronograma'] }
-  const names = Object.freeze(['Cronograma', 'Consentimiento informado', 'Otro', 'Cronograma'])
-  const snapshot = [...names]
 
-  assert.deepEqual(offerableRequestNames(names, [], blocklist), ['Otro'])
-  // Comparación por clave normalizada: sin acentos ni mayúsculas ni espacios extra.
-  assert.deepEqual(offerableRequestNames(names, [' cronogramá '], blocklist), ['Cronograma', 'Otro', 'Cronograma'])
-  assert.deepEqual(offerableRequestNames(names, ['OTRO'], blocklist), ['Otro'])
-  assert.deepEqual(offerableRequestNames(names, ['Consentimiento   informado', 'Cronograma'], blocklist), [...names])
-  assert.deepEqual(offerableRequestNames([], ['X'], blocklist), [])
-  assert.deepEqual(names, snapshot)
-})
-
-test('offerableRequestNames sin blocklist devuelve una copia completa', () => {
-  const names = Object.freeze(['Uno', 'Dos'])
-  const result = offerableRequestNames(names, ['Uno'])
-  assert.deepEqual(result, ['Uno', 'Dos'])
-  assert.notEqual(result, names)
-  assert.deepEqual(offerableRequestNames([], []), [])
-  assert.deepEqual(offerableRequestNames(names, [], { existing: [], pending: [] }), ['Uno', 'Dos'])
-})
 

@@ -71,6 +71,12 @@ export function useUpdateRequestableDocument() {
     mutationFn: ({ id, payload }: { id: string; payload: UpdateRequestableDocumentInput }) => updateRequestableDocument(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['requestable-documents'] })
+      queryClient.invalidateQueries({ queryKey: ['protocol-files'] })
+      queryClient.invalidateQueries({ queryKey: ['protocol-reviews'] })
+      queryClient.invalidateQueries({ queryKey: ['protocol-draft-references'] })
+      queryClient.invalidateQueries({ queryKey: ['protocols'] })
+      queryClient.invalidateQueries({ queryKey: ['review-draft'] })
+      queryClient.invalidateQueries({ queryKey: ['correction-draft'] })
       notify.success('Documento solicitable actualizado')
     },
   })

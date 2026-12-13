@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { assessCorrection, type AssessCorrectionInput, addAttachmentFile, deleteProtocolFile, listProtocolFiles, listSubmissions, renameProtocolFile, uploadProtocolFile, uploadAttachmentFile, submitCorrection, type ProtocolFileDeleteResult, type ProtocolFilesScope, type SubmitCorrectionInput } from '@/api/protocol-files'
+import { assessCorrection, type AssessCorrectionInput, addAttachmentFile, deleteProtocolFile, listProtocolFiles, listSubmissions, renameProtocolFile, uploadAttachmentFile, submitCorrection, type ProtocolFileDeleteResult, type ProtocolFilesScope, type SubmitCorrectionInput } from '@/api/protocol-files'
 import { registerCorrection, assessCorrectionGroup, type RegisterCorrectionInput, type AssessCorrectionGroupInput } from '@/api/protocol-files'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { notify } from '@/lib/notify'
@@ -42,25 +42,19 @@ function useFileMutation<T, TData = unknown>(protocolId: string, mutationFn: (in
   })
 }
 
-export function useUploadProtocolFile(protocolId: string) {
-  return useFileMutation(protocolId, (file: File) => uploadProtocolFile(protocolId, file), 'Archivo del protocolo guardado')
-}
-
 export function useUploadAttachmentFile(protocolId: string) {
-  return useFileMutation(protocolId, ({ documentName, file, documentType }: { documentName: string; file: File; documentType?: string | null }) => uploadAttachmentFile(protocolId, documentName, file, documentType), 'Adjunto guardado')
+  return useFileMutation(protocolId, ({ fileId, file, documentType }: { fileId: string; file: File; documentType?: string | null }) => uploadAttachmentFile(protocolId, fileId, file, documentType), 'Adjunto guardado')
 }
 
 export function useAddAttachmentFile(protocolId: string) {
   return useFileMutation(protocolId, ({ name, file, documentType }: { name: string | null; file: File; documentType?: string | null }) => addAttachmentFile(protocolId, name, file, documentType), 'Adjunto guardado')
 }
 
-/** Registra una nueva versión de un documento existente conservando su tipo vigente. */
+/** Registra una nueva versión del archivo indicado; el backend lo identifica por su `fileId`. */
 export function useUploadDocumentVersion(protocolId: string) {
   return useFileMutation(
     protocolId,
-    ({ target, upload }: { target: ProtocolFile; upload: File }) => target.kind === 'PROTOCOL'
-      ? uploadProtocolFile(protocolId, upload)
-      : uploadAttachmentFile(protocolId, target.documentName ?? '', upload),
+    ({ target, upload }: { target: ProtocolFile; upload: File }) => uploadAttachmentFile(protocolId, target.id, upload, target.documentType),
     (data: ProtocolFile) => `Nueva versión registrada (v${data.version})`,
   )
 }

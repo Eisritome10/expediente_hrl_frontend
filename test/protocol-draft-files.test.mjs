@@ -15,6 +15,7 @@ const draftFile = (overrides = {}) => ({
   draftId: 'borrador',
   kind: 'ATTACHMENT',
   documentName: null,
+  documentType: null,
   originalName: 'archivo.pdf',
   mimeType: 'application/pdf',
   sizeBytes: 1024,
@@ -25,14 +26,14 @@ const draftFile = (overrides = {}) => ({
 
 const rows = (...values) => values.map((value) => ({ value }))
 
-const protocol = draftFile({
+const legacyProtocol = draftFile({
   id: 'protocolo',
   kind: 'PROTOCOL',
   documentName: null,
   originalName: 'Protocolo de investigación.pdf',
 })
 
-test('empareja adjuntos por nombre normalizado e ignora el protocolo', () => {
+test('empareja adjuntos por nombre normalizado e ignora el archivo legado de protocolo', () => {
   const consentimiento = draftFile({ id: 'a', documentName: 'Consentimiento informado' })
   const informe = draftFile({ id: 'b', documentName: 'Informe final' })
   const files = [
@@ -55,20 +56,26 @@ test('un archivo se usa una sola vez y las filas sin nombre o sin coincidencia q
   assert.deepEqual(matchDraftAttachments([], [archivo]), [])
 })
 
-test('buildWizardDraftFiles toma el primer protocolo y alinea adjuntos por fila', () => {
+test('dos filas "X" emparejan uno a uno los dos archivos llamados "X"', () => {
+  const primero = draftFile({ id: 'x1', documentName: 'X', createdAt: '2026-01-01T00:00:00.000Z' })
+  const segundo = draftFile({ id: 'x2', documentName: 'X', createdAt: '2026-01-02T00:00:00.000Z' })
+
+  assert.deepEqual(matchDraftAttachments(rows('X', 'x'), [primero, segundo]), [primero, segundo])
+  assert.deepEqual(matchDraftAttachments(rows('X', 'X'), [primero]), [primero, null])
+})
+
+test('buildWizardDraftFiles solo alinea adjuntos por fila', () => {
   const consentimiento = draftFile({ id: 'a', documentName: 'Consentimiento' })
   const informe = draftFile({ id: 'b', documentName: 'Informe' })
-  const files = [protocol, consentimiento, informe]
+  const files = [legacyProtocol, consentimiento, informe]
 
   assert.deepEqual(buildWizardDraftFiles(rows('Consentimiento', 'Informe'), files), {
-    protocol,
     attachments: [consentimiento, informe],
   })
   assert.deepEqual(buildWizardDraftFiles(rows('Consentimiento'), [consentimiento]), {
-    protocol: null,
     attachments: [consentimiento],
   })
-  assert.deepEqual(buildWizardDraftFiles([], []), { protocol: null, attachments: [] })
+  assert.deepEqual(buildWizardDraftFiles([], []), { attachments: [] })
 })
 
 test('unadoptedDraftAttachments ordena por createdAt ascendente y excluye adoptados y protocolos', () => {
@@ -76,7 +83,7 @@ test('unadoptedDraftAttachments ordena por createdAt ascendente y excluye adopta
   const nuevo = draftFile({ id: 'b', documentName: 'Nuevo', createdAt: '2026-01-03T00:00:00.000Z' })
   const viejo = draftFile({ id: 'c', documentName: 'Viejo', createdAt: '2026-01-01T00:00:00.000Z' })
   const empate = draftFile({ id: 'd', documentName: 'Empate', createdAt: '2026-01-01T00:00:00.000Z' })
-  const files = [protocol, nuevo, adoptado, viejo, empate]
+  const files = [legacyProtocol, nuevo, adoptado, viejo, empate]
 
   assert.deepEqual(unadoptedDraftAttachments(rows('Adoptado'), files), [viejo, empate, nuevo])
   assert.deepEqual(unadoptedDraftAttachments([], files), [viejo, empate, nuevo, adoptado])
@@ -85,32 +92,42 @@ test('unadoptedDraftAttachments ordena por createdAt ascendente y excluye adopta
 test('incompleteWizardRows marca filas vacías, filas sin archivo y archivos sin fila', () => {
   const a = draftFile({ id: 'a', documentName: 'A' })
   const c = draftFile({ id: 'c', documentName: 'C' })
-  const files = { protocol, attachments: [a, null, c] }
+  const files = { attachments: [a, null, c] }
 
   assert.deepEqual(incompleteWizardRows(files, rows('A', ' ', 'C', '')), [1, 3])
-  assert.deepEqual(incompleteWizardRows({ protocol: null, attachments: [a, c] }, rows('A')), [1])
-  assert.deepEqual(incompleteWizardRows({ protocol, attachments: [] }, rows('A', 'B')), [0, 1])
-  assert.deepEqual(incompleteWizardRows({ protocol: null, attachments: [] }, []), [])
+  assert.deepEqual(incompleteWizardRows({ attachments: [a, c] }, rows('A')), [1])
+  assert.deepEqual(incompleteWizardRows({ attachments: [] }, rows('A', 'B')), [0, 1])
+  assert.deepEqual(incompleteWizardRows({ attachments: [] }, []), [])
 })
 
-test('hasWizardDraftFiles detecta protocolo o algún adjunto', () => {
-  assert.equal(hasWizardDraftFiles({ protocol: null, attachments: [] }), false)
-  assert.equal(hasWizardDraftFiles({ protocol: null, attachments: [null, null] }), false)
-  assert.equal(hasWizardDraftFiles({ protocol, attachments: [] }), true)
-  assert.equal(hasWizardDraftFiles({ protocol: null, attachments: [null, draftFile()] }), true)
+test('hasWizardDraftFiles detecta algún adjunto cargado', () => {
+  assert.equal(hasWizardDraftFiles({ attachments: [] }), false)
+  assert.equal(hasWizardDraftFiles({ attachments: [null, null] }), false)
+  assert.equal(hasWizardDraftFiles({ attachments: [draftFile()] }), true)
+  assert.equal(hasWizardDraftFiles({ attachments: [null, draftFile()] }), true)
 })
 
-test('defaultDraftFileName del protocolo quita la extensión, aplica MAYÚSCULAS y usa «PROTOCOLO» si queda vacío', () => {
-  assert.equal(defaultDraftFileName('protocol', 'Propuesta de investigación.docx', []), 'PROPUESTA DE INVESTIGACIÓN')
-  assert.equal(defaultDraftFileName('protocol', '  Mi protocolo  .pdf', []), 'MI PROTOCOLO')
-  assert.equal(defaultDraftFileName('protocol', '   .pdf', []), 'PROTOCOLO')
-  assert.equal(defaultDraftFileName('protocol', 'sin-extension', []), 'SIN-EXTENSION')
-  assert.equal(defaultDraftFileName('protocol', '', []), 'PROTOCOLO')
+test('defaultDraftFileName quita la extensión y aplica MAYÚSCULAS sin sufijos automáticos', () => {
+  assert.equal(defaultDraftFileName('Propuesta de investigación.docx'), 'PROPUESTA DE INVESTIGACIÓN')
+  assert.equal(defaultDraftFileName('  Mi protocolo  .pdf'), 'MI PROTOCOLO')
+  assert.equal(defaultDraftFileName('sin-extension'), 'SIN-EXTENSION')
+  assert.equal(defaultDraftFileName('informe ñandú.pdf'), 'INFORME ÑANDÚ')
 })
 
-test('defaultDraftFileName del protocolo limita a 180 code points sin cortar emojis', () => {
+test('defaultDraftFileName usa «DOCUMENTO» cuando el nombre queda vacío', () => {
+  assert.equal(defaultDraftFileName('   .pdf'), 'DOCUMENTO')
+  assert.equal(defaultDraftFileName(''), 'DOCUMENTO')
+})
+
+test('dos archivos con el mismo nombre generan el mismo nombre por defecto', () => {
+  assert.equal(defaultDraftFileName('Informe.pdf'), 'INFORME')
+  assert.equal(defaultDraftFileName('informe final.pdf'), 'INFORME FINAL')
+  assert.equal(defaultDraftFileName('Informe.pdf'), defaultDraftFileName('INFORME.pdf'))
+})
+
+test('defaultDraftFileName limita a 180 code points sin cortar emojis', () => {
   const emoji = '😀'.repeat(200)
-  const result = defaultDraftFileName('protocol', `${emoji}.pdf`, [])
+  const result = defaultDraftFileName(`${emoji}.pdf`)
 
   assert.equal(Array.from(result).length, 180)
   assert.equal(result.length, 360)
@@ -118,24 +135,10 @@ test('defaultDraftFileName del protocolo limita a 180 code points sin cortar emo
   assert.ok(result.isWellFormed())
 })
 
-test('defaultDraftFileName del adjunto aplica MAYÚSCULAS y unicidad con sufijo', () => {
-  assert.equal(defaultDraftFileName('attachment', 'Informe final.pdf', []), 'INFORME FINAL')
-  assert.equal(defaultDraftFileName('attachment', 'Informe.pdf', ['INFORME']), 'INFORME (2)')
-  assert.equal(defaultDraftFileName('attachment', 'Informe.pdf', ['informe', 'Informe (2)']), 'INFORME (3)')
-  assert.equal(defaultDraftFileName('attachment', '.pdf', []), 'DOCUMENTO')
-  assert.equal(defaultDraftFileName('attachment', 'informe ñandú.pdf', []), 'INFORME ÑANDÚ')
-})
-
-test('defaultDraftFileName del adjunto respeta el tope de 180 code points con sufijo', () => {
+test('defaultDraftFileName recorta nombres largos a 180 code points', () => {
   const long = 'a'.repeat(200)
-  const result = defaultDraftFileName('attachment', `${long}.pdf`, [long.slice(0, 180)])
-
-  assert.equal(Array.from(result).length, 180)
-  assert.equal(result, `${'A'.repeat(176)} (2)`)
-
-  const unique = defaultDraftFileName('attachment', `${long}.pdf`, [long.slice(0, 180), long.slice(0, 176) + ' (2)'])
-  assert.equal(Array.from(unique).length, 180)
-  assert.equal(unique, `${'A'.repeat(176)} (3)`)
+  assert.equal(Array.from(defaultDraftFileName(`${long}.pdf`)).length, 180)
+  assert.equal(defaultDraftFileName(`${long}.pdf`), 'A'.repeat(180))
 })
 
 test('draftFileExtension devuelve la extensión en minúsculas con punto o vacío', () => {

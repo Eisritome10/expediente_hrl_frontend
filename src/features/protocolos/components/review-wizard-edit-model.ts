@@ -3,13 +3,12 @@ import { documentNameKey } from './document-name-key.ts'
 import { mergeObservationGroups } from './observation-merge.ts'
 import { GENERAL_LINK, linksEqual, validateLink } from './observation-document-link.ts'
 import { changedObservationGroups, pendingObservationGroups, validateEditNote, type EditableObservationGroup, type EditableReview } from './protocol-review-edit.ts'
-import { buildBlocklist, REVIEW_TEXT_MAX_LENGTH, type PendingRequestedName } from './review-wizard-model.ts'
+import { REVIEW_TEXT_MAX_LENGTH, blockedNameMessage, blockedNameReason, type RequestedNameBlocklist } from './review-wizard-model.ts'
 import type { ReviewStepId } from './review-wizard-steps.ts'
 
 export type ReviewEditValidationContext = {
   initial: readonly EditableObservationGroup[]
-  existingNames: readonly string[]
-  pendingRequests: readonly PendingRequestedName[]
+  blocklist?: RequestedNameBlocklist
 }
 
 export function initialReviewEditModel(review: EditableReview) {
@@ -54,8 +53,15 @@ export function reviewEditStepError(
     for (const observation of observations) {
       if (observation.grouped) continue
       const link = observation.link ?? GENERAL_LINK
+      const original = initialById.get(observation.id)?.link
+      // La edición aplica la misma blocklist que el asistente de observación:
+      // los nombres vigentes o ya pedidos en otra observación pendiente se bloquean.
+      if (context?.blocklist && link.mode === 'NEW' && !(original && linksEqual(link, original))) {
+        const reason = blockedNameReason(link.documentName ?? '', context.blocklist)
+        if (reason) return blockedNameMessage(reason, link.documentName ?? '')
+      }
       const error = context
-        ? validateLink(link, initialById.get(observation.id)?.link, buildBlocklist(context.existingNames, context.pendingRequests, observation.memberIds))
+        ? validateLink(link, original)
         : validateLink(link, link)
       if (error) return error
     }

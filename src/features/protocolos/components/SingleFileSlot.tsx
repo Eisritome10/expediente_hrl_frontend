@@ -13,7 +13,7 @@ export type SingleFileValue =
   | { kind: 'remote'; name: string; sizeBytes: number; load: () => Promise<Blob> }
 
 type SingleFileSlotProps = {
-  slot: 'protocol' | 'attachment'
+  slot: 'attachment'
   label: string
   prompt?: string
   description?: string

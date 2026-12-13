@@ -16,6 +16,7 @@ import {
 } from './protocol-change-history.ts'
 import { countObservationGroups, observationCountLabel } from './observation-groups.ts'
 import { correctionSubmissionOriginLabels } from './protocol-correction-submissions.ts'
+import { documentDisplayNames } from './document-labels.ts'
 import { documentNameUpperCase } from './document-name.ts'
 
 /** Origen de un evento del historial general del expediente. */
@@ -253,6 +254,7 @@ export function buildGeneralHistory(source: GeneralHistorySource): GeneralHistor
   }
 
   const promoted = promotedFileIds(submissions)
+  const displayNames = documentDisplayNames(files.filter((file) => Boolean(file) && file.kind === 'ATTACHMENT'))
   let firstReviewAt: string | null = null
   let firstReviewValue = Number.POSITIVE_INFINITY
   for (const review of reviews) {
@@ -262,6 +264,32 @@ export function buildGeneralHistory(source: GeneralHistorySource): GeneralHistor
       firstReviewValue = value
       firstReviewAt = review.createdAt
     }
+  }
+
+  const reviewTitles = new Map<string, string>()
+  const reviewTotals = new Map<string, number>()
+  for (const review of reviews) {
+    if (!review) continue
+    reviewTotals.set(review.outcome, (reviewTotals.get(review.outcome) ?? 0) + 1)
+  }
+  const reviewOccurrences = new Map<string, number>()
+  const orderedReviews = reviews
+    .map((review, index) => ({ review, index }))
+    .filter((item) => item.review != null)
+    .sort((a, b) => {
+      const aValue = numericDate(a.review.createdAt)
+      const bValue = numericDate(b.review.createdAt)
+      if (aValue !== null && bValue !== null && aValue !== bValue) return aValue - bValue
+      if (aValue === null && bValue !== null) return 1
+      if (aValue !== null && bValue === null) return -1
+      return a.index - b.index
+    })
+  for (const { review } of orderedReviews) {
+    const position = (reviewOccurrences.get(review.outcome) ?? 0) + 1
+    reviewOccurrences.set(review.outcome, position)
+    const label = REVIEW_OUTCOME_LABELS[review.outcome] ?? review.outcome
+    const repeated = (reviewTotals.get(review.outcome) ?? 0) > 1
+    reviewTitles.set(review.id, repeated ? `Dictamen ${position}: ${label}` : `Dictamen: ${label}`)
   }
 
   const entries: GeneralHistoryEntry[] = [{
@@ -289,7 +317,7 @@ export function buildGeneralHistory(source: GeneralHistorySource): GeneralHistor
       category: 'REVIEWS',
       createdAt: review.createdAt,
       author: reviewer?.fullName || reviewer?.username || null,
-      title: `Dictamen: ${REVIEW_OUTCOME_LABELS[review.outcome] ?? review.outcome}`,
+      title: reviewTitles.get(review.id) ?? `Dictamen: ${REVIEW_OUTCOME_LABELS[review.outcome] ?? review.outcome}`,
       summary: reviewSummary(review),
       committee: review.committee ?? null,
       ref: { review },
@@ -333,7 +361,7 @@ export function buildGeneralHistory(source: GeneralHistorySource): GeneralHistor
 
   for (const file of files) {
     if (!file) continue
-    if (file.kind !== 'PROTOCOL' && file.kind !== 'ATTACHMENT') continue
+    if (file.kind !== 'ATTACHMENT') continue
     if (promoted.has(file.id)) continue
     const event = documentHistoryEvent(file, firstReviewAt)
     entries.push({
@@ -343,7 +371,7 @@ export function buildGeneralHistory(source: GeneralHistorySource): GeneralHistor
       createdAt: file.createdAt,
       author: file.uploadedBy?.fullName ?? null,
       title: DOCUMENT_EVENT_LABELS[event],
-      summary: `${file.kind === 'PROTOCOL' ? 'Protocolo' : documentNameUpperCase(file.documentName ?? file.originalName)} · v${file.version} · ${file.originalName}`,
+      summary: `${documentNameUpperCase(file.documentName ? displayNames.get(file.id) ?? file.documentName : 'Documento')} · v${file.version} · ${file.originalName}`,
       committee: null,
       ref: { file, event },
     })

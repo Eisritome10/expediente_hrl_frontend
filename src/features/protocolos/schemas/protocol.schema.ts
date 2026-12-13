@@ -6,7 +6,7 @@ import type { Protocol } from '@/types/entities'
 /** Monto fijo (S/) de la revisión de historia clínica: no se edita. */
 export const HC_REVIEW_FEE = 50
 
-export const ATTACHED_DOCUMENTS_MAX = 10
+export const ATTACHED_DOCUMENTS_MAX = 11
 export const ATTACHED_DOCUMENT_MAX_LENGTH = 200
 
 /** Opciones sugeridas para el propósito de revisión (el campo es de texto libre). */
@@ -81,7 +81,7 @@ export const protocolFormObjectSchema = z.object({
     .array(z.object({
       value: z.string().trim().max(ATTACHED_DOCUMENT_MAX_LENGTH, 'Máximo 200 caracteres.'),
     }))
-    .max(ATTACHED_DOCUMENTS_MAX, 'Máximo 10 documentos.'),
+    .max(ATTACHED_DOCUMENTS_MAX, `Máximo ${ATTACHED_DOCUMENTS_MAX} documentos.`),
 })
 
 export type ProtocolFormValues = z.infer<typeof protocolFormObjectSchema>
@@ -140,26 +140,7 @@ export function addLocationAndTeamIssues(values: LocationAndTeamValues, ctx: z.c
   }
 }
 
-/** Validación compartida de documentos adjuntados duplicados. */
-export function addAttachedDocumentsIssues(values: Pick<ProtocolFormValues, 'attachedDocuments'>, ctx: z.core.$RefinementCtx): void {
-  const attachedDocuments = new Set<string>()
-  values.attachedDocuments.forEach(({ value }, i) => {
-    const normalized = value.trim().toUpperCase()
-    if (!normalized) return
-    if (attachedDocuments.has(normalized)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['attachedDocuments', i, 'value'],
-        message: 'Este documento ya fue agregado.',
-      })
-    }
-    attachedDocuments.add(normalized)
-  })
-}
-
 export const protocolFormSchema = withProtocolFormNormalization(protocolFormObjectSchema.superRefine((values, ctx) => {
-  addAttachedDocumentsIssues(values, ctx)
-
   if (values.isAmendment && !values.originalProtocolId) {
     ctx.addIssue({
       code: 'custom',

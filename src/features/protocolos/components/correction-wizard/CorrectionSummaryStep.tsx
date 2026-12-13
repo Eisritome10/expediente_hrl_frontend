@@ -5,6 +5,7 @@ import { RadioCardGroup, type RadioCardOption } from '@/components/shared/RadioC
 import { COMMITTEE_COLOR_CLASSES } from '../committee-colors'
 import type { DataChangeRow, UncoveredTask } from '../correction-wizard-payload'
 import { groupWizardObservations, wizardChangeSections, type ChangeSection, type WizardObservation } from '../correction-wizard-tasks'
+import { documentDisplayNames } from '../document-labels'
 import { normalizeDocumentName } from '../protocol-file-rules'
 import { SummaryDocumentRow } from '../steps/ResumenStep'
 
@@ -37,7 +38,13 @@ export function CorrectionSummaryStep({
   detailMaxLength?: number
   dataRows: readonly DataChangeRow[]
   files: readonly CorrectionDraftFile[]
-  currentFiles: readonly { id: string; documentName: string | null; version: number }[]
+  currentFiles: readonly {
+    id: string
+    documentName: string | null
+    version: number
+    documentId?: string | null
+    createdAt?: string
+  }[]
   uncovered: readonly UncoveredTask[]
   staleFileIds?: readonly string[]
   scope: 'staff' | 'researcher'
@@ -58,6 +65,12 @@ export function CorrectionSummaryStep({
       ]
     : [{ value: 'IN_REVIEW', label: 'Dejar en revisión' }]
   const staleIds = new Set(staleFileIds)
+  const displayNames = documentDisplayNames(currentFiles.map((file) => ({
+    id: file.id,
+    documentId: file.documentId ?? null,
+    documentName: file.documentName,
+    createdAt: file.createdAt ?? '',
+  })))
   const orderedFiles = [...files].sort((a, b) => a.order - b.order)
   const groups = groupWizardObservations(observations)
   const hasDocuments = groups.some((group) => group.replaceDocuments.length > 0 || group.addDocuments.length > 0)
@@ -74,7 +87,12 @@ export function CorrectionSummaryStep({
     const target = file.targetFileId === null
       ? undefined
       : currentFiles.find((current) => current.id === file.targetFileId)
-    return { label: 'Reemplaza', title: target ? `${target.documentName ?? 'Protocolo'} (v${target.version})` : 'Documento no disponible' }
+    return {
+      label: 'Reemplaza',
+      title: target
+        ? `${target.documentName ? displayNames.get(target.id) ?? target.documentName : 'Documento'} (v${target.version})`
+        : 'Documento no disponible',
+    }
   }
 
   return <Stack as="section" gap={5} aria-label="Resumen de la subsanación" className="ex-correction-summary">

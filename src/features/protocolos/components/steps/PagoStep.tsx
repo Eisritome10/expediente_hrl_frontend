@@ -114,33 +114,37 @@ export function PagoStep({ synchronizePayment = true }: { synchronizePayment?: b
           onCreateNew={canCreateCatalog ? () => setOpenAgreementDialog(true) : undefined} />
       )}
 
-      {exonerado ? (
+      {exonerado && (
         <Alert tone="success">
           Exonerado del pago de revisión (S/ 0.00)
           {isAmendment ? ': las enmiendas no pagan revisión.' : ': los protocolos de convenio no pagan revisión.'}
         </Alert>
-      ) : (
-        <div data-slot="review-payment-fields" className="ex-wizard-payment-fields">
-          <FormInput name="reviewPayment" control={control} label="Pago de revisión (S/)" id="reviewPayment"
-            type="number" readOnly tabIndex={-1} placeholder="Según la modalidad"
-            hint={modalityFee === undefined ? 'Selecciona la modalidad para establecer el monto.' : 'Lo establece la modalidad; no se edita.'} />
+      )}
+      <div data-slot="review-payment-collapse" className="ex-wizard-payment-collapse"
+        data-open={exonerado ? 'false' : 'true'} inert={exonerado}>
+        <div className="ex-wizard-payment-collapse__inner">
+          <div data-slot="review-payment-fields" className="ex-wizard-payment-fields">
+            <FormInput name="reviewPayment" control={control} label="Pago de revisión (S/)" id="reviewPayment"
+              type="number" readOnly tabIndex={-1} placeholder="Según la modalidad"
+              hint={modalityFee === undefined ? 'Selecciona la modalidad para establecer el monto.' : 'Lo establece la modalidad; no se edita.'} />
 
-          <FormSelect name="receiptType" control={control} label="Tipo de comprobante" id="receiptType" required
-            options={[
-              { value: '', label: 'Selecciona...' },
-              { value: 'BOLETA', label: 'Boleta' },
-              { value: 'FACTURA', label: 'Factura' },
-              { value: 'TRANSFERENCIA', label: 'Transferencia' },
-            ]} />
+            <FormSelect name="receiptType" control={control} label="Tipo de comprobante" id="receiptType" required
+              options={[
+                { value: '', label: 'Selecciona...' },
+                { value: 'BOLETA', label: 'Boleta' },
+                { value: 'FACTURA', label: 'Factura' },
+                { value: 'TRANSFERENCIA', label: 'Transferencia' },
+              ]} />
 
-          <div data-slot="payment-receipt" className="ex-wizard-receipt">
-            <FormInput name="reviewReceipt" control={control} id="reviewReceipt" required
-              label={isTransfer ? 'N° de transferencia' : 'N° de comprobante'}
-              placeholder={isTransfer ? 'Número de operación' : 'B001-00001234'}
-              hint={isTransfer ? 'Número de operación de la transferencia.' : 'Serie y correlativo, p. ej. B001-00001234 o F001-00001234.'} />
+            <div data-slot="payment-receipt" className="ex-wizard-receipt">
+              <FormInput name="reviewReceipt" control={control} id="reviewReceipt" required
+                label={isTransfer ? 'N° de transferencia' : 'N° de comprobante'}
+                placeholder={isTransfer ? 'Número de operación' : 'B001-00001234'}
+                hint={isTransfer ? 'Número de operación de la transferencia.' : 'Serie y correlativo, p. ej. B001-00001234 o F001-00001234.'} />
+            </div>
           </div>
         </div>
-      )}
+      </div>
 
       {openModalityDialog && (
         <ModalityFormDialog

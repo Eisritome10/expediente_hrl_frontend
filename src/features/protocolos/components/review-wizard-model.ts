@@ -1,6 +1,7 @@
 import type { Committee, CreateProtocolReviewInput, ProtocolStatus, ReviewDraftObservation, ReviewOutcome } from '../../../types/entities.ts'
 import type { UserRole } from '../../../types/auth.ts'
 import { documentNameKey } from './document-name-key.ts'
+import { findRepeatedDocument, type RepeatedDocumentSource, type RepeatableDocument } from './document-repeat.ts'
 import { splitAddDocumentText } from './observation-merge.ts'
 
 export const REVIEW_TEXT_MAX_LENGTH = 1700
@@ -43,18 +44,6 @@ export function blockedNameMessage(reason: BlockedNameReason, name: string): str
     : `«${normalized}» ya está pedido en otra observación pendiente.`
 }
 
-/** Nombres ofrecibles en el selector: oculta los bloqueados salvo que ya estén seleccionados. */
-export function offerableRequestNames(
-  names: readonly string[],
-  selectedNames: readonly string[],
-  blocklist?: RequestedNameBlocklist,
-): string[] {
-  if (!blocklist) return [...names]
-  const selectedKeys = new Set(selectedNames.map(requestedNameKey))
-  return names.filter((name) =>
-    selectedKeys.has(requestedNameKey(name)) || blockedNameReason(name, blocklist) === null)
-}
-
 export function buildBlocklist(
   existing: readonly (string | null | undefined)[],
   pending: readonly PendingRequestedName[],
@@ -68,15 +57,36 @@ export function buildBlocklist(
   }
 }
 
-export function currentDocumentNames(
-  files: readonly { kind: string; documentName: string | null; current?: boolean }[],
+export type RepeatedRequestCandidate = { label: string; source: RepeatedDocumentSource } | null
+
+/**
+ * Documento repetido del nombre candidato: `file` si coincide con un documento vigente
+ * del protocolo y `request` si coincide con un pedido pendiente de otra observación.
+ * Pedir un repetido es posible: solo se confirma en el diálogo antes de agregarlo.
+ */
+export function repeatedRequestCandidate(
+  name: string,
+  existing: readonly RepeatableDocument[],
+  pendingNames: readonly string[],
+): RepeatedRequestCandidate {
+  const existingLabel = findRepeatedDocument({ name }, existing)
+  if (existingLabel) return { label: existingLabel, source: 'file' }
+  const pendingLabel = findRepeatedDocument({ name }, pendingNames.map((pending) => ({ name: pending })))
+  return pendingLabel ? { label: pendingLabel, source: 'request' } : null
+}
+
+/** Documentos vigentes del protocolo (nombre y tipo) para detectar un repetido. */
+export function currentDocuments(
+  files: readonly { kind: string; documentName: string | null; documentType?: string | null; current?: boolean }[],
   attachedDocuments: readonly string[] = [],
-): string[] {
-  const names = files
-    .filter((file) => file.kind === 'ATTACHMENT' && file.current === true && Boolean(file.documentName))
-    .map((file) => file.documentName as string)
-  const combined = [...names, ...attachedDocuments].filter((name) => name.trim().length > 0)
-  return [...new Set(combined)]
+): RepeatableDocument[] {
+  const documents: RepeatableDocument[] = files
+    .filter((file) => file.kind === 'ATTACHMENT' && file.current === true && Boolean(file.documentName?.trim()))
+    .map((file) => ({ name: file.documentName, type: file.documentType ?? null }))
+  for (const name of attachedDocuments) {
+    if (name.trim()) documents.push({ name })
+  }
+  return documents
 }
 
 export function pendingRequestedNames(
@@ -97,29 +107,27 @@ export function pendingRequestedNames(
 
 type RequestedNameResult = { list: string[]; error: string | null }
 
-function requestedNameError(list: readonly string[], name: string, exceptIndex = -1, blocklist?: RequestedNameBlocklist): string | null {
+function requestedNameError(list: readonly string[], name: string, exceptIndex = -1): string | null {
   if (!name) return 'Ingresa el nombre del documento.'
   if (name.length > REQUESTED_DOCUMENT_MAX_LENGTH) return `El nombre admite como máximo ${REQUESTED_DOCUMENT_MAX_LENGTH} caracteres.`
   if (list.some((item, index) => index !== exceptIndex && requestedNameKey(item) === requestedNameKey(name))) {
     return 'Ya solicitaste un documento con ese nombre.'
   }
-  const reason = blocklist ? blockedNameReason(name, blocklist) : null
-  if (reason) return blockedNameMessage(reason, name)
   return null
 }
 
-export function addRequestedName(list: readonly string[], name: string, blocklist?: RequestedNameBlocklist, max: number = REQUESTED_DOCUMENTS_MAX): RequestedNameResult {
+export function addRequestedName(list: readonly string[], name: string, max: number = REQUESTED_DOCUMENTS_MAX): RequestedNameResult {
   const normalized = normalizeRequestedName(name)
-  const error = requestedNameError(list, normalized, -1, blocklist)
+  const error = requestedNameError(list, normalized, -1)
     ?? (list.length >= max ? `Puedes solicitar como máximo ${max} ${max === 1 ? 'documento' : 'documentos'} por observación.` : null)
   return { list: error ? [...list] : [...list, normalized], error }
 }
 
 /** Renombra por posición para permitir editar un nombre sin marcarlo como duplicado de sí mismo. */
-export function renameRequestedName(list: readonly string[], index: number, name: string, blocklist?: RequestedNameBlocklist): RequestedNameResult {
+export function renameRequestedName(list: readonly string[], index: number, name: string): RequestedNameResult {
   if (!Number.isInteger(index) || index < 0 || index >= list.length) return { list: [...list], error: 'El documento solicitado ya no existe.' }
   const normalized = normalizeRequestedName(name)
-  const error = requestedNameError(list, normalized, index, blocklist)
+  const error = requestedNameError(list, normalized, index)
   return { list: error ? [...list] : list.map((item, position) => position === index ? normalized : item), error }
 }
 
@@ -151,7 +159,7 @@ export function requestIssues(obs: ReviewDraftObservation, blocklist?: Requested
 export function observationIssueMessage(issue: ObservationIssue): string {
   const messages: Record<ObservationIssue, string> = {
     TYPE: 'Selecciona el tipo de observación.',
-    TEXT: `Escribe la observación (máximo ${REVIEW_TEXT_MAX_LENGTH} caracteres).`,
+    TEXT: 'Escribe la observación.',
     DOCUMENTS: 'Selecciona al menos un documento a modificar.',
     REQUESTED: 'Agrega al menos un documento solicitado.',
     BLOCKED: 'Quita o reemplaza los documentos solicitados que ya existen o que ya fueron pedidos.',
@@ -190,6 +198,18 @@ export function validateWizardObservations(observations: readonly ReviewDraftObs
     const issue = observationIssues(obs, blocklist)[0]
     if (issue) return `Observación ${index + 1}: ${observationIssueMessage(issue)}`
   }
+  return stepObservationsError(observations, blocklist)
+}
+
+/**
+ * Requisitos del envío que no pertenecen a un campo concreto.
+ * El detalle por observación se muestra bajo su campo, así que nunca entra al banner del paso.
+ */
+export function stepObservationsError(observations: readonly ReviewDraftObservation[], blocklist?: RequestedNameBlocklist): string | null {
+  if (observations.length === 0) return 'Agrega al menos una observación.'
+  const blocked = blocklist && observations.some((obs) =>
+    obs.addDocuments && obs.requestedDocuments.some((name) => blockedNameReason(name, blocklist) !== null))
+  if (blocked) return observationIssueMessage('BLOCKED')
   const expanded = expandObservations(observations)
   if (expanded.filter((obs) => obs.requiresNewDocument).length > REQUESTED_DOCUMENTS_MAX) {
     return `La solicitud admite como máximo ${REQUESTED_DOCUMENTS_MAX} documentos nuevos.`

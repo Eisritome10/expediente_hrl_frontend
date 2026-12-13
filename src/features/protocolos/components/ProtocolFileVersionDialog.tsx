@@ -17,8 +17,8 @@ export function ProtocolFileVersionDialog({ protocolId, file, onClose, onUploade
 }) {
   const mutation = useUploadDocumentVersion(protocolId)
   const [upload, setUpload] = useState<File | null>(null)
-  const slot = file.kind === 'PROTOCOL' ? 'protocol' : 'attachment'
-  const title = file.kind === 'PROTOCOL' ? 'Protocolo' : documentNameUpperCase(file.documentName ?? file.originalName)
+  const slot = 'attachment'
+  const title = documentNameUpperCase(file.documentName ?? file.originalName)
 
   async function handleConfirm() {
     if (!upload || mutation.isPending) return

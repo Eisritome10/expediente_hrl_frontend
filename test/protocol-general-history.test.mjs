@@ -96,7 +96,7 @@ const submission = (overrides = {}) => ({
 
 const file = (overrides = {}) => ({
   id: 'f1',
-  kind: 'PROTOCOL',
+  kind: 'ATTACHMENT',
   documentName: null,
   documentType: null,
   documentId: null,
@@ -214,7 +214,7 @@ test('aprobado y finalizado resumen el comentario recortado o «Sin comentario.�
   assert.equal(Array.from(approved.summary).length, 120)
   assert.ok(approved.summary.endsWith('…'))
   assert.equal(approved.summary, `${'a'.repeat(119)}…`)
-  assert.equal(empty.title, 'Dictamen: Finalizado')
+  assert.equal(empty.title, 'Dictamen 1: Finalizado')
   assert.equal(empty.summary, 'Sin comentario.')
   assert.equal(short.summary, 'Conforme.')
 })
@@ -404,7 +404,7 @@ test('los documentos se presentan con su tipo, versión y nombre original', () =
   const entries = buildGeneralHistory({
     protocol: protocol(),
     files: [
-      file({ id: 'f1', kind: 'PROTOCOL', version: 1, originalName: 'protocolo final.pdf', createdAt: '2026-01-06T10:00:00.000Z' }),
+      file({ id: 'f1', kind: 'ATTACHMENT', version: 1, originalName: 'protocolo final.pdf', createdAt: '2026-01-06T10:00:00.000Z' }),
       file({ id: 'f2', kind: 'ATTACHMENT', documentName: 'consentimiento', version: 2, originalName: 'consent.pdf', createdAt: '2026-01-07T10:00:00.000Z', uploadedBy: { id: 'u', fullName: 'OADI' } }),
       file({ id: 'f3', kind: 'ATTACHMENT', documentName: null, version: 1, originalName: 'anexo.pdf', createdAt: '2026-01-08T10:00:00.000Z' }),
     ],
@@ -418,14 +418,27 @@ test('los documentos se presentan con su tipo, versión y nombre original', () =
   assert.equal(protocolEntry.committee, null)
   assert.equal(protocolEntry.author, null)
   assert.equal(protocolEntry.title, 'Subida inicial')
-  assert.equal(protocolEntry.summary, 'Protocolo · v1 · protocolo final.pdf')
+  assert.equal(protocolEntry.summary, 'DOCUMENTO · v1 · protocolo final.pdf')
   assert.deepEqual(protocolEntry.ref.event, 'INITIAL')
 
   assert.equal(attachmentEntry.author, 'OADI')
   assert.equal(attachmentEntry.title, 'Nueva versión')
   assert.equal(attachmentEntry.summary, 'CONSENTIMIENTO · v2 · consent.pdf')
 
-  assert.equal(noNameEntry.summary, 'ANEXO.PDF · v1 · anexo.pdf')
+  assert.equal(noNameEntry.summary, 'DOCUMENTO · v1 · anexo.pdf')
+})
+
+test('numera los documentos con el mismo nombre en el historial', () => {
+  const entries = buildGeneralHistory({
+    protocol: protocol(),
+    files: [
+      file({ id: 'x1', documentId: 'doc-x1', documentName: 'X', createdAt: '2026-01-06T10:00:00.000Z' }),
+      file({ id: 'x2', documentId: 'doc-x2', documentName: 'X', createdAt: '2026-01-07T10:00:00.000Z' }),
+    ],
+  })
+
+  assert.equal(entries.find((entry) => entry.id === 'document-x1').summary, 'X · v1 · protocolo.pdf')
+  assert.equal(entries.find((entry) => entry.id === 'document-x2').summary, 'X (2) · v1 · protocolo.pdf')
 })
 
 test('los documentos posteriores al primer dictamen se marcan como agregados', () => {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ComponentType, type JSX } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType, type JSX } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { FormProvider, useWatch, type Path, type SubmitErrorHandler } from 'react-hook-form'
 import { Alert, Button, Icon, Skeleton, Stack } from '@hrl/core-ui'
@@ -24,7 +24,12 @@ import {
   isAssessmentComplete,
 } from '@/features/protocolos/components/submission-assessment-scope'
 import { toUpdateProtocolInput } from '@/features/protocolos/components/protocol-correction-payload'
-import { validateProtocolFile } from '@/features/protocolos/components/protocol-file-rules'
+import {
+  PROTOCOL_FILE_EMPTY_MESSAGE,
+  PROTOCOL_FILE_TOO_LARGE_MESSAGE,
+  PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE,
+  validateProtocolFile,
+} from '@/features/protocolos/components/protocol-file-rules'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { ProtocolEditingContext } from '@/features/protocolos/components/steps/editing-context'
 import { ExpedienteStep } from '@/features/protocolos/components/steps/ExpedienteStep'
@@ -78,6 +83,23 @@ const STRUCTURE_STEPS: EditSectionStep[] = [
 ]
 
 type WizardStepId = 'aprobacion' | EditSectionStep['id'] | 'resumen'
+
+const RESULT_REQUIRED_MESSAGE = 'Selecciona el resultado de la evaluación.'
+const COMMENT_REQUIRED_MESSAGES: readonly string[] = [
+  'Escribe un comentario de revisión.',
+  'Escribe un comentario para rechazar el envío.',
+]
+/** Mensajes de validación del asistente; nunca se confunden con errores del servidor. */
+const VALIDATION_MESSAGES: readonly string[] = [
+  RESULT_REQUIRED_MESSAGE,
+  ...COMMENT_REQUIRED_MESSAGES,
+  'Debes incluir todas las observaciones requeridas del envío.',
+  PROTOCOL_FILE_EMPTY_MESSAGE,
+  PROTOCOL_FILE_TOO_LARGE_MESSAGE,
+  PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE,
+]
+/** Errores de campo: se muestran bajo su control y nunca en el banner. */
+const FIELD_ERROR_MESSAGES: readonly string[] = [RESULT_REQUIRED_MESSAGE, ...COMMENT_REQUIRED_MESSAGES]
 
 export function AssessmentWizardPage({ committee = false }: { committee?: boolean }): JSX.Element {
   const { id, submissionId } = useParams<{ id: string; submissionId: string }>()
@@ -188,8 +210,11 @@ function AssessmentWizard({
   const [activeId, setActiveId] = useState<WizardStepId>('aprobacion')
   const [formError, setFormError] = useState('')
   const [exitOpen, setExitOpen] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
   const pendingExitTarget = useRef<string | null>(null)
   const sending = useRef(false)
+  const formAlertRef = useRef<HTMLDivElement>(null)
+  const approvalSectionRef = useRef<HTMLDivElement>(null)
 
   const { methods, schema, initial, initialModalityFee, modalityFeeOf } = useProtocolCorrectionForm(protocol)
   const watchedValues = useWatch({ control: methods.control })
@@ -218,6 +243,40 @@ function AssessmentWizard({
     return null
   })()
 
+  /**
+   * Errores de campo derivados del intento de avance: viven bajo su control y desaparecen
+   * en cuanto el campo deja de estar incompleto.
+   */
+  const resultError = formError === RESULT_REQUIRED_MESSAGE && !decision ? RESULT_REQUIRED_MESSAGE : null
+  const commentError = COMMENT_REQUIRED_MESSAGES.includes(formError) && !detail.trim() ? formError : null
+
+  /**
+   * Error vigente del banner, derivado en render para no limpiar el estado dentro de un efecto:
+   * un mensaje de validación solo se muestra mientras siga siendo el problema actual del paso,
+   * y los errores de campo nunca llegan al banner.
+   */
+  const lingeringError = formError && VALIDATION_MESSAGES.includes(formError) && formError !== reviewStepError
+    ? null
+    : formError
+  const visibleError = lingeringError && FIELD_ERROR_MESSAGES.includes(lingeringError) ? null : lingeringError
+
+  useEffect(() => {
+    const section = approvalSectionRef.current
+    // C5: el foco va al primer campo con error; si el error es del paso, al banner.
+    if (resultError) {
+      section?.querySelector<HTMLInputElement>('input[type="radio"]')?.focus()
+      return
+    }
+    if (commentError) {
+      section?.querySelector<HTMLTextAreaElement>('textarea')?.focus()
+      return
+    }
+    if (!visibleError || !VALIDATION_MESSAGES.includes(visibleError)) return
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    formAlertRef.current?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' })
+    formAlertRef.current?.focus({ preventScroll: true })
+  }, [resultError, commentError, visibleError])
+
   const rawPatch = useMemo(() => {
     if (decision !== 'ACCEPTED' || !editStructure) return undefined
     return stripEmptyProtocolPatch(toUpdateProtocolInput({
@@ -235,7 +294,7 @@ function AssessmentWizard({
     if (stepId === 'aprobacion') {
       return {
         id: 'aprobacion',
-        label: 'Aprobar cambios',
+        label: 'Evaluación',
         completed: reviewStepError === null,
         state: active ? 'current' : reviewStepError === null ? 'complete' : 'incomplete',
       }
@@ -365,6 +424,19 @@ function AssessmentWizard({
   const selectedObservationItems = observations.filter((o) => chosenIds.includes(o.id))
   const currentStepTitle = stepperSteps.find((s) => s.id === effectiveActiveId)?.label ?? 'Evaluar envío'
 
+  const chosenCount = chosenIds.length
+  const chosenNoun = chosenCount === 1 ? 'observación' : 'observaciones'
+  const confirmDescription = (
+    <>
+      <p>
+        {decision === 'ACCEPTED'
+          ? `Se registrará la aceptación de ${chosenCount} ${chosenNoun}. Los archivos del envío se promoverán como versión vigente.`
+          : `Se registrará el rechazo de ${chosenCount} ${chosenNoun}. El investigador deberá presentar una nueva corrección y ningún archivo se aplicará.`}
+      </p>
+      <p>Se notificará al investigador.</p>
+    </>
+  )
+
   return (
     <ProtocolEditingContext.Provider value>
       <FormProvider {...methods}>
@@ -399,7 +471,7 @@ function AssessmentWizard({
                   loading={busy}
                   loadingText="Confirmando evaluación"
                   disabled={busy}
-                  onClick={() => void handleConfirm()}
+                  onClick={() => setConfirmOpen(true)}
                 >
                   Confirmar evaluación
                 </Button>
@@ -419,7 +491,13 @@ function AssessmentWizard({
 
             <h2 className="ex-wizard-edit__step-title">{currentStepTitle}</h2>
 
-            <div hidden={effectiveActiveId !== 'aprobacion'}>
+            {visibleError && (
+              <div ref={formAlertRef} tabIndex={-1}>
+                <FormAlert>{visibleError}</FormAlert>
+              </div>
+            )}
+
+            <div ref={approvalSectionRef} hidden={effectiveActiveId !== 'aprobacion'}>
               <AssessmentReviewStep
                 protocolId={protocol.id}
                 submission={submission}
@@ -445,6 +523,8 @@ function AssessmentWizard({
                 onReportFileChange={setReportFile}
                 editStructure={editStructure}
                 onEditStructureChange={setEditStructure}
+                resultError={resultError}
+                commentError={commentError}
                 busy={busy}
               />
             </div>
@@ -471,10 +551,18 @@ function AssessmentWizard({
                 protocolPatch={rawPatch}
               />
             </div>
-
-            {formError && <FormAlert>{formError}</FormAlert>}
           </form>
 
+          <ConfirmDialog
+            open={confirmOpen}
+            onClose={() => setConfirmOpen(false)}
+            onConfirm={() => { setConfirmOpen(false); void handleConfirm() }}
+            title="Confirmar evaluación"
+            confirmLabel="Registrar evaluación"
+            tone="brand"
+            loading={busy}
+            description={confirmDescription}
+          />
           <ConfirmDialog
             open={exitOpen}
             onClose={() => setExitOpen(false)}

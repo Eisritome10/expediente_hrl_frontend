@@ -146,7 +146,11 @@ export function draftFilesToEntries(
       file: { name: file.originalName, size: file.sizeBytes },
       item: file.action === 'REPLACE'
         ? { action: 'REPLACE', targetFileId: file.targetFileId ?? '' }
-        : { action: 'ADD', documentName: file.documentName ?? '' },
+        : {
+            action: 'ADD',
+            documentName: file.documentName ?? '',
+            ...(file.documentType?.trim() ? { documentType: file.documentType.trim() } : {}),
+          },
     }))
 }
 
@@ -161,7 +165,7 @@ export function draftFileTitle(
     ? undefined
     : currentFiles.find((current) => current.id === file.targetFileId)
   if (target === undefined) return 'Reemplaza: Documento no disponible'
-  return `Reemplaza: ${target.documentName ?? 'Protocolo'} (v${target.version})`
+  return `Reemplaza: ${target.documentName ?? 'Documento'} (v${target.version})`
 }
 
 /** Identificadores de archivos REPLACE cuyo destino ya no es un documento vigente. */

@@ -5,8 +5,6 @@ import {
   groupWizardObservations,
   isGeneralObservation,
   observationTasks,
-  proposedDocumentName,
-  replaceLegacyAddRequests,
   requestedDocumentName,
   requiredFileCount,
   summarizeTasks,
@@ -47,26 +45,14 @@ test('requiredFileCount cuenta solo reemplazos y altas, incluso cuando supera 11
   ]), 4)
 })
 
-test('el nombre propuesto y la tarea usan el pedido del comité, sin inventar nombres', () => {
+test('la tarea usa el pedido del comité, sin inventar nombres', () => {
   const request = obs({ requiresNewDocument: true, text: 'Adjuntar\n\nDOCUMENTO A AGREGAR: Consentimiento informado  ' })
   assert.equal(requestedDocumentName(request), 'Consentimiento informado')
   assert.deepEqual(observationTasks(request), [{ kind: 'ADD', label: 'Agregar «Consentimiento informado»' }])
-  assert.equal(proposedDocumentName([request], []), 'Consentimiento informado')
   assert.equal(requestedDocumentName(obs({ text: request.text })), null)
   for (const text of [undefined, 'Sin nombre', 'Texto\n\nDOCUMENTO A AGREGAR:   ']) {
     assert.equal(requestedDocumentName({ requiresNewDocument: true, text }), null)
-    assert.equal(proposedDocumentName([{ requiresNewDocument: true, text }], []), null)
   }
-})
-
-test('el nombre propuesto omite pedidos ocupados y conserva el pedido ya elegido', () => {
-  const requests = ['Consentimiento', 'Ficha', 'Cuestionario'].map((name) => ({
-    requiresNewDocument: true, text: `Corregir\n\nDOCUMENTO A AGREGAR: ${name}`,
-  }))
-  assert.equal(proposedDocumentName(requests, [' consentimiento ']), 'Ficha')
-  assert.equal(proposedDocumentName(requests, [], ' cuestionario '), 'Cuestionario')
-  assert.equal(proposedDocumentName(requests, ['Consentimiento', 'FICHA', 'Cuestionario']), null)
-  assert.equal(proposedDocumentName([], []), null)
 })
 
 function obs(overrides = {}) {
@@ -285,10 +271,10 @@ test('observationTasks ignora title y studyDesign antiguos', () => {
   ])
 })
 
-test('observationTasks REPLACE usa «Protocolo» cuando documentName es null', () => {
+test('observationTasks REPLACE usa «Documento» cuando documentName es null', () => {
   assert.deepEqual(
     observationTasks(obs({ document: { ...DOCUMENT, documentName: null } })),
-    [{ kind: 'REPLACE', label: 'Reemplazar «Protocolo»' }],
+    [{ kind: 'REPLACE', label: 'Reemplazar «Documento»' }],
   )
 })
 
@@ -442,66 +428,21 @@ test('wizardObservationsFromReviews propaga requestedDocumentName solo cuando vi
   assert.equal('requestedDocumentName' in second, false)
 })
 
-test('replaceLegacyAddRequests convierte el alta antigua en reemplazo del adjunto vigente', () => {
-  const add = wizardObs({
-    id: 'add', groupId: 'g1', requiresNewDocument: true,
-    text: 'Corregir\n\nDOCUMENTO A AGREGAR: Consentimiento Informado',
-  })
-  const untouched = wizardObs({ id: 'other', groupId: 'g1', text: 'Otra' })
-  const files = [{
-    id: 'f9', kind: 'ATTACHMENT', documentName: '  consentimiento   informádo ',
-    documentId: 'd9', version: 3, current: true,
-  }]
-  const result = replaceLegacyAddRequests([add, untouched], files)
-  assert.equal(result.length, 2)
-  assert.equal(result[0].requiresNewDocument, false)
-  assert.deepEqual(result[0].document, {
-    fileId: 'f9', documentId: 'd9', kind: 'ATTACHMENT',
-    documentName: '  consentimiento   informádo ', version: 3, superseded: false,
-  })
-  assert.equal(result[1], untouched)
-})
-
-test('replaceLegacyAddRequests no convierte sin adjunto vigente, coincidencia o documento previo', () => {
-  const add = () => wizardObs({
-    id: 'add', requiresNewDocument: true, text: 'Corregir\n\nDOCUMENTO A AGREGAR: Consentimiento',
-  })
-  const file = { id: 'f1', kind: 'ATTACHMENT', documentName: 'Consentimiento', documentId: 'd1', version: 1, current: true }
-  const cases = [
-    [add(), [{ ...file, kind: 'PROTOCOL' }]],
-    [add(), [{ ...file, current: false }]],
-    [add(), [{ ...file, documentName: 'Otro' }]],
-    [add(), [{ ...file, documentName: null }]],
-    [add(), []],
-    [wizardObs({ id: 'add', requiresNewDocument: true, document: DOCUMENT, text: 'Corregir' }), [file]],
+test('dos ADD con el mismo nombre producen dos ranuras y cada archivo ocupa una', () => {
+  const observations = [
+    wizardObs({ id: 'add-1', groupId: 'g1', requiresNewDocument: true, text: 'Corregir\n\nDOCUMENTO A AGREGAR: ANEXO' }),
+    wizardObs({ id: 'add-2', groupId: 'g1', requiresNewDocument: true, text: 'Corregir\n\nDOCUMENTO A AGREGAR: ANEXO' }),
   ]
-  for (const [observation, files] of cases) {
-    const [result] = replaceLegacyAddRequests([observation], files)
-    assert.equal(result, observation)
-    assert.equal(result.requiresNewDocument, true)
-  }
-})
-
-test('un alta antigua convertida pasa a «Archivos a corregir» y ocupa la ranura de reemplazo', () => {
-  const observations = [wizardObs({
-    id: 'add', groupId: 'g1', requiresNewDocument: true,
-    text: 'Corregir\n\nDOCUMENTO A AGREGAR: Consentimiento',
-  })]
-  const files = [{
-    id: 'f1', kind: 'ATTACHMENT', documentName: 'CONSENTIMIENTO',
-    documentId: 'd1', version: 2, current: true,
-  }]
-  const groups = groupWizardObservations(replaceLegacyAddRequests(observations, files))
+  const groups = groupWizardObservations(observations)
   assert.equal(groups.length, 1)
-  assert.deepEqual(groups[0].addDocuments, [])
-  assert.deepEqual(groups[0].replaceDocuments, [
-    { fileId: 'f1', name: 'CONSENTIMIENTO', version: 2, superseded: false },
-  ])
-  assert.deepEqual(wizardChangeSections(groups[0]).map((section) => section.kind), ['REPLACE'])
-  const slots = wizardDocumentSlots(groups, [
-    { id: 'r1', action: 'REPLACE', targetFileId: 'f1', documentName: null },
-  ])
-  assert.equal(slots.replace[0].file.id, 'r1')
-  assert.equal(slots.add.length, 0)
+  assert.deepEqual(groups[0].addDocuments, ['ANEXO', 'ANEXO'])
+
+  const files = [
+    { id: 'file-1', action: 'ADD', targetFileId: null, documentName: 'ANEXO' },
+    { id: 'file-2', action: 'ADD', targetFileId: null, documentName: 'ANEXO' },
+  ]
+  const slots = wizardDocumentSlots(groups, files)
+  assert.equal(slots.add.length, 2)
+  assert.deepEqual(slots.add.map((slot) => slot.file?.id), ['file-1', 'file-2'])
   assert.deepEqual(slots.unassigned, [])
 })

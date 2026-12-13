@@ -1,8 +1,8 @@
 import { useEffect, useId } from 'react'
 import { MultiCombobox } from '@/components/shared/MultiCombobox'
 import { Stack } from '@hrl/core-ui'
-import { REQUESTED_DOCUMENTS_MAX, blockedNameMessage, blockedNameReason, requestIssues } from '@/features/protocolos/components/review-wizard-model'
-import type { RequestedNameBlocklist } from '@/features/protocolos/components/review-wizard-model'
+import { REQUESTED_DOCUMENTS_MAX, requestIssues } from '@/features/protocolos/components/review-wizard-model'
+import type { RepeatableDocument } from '@/features/protocolos/components/document-repeat'
 import { RequestedDocumentsEditor } from './RequestedDocumentsEditor'
 import { ReviewRequestCard } from './ReviewRequestCard'
 import type { RequestableDocument, ReviewDraftObservation } from '@/types/entities'
@@ -12,7 +12,8 @@ interface ReviewRequestsStepProps {
   documents: { id: string; label: string }[]
   suggestions: RequestableDocument[]
   showErrors: boolean
-  blocklist: RequestedNameBlocklist
+  existing: readonly RepeatableDocument[]
+  pendingNames: readonly string[]
   onUpdate: (key: string, patch: Partial<Omit<ReviewDraftObservation, 'key'>>) => void
 }
 
@@ -20,7 +21,7 @@ function countLabel(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`
 }
 
-export function ReviewRequestsStep({ observations, documents, suggestions, showErrors, blocklist,
+export function ReviewRequestsStep({ observations, documents, suggestions, showErrors, existing, pendingNames,
   onUpdate }: ReviewRequestsStepProps) {
   const id = useId()
   const observation = observations[0]
@@ -33,18 +34,12 @@ export function ReviewRequestsStep({ observations, documents, suggestions, showE
 
   if (!observation) return <p className="ex-review-note">Completa la observación para configurar sus solicitudes.</p>
 
-  const issues = requestIssues(observation, blocklist)
+  const issues = requestIssues(observation)
   const documentsCount = documents.filter((document) => observation.fileIds.includes(document.id)).length
   const requestedCount = observation.requestedDocuments.length
-  const blockedNames = observation.requestedDocuments.flatMap((name) => {
-    const reason = blockedNameReason(name, blocklist)
-    return reason ? [blockedNameMessage(reason, name)] : []
-  })
   const docsError = showErrors && issues.includes('DOCUMENTS')
   const requestedEmpty = showErrors && issues.includes('REQUESTED')
-  const requestedError = issues.includes('BLOCKED')
-    ? blockedNames.join(' ')
-    : requestedEmpty ? 'Agrega al menos un documento' : undefined
+  const requestedError = requestedEmpty ? 'Agrega al menos un documento' : undefined
   const update = (patch: Partial<Omit<ReviewDraftObservation, 'key'>>) => onUpdate(observation.key, patch)
 
   return <Stack gap={4}>
@@ -71,7 +66,7 @@ export function ReviewRequestsStep({ observations, documents, suggestions, showE
         <label className="ex-form-label" htmlFor={`${id}-requested`}>Documentos a agregar</label>
         <RequestedDocumentsEditor id={`${id}-requested`} value={observation.requestedDocuments}
           onChange={(requestedDocuments) => update({ requestedDocuments })}
-          suggestions={suggestions} showError={requestedEmpty} blocklist={blocklist} />
+          suggestions={suggestions} showError={requestedEmpty} existing={existing} pendingNames={pendingNames} />
         <p aria-live="polite" aria-atomic="true" className="ex-review-requests__limit">
           {countLabel(requestedCount, 'documento nuevo', 'documentos nuevos')} · {requestedCount} de {REQUESTED_DOCUMENTS_MAX}
         </p>

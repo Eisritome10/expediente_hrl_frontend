@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { FormProvider, useForm, type FieldErrors, type FieldPathValue } from 'react-hook-form'
+import { FormProvider, useForm, useWatch, type FieldErrors, type FieldPathValue } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useGSAP } from '@gsap/react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -154,16 +154,16 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
     defaultValues: initial.status === 'ok' ? initial.draft.values : baseline,
   })
   const wizardFiles = useWizardDraftFiles(methods, draftId)
-  const incompleteFiles = incompleteWizardRows(wizardFiles.files, methods.watch('attachedDocuments'))
+  const attachedDocuments = useWatch({ control: methods.control, name: 'attachedDocuments' })
+  const incompleteFiles = incompleteWizardRows(wizardFiles.files, attachedDocuments)
   const registrationBusy = createProtocol.isPending || checkingRegistration || uploadingFiles || wizardFiles.busy
   // Esta lectura observa todos los datos sin publicar errores en react-hook-form.
   useProtocolPayment(methods)
-  const watchedValues = methods.watch()
+  const watchedValues = useWatch({ control: methods.control }) as ProtocolFormValues
   const stepValidity = protocolStepValidity(watchedValues)
   stepValidity.documentos &&= incompleteFiles.length === 0
   const stepFieldProgress = computeProtocolWizardFieldProgress(watchedValues, {
     maxStepReached,
-    hasProtocolFile: Boolean(wizardFiles.files.protocol),
     attachmentFiles: wizardFiles.files.attachments,
   })
   const { savedAt, storageFailed, externalChange, saveNow, discard } = useProtocolDraft({
@@ -397,10 +397,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         }
       }
       const failedNames = result === null
-        ? [
-            ...(wizardFiles.files.protocol ? [wizardFiles.files.protocol.originalName] : []),
-            ...wizardFiles.files.attachments.flatMap((file) => (file ? [file.originalName] : [])),
-          ]
+        ? wizardFiles.files.attachments.flatMap((file) => (file ? [file.originalName] : []))
         : result.pending.map((item) => item.documentName ?? item.originalName)
       if (result === null || result.pending.length > 0) {
         notify.error('El protocolo se registró, pero algunos archivos no se pudieron adjuntar.', {
@@ -608,13 +605,13 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
                   className="ex-wizard-page__step-title">{currentStep.label}</h2>
                 <p className="ex-wizard-page__step-description">{currentStep.description}</p>
               </header>
+              {formError && <FormAlert>{formError}</FormAlert>}
               <div data-slot="protocol-wizard-step-body" ref={panelRef}>{currentStep.key === 'documentos'
                 ? <ProtocoloDocumentosStep wizardFiles={wizardFiles} />
                 : currentStep.key === 'resumen'
                   ? <ResumenStep files={wizardFiles.files} loadDraftFile={wizardFiles.loadFile} onEditStep={(key) => goToStep(STEPS.findIndex((step) => step.key === key), true)} />
                   : STEP_RENDERERS[currentStep.key]()}</div>
             </Stack>
-            {formError && <FormAlert>{formError}</FormAlert>}
           </form>
         </FormProvider>
       </Stack>
