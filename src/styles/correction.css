@@ -44,6 +44,7 @@
   min-inline-size: 0;
   padding: var(--space-3);
   border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   background: var(--muted);
 }
 .ex-correction-observation--selectable {
@@ -53,6 +54,7 @@
   min-block-size: 44px;
   padding-inline-start: var(--space-4);
   cursor: pointer;
+  overflow: hidden;
 }
 .ex-correction-observation--selectable::before {
   position: absolute;
