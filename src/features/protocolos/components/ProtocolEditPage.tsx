@@ -263,8 +263,7 @@ function ProtocolEditForm({
           footer={
             <div data-slot="protocol-edit-actions">
               <WizardFooter
-                onPrevious={() => goToStep(stepIndex - 1)}
-                previousDisabled={stepIndex === 0}
+                onPrevious={stepIndex === 0 ? undefined : () => goToStep(stepIndex - 1)}
               >
                 <div data-slot="protocol-edit-save-actions" className="ex-wizard-edit__save-actions">
                   {stepIndex < steps.length - 1 && (

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildDocumentTypeOptions,
+  hasDocumentType,
   normalizeDocumentType,
   resolveDocumentTypeValue,
   shouldShowDocumentTypeBadge,
@@ -52,4 +53,12 @@ test('shouldShowDocumentTypeBadge evita repetir el mismo texto que el nombre del
   assert.equal(shouldShowDocumentTypeBadge('ANEXO 1', 'CONSENTIMIENTO INFORMADO'), true)
   assert.equal(shouldShowDocumentTypeBadge('CORRECCIONES', null), false)
   assert.equal(shouldShowDocumentTypeBadge('CORRECCIONES', '   '), false)
+})
+
+test('hasDocumentType distingue un tipo con texto de uno vacío', () => {
+  for (const value of [null, undefined, '', '   ', '\t\n']) {
+    assert.equal(hasDocumentType(value), false, JSON.stringify(value))
+  }
+  assert.equal(hasDocumentType('consentimiento informado'), true)
+  assert.equal(hasDocumentType('  X  '), true)
 })

@@ -18,6 +18,7 @@ export interface DocumentTypeFieldProps {
   disabled?: boolean
   options?: readonly string[]
   hint?: string
+  required?: boolean
 }
 
 /**
@@ -32,6 +33,7 @@ export function DocumentTypeField({
   disabled = false,
   options,
   hint,
+  required = false,
 }: DocumentTypeFieldProps) {
   const generatedId = useId()
   const fieldId = id ?? `${generatedId}-document-type`
@@ -55,13 +57,15 @@ export function DocumentTypeField({
 
   return (
     <div className="ex-document-type-field">
-      <label id={labelId} htmlFor={fieldId} className="ex-document-type-field__label">{label}</label>
+      <label id={labelId} htmlFor={fieldId} className="ex-document-type-field__label">{label}
+        {required && <span className="ex-document-type-field__required">Obligatorio</span>}
+      </label>
       <Combobox
         id={fieldId}
         aria-labelledby={labelId}
         aria-describedby={hint ? hintId : undefined}
         label="Tipo de documento"
-        placeholder="Sin especificar (opcional)"
+        placeholder={required ? 'Elige un tipo de documento' : 'Sin especificar (opcional)'}
         emptyMessage="No se encontraron tipos de documento."
         options={comboboxOptions}
         value={selectedValue}

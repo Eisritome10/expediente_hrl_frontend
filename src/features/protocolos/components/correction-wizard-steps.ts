@@ -69,7 +69,7 @@ interface CorrectionStepValidityInput {
   filesInvalid: boolean
   /** Tareas de documentos sin cubrir. */
   uncoveredTasks: number
-  /** Detalle de la corrección. */
+  /** Detalle de la corrección; es opcional. */
   detail: string
   /** Longitud máxima del detalle; 2000 por defecto. */
   detailMaxLength?: number
@@ -92,7 +92,7 @@ export function correctionStepValidity(input: CorrectionStepValidityInput): Step
 
   const maxLength = input.detailMaxLength ?? 2000
   const detailLength = input.detail.trim().length
-  if (input.selectedCount !== 1 || detailLength === 0 || detailLength > maxLength) {
+  if (input.selectedCount !== 1 || detailLength > maxLength) {
     return 'invalid'
   }
   if (input.filesInvalid || input.dataError) return 'invalid'

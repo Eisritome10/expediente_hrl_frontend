@@ -25,6 +25,11 @@ import type {
   ProtocolEditableField,
 } from './protocol-editable-fields.ts'
 
+/** Detalle que se envía: el texto del usuario sin espacios sobrantes; puede quedar vacío. */
+export function correctionDetailForSubmit(detail: string): string {
+  return detail.trim()
+}
+
 /** Estado del asistente que se persiste en el borrador de subsanación. */
 export type WizardDraftState = {
   observationIds: string[]
@@ -191,7 +196,11 @@ export function staleDraftFileIds(
 /** Tarea de documentos de una observación que el borrador todavía no cubre. */
 export type UncoveredTask = { observationId: string; kind: 'REPLACE' | 'ADD'; label: string }
 
-/** Tareas de documentos que las observaciones piden y los archivos aún no cubren. */
+/**
+ * Tareas de documentos que las observaciones piden y los archivos aún no cubren.
+ * Usa la misma regla que el backend (`findUncoveredRequests`): un REPLACE cubre por
+ * identidad de documento y los ADD se cuentan, sin emparejar por nombre.
+ */
 export function uncoveredDocumentTasks(
   observations: readonly {
     id: string
@@ -202,29 +211,35 @@ export function uncoveredDocumentTasks(
   currentFiles: readonly CorrectionCurrentFileLike[],
 ): UncoveredTask[] {
   const hints = observationDocumentHints(observations, currentFiles)
-  const replaceTargets = new Set<string>()
-  let addFileCount = 0
-
-  for (const file of files) {
-    if (file.action === 'REPLACE') {
-      if (file.targetFileId !== null) replaceTargets.add(file.targetFileId)
-    } else {
-      addFileCount += 1
-    }
-  }
+  const replaceTargets = files.flatMap((file) => {
+    if (file.action !== 'REPLACE' || file.targetFileId === null) return []
+    const target = currentFiles.find((current) => current.id === file.targetFileId)
+    return target === undefined ? [] : [target]
+  })
 
   const uncovered: UncoveredTask[] = []
-  let addHintIndex = 0
-  for (const hint of hints) {
-    if (hint.kind === 'REPLACE') {
-      const covered = hint.targetFileId !== null && replaceTargets.has(hint.targetFileId)
-      if (!covered) uncovered.push({ observationId: hint.observationId, kind: hint.kind, label: hint.label })
-      continue
-    }
+  for (const observation of observations) {
+    const document = observation.document
+    if (!document) continue
+    const documentId = document.documentId
+      ?? currentFiles.find((file) => file.id === document.fileId)?.documentId
+      ?? null
+    const covered = replaceTargets.some((target) => documentId !== null
+      ? target.documentId === documentId
+      : target.id === document.fileId)
+    if (covered) continue
+    const label = hints.find((hint) => hint.observationId === observation.id && hint.kind === 'REPLACE')?.label
+      ?? 'Reemplazar el documento solicitado'
+    uncovered.push({ observationId: observation.id, kind: 'REPLACE', label })
+  }
 
-    const covered = addHintIndex < addFileCount
-    addHintIndex += 1
-    if (!covered) uncovered.push({ observationId: hint.observationId, kind: hint.kind, label: hint.label })
+  const requested = observations.filter((observation) => observation.requiresNewDocument === true)
+  const added = files.filter((file) => file.action === 'ADD').length
+  const missing = Math.max(0, requested.length - added)
+  for (const observation of requested.slice(0, missing)) {
+    const label = hints.find((hint) => hint.observationId === observation.id && hint.kind === 'ADD')?.label
+      ?? 'Agregar un documento nuevo'
+    uncovered.push({ observationId: observation.id, kind: 'ADD', label })
   }
   return uncovered
 }

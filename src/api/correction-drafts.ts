@@ -63,10 +63,11 @@ export function uploadCorrectionDraftFile(protocolId: string, scope: ProtocolFil
   return apiFetch<CorrectionDraftFile>(`${draftPath(protocolId, scope)}/files`, { method: 'POST', body, skipConfirm: true })
 }
 
-export function updateCorrectionDraftFile(protocolId: string, scope: ProtocolFilesScope, fileId: string, item: CorrectionDraftItemInput) {
+export function updateCorrectionDraftFile(protocolId: string, scope: ProtocolFilesScope, fileId: string, item: CorrectionDraftItemInput, originalName?: string) {
+  const body = originalName === undefined ? itemBody(item) : { ...itemBody(item), originalName }
   return apiFetch<CorrectionDraftFile>(`${draftPath(protocolId, scope)}/files/${encodeURIComponent(fileId)}`, {
     method: 'PATCH',
-    body: itemBody(item),
+    body,
     skipConfirm: true,
   })
 }

@@ -1,208 +1,181 @@
 import { useId } from 'react'
-import { Alert, Checkbox, Grid, Stack } from '@hrl/core-ui'
-import type { CorrectionSubmission, SubmissionObservation } from '@/types/entities'
-import { RadioCardGroup } from '@/components/shared/RadioCardGroup'
-import { SingleFileSlot } from '../SingleFileSlot'
+import { Alert, Checkbox, Stack } from '@hrl/core-ui'
+import { formatInstant } from '@/lib/date-format'
+import type { CorrectionSubmission, Protocol, ProtocolReview, SubmissionObservation } from '@/types/entities'
 import { SubmissionDataChanges } from '../SubmissionDataChanges'
-import { SubmissionFilesReview } from '../SubmissionFilesReview'
-import { acceptanceNotice } from '../document-version-history'
-import { REJECTION_VOCABULARY } from '../protocol-review-labels'
 import type { splitAssessmentScope } from '../submission-assessment-scope'
+import { AssessmentFileRow } from './AssessmentFileRow'
 
 export interface AssessmentReviewStepProps {
-  protocolId: string
+  protocol: Protocol
+  reviews: readonly ProtocolReview[]
   submission: CorrectionSubmission
   observations: readonly SubmissionObservation[]
   split: ReturnType<typeof splitAssessmentScope>
   selectedOptional: ReadonlySet<string>
   onToggleOptional: (id: string, checked: boolean) => void
-  decision: 'ACCEPTED' | 'REJECTED' | ''
-  onDecisionChange: (decision: 'ACCEPTED' | 'REJECTED') => void
-  detail: string
-  onDetailChange: (value: string) => void
-  reportFile: File | null
-  onReportFileChange: (file: File | null) => void
-  editStructure: boolean
-  onEditStructureChange: (enabled: boolean) => void
-  /** Error de campo del resultado de la evaluación; se muestra bajo el grupo. */
-  resultError?: string | null
-  /** Error de campo del comentario de revisión; se muestra bajo el textarea. */
-  commentError?: string | null
   busy: boolean
 }
 
+/**
+ * Contexto compacto del envío: expediente y título, comité y tipo de observación
+ * (misma etiqueta que el detalle) y quién lo envió y cuándo. Omite los datos que
+ * no estén disponibles, sin inventarlos.
+ */
+function AssessmentContextCard({
+  protocol,
+  reviews,
+  submission,
+  observations,
+}: Pick<AssessmentReviewStepProps, 'protocol' | 'reviews' | 'submission' | 'observations'>) {
+  const typeNames = new Map<string, string>()
+  for (const review of reviews) {
+    for (const observation of review.observations) {
+      if (observation.id) typeNames.set(observation.id, observation.type?.name ?? 'Observación')
+    }
+  }
+
+  const labels: string[] = []
+  for (const observation of observations) {
+    const label = `${observation.committee} · ${typeNames.get(observation.id) ?? 'Observación'}`
+    if (!labels.includes(label)) labels.push(label)
+  }
+
+  const expedient = protocol.expedientNumber.trim()
+  const title = protocol.title.trim()
+  const expedientTitle = [expedient ? `N° ${expedient}` : null, title || null].filter(Boolean).join(' · ')
+
+  const submittedBy = submission.submittedBy?.fullName?.trim() || null
+  const submittedAt = formatInstant(submission.createdAt, 'datetime')
+  const submittedParts = [
+    submittedBy ? `Enviado por ${submittedBy}` : null,
+    submittedAt === '—' ? null : submittedAt,
+  ].filter(Boolean) as string[]
+
+  if (!expedientTitle && labels.length === 0 && submittedParts.length === 0) return null
+
+  return (
+    <Stack as="section" gap={2} className="ex-surface" aria-label="Contexto del envío">
+      {expedientTitle && <p className="ex-correction-observation__text">{expedientTitle}</p>}
+
+      {labels.length === 1 && <p className="ex-correction-muted">{labels[0]}</p>}
+      {labels.length > 1 && (
+        <ul className="ex-correction-list">
+          {labels.map((label) => <li key={label} className="ex-correction-muted">{label}</li>)}
+        </ul>
+      )}
+
+      {submittedParts.length > 0 && <p className="ex-correction-metadata">{submittedParts.join(' · ')}</p>}
+    </Stack>
+  )
+}
+
+/**
+ * Paso «Revisar»: contexto del envío y una sola tarjeta con lo que pidió el comité
+ * y lo que envió el investigador. La decisión se toma con los botones del pie.
+ */
 export function AssessmentReviewStep({
-  protocolId,
+  protocol,
+  reviews,
   submission,
   observations,
   split,
   selectedOptional,
   onToggleOptional,
-  decision,
-  onDecisionChange,
-  detail,
-  onDetailChange,
-  reportFile,
-  onReportFileChange,
-  editStructure,
-  onEditStructureChange,
-  resultError = null,
-  commentError = null,
   busy,
 }: AssessmentReviewStepProps) {
   const id = useId()
-  const switchId = useId()
-  const resultErrorId = `${id}-result-error`
-  const commentErrorId = `${id}-detail-error`
   const requiredIds = new Set(split.required)
   const isDischarge = submission.kind === 'DISCHARGE'
-  const notice = acceptanceNotice(submission.files)
+  const hasInformative = observations.some((observation) => !requiredIds.has(observation.id))
+  const requiredObservations = observations.filter((observation) => requiredIds.has(observation.id))
+  const informativeObservations = observations.filter((observation) => !requiredIds.has(observation.id))
+  const hasDataChanges = (submission.dataChanges?.length ?? 0) > 0
 
   return (
-    <Grid gap={5} columns={1} className="ex-correction-selection">
-      <Grid as="section" gap={3} columns={1} className="ex-protocolo-expediente--min-w-0" aria-label="Observaciones que se evaluarán">
-        <h3 className="ex-correction-heading">Observaciones incluidas en el envío</h3>
-        {split.required.length > 0 && (
-          <p className="ex-correction-message">
-            Esta evaluación se aplicará a todas las observaciones con pedido de este envío ({split.required.length}).
-          </p>
-        )}
-        <Stack gap={2}>
-          {observations.map((observation) => (
-            <Stack
-              as="div"
-              gap={3}
-              key={observation.id}
-              className="ex-correction-observation"
-            >
-              <Checkbox
-                label={
-                  <span>
-                    {observation.committee} · {observation.text}
-                    {requiredIds.has(observation.id) ? ' (requerida)' : ' (informativa, opcional)'}
-                  </span>
-                }
-                checked={requiredIds.has(observation.id) || selectedOptional.has(observation.id)}
-                disabled={busy || requiredIds.has(observation.id)}
-                onChange={(checked) => onToggleOptional(observation.id, checked)}
-              />
-            </Stack>
-          ))}
-        </Stack>
-      </Grid>
-
-      <Alert tone="info">
-        {isDischarge
-          ? 'Al aceptar el descargo, la observación queda corregida sin aplicar archivos ni datos. Si rechazas, indica el motivo para que el investigador vuelva a responder.'
-          : 'Al aceptar se promueven los archivos enviados. Opcionalmente puedes modificar los campos del protocolo en los siguientes pasos antes de confirmar.'}
-      </Alert>
-
-      {submission.detail && (
-        <Grid as="section" gap={2} columns={1} aria-label={isDischarge ? 'Detalle del descargo' : 'Detalle del envío'}>
-          <h3 className="ex-correction-heading">{isDischarge ? 'Detalle del descargo' : 'Detalle del investigador'}</h3>
-          <p className="ex-correction-observation__text">{submission.detail}</p>
-        </Grid>
-      )}
-
-      {!isDischarge && (
-        <Grid as="section" gap={3} columns={1} className="ex-protocolo-expediente--min-w-0" aria-label="Archivos del intento">
-          <h3 className="ex-correction-heading">Archivos del intento</h3>
-          {submission.files.length > 0 ? (
-            <SubmissionFilesReview protocolId={protocolId} scope="staff" files={submission.files} />
-          ) : (
-            <p className="ex-correction-muted">Este envío no incluye archivos adjuntos.</p>
-          )}
-          {notice && <Alert tone="info">{notice}</Alert>}
-        </Grid>
-      )}
-
-      {!isDischarge && submission.dataChanges?.length > 0 && (
-        <Grid as="section" gap={3} columns={1} className="ex-protocolo-expediente--min-w-0" aria-label="Datos propuestos">
-          <h3 className="ex-correction-heading">Datos propuestos</h3>
-          <SubmissionDataChanges submission={submission} />
-        </Grid>
-      )}
-
-      {/* RadioCardGroup no expone aria-invalid ni aria-describedby: el estado inválido va en el contenedor
-          del grupo con role="group", que sí los admite, y el texto de error, con role="alert", se anuncia al aparecer. */}
-      <Stack gap={2} role="group" aria-invalid={resultError ? true : undefined} aria-describedby={resultError ? resultErrorId : undefined}>
-        <RadioCardGroup
-          className="ex-correction-required-legend"
-          legend="Resultado de la evaluación"
-          value={decision === '' ? null : decision}
-          onChange={onDecisionChange}
-          disabled={busy}
-          options={[
-            { value: 'ACCEPTED', label: REJECTION_VOCABULARY.acceptDecision },
-            { value: 'REJECTED', label: REJECTION_VOCABULARY.rejectDecision },
-          ]}
-        />
-        {resultError && <p role="alert" id={resultErrorId} className="ex-review-error">{resultError}</p>}
-      </Stack>
-
-      {decision === 'ACCEPTED' && (
-        <Stack gap={2} className="ex-correction-observation">
-          <Stack direction="row" align="center" justify="between" gap={3}>
-            <Stack gap={1}>
-              <span id={`${switchId}-label`} className="ex-correction-heading">
-                Realizar cambios en la estructura del protocolo
-              </span>
-              <span className="ex-correction-muted">
-                Opcional: actualiza expediente, líneas, equipo, institución, pago o documentos antes de finalizar. Los campos cambiados se guardarán y se mostrarán al investigador.
-              </span>
-            </Stack>
-            {/* hrl-nativo: Switch de @hrl/core-ui no expone aria-labelledby/ref consistentemente en wizards. */}
-            <button
-              type="button"
-              role="switch"
-              id={switchId}
-              className="ex-wizard-institutional__switch"
-              aria-checked={editStructure}
-              aria-labelledby={`${switchId}-label`}
-              disabled={busy}
-              onClick={() => onEditStructureChange(!editStructure)}
-            >
-              <span className="ex-wizard-institutional__thumb" />
-            </button>
-          </Stack>
-        </Stack>
-      )}
-
-      <Grid as="div" gap={2} columns={1}>
-        <label htmlFor={`${id}-detail`} className="ex-form-label">
-          Comentario de revisión<span aria-hidden="true" className="ex-wizard-required"> *</span>
-        </label>
-        {/* hrl-nativo: el kit no tiene textarea; conserva id, maxLength y required. */}
-        <textarea
-          data-slot="textarea"
-          className="ex-protocolo-expediente__input"
-          id={`${id}-detail`}
-          value={detail}
-          onChange={(event) => onDetailChange(event.target.value)}
-          placeholder={
-            decision === 'REJECTED'
-              ? 'Explica qué falta corregir para que el investigador pueda subsanar nuevamente.'
-              : 'Describe el resultado de la revisión (se notificará al investigador).'
-          }
-          maxLength={2000}
-          rows={4}
-          required
-          aria-invalid={commentError ? true : undefined}
-          aria-describedby={commentError ? commentErrorId : undefined}
-          disabled={busy}
-        />
-        {commentError && <p role="alert" id={commentErrorId} className="ex-review-error">{commentError}</p>}
-      </Grid>
-
-      <SingleFileSlot
-        slot="attachment"
-        label="Informe de revisión (opcional)"
-        description="JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB."
-        value={reportFile ? { kind: 'local', file: reportFile } : null}
-        uploading={busy}
-        onFiles={([next]) => onReportFileChange(next ?? null)}
-        onRemove={() => onReportFileChange(null)}
+    <Stack gap={5}>
+      <AssessmentContextCard
+        protocol={protocol}
+        reviews={reviews}
+        submission={submission}
+        observations={observations}
       />
-    </Grid>
+
+      <Stack as="section" gap={4} className="ex-surface" aria-labelledby={`${id}-requested`}>
+        <Stack gap={3}>
+          <h3 id={`${id}-requested`} className="ex-correction-heading">Lo que se pidió</h3>
+
+          {requiredObservations.length === 1 ? (
+            <p className="ex-correction-observation__text">{requiredObservations[0]?.text}</p>
+          ) : requiredObservations.length > 1 ? (
+            <ul className="ex-correction-list">
+              {requiredObservations.map((observation) => (
+                <li key={observation.id}>
+                  <p className="ex-correction-observation__text">{observation.text}</p>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {hasInformative && (
+            <Stack gap={2}>
+              <h4 className="ex-form-label">Informativas (opcionales)</h4>
+              <Stack gap={2}>
+                {informativeObservations.map((observation) => (
+                  <Checkbox
+                    key={observation.id}
+                    label={<span>{observation.text}</span>}
+                    checked={selectedOptional.has(observation.id)}
+                    disabled={busy}
+                    onChange={(checked) => onToggleOptional(observation.id, checked)}
+                  />
+                ))}
+              </Stack>
+            </Stack>
+          )}
+        </Stack>
+
+        <Stack gap={3}>
+          <h3 className="ex-correction-heading">Lo que envió el investigador</h3>
+
+          {!isDischarge && submission.files.length > 0 && (
+            <>
+              <h4 className="ex-form-label">Archivos que se agregan o reemplazan</h4>
+              <ul className="ex-correction-list">
+                {submission.files.map((entry) => (
+                  <li className="ex-correction-file" key={entry.id}>
+                    <AssessmentFileRow protocolId={protocol.id} entry={entry} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {!isDischarge && hasDataChanges && (
+            <Stack gap={2}>
+              <h4 className="ex-form-label">Datos propuestos</h4>
+              <SubmissionDataChanges submission={submission} />
+            </Stack>
+          )}
+
+          {!isDischarge && submission.files.length === 0 && !hasDataChanges && (
+            <p className="ex-correction-muted">Este envío no agrega ni reemplaza archivos ni propone datos.</p>
+          )}
+
+          {isDischarge && (
+            <Alert tone="info">
+              Al aceptar el descargo, la observación queda corregida sin aplicar archivos ni datos. Si rechazas, indica el motivo para que el investigador vuelva a responder.
+            </Alert>
+          )}
+
+          {submission.detail.trim() !== '' && (
+            <Stack gap={1}>
+              <h4 className="ex-form-label">Comentario del investigador</h4>
+              <p className="ex-correction-observation__text">{submission.detail}</p>
+            </Stack>
+          )}
+        </Stack>
+      </Stack>
+    </Stack>
   )
 }

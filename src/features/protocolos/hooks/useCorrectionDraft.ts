@@ -31,7 +31,7 @@ export function useCorrectionDraftQuery(
 }
 
 type UploadFileInput = { file: File; item: CorrectionDraftItemInput }
-type UpdateFileInput = { fileId: string; item: CorrectionDraftItemInput }
+type UpdateFileInput = { fileId: string; item: CorrectionDraftItemInput; originalName?: string }
 
 export function useCorrectionDraftMutations(protocolId: string, scope: ProtocolFilesScope) {
   const queryClient = useQueryClient()
@@ -62,7 +62,7 @@ export function useCorrectionDraftMutations(protocolId: string, scope: ProtocolF
   })
 
   const updateFile = useMutation({
-    mutationFn: ({ fileId, item }: UpdateFileInput) => updateCorrectionDraftFile(protocolId, scope, fileId, item),
+    mutationFn: ({ fileId, item, originalName }: UpdateFileInput) => updateCorrectionDraftFile(protocolId, scope, fileId, item, originalName),
     onSuccess: (file) => {
       queryClient.setQueryData<CorrectionDraft>(key, (current) => current
         ? { ...current, files: current.files.map((item) => (item.id === file.id ? file : item)) }

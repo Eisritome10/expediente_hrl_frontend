@@ -196,7 +196,7 @@ test('correctionStepValidity replace prioriza invalid sobre incomplete', () => {
   )
 })
 
-test('correctionStepValidity summary rechaza detalle vacío o solo espacios', () => {
+test('correctionStepValidity summary es válido con detalle vacío u opcional', () => {
   assert.equal(
     correctionStepValidity({
       step: 'summary',
@@ -206,7 +206,7 @@ test('correctionStepValidity summary rechaza detalle vacío o solo espacios', ()
       uncoveredTasks: 0,
       detail: '',
     }),
-    'invalid',
+    'valid',
   )
   assert.equal(
     correctionStepValidity({
@@ -217,7 +217,7 @@ test('correctionStepValidity summary rechaza detalle vacío o solo espacios', ()
       uncoveredTasks: 0,
       detail: '   ',
     }),
-    'invalid',
+    'valid',
   )
 })
 

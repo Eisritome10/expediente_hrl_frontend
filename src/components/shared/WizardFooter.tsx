@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
-import { Button, Icon, Stack } from '@hrl/core-ui'
+import { type ReactNode, useContext, useEffect } from 'react'
+import { Button, Icon, Stack, cx } from '@hrl/core-ui'
+import { FocusBackContext } from '@/components/layout/FocusLayout'
 
 export interface WizardFooterProps {
-  /** Sin handler => se reserva el hueco (<span aria-hidden>) para conservar la alineación. */
+  /** Sin handler => se reserva el hueco (<span aria-hidden>) para conservar la alineación y no se publica retroceso en la barra superior. */
   onPrevious?: () => void
   previousDisabled?: boolean
   /** Texto del botón «Anterior». */
@@ -14,11 +15,40 @@ export interface WizardFooterProps {
 }
 
 export function WizardFooter({ onPrevious, previousDisabled, previousLabel = 'Anterior', hint, children }: WizardFooterProps) {
+  const backContext = useContext(FocusBackContext)
+
+  // En móvil «Anterior» vive en la barra superior de FocusLayout; el pie publica su handler.
+  useEffect(() => {
+    if (!backContext) return
+    if (!onPrevious) {
+      backContext.setBack(null)
+      return
+    }
+    backContext.setBack({ onPrevious, disabled: previousDisabled, label: previousLabel })
+    return () => backContext.setBack(null)
+  }, [backContext, onPrevious, previousDisabled, previousLabel])
+
   return (
-    <Stack direction="row" wrap align="center" justify="between" gap={2} data-slot="wizard-footer" className="ex-wizard-footer">
+    <Stack
+      direction="row"
+      wrap
+      align="center"
+      justify="between"
+      gap={2}
+      data-slot="wizard-footer"
+      className={cx('ex-wizard-footer', backContext !== null && 'ex-wizard-footer--back-in-header')}
+    >
       {onPrevious ? (
-        <Button type="button" tone="ghost" className="ex-wizard-footer__previous" disabled={previousDisabled} onClick={onPrevious}>
-          <Icon name="sh-chevron" className="ex-icon--back" />{previousLabel}
+        <Button
+          type="button"
+          tone="ghost"
+          className="ex-wizard-footer__previous"
+          aria-label={previousLabel}
+          disabled={previousDisabled}
+          onClick={onPrevious}
+        >
+          <Icon name="sh-chevron" className="ex-icon--back" />
+          <span className="ex-wizard-footer__previous-label">{previousLabel}</span>
         </Button>
       ) : (
         <span aria-hidden="true" className="ex-wizard-footer__spacer" />

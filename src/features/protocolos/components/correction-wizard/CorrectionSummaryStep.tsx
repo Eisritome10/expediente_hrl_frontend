@@ -2,12 +2,12 @@ import { useId } from 'react'
 import { Alert, Icon, Stack, cx, type IconName } from '@hrl/core-ui'
 import type { CorrectionDraftFile } from '@/types/entities'
 import { RadioCardGroup, type RadioCardOption } from '@/components/shared/RadioCardGroup'
+import { FileVisual } from '@/components/shared/FileVisual'
 import { COMMITTEE_COLOR_CLASSES } from '../committee-colors'
 import type { DataChangeRow, UncoveredTask } from '../correction-wizard-payload'
 import { groupWizardObservations, wizardChangeSections, type ChangeSection, type WizardObservation } from '../correction-wizard-tasks'
 import { documentDisplayNames } from '../document-labels'
-import { normalizeDocumentName } from '../protocol-file-rules'
-import { SummaryDocumentRow } from '../steps/ResumenStep'
+import { formatFileSize, normalizeDocumentName } from '../protocol-file-rules'
 
 const TASK_ICONS: Record<ChangeSection['kind'], IconName> = {
   FIELDS: 'sh-pencil',
@@ -73,10 +73,7 @@ export function CorrectionSummaryStep({
   })))
   const orderedFiles = [...files].sort((a, b) => a.order - b.order)
   const groups = groupWizardObservations(observations)
-  const hasDocuments = groups.some((group) => group.replaceDocuments.length > 0 || group.addDocuments.length > 0)
-  const detailHint = hasDocuments
-    ? 'Describe qué corregiste y por qué. Máximo 2000 caracteres.'
-    : 'Responde a la observación del comité. Máximo 2000 caracteres.'
+  const detailHint = 'Opcional. Describe qué corregiste y por qué. Máximo 2000 caracteres.'
   const groupFiles = (group: (typeof groups)[number]) => orderedFiles.filter((file) => (file.action === 'REPLACE'
     ? file.targetFileId !== null && group.replaceDocuments.some((document) => document.fileId === file.targetFileId)
     : group.addDocuments.some((name) => normalizeDocumentName(name) === normalizeDocumentName(file.documentName ?? ''))))
@@ -116,12 +113,16 @@ export function CorrectionSummaryStep({
                     {observationFiles.map((file) => {
                       const row = fileRow(file)
                       return <li key={file.id}>
-                        <SummaryDocumentRow
-                          title={row.title}
-                          draftFile={file}
-                          meta={`${row.label} · ${file.originalName}`}
-                          note={staleIds.has(file.id) ? 'Documento no vigente' : undefined}
-                        />
+                        <div className="ex-protocolo-files__file">
+                          <div className="ex-protocolo-files__file-head">
+                            <FileVisual name={file.originalName} />
+                            <Stack gap={1} className="ex-protocolo-files__body">
+                              <p className="ex-protocolo-files__name">{row.title}</p>
+                              <p className="ex-protocolo-files__meta">{`${row.label} · ${file.originalName} · ${formatFileSize(file.sizeBytes)}`}</p>
+                              {staleIds.has(file.id) && <p className="ex-correction-muted">Documento no vigente</p>}
+                            </Stack>
+                          </div>
+                        </div>
                       </li>
                     })}
                   </Stack>
@@ -144,7 +145,7 @@ export function CorrectionSummaryStep({
     </Stack>
 
     <Stack as="div" gap={2} className="ex-correction-section">
-      <label htmlFor={detailId} className="ex-correction-heading">Detalle de la corrección</label>
+      <label htmlFor={detailId} className="ex-correction-heading">Detalle de la corrección (opcional)</label>
       <p id={detailHintId} className="ex-correction-detail__hint">{detailHint}</p>
       {/* hrl-nativo: el kit no tiene textarea; conserva id, maxLength y aria-describedby. */}
       <textarea data-slot="textarea" className="ex-textarea ex-correction-detail"
@@ -153,7 +154,6 @@ export function CorrectionSummaryStep({
         onChange={(event) => onDetailChange(event.target.value)}
         maxLength={detailMaxLength}
         rows={5}
-        required
         disabled={disabled}
         aria-describedby={`${detailHintId} ${counterId}`}
       />

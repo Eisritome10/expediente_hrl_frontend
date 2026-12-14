@@ -18,6 +18,7 @@ import { getProtocolErrorMessage } from '../protocol-error-messages'
 import { validateProtocolFile } from '../protocol-file-rules'
 import { GENERAL_LINK, linksEqual } from '../observation-document-link'
 import { documentNameKey } from '../document-name-key'
+import { blockedNameMessage, blockedNameReason } from '../review-wizard-model'
 import { ObservationDocumentSelect } from '../ObservationDocumentSelect'
 import { SingleFileSlot } from '../SingleFileSlot'
 import { ObservationChangeSummary } from '../ObservationChangeSummary'
@@ -63,18 +64,31 @@ export function ReviewEditWizard({ source, review }: { source: ReviewWizardSourc
   const typeName = (id: string) => types.data?.find((type) => type.id === id)?.name ?? review.observations.find((item) => item.type?.id === id)?.type?.name ?? 'Sin tipo'
   const linkLabel = (observation: EditableObservationGroup) => observation.link?.mode === 'EXISTING' ? source.documents.find((document) => document.id === observation.link?.fileId)?.label ?? 'Documento no disponible' : observation.link?.mode === 'NEW' ? observation.link.documentName ? `Requiere documento nuevo: ${observation.link.documentName}` : 'Requiere documento nuevo' : 'General'
   const initialLink = (observation: EditableObservationGroup) => initial.observations.find((item) => item.id === observation.id)?.link ?? GENERAL_LINK
-  const requestError = (observation: EditableObservationGroup): string | null => {
-    if (!showErrors) return null
-    const single = reviewEditStepError('requests', [observation], editNote, validationContext)
-    if (single) return single
-    if (observation.grouped || observation.link?.mode !== 'NEW') return null
-    const key = documentNameKey(observation.link.documentName ?? '')
-    if (!key || linksEqual(observation.link, initialLink(observation))) return null
+  /**
+   * Motivos que no dependen del campo vacío (nombre bloqueado o repetido): se muestran siempre,
+   * porque el botón principal queda deshabilitado mientras existan.
+   */
+  const requestBlocker = (observation: EditableObservationGroup): string | null => {
+    const link = observation.link ?? GENERAL_LINK
+    const original = initialLink(observation)
+    if (observation.grouped || link.mode !== 'NEW' || linksEqual(link, original)) return null
+    const name = link.documentName ?? ''
+    const key = documentNameKey(name)
+    if (!key) return null
+    const reason = blockedNameReason(name, source.blocklist)
+    if (reason) return blockedNameMessage(reason, name)
     const duplicated = observations.some((other) => other.id !== observation.id && !other.grouped
       && other.link?.mode === 'NEW' && documentNameKey(other.link.documentName ?? '') === key)
     return duplicated ? 'Ya solicitaste un documento con ese nombre.' : null
   }
+  const requestError = (observation: EditableObservationGroup): string | null => {
+    const blocker = requestBlocker(observation)
+    if (blocker) return blocker
+    if (!showErrors) return null
+    return reviewEditStepError('requests', [observation], editNote, validationContext)
+  }
   const noteError = showErrors ? validateEditNote(editNote) : null
+  const stepIssue = (target: ReviewStepId) => reviewEditStepError(target, observations, editNote, validationContext)
   const exit = (path = source.detailPath) => {
     if (sending.current) return
     if (dirty) setExitTo(path)
@@ -128,8 +142,8 @@ export function ReviewEditWizard({ source, review }: { source: ReviewWizardSourc
     onNavigateCrumb={exit} onExit={() => exit()} exitDisabled={locked}
     aside={<FormStepper label="Pasos de la edición del dictamen" activeId={step} steps={REVIEW_STEP_ORDER.map((id) => ({ id, label: REVIEW_STEP_LABELS[id], state: id === step ? 'current' : 'pending', disabled: locked }))} onSelect={(id) => { const target = REVIEW_STEP_ORDER.find((item) => item === id); if (target) goTo(target) }} />}
     footer={<WizardFooter onPrevious={previous ? () => goTo(previous) : undefined} previousDisabled={locked}>
-      {next && <Button type="button" tone="cta" disabled={locked} onClick={() => goTo(next)}>Continuar: {REVIEW_STEP_LABELS[next]}<Icon name="sh-chevron" /></Button>}
-      {step === 'summary' && <Button type="button" tone="cta" loading={busy} loadingText="Guardar cambios" disabled={locked || types.isPending || types.isError} onClick={() => void save()}>Guardar cambios</Button>}
+      {next && <Button type="button" tone="cta" disabled={locked || stepIssue(step) !== null} onClick={() => goTo(next)}>Continuar: {REVIEW_STEP_LABELS[next]}<Icon name="sh-chevron" /></Button>}
+      {step === 'summary' && <Button type="button" tone="cta" loading={busy} loadingText="Guardar cambios" disabled={locked || types.isPending || types.isError || REVIEW_STEP_ORDER.some((target) => stepIssue(target) !== null)} onClick={() => void save()}>Guardar cambios</Button>}
     </WizardFooter>}>
     <form noValidate className="ex-review-page__form ex-review-edit" onSubmit={(event) => event.preventDefault()} onKeyDown={(event) => {
       const shortcut = reviewShortcut(event)
@@ -184,9 +198,11 @@ export function ReviewEditWizard({ source, review }: { source: ReviewWizardSourc
             return <Stack as="section" key={observation.id} gap={2} className="ex-review-edit__observation"><h4 className="ex-review-edit__heading">Observación {index + 1}</h4>{fields.filter((field) => field.before !== field.after).map((field) => <Stack key={field.label} gap={1} className="ex-review-edit__change"><p className="ex-review-edit__heading">{field.label}</p><p>Antes: {field.before}</p><p>Después: {field.after}</p></Stack>)}</Stack>
           })}
           <p className="ex-review-edit__report">Informe: {source.report?.originalName ?? 'Sin informe'}{file && <> → {file.name}</>}</p>
-          <label className="ex-form-label" htmlFor="review-edit-note">Motivo del cambio (se mostrará al investigador)</label>
+          <label className="ex-form-label" htmlFor="review-edit-note">
+            Motivo del cambio (se mostrará al investigador)<span data-slot="form-required" aria-hidden="true" className="ex-form-required"> *</span>
+          </label>
           {/* hrl-nativo: Input no ofrece textarea ni reenvía sus atributos. */}
-          <textarea className="ex-textarea" id="review-edit-note" required rows={3} maxLength={500} value={editNote} onChange={(event) => setEditNote(event.target.value)} aria-describedby={noteError ? 'review-edit-note-count review-edit-note-error' : 'review-edit-note-count'} aria-invalid={Boolean(noteError)} />
+          <textarea className="ex-textarea" id="review-edit-note" required aria-required="true" rows={3} maxLength={500} value={editNote} onChange={(event) => setEditNote(event.target.value)} aria-describedby={noteError ? 'review-edit-note-count review-edit-note-error' : 'review-edit-note-count'} aria-invalid={Boolean(noteError)} />
           <p id="review-edit-note-count" className="ex-review-note">{editNote.length}/500</p>
           {noteError && <p id="review-edit-note-error" role="alert" className="ex-review-error">{noteError}</p>}
           <p className="ex-review-summary__notice">Al guardar se notificará por correo al equipo del protocolo. El estado del protocolo no cambia.</p>

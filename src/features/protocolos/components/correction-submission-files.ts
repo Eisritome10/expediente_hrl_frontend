@@ -218,6 +218,8 @@ export function correctionErrorMessage(code: string | undefined): string | null 
       return 'La evaluación está incompleta: debes decidir todas las observaciones con pedido de este envío antes de registrar la evaluación.'
     case 'CORRECTION_SUBMISSION_FILES_INVALID':
       return 'Los archivos de la subsanación no son válidos. Revisa que cada archivo tenga su acción y que no excedan los límites.'
+    case 'CORRECTION_SUBMISSION_OBSERVATION_NOT_FOUND':
+      return 'La observación no pertenece a esta subsanación.'
     case 'CORRECTION_SUBMISSION_DOCUMENT_BUSY':
       return 'Otro intento en revisión ya reserva ese documento o nombre. Espera a su evaluación o elige otro documento.'
     case 'CORRECTION_SUBMISSION_FILE_STALE':

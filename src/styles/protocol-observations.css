@@ -298,7 +298,6 @@
 .ex-protocolo-submission__action-label { font-weight: var(--weight-semibold); }
 .ex-protocolo-submission__document-label { min-width: 0; font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
 .ex-protocolo-submission__version { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: var(--text-xs); color: var(--muted-foreground); }
-.ex-protocolo-submission__filename { overflow-wrap: anywhere; font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--foreground); }
 .ex-protocolo-submission__compare,
 .ex-protocolo-submission__single {
   display: grid;
@@ -326,16 +325,6 @@
 }
 .ex-protocolo-submission__slot-label--old { color: var(--muted-foreground); }
 .ex-protocolo-submission__slot-label--new { color: var(--primary-text); }
-.ex-protocolo-submission__slot-file { min-width: 0; }
-.ex-protocolo-submission__slot-info { min-width: 0; flex: 1; }
-.ex-protocolo-submission__slot-meta {
-  font-family: var(--font-sans);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-xs);
-  color: var(--muted-foreground);
-}
-.ex-protocolo-submission__slot-actions { display: flex; align-items: center; gap: var(--space-2); }
-.ex-protocolo-submission__slot-actions .hrl-iconbtn { min-width: 44px; min-height: 44px; }
 @media (max-width: 639px) {
   .ex-protocolo-history:has(.ex-protocolo-observations__section) > .ex-protocolo-history__content { padding: var(--space-2); }
   .ex-protocolo-observations__observation > .ex-protocolo-observations__body,
@@ -343,6 +332,7 @@
   .ex-protocolo-submission__file,
   .ex-protocolo-submission__slot { padding: var(--space-2); }
 }
+.ex-protocolo-submission__slot.ex-protocolo-submission__slot--file { border: 0; background: transparent; padding: 0; }
 @media (min-width: 768px) {
   .ex-protocolo-submission__compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

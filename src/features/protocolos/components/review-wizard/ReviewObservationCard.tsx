@@ -36,7 +36,9 @@ export function ReviewObservationCard({ observation, observationTypes, committee
       {issues.length > 0 && <Badge tone="none" label="Incompleta" />}
     </Stack>
     <Stack gap={2} className="ex-review-observation__field">
-      <label htmlFor={`${id}-type`} className="ex-form-label">Tipo de observación</label>
+      <label htmlFor={`${id}-type`} className="ex-form-label">
+        Tipo de observación<span data-slot="form-required" aria-hidden="true" className="ex-form-required"> *</span>
+      </label>
       <Combobox id={`${id}-type`} label="Tipo de observación" value={observation.typeId}
         options={types.map((type) => ({ id: type.id, label: type.name, meta: type.description }))}
         placeholder="Selecciona el tipo de observación" onChange={(typeId) => onChange({ typeId })}
@@ -45,7 +47,9 @@ export function ReviewObservationCard({ observation, observationTypes, committee
       {error('TYPE')}
     </Stack>
     <Stack gap={2}>
-      <label htmlFor={`${id}-text`} className="ex-form-label">Descripción</label>
+      <label htmlFor={`${id}-text`} className="ex-form-label">
+        Descripción<span data-slot="form-required" aria-hidden="true" className="ex-form-required"> *</span>
+      </label>
       {/* hrl-nativo: el kit no tiene textarea con id, maxLength y atributos ARIA. */}
       <textarea className="ex-textarea" id={`${id}-text`} value={observation.text} rows={4} maxLength={REVIEW_TEXT_MAX_LENGTH}
         aria-required="true" aria-invalid={invalid('TEXT')} aria-describedby={`${id}-count ${errorId('TEXT')}`}

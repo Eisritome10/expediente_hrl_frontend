@@ -44,6 +44,7 @@
   min-inline-size: 0;
   padding: var(--space-3);
   border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   background: var(--muted);
 }
 .ex-correction-observation--selectable {
@@ -53,6 +54,7 @@
   min-block-size: 44px;
   padding-inline-start: var(--space-4);
   cursor: pointer;
+  overflow: hidden;
 }
 .ex-correction-observation--selectable::before {
   position: absolute;
@@ -236,40 +238,6 @@
   inset: -10px;
   content: '';
 }
-.ex-correction-document__file { min-inline-size: 0; }
-.ex-correction-document__file.ex-protocolo-files__file {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.ex-correction-document__file .ex-protocolo-files__file-head {
-  gap: var(--space-2);
-  padding: 0;
-}
-.ex-correction-document__file-visual {
-  inline-size: 2rem;
-  min-block-size: 2rem;
-  padding: 0;
-  border-radius: var(--radius);
-}
-.ex-correction-document__file-visual .ex-file-visual__glyph {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-}
-.ex-correction-document__file-visual .ex-file-visual__extension { display: none; }
-.ex-correction-document__icon.hrl-iconbtn,
-.ex-correction-document__icon.hrl-btn {
-  min-height: 44px;
-  min-width: 44px;
-  flex-shrink: 0;
-}
-.ex-correction-document__file .ex-protocolo-files__name {
-  overflow-wrap: anywhere;
-  font-size: var(--text-sm);
-  line-height: var(--leading-tight);
-}
-.ex-correction-document__file .ex-protocolo-files__meta { font-size: var(--text-xs); }
 /* El aviso vive en un contenedor siempre montado para `aria-live`; cuando está
    vacío no debe añadir separación en la tarjeta compacta. */
 .ex-correction-document__feedback:empty { margin-block-start: calc(var(--space-2) * -1); }
@@ -323,6 +291,39 @@
 
 [class^='ex-correction-'][hidden] { display: none; }
 
+/* Lista sin estilos por defecto para las filas compactas de la evaluación. */
+.ex-correction-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Cada archivo del envío usa la tarjeta estándar del proyecto; aquí solo se resetea el ítem de lista. */
+.ex-correction-file {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Lista de observaciones incluidas del resumen de evaluación. */
+.ex-correction-summary__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+.ex-correction-summary__item {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 640px) {
   .ex-correction-exit__actions { flex-direction: row; justify-content: space-between; }
 }
@@ -332,3 +333,6 @@
   .ex-correction-document__input, .ex-correction-detail,
   .ex-correction-page__back { transition: none; }
 }
+
+/* Contiene los elementos absolutos (.ex-protocolo-files__sr) para que no extiendan el documento. */
+.ex-assessment__form { position: relative; }

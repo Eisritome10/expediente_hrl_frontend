@@ -52,8 +52,10 @@ export function ReviewRequestsStep({ observations, documents, suggestions, showE
           summary={countLabel(documentsCount, 'documento elegido', 'documentos elegidos')}
           error={docsError ? 'Elige al menos un documento' : undefined}
           hasStoredContent={observation.fileIds.length > 0}>
-          <label className="ex-form-label" htmlFor={`${id}-files`}>Documentos a modificar</label>
-          <MultiCombobox id={`${id}-files`} label="Documentos a modificar" options={documents} value={observation.fileIds} onChange={(fileIds) => update({ fileIds })} placeholder="Agregar documento..." aria-invalid={docsError} />
+          <label className="ex-form-label" htmlFor={`${id}-files`}>
+            Documentos a modificar<span data-slot="form-required" aria-hidden="true" className="ex-form-required"> *</span>
+          </label>
+          <MultiCombobox id={`${id}-files`} label="Documentos a modificar" options={documents} value={observation.fileIds} onChange={(fileIds) => update({ fileIds })} placeholder="Agregar documento..." aria-invalid={docsError} aria-required="true" />
           <p className="ex-review-requests__count" aria-live="polite">{countLabel(documentsCount, 'documento elegido', 'documentos elegidos')}</p>
         </ReviewRequestCard>
       )}
@@ -63,10 +65,12 @@ export function ReviewRequestsStep({ observations, documents, suggestions, showE
         summary={countLabel(requestedCount, 'documento nuevo', 'documentos nuevos')}
         error={requestedError}
         hasStoredContent={requestedCount > 0}>
-        <label className="ex-form-label" htmlFor={`${id}-requested`}>Documentos a agregar</label>
+        <label className="ex-form-label" htmlFor={`${id}-requested`}>
+          Documentos a agregar<span data-slot="form-required" aria-hidden="true" className="ex-form-required"> *</span>
+        </label>
         <RequestedDocumentsEditor id={`${id}-requested`} value={observation.requestedDocuments}
           onChange={(requestedDocuments) => update({ requestedDocuments })}
-          suggestions={suggestions} showError={requestedEmpty} existing={existing} pendingNames={pendingNames} />
+          suggestions={suggestions} showError={requestedEmpty} existing={existing} pendingNames={pendingNames} required />
         <p aria-live="polite" aria-atomic="true" className="ex-review-requests__limit">
           {countLabel(requestedCount, 'documento nuevo', 'documentos nuevos')} · {requestedCount} de {REQUESTED_DOCUMENTS_MAX}
         </p>

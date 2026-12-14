@@ -65,6 +65,30 @@ export function useCorrectionDraftFiles({ protocolId, scope, files, currentFiles
       setBusy(false)
     }
   }
+  const renameFile = async (file: CorrectionDraftFile, originalName: string): Promise<string | null> => {
+    if (lock.current) return 'Espera a que termine la operación actual.'
+    lock.current = true
+    setBusy(true)
+    try {
+      await mutations.updateFile.mutateAsync({
+        fileId: file.id,
+        item: {
+          action: file.action,
+          ...(file.action === 'REPLACE'
+            ? { targetFileId: file.targetFileId ?? undefined }
+            : { documentName: file.documentName ?? '' }),
+          ...(file.documentType != null ? { documentType: file.documentType } : {}),
+        },
+        originalName,
+      })
+      return null
+    } catch (error) {
+      return error instanceof TypeError ? 'No se pudo conectar con el servidor.' : getProtocolErrorMessage(error)
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
   const removeFile = async (fileId: string): Promise<string | null> => {
     if (lock.current) return 'Espera a que termine la operación actual.'
     lock.current = true
@@ -79,6 +103,6 @@ export function useCorrectionDraftFiles({ protocolId, scope, files, currentFiles
       setBusy(false)
     }
   }
-  return { busy, uploadToSlot, updateDocumentType, removeFile,
+  return { busy, uploadToSlot, updateDocumentType, renameFile, removeFile,
     loadFile: (file: CorrectionDraftFile) => () => downloadCorrectionDraftFile(protocolId, scope, file.id) }
 }

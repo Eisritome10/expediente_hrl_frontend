@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   applyUrlObservation,
   buildDraftPayload,
+  correctionDetailForSubmit,
   dataChangeRows,
   draftFileTitle,
   draftFilesToEntries,
@@ -442,7 +443,7 @@ test('staleDraftFileIds marca solo REPLACE con destino inválido y conserva el o
   assert.deepEqual(stale, ['b', 'c', 'd', 'e'])
 })
 
-test('uncoveredDocumentTasks no marca un REPLACE cubierto por un archivo', () => {
+test('uncoveredDocumentTasks no marca un REPLACE cubierto por un archivo del mismo documento', () => {
   const currentFiles = [
     { id: 'f1', kind: 'PROTOCOL', documentName: 'Protocolo', current: true, version: 2, documentId: 'd1' },
   ]
@@ -472,7 +473,39 @@ test('uncoveredDocumentTasks marca un REPLACE sin archivo que lo cubra', () => {
   ])
 })
 
-test('uncoveredDocumentTasks deja sin cubrir un hint con destino no vigente', () => {
+test('uncoveredDocumentTasks cubre por documentId aunque el REPLACE apunte a otra versión', () => {
+  const currentFiles = [
+    { id: 'f1', kind: 'ATTACHMENT', documentName: 'Consentimiento', current: false, version: 1, documentId: 'd1' },
+    { id: 'f2', kind: 'ATTACHMENT', documentName: 'Consentimiento', current: true, version: 2, documentId: 'd1' },
+  ]
+
+  const uncovered = uncoveredDocumentTasks(
+    [{ id: 'o1', document: { fileId: 'f1', documentId: 'd1', documentName: 'Consentimiento', kind: 'ATTACHMENT' } }],
+    [{ action: 'REPLACE', targetFileId: 'f2' }],
+    currentFiles,
+  )
+
+  assert.deepEqual(uncovered, [])
+})
+
+test('uncoveredDocumentTasks deja sin cubrir un REPLACE que apunta a otro documento', () => {
+  const currentFiles = [
+    { id: 'f1', kind: 'ATTACHMENT', documentName: 'Consentimiento', current: true, version: 1, documentId: 'd1' },
+    { id: 'f2', kind: 'ATTACHMENT', documentName: 'Protocolo', current: true, version: 1, documentId: 'd2' },
+  ]
+
+  const uncovered = uncoveredDocumentTasks(
+    [{ id: 'o1', document: { fileId: 'f1', documentId: 'd1', documentName: 'Consentimiento', kind: 'ATTACHMENT' } }],
+    [{ action: 'REPLACE', targetFileId: 'f2' }],
+    currentFiles,
+  )
+
+  assert.deepEqual(uncovered, [
+    { observationId: 'o1', kind: 'REPLACE', label: 'Reemplazar «Consentimiento»' },
+  ])
+})
+
+test('uncoveredDocumentTasks deja sin cubrir un REPLACE cuyo destino no está vigente', () => {
   const currentFiles = [
     { id: 'f1', kind: 'PROTOCOL', documentName: 'Protocolo', current: true, version: 2, documentId: 'd1' },
   ]
@@ -488,7 +521,33 @@ test('uncoveredDocumentTasks deja sin cubrir un hint con destino no vigente', ()
   ])
 })
 
-test('uncoveredDocumentTasks deja sin cubrir el segundo ADD cuando hay un solo archivo ADD', () => {
+test('uncoveredDocumentTasks cuenta ADD sin emparejar nombres: un pedido con varios archivos ADD queda cubierto', () => {
+  const uncovered = uncoveredDocumentTasks(
+    [{ id: 'o1', requiresNewDocument: true, document: null }],
+    [
+      { action: 'ADD', targetFileId: null },
+      { action: 'ADD', targetFileId: null },
+      { action: 'ADD', targetFileId: null },
+    ],
+    [],
+  )
+
+  assert.deepEqual(uncovered, [])
+})
+
+test('uncoveredDocumentTasks marca un ADD sin archivos', () => {
+  const uncovered = uncoveredDocumentTasks(
+    [{ id: 'o1', requiresNewDocument: true, document: null }],
+    [],
+    [],
+  )
+
+  assert.deepEqual(uncovered, [
+    { observationId: 'o1', kind: 'ADD', label: 'Agregar un documento nuevo' },
+  ])
+})
+
+test('uncoveredDocumentTasks asigna los ADD faltantes a los primeros pedidos y no empareja por nombre', () => {
   const uncovered = uncoveredDocumentTasks(
     [
       { id: 'o1', requiresNewDocument: true, document: null },
@@ -499,7 +558,7 @@ test('uncoveredDocumentTasks deja sin cubrir el segundo ADD cuando hay un solo a
   )
 
   assert.deepEqual(uncovered, [
-    { observationId: 'o2', kind: 'ADD', label: 'Agregar un documento nuevo' },
+    { observationId: 'o1', kind: 'ADD', label: 'Agregar un documento nuevo' },
   ])
 })
 
@@ -678,4 +737,10 @@ test('Datos es opcional y solo valida cambios, incluso con valores originales in
   assert.deepEqual(proposed, { title: 'TITULO NUEVO' })
   assert.equal(validateProposedDraft(changed, Object.keys(proposed)), null)
   assert.ok(validateProposedDraft({ ...changed, title: '' }, ['title']))
+})
+
+test('correctionDetailForSubmit recorta el detalle y conserva vacío sin texto por defecto', () => {
+  assert.equal(correctionDetailForSubmit(''), '')
+  assert.equal(correctionDetailForSubmit('   '), '')
+  assert.equal(correctionDetailForSubmit('  Corregí el título.  '), 'Corregí el título.')
 })
