@@ -6,6 +6,7 @@ import {
   unadoptedDraftAttachments,
   incompleteWizardRows,
   hasWizardDraftFiles,
+  attachmentsWithoutType,
   defaultDraftFileName,
   draftFileExtension,
 } from '../src/features/protocolos/components/protocol-draft-files.ts'
@@ -105,6 +106,15 @@ test('hasWizardDraftFiles detecta algún adjunto cargado', () => {
   assert.equal(hasWizardDraftFiles({ attachments: [null, null] }), false)
   assert.equal(hasWizardDraftFiles({ attachments: [draftFile()] }), true)
   assert.equal(hasWizardDraftFiles({ attachments: [null, draftFile()] }), true)
+})
+
+test('attachmentsWithoutType marca los adjuntos con archivo pero sin tipo de documento', () => {
+  const typed = draftFile({ id: 'con-tipo', documentType: 'CONSENTIMIENTO INFORMADO' })
+  const empty = draftFile({ id: 'sin-tipo', documentType: null })
+  const blank = draftFile({ id: 'en-blanco', documentType: '   ' })
+  assert.deepEqual(attachmentsWithoutType({ attachments: [typed] }), [])
+  assert.deepEqual(attachmentsWithoutType({ attachments: [typed, empty, null, blank] }).map((file) => file.id), ['sin-tipo', 'en-blanco'])
+  assert.deepEqual(attachmentsWithoutType({ attachments: [null] }), [])
 })
 
 test('defaultDraftFileName quita la extensión y aplica MAYÚSCULAS sin sufijos automáticos', () => {

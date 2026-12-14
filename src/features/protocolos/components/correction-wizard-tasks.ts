@@ -14,6 +14,7 @@ export type WizardObservation = {
   editableFields: string[]
   requiresNewDocument: boolean
   requestedDocumentName?: string | null
+  reviewComment?: string | null
   document: ObservationDocument | null
 }
 
@@ -25,6 +26,7 @@ type WizardReviewLike = {
     id: string | null
     status?: string
     groupId?: string | null
+    reviewComment?: string | null
     resolvedAt: string | null
     type: { name: string } | null
     text: string
@@ -58,6 +60,9 @@ export function wizardObservationsFromReviews(
         requiresNewDocument: observation.requiresNewDocument,
         ...(observation.requestedDocumentName !== undefined
           ? { requestedDocumentName: observation.requestedDocumentName }
+          : {}),
+        ...(observation.reviewComment !== undefined
+          ? { reviewComment: observation.reviewComment }
           : {}),
         document: observation.document,
       })
@@ -187,7 +192,9 @@ export function observationTasks(
   o: Pick<WizardObservation, 'editableFields' | 'requiresNewDocument' | 'document'> & { text?: string },
 ): ObservationTask[] {
   const tasks: ObservationTask[] = []
-  if (o.document) {
+  if (o.document?.removed) {
+    tasks.push({ kind: 'ADD', label: `Agregar «${o.document.documentName ?? 'Documento'}»` })
+  } else if (o.document) {
     tasks.push({ kind: 'REPLACE', label: `Reemplazar «${o.document.documentName ?? 'Documento'}»` })
   }
   if (o.requiresNewDocument) {

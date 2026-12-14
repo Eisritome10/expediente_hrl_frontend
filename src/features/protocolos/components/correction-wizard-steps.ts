@@ -36,8 +36,9 @@ type StepObservation = Pick<WizardObservation, 'editableFields' | 'requiresNewDo
 /** Indica si el paso tiene tareas para las observaciones seleccionadas. */
 export function stepApplies(step: CorrectionStepId, selection: readonly StepObservation[], scope: 'staff' | 'mine' = 'mine'): boolean {
   if (step === 'data') return scope === 'staff'
-  if (step === 'replace') return selection.some((o) => o.document !== null)
-  if (step === 'add') return selection.some((o) => o.requiresNewDocument)
+  // Un documento retirado no se puede reemplazar: se cubre agregando uno nuevo.
+  if (step === 'replace') return selection.some((o) => o.document !== null && o.document.removed !== true)
+  if (step === 'add') return selection.some((o) => o.requiresNewDocument || o.document?.removed === true)
   return true
 }
 

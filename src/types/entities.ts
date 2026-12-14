@@ -321,6 +321,8 @@ export interface CorrectionDraftFile {
   order: number
   createdAt: string
   updatedAt: string
+  /** `true` si el archivo es idéntico a la versión vigente que reemplaza. No bloquea el envío. */
+  unchanged?: boolean
 }
 
 export interface CorrectionDraft {
@@ -438,6 +440,8 @@ export interface ObservationDocument {
   documentName: string | null
   version: number
   superseded: boolean
+  /** `true` cuando no queda ninguna versión vigente de la línea: se subsana con un documento nuevo. */
+  removed: boolean
 }
 
 /** Una observación de un dictamen. `type` es null en dictámenes anteriores a la clasificación por tipo. */

@@ -74,6 +74,14 @@ test('visibleCorrectionSteps con solo documento incluye replace', () => {
   ])
 })
 
+test('un documento retirado cambia el reemplazo por un documento nuevo', () => {
+  const removed = { ...DOCUMENT, removed: true }
+  assert.deepEqual(visibleCorrectionSteps([obs({ document: removed })]), ['add', 'summary'])
+  assert.equal(stepApplies('replace', [obs({ document: removed })]), false)
+  assert.equal(stepApplies('add', [obs({ document: removed })]), true)
+  assert.equal(stepApplies('add', [obs({ document: DOCUMENT })]), false)
+})
+
 test('visibleCorrectionSteps con requiresNewDocument incluye replace', () => {
   assert.deepEqual(visibleCorrectionSteps([obs({ requiresNewDocument: true })]), [
     'add',

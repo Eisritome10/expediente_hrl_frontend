@@ -19,6 +19,8 @@ export interface AssessmentConfirmStepProps {
   onEditStructureChange: (enabled: boolean) => void
   /** El paso está visible: al rechazar se enfoca el comentario obligatorio. */
   active: boolean
+  /** El usuario intentó confirmar: revela el error del comentario sin esperar al blur. */
+  commentAttempted?: boolean
   busy: boolean
 }
 
@@ -42,6 +44,7 @@ export function AssessmentConfirmStep({
   editStructure,
   onEditStructureChange,
   active,
+  commentAttempted = false,
   busy,
 }: AssessmentConfirmStepProps) {
   const id = useId()
@@ -50,15 +53,19 @@ export function AssessmentConfirmStep({
   const reportPanelId = `${id}-report`
   const commentRef = useRef<HTMLTextAreaElement>(null)
   const [reportOpen, setReportOpen] = useState(false)
+  const [commentTouched, setCommentTouched] = useState(false)
   /** Con archivo o error la zona del informe no se puede plegar. */
   const reportExpanded = reportOpen || reportFile !== null || Boolean(reportError)
   const rejecting = decision === 'REJECTED'
-  const commentError = rejecting && !detail.trim() ? REJECT_COMMENT_REQUIRED : null
+  const commentError = rejecting && (commentTouched || commentAttempted) && !detail.trim()
+    ? REJECT_COMMENT_REQUIRED
+    : null
 
-  // Al rechazar el comentario es obligatorio: se enfoca al llegar al paso.
+  // Al rechazar el comentario es obligatorio: se enfoca al llegar al paso y al
+  // intentar confirmar sin comentario.
   useEffect(() => {
-    if (active && rejecting && !detail.trim()) commentRef.current?.focus()
-  }, [active, rejecting, detail])
+    if (active && rejecting && (commentAttempted || !detail.trim())) commentRef.current?.focus()
+  }, [active, rejecting, detail, commentAttempted])
 
   const consequence = [
     decision === 'ACCEPTED'
@@ -92,6 +99,7 @@ export function AssessmentConfirmStep({
             ref={commentRef}
             value={detail}
             onChange={(event) => onDetailChange(event.target.value)}
+            onBlur={() => setCommentTouched(true)}
             placeholder={
               rejecting
                 ? 'Explica qué falta corregir para que el investigador pueda subsanar nuevamente.'

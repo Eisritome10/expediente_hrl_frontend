@@ -155,6 +155,14 @@ test('no muta entradas congeladas ni sus arrays u objetos anidados', () => {
   assert.deepEqual(input, before)
 })
 
+test('un documento retirado (removed) se cubre como documento nuevo y no como reemplazo', () => {
+  const removed = { fileId: 'f9', documentId: 'doc-9', documentName: 'Consentimiento', version: 2, superseded: true, removed: true }
+  const [merged] = mergeObservationGroups([observation({ groupId: 'g', document: removed })])
+  assert.deepEqual(merged.replaceDocuments, [])
+  assert.deepEqual(merged.addDocuments, ['Consentimiento'])
+  assert.equal(merged.document, removed)
+})
+
 test('addDocuments usa requestedDocumentName antes del sufijo del texto', () => {
   const [explicit] = mergeObservationGroups([observation({
     requiresNewDocument: true,

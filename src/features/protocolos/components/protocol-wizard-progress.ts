@@ -114,3 +114,11 @@ export function computeProtocolWizardFieldProgress(
 
   return { tipo, expediente, equipoInstitucion, pagoTecnicas, documentos }
 }
+
+/**
+ * El indicador no muestra 100% antes de completar el último paso: en los pasos
+ * de captura se conserva 99% aunque sus campos ya estén completos.
+ */
+export function clampWizardProgressPercent(percent: number, isLastStep: boolean): number {
+  return percent === 100 && !isLastStep ? 99 : percent
+}

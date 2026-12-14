@@ -18,7 +18,7 @@ import { getProtocolErrorMessage } from '../protocol-error-messages'
 import { validateProtocolFile } from '../protocol-file-rules'
 import { GENERAL_LINK, linksEqual } from '../observation-document-link'
 import { documentNameKey } from '../document-name-key'
-import { blockedNameMessage, blockedNameReason } from '../review-wizard-model'
+import { blockedNameMessage, blockedNameReason, requestedDocumentsCapacity, requestedDocumentsCapacityMessage, PROTOCOL_DOCUMENTS_MAX } from '../review-wizard-model'
 import { ObservationDocumentSelect } from '../ObservationDocumentSelect'
 import { SingleFileSlot } from '../SingleFileSlot'
 import { ObservationChangeSummary } from '../ObservationChangeSummary'
@@ -79,7 +79,17 @@ export function ReviewEditWizard({ source, review }: { source: ReviewWizardSourc
     if (reason) return blockedNameMessage(reason, name)
     const duplicated = observations.some((other) => other.id !== observation.id && !other.grouped
       && other.link?.mode === 'NEW' && documentNameKey(other.link.documentName ?? '') === key)
-    return duplicated ? 'Ya solicitaste un documento con ese nombre.' : null
+    if (duplicated) return 'Ya solicitaste un documento con ese nombre.'
+    if (original.mode !== 'NEW') {
+      const newLinks = observations.filter((item) => !item.grouped && item.link?.mode === 'NEW' && initialLink(item).mode !== 'NEW').length
+      const capacity = requestedDocumentsCapacity({
+        existing: source.existing.length,
+        pending: source.pendingRequests.length,
+        requested: newLinks,
+      })
+      if (capacity.exceeds) return `No puedes superar ${PROTOCOL_DOCUMENTS_MAX} adjuntos. ${requestedDocumentsCapacityMessage(capacity)}`
+    }
+    return null
   }
   const requestError = (observation: EditableObservationGroup): string | null => {
     const blocker = requestBlocker(observation)
@@ -88,7 +98,12 @@ export function ReviewEditWizard({ source, review }: { source: ReviewWizardSourc
     return reviewEditStepError('requests', [observation], editNote, validationContext)
   }
   const noteError = showErrors ? validateEditNote(editNote) : null
-  const stepIssue = (target: ReviewStepId) => reviewEditStepError(target, observations, editNote, validationContext)
+  const stepIssue = (target: ReviewStepId) => {
+    const base = reviewEditStepError(target, observations, editNote, validationContext)
+    if (base) return base
+    if (target === 'requests' || target === 'summary') return observations.map(requestBlocker).find((blocker) => blocker !== null) ?? null
+    return null
+  }
   const exit = (path = source.detailPath) => {
     if (sending.current) return
     if (dirty) setExitTo(path)

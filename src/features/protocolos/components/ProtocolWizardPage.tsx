@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import gsap from 'gsap'
 import { Button, Icon, Stack } from '@hrl/core-ui'
 import { FocusLayout } from '@/components/layout/FocusLayout'
-import { FormStepper } from '@/components/shared/form-stepper'
+import { FormStepper, type FormStepperStep } from '@/components/shared/form-stepper'
 import { WizardFooter } from '@/components/shared/WizardFooter'
 import { AutosaveBadge } from '@/features/protocolos/components/AutosaveBadge'
 import { notify } from '@/lib/notify'
@@ -36,9 +36,10 @@ import { HC_REVIEW_FEE, createProtocolFormDefaultValues, protocolFormSchema, pro
 import type { CreateProtocolInput } from '@/types/entities'
 import { PROTOCOL_WIZARD_STEPS } from '@/features/protocolos/components/protocol-wizard-steps'
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
-import { computeProtocolWizardFieldProgress } from '@/features/protocolos/components/protocol-wizard-progress'
+import { computeStepperProgress } from '@/components/shared/form-stepper-progress'
+import { clampWizardProgressPercent, computeProtocolWizardFieldProgress } from '@/features/protocolos/components/protocol-wizard-progress'
 import { useWizardDraftFiles } from '@/features/protocolos/hooks/useWizardDraftFiles'
-import { hasWizardDraftFiles, incompleteWizardRows } from '@/features/protocolos/components/protocol-draft-files'
+import { attachmentsWithoutType, hasWizardDraftFiles, incompleteWizardRows } from '@/features/protocolos/components/protocol-draft-files'
 import { promoteProtocolDraft } from '@/api/protocol-drafts'
 
 const STEP_RENDERERS: Record<Exclude<ProtocolStepKey, 'documentos' | 'resumen'>, () => ReactElement> = {
@@ -156,12 +157,17 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
   const wizardFiles = useWizardDraftFiles(methods, draftId)
   const attachedDocuments = useWatch({ control: methods.control, name: 'attachedDocuments' })
   const incompleteFiles = incompleteWizardRows(wizardFiles.files, attachedDocuments)
+  const filesWithoutType = attachmentsWithoutType(wizardFiles.files)
+  const documentsIncomplete = incompleteFiles.length > 0 || filesWithoutType.length > 0
+  const documentsError = incompleteFiles.length > 0
+    ? 'Completa el nombre y selecciona el archivo de cada adjunto, o quita la fila antes de continuar.'
+    : 'Falta el tipo de documento en algún adjunto. Edítalo y elige su tipo antes de continuar.'
   const registrationBusy = createProtocol.isPending || checkingRegistration || uploadingFiles || wizardFiles.busy
   // Esta lectura observa todos los datos sin publicar errores en react-hook-form.
   useProtocolPayment(methods)
   const watchedValues = useWatch({ control: methods.control }) as ProtocolFormValues
   const stepValidity = protocolStepValidity(watchedValues)
-  stepValidity.documentos &&= incompleteFiles.length === 0
+  stepValidity.documentos &&= !documentsIncomplete
   const stepFieldProgress = computeProtocolWizardFieldProgress(watchedValues, {
     maxStepReached,
     attachmentFiles: wizardFiles.files.attachments,
@@ -274,6 +280,17 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
 
   const currentStep = STEPS[stepIndex]
   const isLastStep = stepIndex === STEPS.length - 1
+  const wizardStepperSteps: FormStepperStep[] = STEPS.map((step, index) => ({
+    id: step.id,
+    label: step.label,
+    disabled: registrationBusy || createProtocol.isSuccess || index > maxStepReached,
+    isSummary: step.key === 'resumen',
+    completed: step.key === 'resumen' ? false : Boolean(stepValidity[step.key]),
+    progress: step.key === 'resumen' ? undefined : stepFieldProgress[step.key],
+    state: index === stepIndex ? 'current' : index > maxStepReached ? 'pending'
+      : step.key === 'resumen' ? 'review' : stepValidity[step.key] ? 'complete' : 'incomplete',
+  }))
+  const wizardProgressPercent = clampWizardProgressPercent(computeStepperProgress(wizardStepperSteps).percent, isLastStep)
   const isAmendment = methods.watch('isAmendment')
   const originalProtocolId = methods.watch('originalProtocolId')
   const { data: originalProtocol } = useProtocol(isAmendment && originalProtocolId ? originalProtocolId : null)
@@ -287,13 +304,13 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
   }
 
   const goNext = async () => {
-    if (navigationLock.current || registrationLock.current || registrationBusy || isLastStep) return
+    if (navigationLock.current || registrationLock.current || registrationBusy || isLastStep || registeredProtocolId !== null) return
     navigationLock.current = true
     try {
       const fields = protocolStepFields[currentStep.key]
       const isValid = fields.length === 0 || (await methods.trigger(fields, { shouldFocus: true }))
-      if (currentStep.key === 'documentos' && incompleteFiles.length) {
-        setFormError('Completa el nombre y selecciona el archivo de cada adjunto, o quita la fila antes de continuar.')
+      if (currentStep.key === 'documentos' && documentsIncomplete) {
+        setFormError(documentsError)
         return
       }
       setFormError(null)
@@ -340,8 +357,8 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
   }
 
   const openRegistration = async () => {
-    if (incompleteFiles.length) {
-      setFormError('Completa el nombre y selecciona el archivo de cada adjunto, o quita la fila antes de registrar.')
+    if (documentsIncomplete) {
+      setFormError(documentsError)
       goToStep(STEPS.findIndex((step) => step.key === 'documentos'))
       return
     }
@@ -365,10 +382,10 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
       return
     }
     setFormError(null)
-    if (incompleteWizardRows(wizardFiles.files, values.attachedDocuments).length) {
+    if (incompleteWizardRows(wizardFiles.files, values.attachedDocuments).length || attachmentsWithoutType(wizardFiles.files).length) {
       setConfirmOpen(false)
       setStepIndex(STEPS.findIndex((step) => step.key === 'documentos'))
-      setFormError('Completa el nombre y selecciona el archivo de cada adjunto, o quita la fila antes de registrar.')
+      setFormError('Completa el nombre, el archivo y el tipo de documento de cada adjunto, o quita la fila antes de registrar.')
       return
     }
     const hadFiles = hasWizardDraftFiles(wizardFiles.files)
@@ -467,16 +484,8 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
       status={<AutosaveBadge savedAt={savedAt} storageFailed={storageFailed} paused={externalChange !== null} />}
       aside={<FormStepper
         label="Pasos del registro"
-        steps={STEPS.map((step, index) => ({
-          id: step.id,
-          label: step.label,
-          disabled: registrationBusy || createProtocol.isSuccess || index > maxStepReached,
-          isSummary: step.key === 'resumen',
-          completed: step.key === 'resumen' ? false : Boolean(stepValidity[step.key]),
-          progress: step.key === 'resumen' ? undefined : stepFieldProgress[step.key],
-          state: index === stepIndex ? 'current' : index > maxStepReached ? 'pending'
-            : step.key === 'resumen' ? 'review' : stepValidity[step.key] ? 'complete' : 'incomplete',
-        }))}
+        percent={wizardProgressPercent}
+        steps={wizardStepperSteps}
         activeId={currentStep.id}
         onSelect={(id) => {
           const index = STEPS.findIndex((step) => step.id === id)
@@ -498,7 +507,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
               </Button>
             ) : (
               <Button data-slot="button" type="button" tone="cta" onClick={goNext}
-                disabled={registrationBusy || createProtocol.isSuccess} className="ex-wizard-page__continue">
+                disabled={registrationBusy || createProtocol.isSuccess || registeredProtocolId !== null} className="ex-wizard-page__continue">
                 {returnToSummary ? (
                   <>
                     <span className="ex-wizard-page__compact-label">Guardar</span>
@@ -584,7 +593,6 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
         )}
 
         {!createProtocol.isPending && !createProtocol.isSuccess && <ProtocolWizardExpedientNotice
-          expedientNumber={expedientNumber}
           registeredProtocolId={registeredProtocolId}
           onChangeNumber={changeExpedientNumber}
           onViewProtocol={() => { if (registeredProtocolId) navigate(`/protocolos/${registeredProtocolId}`) }}
@@ -663,7 +671,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
             <>
               ¿Confirmas registrar la enmienda del protocolo original{' '}
               <strong data-slot="protocol-confirm-original" className="ex-wizard-code">N° {originalProtocol?.expedientNumber ?? 'seleccionado'}</strong>? Revisa los datos del resumen antes
-              de continuar. Una vez registrada no se puede editar.
+              de continuar. El personal puede editar los datos mientras el protocolo no esté finalizado.
             </>
           ) : (
             <>
@@ -672,7 +680,7 @@ function ProtocolWizard({ userId, draftId, onRestart }: { userId: string; draftI
                 {expedientNumber || 'sin número de expediente'}
               </strong>
               ? Revisa los
-              datos del resumen antes de continuar. Una vez registrado no se puede editar.
+              datos del resumen antes de continuar. El personal puede editar los datos mientras el protocolo no esté finalizado.
             </>
           )
         }

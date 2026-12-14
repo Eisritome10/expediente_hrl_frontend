@@ -204,6 +204,7 @@ function AssessmentWizard({
   const [selectedOptional, setSelectedOptional] = useState<ReadonlySet<string>>(() => new Set(split.optional))
   const [decision, setDecision] = useState<'ACCEPTED' | 'REJECTED' | ''>('')
   const [detail, setDetail] = useState('')
+  const [commentAttempted, setCommentAttempted] = useState(false)
   const [reportFile, setReportFile] = useState<File | null>(null)
   const [editStructure, setEditStructure] = useState(false)
   const [activeId, setActiveId] = useState<WizardStepId>('revisar')
@@ -350,6 +351,7 @@ function AssessmentWizard({
   const chooseDecision = (next: 'ACCEPTED' | 'REJECTED') => {
     if (busy || selectionError) return
     setDecision(next)
+    setCommentAttempted(false)
     if (next === 'REJECTED') setEditStructure(false)
     setFormError('')
     goToStep('confirm')
@@ -439,6 +441,11 @@ function AssessmentWizard({
       goToStep('revisar')
       return
     }
+    if (decision === 'REJECTED' && !detail.trim()) {
+      // El comentario obligatorio se revela en el campo al intentar confirmar.
+      setCommentAttempted(true)
+      return
+    }
     if (confirmBlockMessage) {
       setFormError(confirmBlockMessage)
       if (confirmBlockMessage === SELECTION_REQUIRED_MESSAGE) goToStep('revisar')
@@ -508,7 +515,7 @@ function AssessmentWizard({
             tone="cta"
             loading={busy}
             loadingText="Confirmando evaluación"
-            disabled={busy || Boolean(confirmBlockMessage)}
+            disabled={busy || Boolean(selectionError) || Boolean(reportError)}
             onClick={() => void handleConfirm()}
           >
             Confirmar evaluación
@@ -621,6 +628,7 @@ function AssessmentWizard({
                   editStructure={editStructure}
                   onEditStructureChange={setEditStructure}
                   active={effectiveActiveId === 'confirm'}
+                  commentAttempted={commentAttempted}
                   busy={busy}
                 />
               )}

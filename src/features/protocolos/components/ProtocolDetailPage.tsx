@@ -13,7 +13,7 @@ import { useIsDesktop } from '@/hooks/useIsDesktop'
 import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useAllProtocolReviews } from '@/features/protocolos/hooks/useProtocolReviews'
 import { useReviewDraftQuery } from '@/features/protocolos/hooks/useReviewDraft'
-import { canObserveProtocol, reviewCommitteeFor } from '@/features/protocolos/components/review-wizard-model'
+import { canObserveProtocol, observeBlockMessage, reviewCommitteeFor } from '@/features/protocolos/components/review-wizard-model'
 import { canEditProtocol } from './protocol-edit-access'
 import { DetailRow as Row, DetailSection, ProtocolDataCard, ProtocolDetailHero } from './ProtocolDetailLayout'
 import { ProtocolJourney } from './ProtocolJourney'
@@ -136,6 +136,8 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
   const missingEthics = Boolean(cicClosed && !isFinalized && protocol && (!protocol.riskLevel || !protocol.reviewType))
   const reviewCommittee = reviewCommitteeFor(cicClosed)
   const canObserve = Boolean(protocol && !isFinalized && !loadingReviews && !reviewsError && !missingEthics && canObserveProtocol(roles, cicClosed))
+  // Con observaciones sin resolver no se ofrece un nuevo dictamen observado; se muestra el motivo.
+  const observeBlock = loadingReviews || reviewsError ? null : observeBlockMessage(reviewsData?.data ?? [])
   const reviewDraft = useReviewDraftQuery(protocol?.id ?? null, reviewCommittee, { enabled: canObserve })
   useEffect(() => {
     if (protocol && canAssessEthics && missingEthics && !loadingReviews && !reviewsError && autoOpenedFor.current !== protocol.id) {
@@ -180,8 +182,10 @@ export function ProtocolDetailPage({ committee = false }: { committee?: boolean 
       )}
       {canObserve && (
         <>
-          <Button tone="danger" onClick={() => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/observar`)}><Icon name="sh-warn" />{reviewDraft.data?.exists ? 'Continuar observación' : 'Observar'}</Button>
-          {reviewDraft.data?.exists && <StatusBadge tone="neutral">Borrador</StatusBadge>}
+          {observeBlock
+            ? <p className="ex-protocolo-detail__action-note">{observeBlock}</p>
+            : <Button tone="danger" onClick={() => navigate(`${committee ? '/comite' : '/protocolos'}/${protocol.id}/observar`)}><Icon name="sh-warn" />{reviewDraft.data?.exists ? 'Continuar observación' : 'Observar'}</Button>}
+          {!observeBlock && reviewDraft.data?.exists && <StatusBadge tone="neutral">Borrador</StatusBadge>}
           {!isObserved && <Button onClick={() => setReviewAction('approve')}><Icon name="sh-check" />Aprobar</Button>}
         </>
       )}

@@ -13,7 +13,7 @@ import { notify } from '@/lib/notify'
 import { ApiError } from '@/types/common'
 import { AutosaveBadge } from '@/features/protocolos/components/AutosaveBadge'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
-import { expandedObservationCount, expandObservations, stepObservationsError, validateWizardObservations } from '@/features/protocolos/components/review-wizard-model'
+import { expandedObservationCount, expandObservations, OBSERVE_BLOCK_MESSAGE, stepObservationsError, validateWizardObservations, requestedDocumentsCapacity, requestedDocumentsCapacityMessage } from '@/features/protocolos/components/review-wizard-model'
 import {
   REVIEW_STEP_LABELS, REVIEW_STEP_ORDER, nextReviewStep, prevReviewStep,
   reviewShortcut, reviewStepForErrorCode, reviewStepValidity, reviewStepperStates,
@@ -64,6 +64,10 @@ function WizardStatusScreen({ status, backTo, editing }: {
           <div data-slot="alert-title">Observación no disponible</div>
           <div data-slot="alert-description">Este protocolo no admite observaciones en este momento o no tienes permiso para registrarlas.</div>
         </div>}
+        {status === 'observe-blocked' && <div role="alert" data-slot="alert" className="ex-review-page__notice">
+          <div data-slot="alert-title">Observación no disponible</div>
+          <div data-slot="alert-description">{OBSERVE_BLOCK_MESSAGE}</div>
+        </div>}
         <Button type="button" tone="ghost" className="ex-review-action" onClick={() => navigate(backTo)}>Volver</Button>
       </>}
     </Stack>
@@ -110,11 +114,20 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
   const locked = busy || confirmOpen || exitOpen || !state.hydrated || types.isError
   const observationsError = validateWizardObservations(state.observations, source.blocklist)
   const stepRequirementsError = stepObservationsError(state.observations, source.blocklist)
+  const requestedCount = state.observations.reduce((count, observation) => count + (observation.addDocuments ? observation.requestedDocuments.length : 0), 0)
+  const documentCapacity = requestedDocumentsCapacity({
+    existing: source.existing.length,
+    pending: source.pendingRequests.length,
+    requested: requestedCount,
+  })
+  const attachmentError = documentCapacity.exceeds
+    ? `No puedes superar ${documentCapacity.max} adjuntos. ${requestedDocumentsCapacityMessage(documentCapacity)}`
+    : null
   const validity = {
     observations: reviewStepValidity({ step: 'observations', observations: state.observations, blocklist: source.blocklist }),
-    requests: reviewStepValidity({ step: 'requests', observations: state.observations, blocklist: source.blocklist }),
+    requests: reviewStepValidity({ step: 'requests', observations: state.observations, blocklist: source.blocklist, attachmentError }),
     report: reviewStepValidity({ step: 'report', observations: state.observations, blocklist: source.blocklist }),
-    summary: reviewStepValidity({ step: 'summary', observations: state.observations, blocklist: source.blocklist }),
+    summary: reviewStepValidity({ step: 'summary', observations: state.observations, blocklist: source.blocklist, attachmentError }),
   }
   const expandedCount = expandedObservationCount(state.observations)
   const stepperStates = reviewStepperStates({ current, maxStep: state.maxStep, validity, serverErrorStep })
@@ -125,7 +138,7 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
    * principal queda deshabilitado mientras existan. En Resumen no hay campos visibles y se
    * conserva el detalle completo.
    */
-  const stepError = current === 'summary' ? observationsError : stepRequirementsError
+  const stepError = current === 'summary' ? (attachmentError ?? observationsError) : (attachmentError ?? stepRequirementsError)
   const bannerError = formError ?? stepError
 
   useEffect(() => {

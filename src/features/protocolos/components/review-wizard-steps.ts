@@ -12,14 +12,16 @@ export const REVIEW_STEP_LABELS: Record<ReviewStepId, string> = {
 
 /** Con observations valida cada paso; observationsError conserva la firma anterior.
  * El informe es opcional; reportError es informativo y no afecta la validez. */
-export function reviewStepValidity({ step, observations, observationsError, blocklist }: {
+export function reviewStepValidity({ step, observations, observationsError, blocklist, attachmentError }: {
   step: ReviewStepId
   observations?: readonly ReviewDraftObservation[]
   observationsError?: string | null
   reportError?: string | null
   blocklist?: RequestedNameBlocklist
+  attachmentError?: string | null
 }): StepValidity {
   if (step === 'report') return 'valid'
+  if (attachmentError) return 'invalid'
   if (observations !== undefined) {
     if (step === 'observations') return observations.length === 0 || observations.some((obs) => basicIssues(obs).length > 0) ? 'invalid' : 'valid'
     if (step === 'requests') return observations.some((obs) => requestIssues(obs, blocklist).length > 0) ? 'invalid' : 'valid'

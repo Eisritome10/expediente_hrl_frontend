@@ -20,7 +20,17 @@ const DOCUMENT = {
   documentName: 'Consentimiento',
   version: 1,
   superseded: false,
+  removed: false,
 }
+
+test('un documento retirado genera una tarea ADD, no REPLACE', () => {
+  const removed = { ...DOCUMENT, removed: true }
+  assert.deepEqual(observationTasks({ editableFields: [], requiresNewDocument: false, document: removed }),
+    [{ kind: 'ADD', label: 'Agregar «Consentimiento»' }])
+  const [group] = groupWizardObservations([{ ...obs({ text: 'Revisar' }), document: removed }])
+  assert.deepEqual(group.replaceDocuments, [])
+  assert.deepEqual(group.addDocuments, ['Consentimiento'])
+})
 
 test('el wizard conserva el status real de cada hija', () => {
   const statuses = ['CREATED', 'REJECTED', 'PENDING_VERIFICATION', 'CORRECTED']

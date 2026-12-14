@@ -5,7 +5,7 @@ import { linkableDocuments } from '@/features/protocolos/components/observation-
 import type { RepeatableDocument } from '@/features/protocolos/components/document-repeat'
 import { canEditReview, type EditableReview } from '@/features/protocolos/components/protocol-review-edit'
 import { groupProtocolFiles } from '@/features/protocolos/components/protocol-file-rules'
-import { buildBlocklist, canObserveProtocol, currentDocuments, isCicClosed, pendingRequestedNames, reviewCommitteeFor, type PendingRequestedName, type RequestedNameBlocklist } from '@/features/protocolos/components/review-wizard-model'
+import { buildBlocklist, canObserveProtocol, currentDocuments, isCicClosed, observeBlockMessage, pendingRequestedNames, reviewCommitteeFor, type PendingRequestedName, type RequestedNameBlocklist } from '@/features/protocolos/components/review-wizard-model'
 import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
 import { useAllProtocolReviews } from '@/features/protocolos/hooks/useProtocolReviews'
 import { useProtocolFiles } from '@/features/protocolos/hooks/useProtocolFiles'
@@ -25,7 +25,7 @@ export type ReviewWizardSource = {
 }
 
 export type ReviewWizardSourceResult =
-  | { status: 'loading' | 'error' | 'not-found' | 'not-available' | 'not-editable' }
+  | { status: 'loading' | 'error' | 'not-found' | 'not-available' | 'not-editable' | 'observe-blocked' }
   | { status: 'ready'; source: ReviewWizardSource }
 
 export function useReviewWizardSource(
@@ -60,6 +60,8 @@ export function useReviewWizardSource(
     || !canObserveProtocol(roles, cicClosed))) {
     return { status: 'not-available' }
   }
+  // Misma regla del backend: con observaciones sin resolver no se dicta otro OBSERVED.
+  if (editReviewId === null && observeBlockMessage(reviews) !== null) return { status: 'observe-blocked' }
 
   const documents = linkableDocuments(filesQuery.data ?? [])
   for (const observation of review?.observations ?? []) {

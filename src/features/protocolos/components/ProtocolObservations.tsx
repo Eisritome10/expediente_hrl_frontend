@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { formatInstant } from '@/lib/date-format'
 import type { CorrectionSubmission, ProtocolStatus, ResearcherProtocolReview } from '@/types/entities'
-import { protocolObservationItems, canRespondToObservation, effectiveObservationStatus, observationStates, partitionObservations } from './protocol-observation-state.ts'
+import { protocolObservationItems, canRespondToObservation, effectiveObservationStatus, observationStates, observationStateLabel, partitionObservations } from './protocol-observation-state.ts'
 import { ObservationChangeSummary } from './ObservationChangeSummary'
 import { ObservationReports } from './ObservationReports'
 import { ReviewEditNote } from './ReviewEditNote'
@@ -18,16 +18,24 @@ import type { ReviewReportsContext } from './ProtocolReviewReportsCard'
 
 type Item = ReturnType<typeof protocolObservationItems>[number]
 
-export function ProtocolObservations({ protocolId, expedientNumber, reviews, submissions = [], protocolStatus, history = false, staff = false, committee = false, hideTitle = false, reports, onCorrect, canRegister = false, registrableIds }: {
-  protocolId: string; expedientNumber: string; reviews: ResearcherProtocolReview[]; submissions?: CorrectionSubmission[]; protocolStatus?: ProtocolStatus; history?: boolean; staff?: boolean; committee?: boolean; hideTitle?: boolean; reports?: ReviewReportsContext; onCorrect?: (id: string) => void; canRegister?: boolean; registrableIds?: ReadonlySet<string>
+export function ProtocolObservations({ protocolId, expedientNumber, reviews, submissions = [], protocolStatus, history = false, staff = false, committee = false, hideTitle = false, reports, onCorrect, onCorrectAll, canRegister = false, registrableIds }: {
+  protocolId: string; expedientNumber: string; reviews: ResearcherProtocolReview[]; submissions?: CorrectionSubmission[]; protocolStatus?: ProtocolStatus; history?: boolean; staff?: boolean; committee?: boolean; hideTitle?: boolean; reports?: ReviewReportsContext; onCorrect?: (id: string) => void; onCorrectAll?: () => void; canRegister?: boolean; registrableIds?: ReadonlySet<string>
 }) {
   const navigate = useNavigate()
   const items = partitionObservations(protocolObservationItems(reviews))
   const visible = history ? items.history : items.active
   const sortedSubmissions = sortCorrectionSubmissions(submissions)
+  const correctableCount = !staff && onCorrectAll
+    ? items.active.filter((item) => canRespondToObservation(item)).length
+    : 0
 
   return <section className="ex-protocolo-observations__section" aria-label={history ? 'Observaciones corregidas' : 'Observaciones activas'}>
     {!hideTitle && <h3 className="ex-protocolo-observations__title">{history ? 'Observaciones corregidas' : 'Observaciones'}</h3>}
+    {!history && correctableCount >= 2 && <Stack direction="row" wrap gap={2} className="ex-protocolo-observations__primary-action">
+      <Button type="button" tone="cta" size="sm" icon="sh-pencil" onClick={onCorrectAll}>
+        {`Subsanar todas (${correctableCount})`}
+      </Button>
+    </Stack>}
     {!visible.length && <p className="ex-protocolo-observations__empty-text">{history ? 'Aún no hay observaciones corregidas.' : 'No hay observaciones activas.'}</p>}
     <Grid columns={1} gap={3}>
       {visible.map((item, index) => (
@@ -39,6 +47,7 @@ export function ProtocolObservations({ protocolId, expedientNumber, reviews, sub
           submissions={sortedSubmissions}
           protocolStatus={protocolStatus}
           staff={staff}
+          committee={committee}
           autoExpand={!history && (visible.length === 1 || ['PENDING_VERIFICATION', 'IN_DISCHARGE'].includes(effectiveObservationStatus(item)))}
           reports={reports}
           onCorrect={onCorrect}
@@ -50,8 +59,8 @@ export function ProtocolObservations({ protocolId, expedientNumber, reviews, sub
   </section>
 }
 
-function ObservationItem({ item, protocolId, expedientNumber, submissions, protocolStatus, staff, autoExpand, reports, onCorrect, onAssess, canRegister }: {
-  item: Item; protocolId: string; expedientNumber: string; submissions: readonly CorrectionSubmission[]; protocolStatus?: ProtocolStatus; staff: boolean; autoExpand: boolean; reports?: ReviewReportsContext; onCorrect?: (id: string) => void; onAssess: (submission: CorrectionSubmission) => void; canRegister: boolean
+function ObservationItem({ item, protocolId, expedientNumber, submissions, protocolStatus, staff, committee = false, autoExpand, reports, onCorrect, onAssess, canRegister }: {
+  item: Item; protocolId: string; expedientNumber: string; submissions: readonly CorrectionSubmission[]; protocolStatus?: ProtocolStatus; staff: boolean; committee?: boolean; autoExpand: boolean; reports?: ReviewReportsContext; onCorrect?: (id: string) => void; onAssess: (submission: CorrectionSubmission) => void; canRegister: boolean
 }) {
   const { user } = useAuth()
   const roles = user ? [user.role, ...(user.roles ?? [])] : []
@@ -71,6 +80,7 @@ function ObservationItem({ item, protocolId, expedientNumber, submissions, proto
   const status = effectiveObservationStatus(item)
   const state = observationStates[status]
   const canRespond = canRespondToObservation(item)
+  const affectedDocument = item.document ?? item.members.map((member) => member.document).find((document) => document !== null) ?? null
   const rejection = status === 'REJECTED' ? latestRejection(item.id, [...submissions]) : null
   const responseId = targeted ? target : item.id
   const inReview = ['IN_DISCHARGE', 'PENDING_VERIFICATION'].includes(status)
@@ -89,10 +99,16 @@ function ObservationItem({ item, protocolId, expedientNumber, submissions, proto
       <Button tone="plain" ref={heading} type="button" className="ex-protocolo-observations__observation-toggle" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpansion({ target, open: !expanded })}>
         <span className="ex-protocolo-observations__title">{item.type?.name ?? 'Observación'}</span>
         <span className="ex-protocolo-observations__hint">{item.review.committee} · {formatReviewDate(item.review.createdAt)}</span>
-        <StatusBadge tone={state.variant === 'outline' ? 'neutral' : state.variant === 'secondary' ? 'warning' : state.variant === 'destructive' ? 'danger' : 'success'}>{state.label}</StatusBadge>
+        <StatusBadge tone={state.variant === 'outline' ? 'neutral' : state.variant === 'secondary' ? 'warning' : state.variant === 'destructive' ? 'danger' : 'success'}>{observationStateLabel(status, staff || committee ? 'staff' : 'researcher')}</StatusBadge>
         <Icon name="sh-chevron-down" className={`ex-protocolo-observations__chevron${expanded ? ' ex-protocolo-observations__chevron--open' : ''}`} />
       </Button>
     </h4>
+    {!expanded && <div className="ex-protocolo-observations__closed-preview">
+      <p className="ex-protocolo-observations__preview">{item.baseText}</p>
+      {affectedDocument && <p className="ex-protocolo-observations__closed-document">
+        Documento: {affectedDocument.documentName ?? 'Documento'}{affectedDocument.version ? ` (v${affectedDocument.version})` : ''}
+      </p>}
+    </div>}
     <div id={contentId} hidden={!expanded} className="ex-protocolo-observations__body">
       <div className="ex-protocolo-observations__group-item">
         <Stack gap={2} className="ex-protocolo-observations__box ex-protocolo-observations__description">

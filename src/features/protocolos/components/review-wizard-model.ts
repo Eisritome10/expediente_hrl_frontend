@@ -8,6 +8,42 @@ export const REVIEW_TEXT_MAX_LENGTH = 1700
 export const REVIEW_MAX_OBSERVATIONS = 20
 export const REQUESTED_DOCUMENT_MAX_LENGTH = 200
 export const REQUESTED_DOCUMENTS_MAX = 10
+/** Tope total de adjuntos (vigentes + pedidos pendientes + nuevos) al dictar o editar. */
+export const PROTOCOL_DOCUMENTS_MAX = 10
+/** Motivo visible cuando ya hay observaciones sin resolver: no se puede dictar otro OBSERVED. */
+export const OBSERVE_BLOCK_MESSAGE = 'No puedes registrar un nuevo dictamen observado mientras haya observaciones sin resolver. Edita el dictamen o evalúa la subsanación pendiente.'
+
+/**
+ * Bloqueo de «Observar» con observaciones sin resolver (misma regla del backend).
+ * Devuelve el motivo exacto si algún dictamen conserva una observación con `resolvedAt: null`.
+ */
+export function observeBlockMessage(reviews: readonly { observations: readonly { resolvedAt: string | null }[] }[]): string | null {
+  const pending = reviews.some((review) => review.observations.some((observation) => observation.resolvedAt === null))
+  return pending ? OBSERVE_BLOCK_MESSAGE : null
+}
+
+export type DocumentCapacity = { used: number; max: number; remaining: number; exceeds: boolean }
+
+/**
+ * Cuenta adjuntos vigentes + documentos ya pedidos por observaciones pendientes + los
+ * que este dictamen pide ahora. La regla es la misma del backend: nunca más de 10.
+ */
+export function requestedDocumentsCapacity({
+  existing,
+  pending,
+  requested,
+  max = PROTOCOL_DOCUMENTS_MAX,
+}: { existing: number; pending: number; requested: number; max?: number }): DocumentCapacity {
+  const used = Math.max(0, existing) + Math.max(0, pending) + Math.max(0, requested)
+  return { used, max, remaining: max - used, exceeds: used > max }
+}
+
+export function requestedDocumentsCapacityMessage(capacity: DocumentCapacity): string {
+  if (capacity.exceeds) {
+    return `Los adjuntos superan el máximo de ${capacity.max}. Hay ${capacity.used} entre documentos vigentes, pedidos pendientes y los nuevos de esta observación.`
+  }
+  return `${capacity.used} de ${capacity.max} adjuntos entre documentos vigentes, pedidos pendientes y los nuevos de esta observación.`
+}
 
 export function newReviewObservation(key: string): ReviewDraftObservation {
   return {
