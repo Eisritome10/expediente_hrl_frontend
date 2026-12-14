@@ -298,6 +298,7 @@
 
 .ex-notify-error {
   max-inline-size: 100%;
+  min-inline-size: min(100%, 18rem);
   padding: var(--space-3) var(--space-4);
   border: thin solid var(--destructive);
   border-radius: var(--radius-lg);
@@ -320,7 +321,9 @@
 
 .ex-notify-content {
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: manual;
 }
 
 .ex-notify-description {
@@ -499,6 +502,7 @@
   z-index: 320;
   box-sizing: border-box;
   max-inline-size: calc(100vw - var(--space-4) * 2);
+  min-inline-size: min(calc(100vw - var(--space-4) * 2), 20rem);
 }
 
 @media (prefers-reduced-motion: reduce) {

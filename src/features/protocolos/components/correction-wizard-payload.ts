@@ -220,7 +220,7 @@ export function uncoveredDocumentTasks(
   const uncovered: UncoveredTask[] = []
   for (const observation of observations) {
     const document = observation.document
-    if (!document) continue
+    if (!document || document.removed) continue
     const documentId = document.documentId
       ?? currentFiles.find((file) => file.id === document.fileId)?.documentId
       ?? null
@@ -233,7 +233,7 @@ export function uncoveredDocumentTasks(
     uncovered.push({ observationId: observation.id, kind: 'REPLACE', label })
   }
 
-  const requested = observations.filter((observation) => observation.requiresNewDocument === true)
+  const requested = observations.filter((observation) => observation.requiresNewDocument === true || observation.document?.removed === true)
   const added = files.filter((file) => file.action === 'ADD').length
   const missing = Math.max(0, requested.length - added)
   for (const observation of requested.slice(0, missing)) {

@@ -17,7 +17,7 @@ import { HC_REVIEW_FEE, type ProtocolFormValues, type ProtocolStepKey } from '@/
 import { protocolStepValidity } from '@/features/protocolos/components/protocol-wizard-validation'
 import { formatDisplayDate } from '@/lib/iso-date'
 import { sortAlphabetical } from '@/lib/sort'
-import { incompleteWizardRows, type WizardDraftFiles } from '@/features/protocolos/components/protocol-draft-files'
+import { attachmentsWithoutType, incompleteWizardRows, type WizardDraftFiles } from '@/features/protocolos/components/protocol-draft-files'
 import type { ProtocolDraftFile } from '@/types/entities'
 
 const CATALOG_LIMIT = 100
@@ -181,7 +181,9 @@ export function ResumenStep({ onEditStep, files, loadDraftFile }: {
   const hrlResearchLineLabel = lineasHrl.data?.data.find((item) => item.id === values.hrlResearchLineId)?.name ?? ''
   const meta2030ResearchLineLabel = lineasMeta2030.data?.data.find((item) => item.id === values.meta2030ResearchLineId)?.name ?? ''
 
-  const documentsIncomplete = !validity.documentos || Boolean(files && incompleteWizardRows(files, values.attachedDocuments).length)
+  const documentsIncomplete = !validity.documentos
+    || Boolean(files && incompleteWizardRows(files, values.attachedDocuments).length)
+    || Boolean(files && attachmentsWithoutType(files).length)
   const attachmentEntries = files
     ? values.attachedDocuments
       .map(({ value }, index) => ({
@@ -195,7 +197,7 @@ export function ResumenStep({ onEditStep, files, loadDraftFile }: {
   return (
     <Stack gap={4} data-slot="protocol-summary" className="ex-wizard-summary">
       <Alert tone="warning">
-        Una vez registrado el protocolo, no podrás editar sus datos desde este asistente.
+        El personal puede editar los datos mientras el protocolo no esté finalizado.
       </Alert>
 
       <div data-slot="summary-sections" className="ex-wizard-summary__sections">

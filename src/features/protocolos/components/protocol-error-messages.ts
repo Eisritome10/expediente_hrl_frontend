@@ -52,7 +52,7 @@ export function getProtocolErrorMessage(error: unknown): string {
       case 'PROTOCOL_FILE_NAME_INVALID':
         return 'El nombre del archivo no es válido. Evita los caracteres / \\ < > : " | ? * y usa hasta 180 caracteres.'
       case 'PROTOCOL_FILE_IN_USE':
-        return 'Este archivo forma parte del historial de revisión y no se puede eliminar.'
+        return error.body.detail?.trim() || 'Este archivo forma parte del historial de revisión y no se puede eliminar.'
       case 'PROTOCOL_FILE_LIMIT_REACHED':
         return 'Se alcanzó el máximo de documentos adicionales del protocolo.'
       case 'PROTOCOL_FILE_LOCKED':

@@ -91,6 +91,7 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
   const current = protocolDossierFiles.filter(isVigenteFile)
   const legacyPrevious = previous.filter((file) => !file.documentId)
   const attachments = matchProtocolAttachments(attachedDocuments, current)
+  const missingFileDocuments = attachments.filter((item) => !item.file).map((item) => documentNameUpperCase(item.documentName))
   const existingDocuments: RepeatableDocument[] = current
     .filter((file) => file.kind === 'ATTACHMENT')
     .map((file) => ({ name: file.documentName, type: file.documentType }))
@@ -153,6 +154,13 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
               ) : undefined}
             >
               El investigador ya envió documentos corregidos. Al aprobar la subsanación pasarán a ser las versiones vigentes del protocolo.
+            </Alert>
+          )}
+          {scope === 'staff' && missingFileDocuments.length > 0 && (
+            <Alert tone="warning" title="Documentos sin archivo">
+              <span>
+                Estos documentos están registrados pero no tienen archivo: {missingFileDocuments.join(', ')}. Súbelos para completar el expediente.
+              </span>
             </Alert>
           )}
           <Stack as="section" gap={2} aria-label="Documentos adjuntos">

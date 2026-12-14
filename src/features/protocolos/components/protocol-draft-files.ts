@@ -1,5 +1,6 @@
 import type { ProtocolDraftFile } from '../../../types/entities.ts'
 import { documentNameUpperCase } from './document-name.ts'
+import { hasDocumentType } from './document-type-field.ts'
 import { normalizeDocumentName, splitFileName } from './protocol-file-rules.ts'
 
 export type DocumentRow = { value: string }
@@ -65,6 +66,11 @@ export function incompleteWizardRows(files: WizardDraftFiles, rows: readonly Doc
 
 export function hasWizardDraftFiles(files: WizardDraftFiles): boolean {
   return files.attachments.some((file) => file !== null)
+}
+
+/** Adjuntos con archivo pero sin tipo de documento; bloquean el paso y el registro. */
+export function attachmentsWithoutType(files: WizardDraftFiles): ProtocolDraftFile[] {
+  return files.attachments.filter((file): file is ProtocolDraftFile => file !== null && !hasDocumentType(file.documentType))
 }
 
 /** Nombre por defecto de un adjunto: el del archivo sin extensión, en MAYÚSCULAS y sin sufijos. */

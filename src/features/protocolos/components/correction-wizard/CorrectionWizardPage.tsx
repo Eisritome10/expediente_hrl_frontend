@@ -555,7 +555,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
         onConfirm={() => { void confirmSubmit() }}
         loading={submitting}
         confirmLabel={scope === 'mine' ? 'Enviar' : 'Registrar'}
-        cancelTone="danger"
+        cancelTone="ghost"
         tone="brand"
         title={scope === 'mine' ? 'Confirmar envío' : 'Confirmar registro'}
         description={<div className="ex-correction-page__confirmation">

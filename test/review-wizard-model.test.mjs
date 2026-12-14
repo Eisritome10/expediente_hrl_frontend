@@ -7,7 +7,8 @@ import {
   expandedObservationCount, validateWizardObservations, canObserveProtocol, reviewCommitteeFor, isCicClosed,
   observationSummaryLines, basicIssues, requestIssues,
   requestedNameKey, blockedNameReason, blockedNameMessage, buildBlocklist, currentDocuments, pendingRequestedNames,
-  repeatedRequestCandidate, EMPTY_BLOCKLIST,
+  repeatedRequestCandidate, EMPTY_BLOCKLIST, PROTOCOL_DOCUMENTS_MAX, requestedDocumentsCapacity, requestedDocumentsCapacityMessage,
+  observeBlockMessage, OBSERVE_BLOCK_MESSAGE,
 } from '../src/features/protocolos/components/review-wizard-model.ts'
 
 function obs(overrides = {}) {
@@ -377,6 +378,37 @@ test('expandObservation agrega requestedDocumentName normalizado sin sufijo en e
     requiresNewDocument: true,
     requestedDocumentName: 'AUTORIZACIÓN INSTITUCIONAL',
   }])
+})
+
+test('requestedDocumentsCapacity cuenta vigentes, pendientes y nuevos con tope de 10', () => {
+  assert.equal(PROTOCOL_DOCUMENTS_MAX, 10)
+  assert.deepEqual(requestedDocumentsCapacity({ existing: 3, pending: 2, requested: 5 }), {
+    used: 10, max: 10, remaining: 0, exceeds: false,
+  })
+  assert.deepEqual(requestedDocumentsCapacity({ existing: 3, pending: 2, requested: 6 }), {
+    used: 11, max: 10, remaining: -1, exceeds: true,
+  })
+  assert.deepEqual(requestedDocumentsCapacity({ existing: 0, pending: 0, requested: 0 }), {
+    used: 0, max: 10, remaining: 10, exceeds: false,
+  })
+  assert.match(requestedDocumentsCapacityMessage({ used: 7, max: 10, remaining: 3, exceeds: false }), /7 de 10/)
+  assert.match(requestedDocumentsCapacityMessage({ used: 11, max: 10, remaining: -1, exceeds: true }), /No puedes superar 10|superan el máximo de 10|Hay 11/)
+})
+
+test('observeBlockMessage devuelve el motivo exacto con observaciones sin resolver', () => {
+  assert.equal(OBSERVE_BLOCK_MESSAGE, 'No puedes registrar un nuevo dictamen observado mientras haya observaciones sin resolver. Edita el dictamen o evalúa la subsanación pendiente.')
+  assert.equal(observeBlockMessage([{ observations: [{ resolvedAt: null }, { resolvedAt: '2026-01-02T10:00:00.000Z' }] }]), OBSERVE_BLOCK_MESSAGE)
+  assert.equal(observeBlockMessage([
+    { observations: [{ resolvedAt: '2026-01-02T10:00:00.000Z' }] },
+    { observations: [{ resolvedAt: null }] },
+  ]), OBSERVE_BLOCK_MESSAGE)
+})
+
+test('observeBlockMessage no bloquea con todo resuelto ni con dictámenes vacíos', () => {
+  assert.equal(observeBlockMessage([{ observations: [{ resolvedAt: '2026-01-02T10:00:00.000Z' }] }]), null)
+  assert.equal(observeBlockMessage([]), null)
+  assert.equal(observeBlockMessage([{ observations: [] }]), null)
+  assert.equal(observeBlockMessage([{ observations: [] }, { observations: [{ resolvedAt: '2026-01-02T10:00:00.000Z' }] }]), null)
 })
 
 

@@ -18,7 +18,7 @@ registerHooks({
 })
 
 const { createProtocolFormDefaultValues } = await import('../src/features/protocolos/schemas/protocol.schema.ts')
-const { computeProtocolWizardFieldProgress } = await import('../src/features/protocolos/components/protocol-wizard-progress.ts')
+const { computeProtocolWizardFieldProgress, clampWizardProgressPercent } = await import('../src/features/protocolos/components/protocol-wizard-progress.ts')
 const { computeStepperProgress } = await import('../src/components/shared/form-stepper-progress.ts')
 
 function totalPercent(values, options) {
@@ -53,7 +53,7 @@ test('el porcentaje crece dinámicamente con cada campo agregado (obligatorios y
   assert.ok(p6 > p5, `esperado ${p6} > ${p5}`)
 })
 
-test('al completar todos los pasos de captura y llegar a documentos o resumen alcanza 100%', () => {
+test('el progreso no muestra 100% hasta estar en el último paso', () => {
   const complete = {
     ...createProtocolFormDefaultValues(),
     expedientNumber: '542/2026',
@@ -69,6 +69,9 @@ test('al completar todos los pasos de captura y llegar a documentos o resumen al
   }
   assert.equal(totalPercent(complete, { maxStepReached: 3, attachmentFiles: [] }) < 100, true)
   assert.equal(totalPercent(complete, { maxStepReached: 4, attachmentFiles: [] }), 100)
+  assert.equal(clampWizardProgressPercent(100, false), 99)
+  assert.equal(clampWizardProgressPercent(100, true), 100)
+  assert.equal(clampWizardProgressPercent(64, false), 64)
 })
 
 test('los adjuntos repetidos con archivo no se penalizan y las filas sin archivo quedan pendientes', () => {

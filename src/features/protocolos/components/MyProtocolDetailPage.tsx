@@ -1,6 +1,6 @@
 import { ProtocolDetailTabs } from './ProtocolDetailTabs'
 import { ProtocolObservations } from './ProtocolObservations'
-import { initialProtocolTab, hasSubmissionInReview, partitionObservations, protocolObservationItems } from './protocol-observation-state.ts'
+import { initialProtocolTab, hasSubmissionInReview, partitionObservations, pendingCorrectionSummary, protocolObservationItems } from './protocol-observation-state.ts'
 import { useState } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Button, Grid, Icon, Skeleton, Stack } from '@hrl/core-ui'
@@ -68,6 +68,7 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
   const setTab = (value: string) => selectTab({ target, value })
   const count = partitionObservations(protocolObservationItems(protocol.reviews)).active.length
   const hasPendingSubmission = hasSubmissionInReview(submissions.data ?? [])
+  const correctionSummary = pendingCorrectionSummary(protocol.reviews.flatMap((review) => review.observations))
   const canSubmit = isPrincipal && count > 0
   const [dataOpen, setDataOpen] = useState(true)
   const principalName = `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`
@@ -83,7 +84,7 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
         { label: 'Recepción', value: formatDateOnly(protocol.receptionDate) },
       ]}
     />
-    <ProtocolJourney protocol={{ ...protocol, hasPendingSubmission }} isPrincipal={isPrincipal} onJumpToTab={setTab} />
+    <ProtocolJourney protocol={{ ...protocol, hasPendingSubmission, pendingCorrections: correctionSummary.unanswered }} isPrincipal={isPrincipal} onJumpToTab={setTab} />
     {canSubmit && draft.data?.exists && <Alert action={<Button tone="ghost" className="ex-protocolo-detail__button" onClick={() => navigate(`/mis-protocolos/${protocol.id}/subsanar`)}>Continuar borrador de subsanación</Button>}>Tienes un borrador de subsanación guardado.</Alert>}
     <ProtocolDetailTabs value={tab} onChange={setTab} count={count}
       information={<>
@@ -136,7 +137,7 @@ function ResearcherProtocolContent({ protocol }: { protocol: ResearcherProtocolD
       observations={
         <ProtocolHistoryCard title="Observaciones" summary={`${count} ${count === 1 ? 'activa' : 'activas'}`}>
           <ProtocolReviewReportsProvider protocolId={protocol.id} scope="mine" status={protocol.status} reviews={protocol.reviews}>
-            {reports => <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={protocol.reviews} submissions={submissions.data ?? []} protocolStatus={protocol.status} hideTitle reports={reports} onCorrect={isPrincipal ? observationId => navigate(`/mis-protocolos/${protocol.id}/subsanar?observacion=${encodeURIComponent(observationId)}`) : undefined} />}
+            {reports => <ProtocolObservations protocolId={protocol.id} expedientNumber={protocol.expedientNumber} reviews={protocol.reviews} submissions={submissions.data ?? []} protocolStatus={protocol.status} hideTitle reports={reports} onCorrect={isPrincipal ? observationId => navigate(`/mis-protocolos/${protocol.id}/subsanar?observacion=${encodeURIComponent(observationId)}`) : undefined} onCorrectAll={isPrincipal ? () => navigate(`/mis-protocolos/${protocol.id}/subsanar`) : undefined} />}
           </ProtocolReviewReportsProvider>
         </ProtocolHistoryCard>
       }

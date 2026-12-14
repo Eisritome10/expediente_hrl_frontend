@@ -1,7 +1,6 @@
 import { Button, Stack } from '@hrl/core-ui'
 
 interface ProtocolWizardExpedientNoticeProps {
-  expedientNumber: string
   registeredProtocolId: string | null
   onChangeNumber: () => void
   onViewProtocol: () => void
@@ -9,7 +8,7 @@ interface ProtocolWizardExpedientNoticeProps {
 }
 
 export function ProtocolWizardExpedientNotice({
-  expedientNumber, registeredProtocolId,
+  registeredProtocolId,
   onChangeNumber, onViewProtocol, onDiscard,
 }: ProtocolWizardExpedientNoticeProps) {
   if (registeredProtocolId) {
@@ -19,7 +18,7 @@ export function ProtocolWizardExpedientNotice({
         <strong data-slot="alert-title">Número de expediente registrado</strong>
         <div data-slot="alert-description">
           <div data-slot="protocol-expedient-message">
-            El N° de expediente <span data-slot="protocol-expedient-number" className="ex-wizard-code">{expedientNumber}</span> ya está registrado. Alguien pudo registrarlo mientras completabas este borrador.
+            Ya existe un protocolo con este N° de expediente.
           </div>
         <Stack direction="row" wrap gap={2} data-slot="protocol-expedient-actions" className="ex-wizard-expedient-notice__actions">
           <Button data-slot="button" type="button" tone="plain" onClick={onChangeNumber}>Cambiar número</Button>

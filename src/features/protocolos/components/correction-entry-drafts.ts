@@ -46,6 +46,7 @@ export type ObservationDocumentRef = {
   documentId: string | null
   documentName: string | null
   kind: 'PROTOCOL' | 'ATTACHMENT'
+  removed?: boolean
 }
 
 export type ObservationWithDocument = {
@@ -103,7 +104,16 @@ export function observationDocumentHints(
   const hints: ObservationDocumentHint[] = []
   for (const observation of observations) {
     const document = observation.document
-    if (document) {
+    if (document?.removed) {
+      // El documento original fue retirado: se cubre con un documento nuevo.
+      const label = document.documentName ?? 'Documento'
+      hints.push({
+        observationId: observation.id,
+        kind: 'ADD',
+        targetFileId: null,
+        label: `Agregar «${label}»`,
+      })
+    } else if (document) {
       const current = currentFiles.find((file) => file.current === true
         && (document.documentId !== null
           ? file.documentId === document.documentId

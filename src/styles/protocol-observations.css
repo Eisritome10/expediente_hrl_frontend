@@ -105,6 +105,9 @@
 .ex-protocolo-observations__hint,
 .ex-protocolo-observations__date,
 .ex-protocolo-observations__empty-text { color: var(--muted-foreground); }
+.ex-protocolo-observations__primary-action { margin-block-end: var(--space-3); }
+.ex-protocolo-observations__closed-preview { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-4) var(--space-3); }
+.ex-protocolo-observations__closed-document { color: var(--muted-foreground); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .ex-protocolo-observations__field-label,
 .ex-protocolo-observations__attempt,
 .ex-protocolo-observations__title { font-weight: var(--weight-semibold); }
@@ -327,6 +330,7 @@
 .ex-protocolo-submission__slot-label--new { color: var(--primary-text); }
 @media (max-width: 639px) {
   .ex-protocolo-history:has(.ex-protocolo-observations__section) > .ex-protocolo-history__content { padding: var(--space-2); }
+  .ex-protocolo-observations__primary-action .hrl-btn { width: 100%; min-height: 44px; height: auto; white-space: normal; }
   .ex-protocolo-observations__observation > .ex-protocolo-observations__body,
   .ex-protocolo-observations__submission-box,
   .ex-protocolo-submission__file,

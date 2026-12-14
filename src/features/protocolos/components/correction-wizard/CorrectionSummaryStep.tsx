@@ -119,6 +119,7 @@ export function CorrectionSummaryStep({
                             <Stack gap={1} className="ex-protocolo-files__body">
                               <p className="ex-protocolo-files__name">{row.title}</p>
                               <p className="ex-protocolo-files__meta">{`${row.label} · ${file.originalName} · ${formatFileSize(file.sizeBytes)}`}</p>
+                              {file.unchanged === true && <p className="ex-correction-message">Este archivo es idéntico a la versión actual.</p>}
                               {staleIds.has(file.id) && <p className="ex-correction-muted">Documento no vigente</p>}
                             </Stack>
                           </div>

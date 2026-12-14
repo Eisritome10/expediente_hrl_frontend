@@ -59,6 +59,7 @@ export function ObservationGroup<O extends GroupableObservation & MergeableObser
     ? `${merged.map((observation) => observation.baseText).join(' · ')} (${observationCountLabel(merged.length)})`
     : merged[0]?.baseText ?? ''
   const report = reports?.reportFor(review.id)
+  const affectedDocuments = [...new Set(merged.flatMap((observation) => observation.document?.documentName ? [observation.document.documentName] : []))]
   const canRegister = Boolean(onCorrect) && canCorrect && !resolved && merged.some((observation) => correctableObservationIds ? observation.memberIds.some((id) => correctableObservationIds.has(id)) : observation.id)
   const canEditReport = reports?.canEdit(review.id) ?? false
 
@@ -88,6 +89,7 @@ export function ObservationGroup<O extends GroupableObservation & MergeableObser
           {types.map((type) => <Badge key={type} tone="none" label={type} />)}
         </span>}
         {!open && <span className="ex-protocolo-observations__preview">{summary}</span>}
+        {!open && affectedDocuments.length > 0 && <span className="ex-protocolo-observations__closed-document">Documento: {affectedDocuments.join(', ')}</span>}
       </Button>
     </h3>
     {canEditReport && <Stack className="ex-protocolo-observations__actions"><Button type="button" tone="ghost" className="ex-protocolo-observations__action" onClick={() => reports?.edit(review.id)}><Icon name="sh-pencil" />Editar dictamen</Button></Stack>}

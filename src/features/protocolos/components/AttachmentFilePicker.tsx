@@ -1,14 +1,14 @@
 import { Button, Icon, IconButton, Stack, cx } from '@hrl/core-ui'
 import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { FileVisual } from '@/components/shared/FileVisual'
-import { shouldShowDocumentTypeBadge } from './document-type-field'
+import { hasDocumentType, shouldShowDocumentTypeBadge } from './document-type-field'
 import { filterDroppedFiles, formatFileSize, hasFiles } from './protocol-file-rules'
 import { UploadLoadingBanner } from './UploadLoadingBanner'
 
 const ATTACHMENT_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.docx,.txt'
 
 /** Galería de adjuntos del borrador con barra de herramientas y arrastre nativo. */
-export function AttachmentFilePicker<T extends { id: string; originalName: string; sizeBytes: number; documentType?: string | null }>({ files, max, disabled = false, pageDragging = false, busy = false, uploading = null, description, onFiles, onOpen, onRemove }: {
+export function AttachmentFilePicker<T extends { id: string; originalName: string; sizeBytes: number; documentType?: string | null }>({ files, max, disabled = false, pageDragging = false, busy = false, uploading = null, description, requireDocumentType = false, onFiles, onOpen, onRemove }: {
   files: { file: T; documentName: string }[]
   max: number
   disabled?: boolean
@@ -16,6 +16,8 @@ export function AttachmentFilePicker<T extends { id: string; originalName: strin
   busy?: boolean
   uploading?: { current: number; total: number; name: string } | null
   description: string
+  /** En el registro el tipo de documento es obligatorio para cada adjunto. */
+  requireDocumentType?: boolean
   onFiles: (files: File[]) => void
   onOpen: (file: T) => void
   onRemove: (file: T) => void
@@ -179,6 +181,7 @@ export function AttachmentFilePicker<T extends { id: string; originalName: strin
     {files.length > 0 && <ul role="list" className="ex-protocolo-files__gallery">
       {files.map(({ file, documentName }) => {
         const showTypeBadge = shouldShowDocumentTypeBadge(documentName, file.documentType)
+        const missingType = requireDocumentType && !hasDocumentType(file.documentType)
         return <li key={file.id} className="ex-protocolo-files__item">
           <Button type="button" tone="plain"
             className="ex-protocolo-files__tile"
@@ -195,6 +198,10 @@ export function AttachmentFilePicker<T extends { id: string; originalName: strin
           </Button>
           <IconButton data-slot="button" type="button" icon="sh-close" className="ex-protocolo-files__remove"
             aria-label={`Quitar adjunto ${documentName}`} disabled={busy} onClick={() => onRemove(file)} />
+          {missingType && <div className="ex-protocolo-files__warning" role="status">
+            <span>Falta el tipo de documento</span>
+            <Button type="button" tone="ghost" size="sm" onClick={() => onOpen(file)}>Elegir tipo</Button>
+          </div>}
         </li>
       })}
     </ul>}

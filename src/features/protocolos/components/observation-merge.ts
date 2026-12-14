@@ -17,6 +17,7 @@ export interface MergeableObservation {
     documentName: string | null
     version: number
     superseded?: boolean
+    removed?: boolean
   } | null
 }
 
@@ -88,15 +89,20 @@ export function mergeObservationGroups<O extends MergeableObservation>(
         addDocuments.push(member.requestedDocumentName?.trim() || documentName || 'Documento nuevo')
       }
       if (member.document) {
-        const fileId = member.document.fileId ?? null
-        if (!fileIds.has(fileId)) {
-          fileIds.add(fileId)
-          replaceDocuments.push({
-            fileId,
-            name: member.document.documentName ?? 'Documento',
-            version: member.document.version,
-            superseded: member.document.superseded ?? false,
-          })
+        if (member.document.removed) {
+          // Sin versión vigente: se subsana como documento nuevo.
+          addDocuments.push(member.document.documentName?.trim() || 'Documento nuevo')
+        } else {
+          const fileId = member.document.fileId ?? null
+          if (!fileIds.has(fileId)) {
+            fileIds.add(fileId)
+            replaceDocuments.push({
+              fileId,
+              name: member.document.documentName ?? 'Documento',
+              version: member.document.version,
+              superseded: member.document.superseded ?? false,
+            })
+          }
         }
       }
       if (member.resolvedAt !== null &&

@@ -74,6 +74,13 @@
   color: var(--foreground);
 }
 .ex-protocolo-detail__actions { min-width: 0; max-width: 100%; margin-inline-start: auto; }
+.ex-protocolo-detail__action-note {
+  margin: 0;
+  max-width: 34ch;
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
 .ex-protocolo-detail__actions > .hrl-btn,
 .ex-protocolo-detail__button {
   height: auto;

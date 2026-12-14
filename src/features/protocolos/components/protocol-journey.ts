@@ -1,4 +1,5 @@
 import { PROTOCOL_STAGE_CONFIG } from './protocol-status.ts'
+import { pendingCorrectionMessage } from './protocol-observation-state.ts'
 import { addDaysUtc, formatDateOnly, formatInstant } from '../../../lib/date-format.ts'
 import type { Committee, Protocol, ProtocolStatus, ResearcherProtocolDetail } from '../../../types/entities.ts'
 
@@ -6,6 +7,8 @@ export type JourneyAudience = 'researcher' | 'staff'
 export type JourneyProtocol = Pick<ResearcherProtocolDetail, 'status' | 'stage' | 'receptionDate' | 'createdAt' | 'currentCommittee'> & {
   reviews: readonly { outcome: string; createdAt: string; committee?: Committee }[]
   hasPendingSubmission?: boolean
+  /** Observaciones activas que aún no se respondieron; decide el aviso completo o parcial. */
+  pendingCorrections?: number
 }
 
 /** El detalle de personal obtiene los dictámenes en una consulta independiente. */
@@ -109,7 +112,10 @@ export function buildJourney(protocol: JourneyProtocol, isPrincipal: boolean = t
     detail = 'Tu protocolo completó todas las etapas y cuenta con aprobación ética.'
   } else if (needsAction) {
     detail = audience === 'researcher' && protocol.hasPendingSubmission
-      ? `Tu subsanación fue enviada. El ${committee} la está verificando; no necesitas hacer nada por ahora.`
+      ? pendingCorrectionMessage(
+          { unanswered: protocol.pendingCorrections ?? 0, inReview: 1, total: 1, complete: (protocol.pendingCorrections ?? 0) === 0 },
+          committee,
+        ) ?? `Tu subsanación fue enviada. El ${committee} la está verificando; no necesitas hacer nada por ahora.`
       : isPrincipal
         ? `El ${committee} pidió cambios. Corrige las observaciones y envía tu subsanación.`
         : `El ${committee} pidió cambios. Solo el investigador principal puede enviar la subsanación.`

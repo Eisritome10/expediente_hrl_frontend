@@ -1,7 +1,7 @@
 import { useEffect, useId } from 'react'
 import { MultiCombobox } from '@/components/shared/MultiCombobox'
 import { Stack } from '@hrl/core-ui'
-import { REQUESTED_DOCUMENTS_MAX, requestIssues } from '@/features/protocolos/components/review-wizard-model'
+import { PROTOCOL_DOCUMENTS_MAX, REQUESTED_DOCUMENTS_MAX, requestIssues, requestedDocumentsCapacity, requestedDocumentsCapacityMessage } from '@/features/protocolos/components/review-wizard-model'
 import type { RepeatableDocument } from '@/features/protocolos/components/document-repeat'
 import { RequestedDocumentsEditor } from './RequestedDocumentsEditor'
 import { ReviewRequestCard } from './ReviewRequestCard'
@@ -37,6 +37,9 @@ export function ReviewRequestsStep({ observations, documents, suggestions, showE
   const issues = requestIssues(observation)
   const documentsCount = documents.filter((document) => observation.fileIds.includes(document.id)).length
   const requestedCount = observation.requestedDocuments.length
+  const availableNew = Math.max(0, PROTOCOL_DOCUMENTS_MAX - existing.length - pendingNames.length)
+  const capacity = requestedDocumentsCapacity({ existing: existing.length, pending: pendingNames.length, requested: requestedCount })
+  const capacityExceeds = capacity.exceeds || requestedCount > availableNew
   const docsError = showErrors && issues.includes('DOCUMENTS')
   const requestedEmpty = showErrors && issues.includes('REQUESTED')
   const requestedError = requestedEmpty ? 'Agrega al menos un documento' : undefined
@@ -70,9 +73,17 @@ export function ReviewRequestsStep({ observations, documents, suggestions, showE
         </label>
         <RequestedDocumentsEditor id={`${id}-requested`} value={observation.requestedDocuments}
           onChange={(requestedDocuments) => update({ requestedDocuments })}
+          disabled={availableNew === 0}
+          maxItems={availableNew || REQUESTED_DOCUMENTS_MAX}
           suggestions={suggestions} showError={requestedEmpty} existing={existing} pendingNames={pendingNames} required />
         <p aria-live="polite" aria-atomic="true" className="ex-review-requests__limit">
           {countLabel(requestedCount, 'documento nuevo', 'documentos nuevos')} · {requestedCount} de {REQUESTED_DOCUMENTS_MAX}
+        </p>
+        <p role={capacityExceeds ? 'alert' : 'status'} aria-live="polite"
+          className={capacityExceeds ? 'ex-review-error' : 'ex-review-note'}>
+          {capacityExceeds
+            ? `No puedes superar ${PROTOCOL_DOCUMENTS_MAX} adjuntos. ${requestedDocumentsCapacityMessage(capacity)}`
+            : requestedDocumentsCapacityMessage(capacity)}
         </p>
       </ReviewRequestCard>
     </Stack>

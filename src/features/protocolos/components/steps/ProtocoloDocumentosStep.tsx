@@ -49,7 +49,7 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
   return <Stack gap={5} className="ex-wizard-documents">
     {dragging && <div aria-hidden="true" className="ex-wizard-drag-overlay" />}
     <p role="note" className="ex-wizard-draft-note">
-      Los archivos se guardan en el borrador del servidor (zona draft) y se conservan hasta 30 días sin actividad. Al registrar el protocolo pasan a su ubicación definitiva.
+      Los archivos se guardan como borrador en el servidor y se conservan 30 días sin actividad. Al registrar el protocolo pasan a su ubicación definitiva.
     </p>
     {wizardFiles.loading && <p role="status" className="ex-wizard-file-progress">Cargando archivos del borrador…</p>}
     {wizardFiles.uploading && <UploadLoadingBanner
@@ -66,6 +66,7 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
         <p className="ex-wizard-hint">Opcionales. Sus nombres figurarán en la constancia de ética. Cada adjunto debe tener nombre y archivo.</p>
       </Stack>
       <AttachmentFilePicker files={attachmentRows} max={ATTACHED_DOCUMENTS_MAX}
+        requireDocumentType
         disabled={zonesDisabled || fields.length >= ATTACHED_DOCUMENTS_MAX}
         uploading={wizardFiles.uploading}
         pageDragging={dragging} busy={wizardFiles.busy} description={ATTACHMENT_DESCRIPTION}

@@ -128,7 +128,9 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
   const [editSaving, setEditSaving] = useState(false)
   const [editError, setEditError] = useState<string | null>(null)
   const repeated = useRepeatedDocumentConfirm()
-  const slots = wizardDocumentSlots(groupWizardObservations(observations), files)
+  const groups = groupWizardObservations(observations)
+  const removedDocuments = observations.filter((observation) => observation.document?.removed)
+  const slots = wizardDocumentSlots(groups, files)
   const displayNames = documentDisplayNames(currentFiles)
   const knownDocuments: RepeatableDocument[] = [
     ...currentFiles
@@ -185,6 +187,23 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
 
   return <Stack gap={2} className="ex-correction-documents">
     {dragging && <div aria-hidden="true" className="ex-wizard-drag-overlay" />}
+    {groups.length > 0 && <Stack as="section" gap={2} aria-label="Observaciones que estás subsanando" className="ex-correction-observations-summary">
+      <h3 className="ex-correction-heading">Observaciones que estás subsanando</h3>
+      {groups.map((group) => {
+        const comments = [...new Set(group.observations
+          .map((observation) => observation.reviewComment?.trim())
+          .filter((comment): comment is string => Boolean(comment)))]
+        return <Stack as="div" gap={1} key={group.id}>
+          <p className="ex-correction-observation__text">{group.text}</p>
+          {comments.map((comment) => (
+            <p key={comment} className="ex-correction-message">Comentario de rechazo: {comment}</p>
+          ))}
+        </Stack>
+      })}
+    </Stack>}
+    {mode === 'add' && removedDocuments.length > 0 && <p role="status" className="ex-correction-message">
+      El documento original fue retirado. Sube el archivo corregido como documento nuevo.
+    </p>}
     <Stack as="div" gap={2} direction="row" wrap align="center" justify="between" className="ex-correction-documents__header">
       <span role="status" aria-live="polite" className="ex-correction-documents__progress">
         <Badge label={progressLabel} tone={complete ? 'ok' : 'none'} />
@@ -238,6 +257,9 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
               onRemove={() => setRemoving({ key: slot.key, file })}
               onEdit={() => { setEditError(null); setEditing({ key: slot.key, file }) }}
             />
+            {file.unchanged === true && <p role="status" className="ex-correction-message">
+              Este archivo es idéntico a la versión actual.
+            </p>}
           </div>
           : <FileDropZone slot="attachment" multiple={false} remainingSlots={1}
             disabled={inactive || blocked || files.length >= CORRECTION_MAX_FILES || pending !== null}
