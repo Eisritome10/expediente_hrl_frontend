@@ -331,6 +331,7 @@ test('submissionContingencyNote solo aparece en contingencias y usa el primer no
 
 test('correctionErrorMessage traduce los códigos de subsanación y desconoce el resto', () => {
   assert.equal(correctionErrorMessage('CORRECTION_SUBMISSION_FILES_INVALID'), 'Los archivos de la subsanación no son válidos. Revisa que cada archivo tenga su acción y que no excedan los límites.')
+  assert.equal(correctionErrorMessage('CORRECTION_SUBMISSION_OBSERVATION_NOT_FOUND'), 'La observación no pertenece a esta subsanación.')
   assert.equal(correctionErrorMessage('CORRECTION_SUBMISSION_DOCUMENT_BUSY'), 'Otro intento en revisión ya reserva ese documento o nombre. Espera a su evaluación o elige otro documento.')
   assert.equal(correctionErrorMessage('CORRECTION_SUBMISSION_FILE_STALE'), 'Uno de los documentos a reemplazar ya no está vigente. Actualiza la página y vuelve a elegirlo.')
   assert.equal(correctionErrorMessage('CORRECTION_SUBMISSION_FILES_PENDING'), 'Hay archivos de una subsanación pendientes de evaluación. Evalúa la subsanación antes de modificar los documentos.')

@@ -32,6 +32,7 @@ import {
   type StepValidity,
 } from '@/features/protocolos/components/correction-wizard-steps'
 import {
+  correctionDetailForSubmit,
   dataChangeRows,
   draftFilesToEntries,
   staleDraftFileIds,
@@ -146,6 +147,8 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   const draftFiles = state.draftFiles
   const staleIds = staleDraftFileIds(draftFiles, source.currentFiles)
   const uncovered = uncoveredDocumentTasks(state.selected, draftFiles, source.currentFiles)
+  const uncoveredReplace = uncovered.filter((task) => task.kind === 'REPLACE').length
+  const uncoveredAdd = uncovered.filter((task) => task.kind === 'ADD').length
   const documentsError = validateCorrectionEntries({
     entries: draftFilesToEntries(draftFiles),
     requiresFiles,
@@ -154,10 +157,6 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
     reservations,
   })
   const slots = wizardDocumentSlots(groupWizardObservations(state.selected), draftFiles)
-  const slotMissing = {
-    replace: slots.replace.filter((slot) => !slot.file).length,
-    add: slots.add.filter((slot) => !slot.file).length,
-  }
   const staleTarget = slots.replace.some((slot) => slot.document.superseded
     || !source.currentFiles.some((file) => file.id === slot.document.fileId && file.current))
   const changedData = buildProposedData(source.values, state.values, state.dataFields)
@@ -186,11 +185,23 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
       dataError,
       filesInvalid: stepDocumentsError !== null || slots.unassigned.length > 0
         || ((step === 'replace' || step === 'summary') && staleTarget),
-      uncoveredTasks: step === 'replace' || step === 'add' ? slotMissing[step]
-        : Math.max(uncovered.length, slotMissing.replace + slotMissing.add),
+      uncoveredTasks: step === 'replace' ? uncoveredReplace
+        : step === 'add' ? uncoveredAdd
+        : uncovered.length,
       detail: state.detail,
     })
   }
+
+  // Motivo concreto por el que el resumen queda inválido; sigue el orden de correctionStepValidity('summary').
+  const summaryReason: string | null = validity.summary !== 'invalid' ? null : (() => {
+    if (groupWizardObservations(state.selected).length !== 1) return 'Elige una observación para continuar.'
+    if (state.detail.trim().length > 2000) return 'El detalle supera los 2000 caracteres.'
+    if (dataError) return dataError
+    if (documentsError !== null) return documentsError
+    if (staleTarget) return 'Hay un documento a reemplazar que ya no está vigente. Quítalo o cámbialo para continuar.'
+    if (slots.unassigned.length > 0) return `${slots.unassigned.length} archivo(s) no coinciden con un documento pedido por la observación. Quítalo o cámbialo para continuar.`
+    return 'Revisa los pasos marcados con error para continuar.'
+  })()
 
   const [serverErrorStep, setServerErrorStep] = useState<CorrectionStepId | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -207,18 +218,15 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
 
   // Motivo puntual del botón deshabilitado; se oculta cuando el paso es válido.
   const hintId = useId()
-  const detailLength = state.detail.trim().length
   const stepHint: { text: string; count?: number } | null = (() => {
     if (busy) return null
     if (isLast) {
       if (validity.summary === 'valid') return null
-      if (detailLength === 0) return { text: 'Escribe el detalle de la corrección para enviar.' }
-      if (detailLength > 2000) return { text: 'El detalle supera los 2000 caracteres.' }
-      return null
+      return summaryReason ? { text: summaryReason } : null
     }
     if (next === null || validity[current] === 'valid') return null
     if (current === 'replace' || current === 'add') {
-      const missing = slotMissing[current]
+      const missing = current === 'replace' ? uncoveredReplace : uncoveredAdd
       if (missing > 0) {
         return { text: 'Carga el archivo corregido de cada documento para continuar.', count: missing }
       }
@@ -288,7 +296,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   const openSubmit = () => {
     if (submitLock.current || busy) return
     for (const step of state.visibleSteps) {
-      if (validity[step] !== 'valid') {
+      if (validity[step] === 'invalid') {
         setFormError(stepErrorMessage(step))
         setServerErrorStep(null)
         state.goTo(step)
@@ -315,7 +323,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
       await state.flush()
       const proposedData = buildProposedData(source.values, state.values, state.dataFields)
       await submit.mutateAsync({
-        detail: state.detail.trim(),
+        detail: correctionDetailForSubmit(state.detail),
         observationIds: [...state.selectedIds],
         proposedData,
         resolution: scope === 'staff' ? (effectiveResolution ?? 'IN_REVIEW') : undefined,
@@ -430,8 +438,8 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
       footer={
         <div data-slot="correction-wizard-footer">
           <WizardFooter
-            onPrevious={handlePrev}
-            previousDisabled={busy || prev === null}
+            onPrevious={prev === null ? undefined : handlePrev}
+            previousDisabled={busy}
             hint={stepHint ? (
               <span id={hintId}>
                 {stepHint.text}
@@ -451,7 +459,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                 <Button type="button" tone="cta" loading={submitting}
                   loadingText={scope === 'mine' ? 'Enviar subsanación' : 'Registrar subsanación'}
                   aria-describedby={stepHint ? hintId : undefined}
-                  disabled={busy || validity.summary !== 'valid'} onClick={openSubmit}>
+                  disabled={busy || validity.summary === 'invalid'} onClick={openSubmit}>
                   {scope === 'mine' ? 'Enviar subsanación' : 'Registrar subsanación'}
                 </Button>
               )}

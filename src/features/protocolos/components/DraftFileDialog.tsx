@@ -5,7 +5,7 @@ import { FormAlert } from '@/components/shared/FormAlert'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FileViewerDialog } from './FileViewerDialog'
 import { DocumentTypeField } from './DocumentTypeField'
-import { normalizeDocumentType } from './document-type-field'
+import { normalizeDocumentType, hasDocumentType } from './document-type-field'
 import { documentNameUpperCase } from './document-name'
 import { findRepeatedDocument, type RepeatableDocument } from './document-repeat'
 import { formatFileSize, splitFileName, validateFileBaseName, viewerKind } from './protocol-file-rules'
@@ -53,7 +53,8 @@ export function DraftFileDialog({ fileName, sizeBytes, initialName, initialDocum
   const unchanged = trimmedName === initialName.trim()
     && normalizeDocumentType(documentType) === normalizeDocumentType(initialDocumentType)
   const showSave = !unchanged && validationError === null
-  const canSubmit = !saving && !checking && showSave
+  const hasType = hasDocumentType(documentType)
+  const canSubmit = !saving && !checking && showSave && hasType
   const showValidationError = hasEdited && validationError !== null
   const sizeLabel = formatFileSize(sizeBytes)
   const previewName = `${trimmedName || initialName.trim()}${extension}`
@@ -95,13 +96,13 @@ export function DraftFileDialog({ fileName, sizeBytes, initialName, initialDocum
             disabled={busy} onClick={onCancel}>
             Cancelar
           </Button>
-          <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button" loading={busy} loadingText="Guardar" onClick={() => void submit()}>
+          <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button" loading={busy} loadingText="Guardar" disabled={busy || !hasType} onClick={() => void submit()}>
             Guardar cambios
           </Button>
         </>
       ) : (
         <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button"
-          disabled={busy} onClick={onCancel}>
+          disabled={busy || !hasType} onClick={onCancel}>
           Listo
         </Button>
       )}
@@ -167,7 +168,8 @@ export function DraftFileDialog({ fileName, sizeBytes, initialName, initialDocum
               value={documentType}
               onChange={setDocumentType}
               disabled={busy}
-              hint="Opcional. Si falta un tipo en el catálogo, puedes crearlo desde el selector."
+              required
+              hint="Si falta un tipo en el catálogo, puedes crearlo desde el selector."
             />
           </Stack>
 

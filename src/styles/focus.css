@@ -14,6 +14,36 @@
 .ex-focus__status { order: 10; flex: 1 0 100%; min-width: 0; display: flex; align-items: center; padding-top: var(--space-2); border-top: 1px solid var(--border-soft); font-size: var(--text-xs); }
 .ex-focus__status [data-slot='badge'], .ex-focus__status .hrl-badge { max-width: 100%; white-space: nowrap; flex-wrap: nowrap; }
 .ex-focus__action.hrl-btn { min-height: 36px; flex-shrink: 0; padding-inline: var(--space-3); }
+/* Flecha de retroceso de los asistentes: solo aparece en la barra superior móvil (<1024 px),
+   publicada por el pie (`WizardFooter`) a través de `FocusBackContext`. */
+.ex-focus__back {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+.ex-focus__back:hover { background: var(--row-hover); }
+.ex-focus__back:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.ex-focus__back:disabled { cursor: not-allowed; opacity: 0.5; }
+.ex-focus__back:disabled:hover { background: transparent; }
+/* Barra superior móvil/móvil ancha: mismo breakpoint que el stepper compacto (<1024 px).
+   Se ocultan el logo y las migas; el estado de autoguardado se conserva (role="status")
+   y las acciones (tema y Salir) se alinean a la derecha. */
+@media (max-width: 1023px) {
+  .ex-focus__back { display: inline-flex; }
+  .ex-focus__logo,
+  .ex-focus__breadcrumbs { display: none; }
+  .ex-focus__theme-toggle { margin-inline-start: auto; }
+}
 .ex-focus__theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -252,11 +282,23 @@
   font-size: var(--text-xs);
   line-height: var(--leading-normal);
 }
-@media (max-width: 639px) {
-  .ex-wizard-footer { flex-direction: column; }
-  .ex-wizard-footer > .hrl-btn,
-  .ex-wizard-footer__actions { inline-size: 100%; }
-  .ex-wizard-footer__actions .hrl-btn { flex: 1 1 0; }
+/* Pie de los asistentes en móvil y tablet (<1024 px, mismo breakpoint que el stepper
+   compacto): una sola fila. «Anterior» queda como botón de solo icono de 44 px a la
+   izquierda, el botón principal ocupa el resto del ancho y un tercer botón envuelve a su
+   propia línea. Sin «Anterior» (primer paso) el principal ocupa toda la fila. */
+@media (max-width: 1023px) {
+  .ex-wizard-footer__spacer { display: none; }
+  .ex-wizard-footer__previous { flex: none; inline-size: 44px; padding-inline: 0; }
+  .ex-wizard-footer__previous-label { display: none; }
+  .ex-wizard-footer__actions { display: contents; }
+  .ex-wizard-footer__actions > *,
+  .ex-wizard-footer__actions .hrl-btn { flex: 1 1 12rem; }
+  /* Con la flecha de retroceso en la barra superior, el pie no repite «Anterior»:
+     las acciones ocupan todo el ancho disponible y la principal se estira. */
+  .ex-wizard-footer--back-in-header .ex-wizard-footer__previous,
+  .ex-wizard-footer--back-in-header .ex-wizard-footer__spacer { display: none; }
+  .ex-wizard-footer--back-in-header .ex-wizard-footer__actions { display: flex; flex: 1 1 100%; inline-size: 100%; margin-inline-start: 0; }
+  .ex-wizard-footer--back-in-header .ex-wizard-footer__actions > *:first-child { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ex-focus *, .ex-stepper *, .ex-auth-screen * { animation: none; transition: none; }

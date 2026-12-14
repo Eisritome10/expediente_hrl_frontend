@@ -70,7 +70,7 @@ export function CorrectionSubmissionsList({ protocolId, scope, submissions = [],
         <time dateTime={submission.createdAt} className="ex-protocolo-expediente--font-mono ex-protocolo-expediente--text-xs">{formatInstant(submission.createdAt, 'datetime')}</time>
         <p className="ex-protocolo-expediente__reset">Incluye {submission.observations.length} {submission.observations.length === 1 ? 'observación' : 'observaciones'}</p>
       </Grid>
-      <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--whitespace-pre-wrap">{submission.detail}</p>
+      <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--whitespace-pre-wrap">{submission.detail.trim() ? submission.detail : 'Sin comentario.'}</p>
       {submission.kind !== 'DISCHARGE' && contingencyNote && <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-xs ex-protocolo-expediente--text-muted-foreground">{contingencyNote}</p>}
       {submission.kind === 'DISCHARGE' ? null : submission.files.length === 0
         ? (submission.dataChanges?.length ? null : <p className="ex-protocolo-expediente__reset ex-protocolo-expediente--text-muted-foreground">Sin archivos ni datos propuestos</p>)

@@ -1,39 +1,37 @@
 import { useMemo } from 'react'
 import { useFormContext, useWatch } from 'react-hook-form'
-import { Alert, Badge, Grid, Stack } from '@hrl/core-ui'
+import { Grid, Stack } from '@hrl/core-ui'
 import { useAgreementsList } from '@/hooks/useAgreements'
 import { useDestinationsList } from '@/hooks/useDestinations'
 import { useInstitutionFaculties, useInstitutionsList } from '@/hooks/useInstitutions'
 import { useModalitiesList } from '@/hooks/useModalities'
 import { useResearchersList } from '@/hooks/useResearchers'
 import { useResearchLinesByType } from '@/hooks/useResearchLines'
-import type { CorrectionSubmission, Protocol, SubmissionObservation, UpdateProtocolInput } from '@/types/entities'
+import type { Protocol, UpdateProtocolInput } from '@/types/entities'
 import type { ProtocolCorrectionFormValues } from '@/features/protocolos/schemas/protocol-correction.schema'
 import { AppliedFieldChangesList } from '../SubmissionAppliedChanges'
-import { SubmissionFilesReview } from '../SubmissionFilesReview'
-import { SubmissionDataChanges } from '../SubmissionDataChanges'
 import { previewAppliedProtocolChanges, type ProtocolPatchCatalogNames } from './protocol-patch-preview'
 
 const CATALOG_LIMIT = 100
 
+/**
+ * Resumen final de la estructura del protocolo, solo visible con el interruptor
+ * de estructura activo: los cambios de campos y, para confirmar, la decisión, el
+ * comentario escrito y el informe. Las observaciones, los archivos y los datos
+ * del envío ya se revisaron antes y no se repiten aquí.
+ */
 export function AssessmentSummaryStep({
   protocol,
-  submission,
-  selectedObservations,
   decision,
   detail,
-  reportFile,
-  editStructure,
+  reportFileName,
   initial,
   protocolPatch,
 }: {
   protocol: Protocol
-  submission: CorrectionSubmission
-  selectedObservations: readonly SubmissionObservation[]
-  decision: 'ACCEPTED' | 'REJECTED' | ''
+  decision: 'ACCEPTED' | 'REJECTED'
   detail: string
-  reportFile: File | null
-  editStructure: boolean
+  reportFileName: string | null
   initial: ProtocolCorrectionFormValues
   protocolPatch: UpdateProtocolInput | undefined
 }) {
@@ -97,72 +95,32 @@ export function AssessmentSummaryStep({
   }, [protocol, hrlLines.data, metaLines.data, modalities.data, institutions.data, initialFaculties.data, nextFaculties.data, agreements.data, destinations.data, researchers.data])
 
   const fieldChanges = useMemo(
-    () => (decision === 'ACCEPTED' && editStructure ? previewAppliedProtocolChanges(protocolPatch, initial, values, catalogs) : []),
-    [decision, editStructure, protocolPatch, initial, values, catalogs],
+    () => previewAppliedProtocolChanges(protocolPatch, initial, values, catalogs),
+    [protocolPatch, initial, values, catalogs],
   )
+
+  const structureNotice = fieldChanges.length > 0
+    ? 'Los cambios de estructura se guardarán en el historial del envío.'
+    : 'Activaste la edición de estructura, pero no realizaste cambios en los campos respecto al protocolo actual.'
 
   return (
     <Grid gap={5} columns={1} className="ex-correction-summary">
-      <Stack gap={2} className="ex-correction-observation">
-        <Stack direction="row" wrap align="center" justify="between" gap={2}>
-          <span className="ex-correction-heading">Dictamen de evaluación</span>
-          {decision === 'ACCEPTED' ? (
-            <Badge tone="ok" label="Aceptar (subsanado)" />
-          ) : decision === 'REJECTED' ? (
-            <Badge tone="crit" label="Rechazar (nueva corrección)" />
-          ) : (
-            <Badge tone="warn" label="Sin seleccionar" />
-          )}
-        </Stack>
-        <h3 className="ex-correction-heading">Observaciones incluidas ({selectedObservations.length})</h3>
-        <ul className="ex-correction-summary__list">
-          {selectedObservations.map((o) => (
-            <li key={o.id} className="ex-correction-summary__item">{o.committee} · {o.text}</li>
-          ))}
-        </ul>
-        {detail.trim() && (
-          <p className="ex-correction-observation__text">
-            <strong>Comentario de revisión: </strong>{detail.trim()}
-          </p>
-        )}
-        {reportFile && (
-          <p className="ex-correction-metadata">
-            Informe adjunto: {reportFile.name}
-          </p>
+      <Stack gap={3}>
+        <h3 className="ex-correction-heading">Cambios en la estructura del protocolo</h3>
+        {fieldChanges.length > 0 ? (
+          <AppliedFieldChangesList fields={fieldChanges} />
+        ) : (
+          <p className="ex-correction-muted">{structureNotice}</p>
         )}
       </Stack>
 
-      {decision === 'ACCEPTED' && submission.kind !== 'DISCHARGE' && submission.files.length > 0 && (
-        <Stack gap={3}>
-          <h3 className="ex-correction-heading">Documentos que se promoverán</h3>
-          <SubmissionFilesReview protocolId={protocol.id} scope="staff" files={submission.files} />
-        </Stack>
-      )}
-
-      {decision === 'ACCEPTED' && submission.kind !== 'DISCHARGE' && submission.dataChanges.length > 0 && (
-        <Stack gap={3}>
-          <h3 className="ex-correction-heading">Datos propuestos en el envío</h3>
-          <SubmissionDataChanges submission={submission} />
-        </Stack>
-      )}
-
-      {decision === 'ACCEPTED' && editStructure && (
-        <Stack gap={3}>
-          <h3 className="ex-correction-heading">Cambios en la estructura del protocolo</h3>
-          {fieldChanges.length > 0 ? (
-            <>
-              <Alert tone="info">
-                Al confirmar, estos cambios se guardarán en el historial JSON del envío y se notificarán al investigador.
-              </Alert>
-              <AppliedFieldChangesList fields={fieldChanges} />
-            </>
-          ) : (
-            <Alert tone="info">
-              Activaste la edición de estructura, pero no realizaste cambios en los campos respecto al protocolo actual.
-            </Alert>
-          )}
-        </Stack>
-      )}
+      <Stack gap={1}>
+        <p className="ex-correction-muted">
+          Evaluación: {decision === 'ACCEPTED' ? 'Aceptar' : 'Rechazar'}
+        </p>
+        {detail.trim() && <p className="ex-correction-observation__text">Comentario: {detail.trim()}</p>}
+        {reportFileName && <p className="ex-correction-metadata">Informe adjunto: {reportFileName}</p>}
+      </Stack>
     </Grid>
   )
 }

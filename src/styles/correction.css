@@ -238,40 +238,6 @@
   inset: -10px;
   content: '';
 }
-.ex-correction-document__file { min-inline-size: 0; }
-.ex-correction-document__file.ex-protocolo-files__file {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.ex-correction-document__file .ex-protocolo-files__file-head {
-  gap: var(--space-2);
-  padding: 0;
-}
-.ex-correction-document__file-visual {
-  inline-size: 2rem;
-  min-block-size: 2rem;
-  padding: 0;
-  border-radius: var(--radius);
-}
-.ex-correction-document__file-visual .ex-file-visual__glyph {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-}
-.ex-correction-document__file-visual .ex-file-visual__extension { display: none; }
-.ex-correction-document__icon.hrl-iconbtn,
-.ex-correction-document__icon.hrl-btn {
-  min-height: 44px;
-  min-width: 44px;
-  flex-shrink: 0;
-}
-.ex-correction-document__file .ex-protocolo-files__name {
-  overflow-wrap: anywhere;
-  font-size: var(--text-sm);
-  line-height: var(--leading-tight);
-}
-.ex-correction-document__file .ex-protocolo-files__meta { font-size: var(--text-xs); }
 /* El aviso vive en un contenedor siempre montado para `aria-live`; cuando está
    vacío no debe añadir separación en la tarjeta compacta. */
 .ex-correction-document__feedback:empty { margin-block-start: calc(var(--space-2) * -1); }

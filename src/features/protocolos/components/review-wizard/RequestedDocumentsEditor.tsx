@@ -25,6 +25,8 @@ interface RequestedDocumentsEditorProps {
   /** Nombres ya pedidos en otras observaciones pendientes. */
   pendingNames?: readonly string[]
   maxItems?: number
+  /** Exige el documento cuando la tarjeta que lo contiene está activa. */
+  required?: boolean
 }
 
 type SelectionMessage = { text: string }
@@ -34,7 +36,7 @@ function nameKey(name: string) {
 }
 
 export function RequestedDocumentsEditor({ id: controlId, value, onChange, suggestions, showError,
-  disabled = false, existing = [], pendingNames = [], maxItems = REQUESTED_DOCUMENTS_MAX }: RequestedDocumentsEditorProps) {
+  disabled = false, existing = [], pendingNames = [], maxItems = REQUESTED_DOCUMENTS_MAX, required = false }: RequestedDocumentsEditorProps) {
   const generatedId = useId()
   const id = controlId ?? generatedId
   const { confirmRepeated, dialog } = useRepeatedDocumentConfirm()
@@ -153,7 +155,7 @@ export function RequestedDocumentsEditor({ id: controlId, value, onChange, sugge
         } />)}
         <Button id={id} type="button" tone="plain"
           role="combobox" data-combobox-trigger aria-haspopup="dialog" aria-expanded={open}
-          disabled={disabled} aria-invalid={emptyError || undefined}
+          disabled={disabled} aria-invalid={emptyError || undefined} aria-required={required || undefined}
           aria-label={`Agregar ${maxItems === 1 ? 'Documento a agregar' : 'Documentos a agregar'}: ${value.length ? value.join(', ') : 'Agregar documento...'}`}
           className="ex-combobox-trigger ex-combobox-trigger--multiple"
           onClick={openDialog}>

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { assessCorrection, type AssessCorrectionInput, addAttachmentFile, deleteProtocolFile, listProtocolFiles, listSubmissions, renameProtocolFile, uploadAttachmentFile, submitCorrection, type ProtocolFileDeleteResult, type ProtocolFilesScope, type SubmitCorrectionInput } from '@/api/protocol-files'
 import { registerCorrection, assessCorrectionGroup, type RegisterCorrectionInput, type AssessCorrectionGroupInput } from '@/api/protocol-files'
-import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
+import { getProtocolErrorMessage, isDocumentTypeRequiredError } from '@/features/protocolos/components/protocol-error-messages'
 import { notify } from '@/lib/notify'
 import type { ProtocolFile } from '@/types/entities'
 
@@ -21,7 +21,7 @@ export function useProtocolSubmissions(protocolId: string | null, scope: Protoco
   })
 }
 
-function useFileMutation<T, TData = unknown>(protocolId: string, mutationFn: (input: T) => Promise<TData>, message: string | ((data: TData) => string), errorMessage = getProtocolErrorMessage, invalidateOnError = false) {
+function useFileMutation<T, TData = unknown>(protocolId: string, mutationFn: (input: T) => Promise<TData>, message: string | ((data: TData) => string), errorMessage: (error: unknown) => string | null = getProtocolErrorMessage, invalidateOnError = false) {
   const queryClient = useQueryClient()
   const invalidate = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ['protocol-files', protocolId] }),
@@ -36,26 +36,29 @@ function useFileMutation<T, TData = unknown>(protocolId: string, mutationFn: (in
     },
     // Único aviso de error de las mutaciones: los consumidores no deben repetir el toast.
     onError: async (error) => {
-      notify.error(errorMessage(error))
+      const text = errorMessage(error)
+      if (text !== null) notify.error(text)
       if (invalidateOnError) await invalidate()
     },
   })
 }
 
 export function useUploadAttachmentFile(protocolId: string) {
-  return useFileMutation(protocolId, ({ fileId, file, documentType }: { fileId: string; file: File; documentType?: string | null }) => uploadAttachmentFile(protocolId, fileId, file, documentType), 'Adjunto guardado')
+  return useFileMutation(protocolId, ({ fileId, file, documentType }: { fileId: string; file: File; documentType?: string | null }) => uploadAttachmentFile(protocolId, fileId, file, documentType), 'Adjunto guardado', (error: unknown) => (isDocumentTypeRequiredError(error) ? null : getProtocolErrorMessage(error)), false)
 }
 
 export function useAddAttachmentFile(protocolId: string) {
-  return useFileMutation(protocolId, ({ name, file, documentType }: { name: string | null; file: File; documentType?: string | null }) => addAttachmentFile(protocolId, name, file, documentType), 'Adjunto guardado')
+  return useFileMutation(protocolId, ({ name, file, documentType }: { name: string | null; file: File; documentType?: string | null }) => addAttachmentFile(protocolId, name, file, documentType), 'Adjunto guardado', (error: unknown) => (isDocumentTypeRequiredError(error) ? null : getProtocolErrorMessage(error)), false)
 }
 
 /** Registra una nueva versión del archivo indicado; el backend lo identifica por su `fileId`. */
 export function useUploadDocumentVersion(protocolId: string) {
   return useFileMutation(
     protocolId,
-    ({ target, upload }: { target: ProtocolFile; upload: File }) => uploadAttachmentFile(protocolId, target.id, upload, target.documentType),
+    ({ target, upload, documentType }: { target: ProtocolFile; upload: File; documentType?: string | null }) => uploadAttachmentFile(protocolId, target.id, upload, documentType !== undefined ? documentType : target.documentType),
     (data: ProtocolFile) => `Nueva versión registrada (v${data.version})`,
+    (error: unknown) => (isDocumentTypeRequiredError(error) ? null : getProtocolErrorMessage(error)),
+    false,
   )
 }
 

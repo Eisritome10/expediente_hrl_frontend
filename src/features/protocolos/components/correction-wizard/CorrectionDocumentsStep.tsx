@@ -1,23 +1,103 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { downloadProtocolFile, type ProtocolFilesScope } from '@/api/protocol-files'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FileVisual } from '@/components/shared/FileVisual'
-import { Badge, DropdownMenu, IconButton, Stack } from '@hrl/core-ui'
+import { Badge, Stack, type DropdownItem } from '@hrl/core-ui'
+import { notify } from '@/lib/notify'
 import { useFileDragActive } from '@/features/protocolos/hooks/useFileDragActive'
 import { useRepeatedDocumentConfirm } from '@/features/protocolos/hooks/useRepeatedDocumentConfirm'
 import { useCorrectionDraftFiles } from '../../hooks/useCorrectionDraftFiles'
-import type { CorrectionDraftFile, ProtocolFile } from '@/types/entities'
+import type { CorrectionDraftFile, CorrectionDraftItemInput, ProtocolFile } from '@/types/entities'
 import type { CorrectionReservations } from '../correction-submission-files'
 import { CORRECTION_MAX_FILES, validateCorrectionEntries } from '../correction-submission-files'
 import { groupWizardObservations, wizardDocumentSlots, type WizardObservation } from '../correction-wizard-tasks'
+import { AttachmentUploadDialog } from '../AttachmentUploadDialog'
 import { draftFilesToEntries } from '../correction-wizard-payload'
 import { documentDisplayNames } from '../document-labels'
 import { findRepeatedDocument, type RepeatableDocument } from '../document-repeat'
 import { FileDropZone } from '../FileDropZone'
 import { FileViewButton } from '../FilePreviewButton'
-import { fileTypeLabel, formatFileSize } from '../protocol-file-rules'
+import { FileViewerDialog } from '../FileViewerDialog'
+import { getProtocolErrorMessage } from '../protocol-error-messages'
+import { ProtocolFileRowView } from '../ProtocolFileRowView'
+import { fileTypeLabel, formatFileSize, splitFileName, viewerKind } from '../protocol-file-rules'
 
 const CORRECTION_FILE_HINT = 'PDF, DOCX, JPG, PNG, WebP o TXT · 20 MB por archivo · 100 MB en total'
+
+/**
+ * Archivo del borrador de subsanación con la fila estándar del proyecto. El
+ * visor y la descarga obtienen el blob del borrador mediante `load`.
+ */
+function CorrectionFileRow({ file, caption, metadata, disabled, load, onRemove, onEdit }: {
+  file: CorrectionDraftFile
+  caption?: ReactNode
+  metadata: ReactNode
+  disabled: boolean
+  load: () => Promise<Blob>
+  onRemove: () => void
+  onEdit: () => void
+}) {
+  const [viewerLoad, setViewerLoad] = useState<(() => Promise<Blob>) | null>(null)
+  const [downloading, setDownloading] = useState(false)
+  const viewable = viewerKind(file.originalName) !== null
+  const menuItems: DropdownItem[] = [{
+    id: 'edit',
+    label: 'Editar',
+    icon: 'sh-pencil',
+    disabled,
+    onSelect: () => { setTimeout(onEdit, 0) },
+  }, {
+    id: 'remove',
+    label: 'Quitar',
+    icon: 'sh-trash',
+    tone: 'danger',
+    disabled,
+    onSelect: () => { setTimeout(onRemove, 0) },
+  }]
+
+  async function download() {
+    if (downloading) return
+    setDownloading(true)
+    try {
+      const blob = await load()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = file.originalName
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (error) {
+      notify.error(getProtocolErrorMessage(error))
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  function openViewer() {
+    if (!viewable) return
+    // Se guarda el cargador al abrir para que el visor no recargue al re-renderizar.
+    setViewerLoad(() => load)
+  }
+
+  return <>
+    <ProtocolFileRowView
+      filename={file.originalName}
+      caption={caption}
+      metadata={metadata}
+      openLabel={`Editar archivo ${file.originalName}`}
+      onOpen={onEdit}
+      onView={viewable ? openViewer : undefined}
+      viewLabel={`Ver ${file.originalName}`}
+      onDownload={() => void download()}
+      downloadLabel={`Descargar ${file.originalName}`}
+      downloading={downloading}
+      menuItems={menuItems}
+      menuLabel={`Opciones de ${file.originalName}`}
+      menuDisabled={disabled}
+    />
+    {viewerLoad && <FileViewerDialog name={file.originalName} load={viewerLoad} onClose={() => setViewerLoad(null)} />}
+  </>
+}
 
 export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles, reservations, attachedDocuments, observations, mode, disabled = false, onBusyChange }: {
   protocolId: string
@@ -36,7 +116,17 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
   const [errors, setErrors] = useState<Record<string, string | null>>({})
   const [names, setNames] = useState<Record<string, string>>({})
   const [uploadingKey, setUploadingKey] = useState<string | null>(null)
+  const [pending, setPending] = useState<{
+    key: string
+    file: File
+    description: string
+    item: CorrectionDraftItemInput
+  } | null>(null)
+  const [pendingError, setPendingError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<{ key: string; file: CorrectionDraftFile } | null>(null)
+  const [editing, setEditing] = useState<{ key: string; file: CorrectionDraftFile } | null>(null)
+  const [editSaving, setEditSaving] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
   const repeated = useRepeatedDocumentConfirm()
   const slots = wizardDocumentSlots(groupWizardObservations(observations), files)
   const displayNames = documentDisplayNames(currentFiles)
@@ -52,8 +142,46 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
   const loaded = visible.filter((slot) => slot.file !== null).length
   const complete = visible.length > 0 && loaded === visible.length
   const inactive = disabled || docs.busy
-  const dragging = useFileDragActive(!inactive)
+  const dragging = useFileDragActive(!inactive && pending === null)
   const progressLabel = `${loaded} de ${visible.length} documentos ${mode === 'replace' ? 'reemplazados' : 'agregados'}`
+
+  function cancelPending() {
+    const key = pending?.key
+    setPending(null)
+    setPendingError(null)
+    if (key) setErrors((current) => ({ ...current, [key]: null }))
+  }
+
+  async function submitPending(baseName: string) {
+    if (!pending) return
+    const { extension } = splitFileName(pending.file.name)
+    const renamed = new File([pending.file], `${baseName}${extension}`, {
+      type: pending.file.type,
+      lastModified: pending.file.lastModified,
+    })
+    setUploadingKey(pending.key)
+    setPendingError(null)
+    setErrors((current) => ({ ...current, [pending.key]: null }))
+    const error = await docs.uploadToSlot(renamed, pending.item)
+    setErrors((current) => ({ ...current, [pending.key]: error }))
+    setUploadingKey(null)
+    if (error) setPendingError(error)
+    else setPending(null)
+  }
+
+  async function submitEdit(baseName: string) {
+    if (!editing) return
+    const { extension } = splitFileName(editing.file.originalName)
+    setEditSaving(true)
+    setEditError(null)
+    const error = await docs.renameFile(editing.file, `${baseName}${extension}`)
+    setEditSaving(false)
+    if (error) setEditError(error)
+    else {
+      setEditing(null)
+      setErrors((current) => ({ ...current, [editing.key]: null }))
+    }
+  }
 
   return <Stack gap={2} className="ex-correction-documents">
     {dragging && <div aria-hidden="true" className="ex-wizard-drag-overlay" />}
@@ -79,13 +207,13 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
       const documentName = names[slot.key] ?? file?.documentName ?? name
       const state = blocked || slotError ? 'crit' : file ? 'ok' : 'none'
       const stateLabel = state === 'crit' ? 'Error' : file ? 'Cargado' : 'Pendiente'
-      return <Stack as="section" gap={2} key={slot.key} aria-label={name} aria-busy={uploadingKey === slot.key} className="ex-surface ex-correction-document">
-        <Stack as="div" gap={2} direction="row" align="center" className="ex-correction-document__header">
+      return <Stack as="section" gap={2} key={slot.key} aria-label={name} aria-busy={uploadingKey === slot.key} className={file === null ? 'ex-surface ex-correction-document' : 'ex-correction-document'}>
+        {file === null && <Stack as="div" gap={2} direction="row" align="center" className="ex-correction-document__header">
           <FileVisual name={name} className="ex-correction-document__visual" />
           <h3 className="ex-correction-heading ex-correction-document__title">{name}</h3>
           {slot.action === 'REPLACE' && <span className="ex-correction-document__version">v{slot.document.version}</span>}
           <span className="ex-correction-document__state"><Badge label={stateLabel} tone={state} /></span>
-        </Stack>
+        </Stack>}
         {slot.action === 'REPLACE' && <Stack as="div" gap={2} direction="row" align="center" justify="between" className="ex-correction-document__original">
           <p className="ex-correction-metadata ex-correction-document__original-label">Documento a reemplazar</p>
           {original && <FileViewButton label="Ver original" ariaLabel={`Ver original de ${slot.document.name}`} name={original.originalName} variant="ghost" className="ex-correction-document__view" load={() => downloadProtocolFile(protocolId, original.id, scope)} />}
@@ -97,20 +225,22 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
           <input data-slot="input" className="hrl-field__control ex-correction-document__input" value={documentName} disabled={inactive || file !== null} onChange={(event) => setNames((current) => ({ ...current, [slot.key]: event.target.value }))} />
         </label>}
         {file
-          ? <Stack as="div" gap={2} className="ex-protocolo-files__file ex-correction-document__file" aria-live="polite">
-            <Stack as="div" gap={2} direction="row" align="center" className="ex-protocolo-files__file-head">
-              <FileVisual name={file.originalName} className="ex-correction-document__file-visual" />
-              <Stack as="div" gap={1} className="ex-protocolo-files__body">
-                <p className="ex-protocolo-files__name">{file.originalName}</p>
-                <p className="ex-protocolo-files__meta">{fileTypeLabel(file.originalName)} · {formatFileSize(file.sizeBytes)}</p>
-                <p className="ex-protocolo-sr-only">Para cambiarlo, quita este archivo y carga su reemplazo.</p>
-              </Stack>
-              <FileViewButton iconOnly label="Ver" ariaLabel={`Ver ${file.originalName}`} name={file.originalName} variant="ghost" className="ex-correction-document__icon" load={docs.loadFile(file)} />
-              <DropdownMenu label={`Opciones de ${file.originalName}`} trigger={<IconButton data-slot="button" icon="sh-more" className="ex-correction-document__icon" aria-label={`Opciones de ${file.originalName}`} title={`Opciones de ${file.originalName}`} disabled={inactive} />} items={[{ id: 'remove', label: 'Quitar', icon: 'sh-trash', tone: 'danger', disabled: inactive, onSelect: () => { setTimeout(() => setRemoving({ key: slot.key, file }), 0) } }]} />
-            </Stack>
-          </Stack>
+          ? <div aria-live="polite">
+            <CorrectionFileRow
+              file={file}
+              caption={slot.action === 'REPLACE' ? `${name} · v${slot.document.version}` : documentName}
+              metadata={<>
+                {state === 'crit' && <Badge label={stateLabel} tone={state} />}
+                <span className="ex-protocolo-file-dialog__wrap">{formatFileSize(file.sizeBytes)}</span>
+              </>}
+              disabled={inactive}
+              load={docs.loadFile(file)}
+              onRemove={() => setRemoving({ key: slot.key, file })}
+              onEdit={() => { setEditError(null); setEditing({ key: slot.key, file }) }}
+            />
+          </div>
           : <FileDropZone slot="attachment" multiple={false} remainingSlots={1}
-            disabled={inactive || blocked || files.length >= CORRECTION_MAX_FILES}
+            disabled={inactive || blocked || files.length >= CORRECTION_MAX_FILES || pending !== null}
             uploading={uploadingKey === slot.key}
             uploadingLabel={`Subiendo «${documentName}»…`}
             pageDragging={dragging}
@@ -120,47 +250,75 @@ export function CorrectionDocumentsStep({ protocolId, scope, files, currentFiles
             limitMessage="Solo puedes cargar un archivo en esta ranura."
             onFiles={(incoming) => {
               const next = incoming[0]
-              if (!next) return
-              const upload = async () => {
+              if (!next || pending !== null) return
+              const open = async () => {
                 if (slot.action === 'ADD') {
                   const repeatedLabel = findRepeatedDocument({ name: documentName, type: documentName.trim() }, knownDocuments)
                   if (repeatedLabel && !(await repeated.confirmRepeated(repeatedLabel, 'file'))) return
                 }
-                setUploadingKey(slot.key)
-                setErrors((current) => ({ ...current, [slot.key]: null }))
-                const error = await docs.uploadToSlot(next, slot.action === 'REPLACE'
-                  ? { action: 'REPLACE', targetFileId: slot.document.fileId ?? '' }
-                  : {
-                      action: 'ADD',
-                      documentName: documentName.trim(),
-                      documentType: documentName.trim(),
-                    })
-                setErrors((current) => ({ ...current, [slot.key]: error }))
-                setUploadingKey(null)
+                setPendingError(null)
+                setPending({
+                  key: slot.key,
+                  file: next,
+                  description: baseName,
+                  item: slot.action === 'REPLACE'
+                    ? { action: 'REPLACE', targetFileId: slot.document.fileId ?? '' }
+                    : {
+                        action: 'ADD',
+                        documentName: documentName.trim(),
+                        documentType: documentName.trim(),
+                      },
+                })
               }
-              void upload()
+              void open()
             }} />}
         <div aria-live="polite" className="ex-correction-document__feedback">
           {slotError && <p role="alert" className="ex-correction-error">{slotError}</p>}
         </div>
       </Stack>
     })}
-    {slots.unassigned.length > 0 && <Stack as="section" gap={2} className="ex-surface ex-correction-document__unassigned">
+    {slots.unassigned.length > 0 && <Stack as="section" gap={2} className="ex-correction-document__unassigned">
       <h3 className="ex-correction-heading">Archivos del borrador anterior</h3>
       <p role="alert" className="ex-correction-message">Estos archivos no corresponden a las ranuras solicitadas. Quítalos y carga los documentos en su ranura antes de continuar.</p>
-      {slots.unassigned.map((file) => <Stack as="div" gap={2} key={file.id} className="ex-protocolo-files__file ex-correction-document__file">
-        <Stack as="div" gap={2} direction="row" align="center" className="ex-protocolo-files__file-head">
-          <FileVisual name={file.originalName} className="ex-correction-document__file-visual" />
-          <Stack as="div" gap={1} className="ex-protocolo-files__body">
-            <p className="ex-protocolo-files__name">{file.originalName}</p>
-            <p className="ex-protocolo-files__meta">{fileTypeLabel(file.originalName)} · {formatFileSize(file.sizeBytes)}</p>
-          </Stack>
-          <FileViewButton iconOnly label="Ver" ariaLabel={`Ver ${file.originalName}`} name={file.originalName} variant="ghost" className="ex-correction-document__icon" load={docs.loadFile(file)} />
-          <DropdownMenu label={`Opciones de ${file.originalName}`} trigger={<IconButton data-slot="button" icon="sh-more" className="ex-correction-document__icon" aria-label={`Opciones de ${file.originalName}`} title={`Opciones de ${file.originalName}`} disabled={inactive} />} items={[{ id: 'remove', label: 'Quitar', icon: 'sh-trash', tone: 'danger', disabled: inactive, onSelect: () => { setTimeout(() => setRemoving({ key: file.id, file }), 0) } }]} />
-        </Stack>
+      {slots.unassigned.map((file) => <Stack as="div" gap={2} key={file.id}>
+        <CorrectionFileRow
+          file={file}
+          metadata={<span className="ex-protocolo-file-dialog__wrap">{fileTypeLabel(file.originalName)} · {formatFileSize(file.sizeBytes)}</span>}
+          disabled={inactive}
+          load={docs.loadFile(file)}
+          onRemove={() => setRemoving({ key: file.id, file })}
+          onEdit={() => { setEditError(null); setEditing({ key: file.id, file }) }}
+        />
         {errors[file.id] && <p role="alert" className="ex-correction-error">{errors[file.id]}</p>}
       </Stack>)}
     </Stack>}
+    {pending && <AttachmentUploadDialog
+      key={`${pending.key}-${pending.file.lastModified}`}
+      file={pending.file}
+      title="Subir documento"
+      description={pending.description}
+      showDocumentType={false}
+      showNameHint={false}
+      saving={uploadingKey === pending.key}
+      error={pendingError}
+      onSubmit={(name) => void submitPending(name)}
+      onCancel={cancelPending}
+    />}
+    {editing && <AttachmentUploadDialog
+      key={`edit-${editing.file.id}-${editing.file.updatedAt}`}
+      existingName={editing.file.originalName}
+      existingSizeBytes={editing.file.sizeBytes}
+      title="Editar documento"
+      submitLabel="Guardar cambios"
+      requireChange
+      showDocumentType={false}
+      showNameHint={false}
+      loadingLabel="Guardando cambios…"
+      saving={editSaving}
+      error={editError}
+      onSubmit={(name) => void submitEdit(name)}
+      onCancel={() => { setEditing(null); setEditError(null) }}
+    />}
     {repeated.dialog}
     {removing && <ConfirmDialog open onClose={() => setRemoving(null)} title="Quitar archivo" confirmLabel="Quitar"
       description={`Se quitará «${removing.file.originalName}» del borrador.`}

@@ -5,7 +5,7 @@ import { FileVisual } from '@/components/shared/FileVisual'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { formatInstant } from '@/lib/date-format'
 import { DocumentTypeField } from './DocumentTypeField'
-import { normalizeDocumentType } from './document-type-field'
+import { hasDocumentType, normalizeDocumentType } from './document-type-field'
 import { buildRenameBody, formatFileSize, splitFileName, validateFileBaseName } from './protocol-file-rules'
 import type { ProtocolFile } from '@/types/entities'
 
@@ -45,7 +45,7 @@ export function FileDetailsDialog({ file, editable, saving, deleting, downloadin
   const displayedDocumentType = editable ? normalizeDocumentType(documentType) : file.documentType
   const unchanged = trimmedName === base.trim()
     && (!isAttachment || normalizedDocumentType === normalizeDocumentType(file.documentType))
-  const canSave = editable && !saving && !unchanged && error === null
+  const canSave = editable && !saving && !unchanged && error === null && (!isAttachment || hasDocumentType(documentType))
   const saveLabel = isAttachment ? 'Guardar cambios' : 'Guardar nombre'
   const roleLabel = isAttachment ? 'Documento adjunto' : 'Informe'
   const sizeLabel = formatFileSize(file.sizeBytes)
@@ -179,7 +179,7 @@ export function FileDetailsDialog({ file, editable, saving, deleting, downloadin
                   </Stack>
 
                   {isAttachment && (
-                    <DocumentTypeField id={`${inputId}-type`} label="Tipo de documento" value={documentType} onChange={setDocumentType} disabled={saving} />
+                    <DocumentTypeField id={`${inputId}-type`} label="Tipo de documento" value={documentType} onChange={setDocumentType} disabled={saving} required />
                   )}
 
                   <div>

@@ -1,9 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 import { downloadProtocolFile, type ProtocolFilesScope } from '@/api/protocol-files'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { FileVisual } from '@/components/shared/FileVisual'
-import { Badge, Button, DropdownMenu, IconButton, Stack, type DropdownItem } from '@hrl/core-ui'
+import { Badge, type DropdownItem } from '@hrl/core-ui'
 import { FileViewerDialog } from '@/features/protocolos/components/FileViewerDialog'
+import { ProtocolFileRowView } from '@/features/protocolos/components/ProtocolFileRowView'
 import { ProtocolFileDialog } from '@/features/protocolos/components/ProtocolFileDialog'
 import { ProtocolFileVersionDialog } from '@/features/protocolos/components/ProtocolFileVersionDialog'
 import { canManageProtocolFiles, deleteLabelFor, fileRowActions, formatFileSize, viewerKind } from '@/features/protocolos/components/protocol-file-rules'
@@ -83,41 +83,28 @@ export function ProtocolFileRow({ protocolId, scope, file, status, title, showVe
 
   return (
     <>
-      <Stack gap={3} className="ex-protocolo-file-row">
-        <Button data-slot="button" tone="plain"
-          type="button"
-          className="ex-protocolo-file-row__open"
-          aria-label={`${isReviewReport ? 'Ver' : 'Abrir archivo'} ${file.originalName}`}
-          {...longPress}
-          onClick={() => isReviewReport ? setViewing(true) : setOpen(true)}
-        >
-          <FileVisual name={file.originalName} />
-          <span className="ex-protocolo-file-row__name">
-            {(title || isReviewReport) && <span className="ex-protocolo-file-row__caption">{title ?? 'Informe del comité'}</span>}
-            <span className="ex-protocolo-file-row__filename">{file.originalName}</span>
-            <span className="ex-protocolo-file-row__metadata">
-              {showVersion && file.version > 1 && file.kind === 'ATTACHMENT' && <Badge label={`v${file.version}`} tone="none" />}
-              {file.kind === 'ATTACHMENT' && shouldShowDocumentTypeBadge(file.originalName, file.documentType) && file.documentType && <Badge label={file.documentType} tone="none" />}
-              <span className="ex-protocolo-file-dialog__wrap">{formatFileSize(file.sizeBytes)} · {formatReviewDate(file.createdAt)}{file.committee ? ` · ${file.committee}` : ''}</span>
-            </span>
-          </span>
-        </Button>
-        <Stack direction="row" gap={2} className="ex-protocolo-file-row__actions">
-          {actions.includes('view') && (
-            <IconButton data-slot="button" icon="sh-eye" className="ex-protocolo-file-row__icon"
-              aria-label={`Ver ${file.originalName}`} title={`Ver ${file.originalName}`} onClick={openView} />
-          )}
-          <IconButton data-slot="button" icon="sh-export" className="ex-protocolo-file-row__icon"
-            aria-label={`Descargar ${file.originalName}`} title={`Descargar ${file.originalName}`}
-            disabled={downloadingFile} onClick={() => void download(file)} />
-          {menuItems.length > 0 && (
-            <DropdownMenu label={`Opciones de ${file.originalName}`}
-              trigger={<IconButton data-slot="button" icon="sh-more" className="ex-protocolo-file-row__icon" aria-label={`Opciones de ${file.originalName}`} title={`Opciones de ${file.originalName}`} ref={optionsTriggerRef} />}
-              items={menuItems}
-            />
-          )}
-        </Stack>
-      </Stack>
+      <ProtocolFileRowView
+        filename={file.originalName}
+        caption={(title || isReviewReport) ? (title ?? 'Informe del comité') : undefined}
+        metadata={(
+          <>
+            {showVersion && file.version > 1 && file.kind === 'ATTACHMENT' && <Badge label={`v${file.version}`} tone="none" />}
+            {file.kind === 'ATTACHMENT' && shouldShowDocumentTypeBadge(file.originalName, file.documentType) && file.documentType && <Badge label={file.documentType} tone="none" />}
+            <span className="ex-protocolo-file-dialog__wrap">{formatFileSize(file.sizeBytes)} · {formatReviewDate(file.createdAt)}{file.committee ? ` · ${file.committee}` : ''}</span>
+          </>
+        )}
+        openLabel={`${isReviewReport ? 'Ver' : 'Abrir archivo'} ${file.originalName}`}
+        onOpen={() => isReviewReport ? setViewing(true) : setOpen(true)}
+        longPress={longPress}
+        onView={actions.includes('view') ? openView : undefined}
+        viewLabel={`Ver ${file.originalName}`}
+        onDownload={() => void download(file)}
+        downloadLabel={`Descargar ${file.originalName}`}
+        downloading={downloadingFile}
+        menuItems={menuItems}
+        menuLabel={`Opciones de ${file.originalName}`}
+        menuTriggerRef={optionsTriggerRef}
+      />
       {open && (
         <ProtocolFileDialog
           protocolId={protocolId}

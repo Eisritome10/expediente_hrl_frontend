@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType, type JSX } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { FormProvider, useWatch, type Path, type SubmitErrorHandler } from 'react-hook-form'
-import { Alert, Button, Icon, Skeleton, Stack } from '@hrl/core-ui'
+import { Alert, Button, Icon, Skeleton, Stack, cx } from '@hrl/core-ui'
 import { FocusLayout } from '@/components/layout/FocusLayout'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { FormAlert } from '@/components/shared/FormAlert'
-import { FormStepper, type FormStepperStep } from '@/components/shared/form-stepper'
+import { FormStepper, type FormStepState, type FormStepperStep } from '@/components/shared/form-stepper'
 import { WizardFooter } from '@/components/shared/WizardFooter'
 import { useAuth } from '@/hooks/useAuth'
 import { useProtocol } from '@/features/protocolos/hooks/useProtocols'
@@ -24,12 +24,7 @@ import {
   isAssessmentComplete,
 } from '@/features/protocolos/components/submission-assessment-scope'
 import { toUpdateProtocolInput } from '@/features/protocolos/components/protocol-correction-payload'
-import {
-  PROTOCOL_FILE_EMPTY_MESSAGE,
-  PROTOCOL_FILE_TOO_LARGE_MESSAGE,
-  PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE,
-  validateProtocolFile,
-} from '@/features/protocolos/components/protocol-file-rules'
+import { validateProtocolFile } from '@/features/protocolos/components/protocol-file-rules'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { ProtocolEditingContext } from '@/features/protocolos/components/steps/editing-context'
 import { ExpedienteStep } from '@/features/protocolos/components/steps/ExpedienteStep'
@@ -40,6 +35,7 @@ import type { ProtocolCorrectionFormValues } from '@/features/protocolos/schemas
 import { protocolStepFields } from '@/features/protocolos/schemas/protocol.schema'
 import type { CorrectionSubmission, Protocol, ProtocolReview, SubmissionObservation } from '@/types/entities'
 import { AssessmentReviewStep } from './AssessmentReviewStep'
+import { AssessmentConfirmStep } from './AssessmentConfirmStep'
 import { AssessmentSummaryStep } from './AssessmentSummaryStep'
 import { stripEmptyProtocolPatch } from './protocol-patch-preview'
 
@@ -82,25 +78,27 @@ const STRUCTURE_STEPS: EditSectionStep[] = [
   },
 ]
 
-type WizardStepId = 'aprobacion' | EditSectionStep['id'] | 'resumen'
+type WizardStepId = 'revisar' | 'confirm' | EditSectionStep['id']
+
+const REVIEW_STEP_LABEL = 'Revisar'
+const CONFIRM_STEP_LABEL = 'Confirmar'
+
+/** Cabecera de cada paso: mismo patrón `ex-review-page__step-header` en los cuatro tipos. */
+function stepHeader(stepId: WizardStepId): { title: string; description: string } {
+  if (stepId === 'revisar') {
+    return { title: REVIEW_STEP_LABEL, description: 'Comprueba lo que se pidió y lo que envió el investigador.' }
+  }
+  if (stepId === 'confirm') {
+    return { title: CONFIRM_STEP_LABEL, description: 'Revisa antes de registrar la evaluación.' }
+  }
+  const meta = STRUCTURE_STEPS.find((item) => item.id === stepId)!
+  return { title: meta.label, description: meta.description }
+}
 
 const DEFAULT_ACCEPTED_DETAIL = 'Subsanación aceptada.'
-const RESULT_REQUIRED_MESSAGE = 'Selecciona el resultado de la evaluación.'
-const COMMENT_REQUIRED_MESSAGES: readonly string[] = [
-  'Escribe un comentario de revisión.',
-  'Escribe un comentario para rechazar el envío.',
-]
-/** Mensajes de validación del asistente; nunca se confunden con errores del servidor. */
-const VALIDATION_MESSAGES: readonly string[] = [
-  RESULT_REQUIRED_MESSAGE,
-  ...COMMENT_REQUIRED_MESSAGES,
-  'Debes incluir todas las observaciones requeridas del envío.',
-  PROTOCOL_FILE_EMPTY_MESSAGE,
-  PROTOCOL_FILE_TOO_LARGE_MESSAGE,
-  PROTOCOL_FILE_UNSUPPORTED_TYPE_MESSAGE,
-]
-/** Errores de campo: se muestran bajo su control y nunca en el banner. */
-const FIELD_ERROR_MESSAGES: readonly string[] = [RESULT_REQUIRED_MESSAGE, ...COMMENT_REQUIRED_MESSAGES]
+const DECISION_REQUIRED_MESSAGE = 'Elige «Aceptar» o «Rechazar» para continuar.'
+const SELECTION_REQUIRED_MESSAGE = 'Debes incluir todas las observaciones requeridas del envío.'
+const COMMENT_REQUIRED_MESSAGE = 'Escribe un comentario para rechazar el envío.'
 
 export function AssessmentWizardPage({ committee = false }: { committee?: boolean }): JSX.Element {
   const { id, submissionId } = useParams<{ id: string; submissionId: string }>()
@@ -208,14 +206,18 @@ function AssessmentWizard({
   const [detail, setDetail] = useState('')
   const [reportFile, setReportFile] = useState<File | null>(null)
   const [editStructure, setEditStructure] = useState(false)
-  const [activeId, setActiveId] = useState<WizardStepId>('aprobacion')
+  const [activeId, setActiveId] = useState<WizardStepId>('revisar')
+  /** Pasos ya visitados: solo lo visitado puede mostrarse «Falta completar» o completado. */
+  const [visitedSteps, setVisitedSteps] = useState<ReadonlySet<WizardStepId>>(
+    () => new Set<WizardStepId>(['revisar']),
+  )
+  const [serverErrorStep, setServerErrorStep] = useState<WizardStepId | null>(null)
   const [formError, setFormError] = useState('')
   const [exitOpen, setExitOpen] = useState(false)
-  const [confirmOpen, setConfirmOpen] = useState(false)
   const pendingExitTarget = useRef<string | null>(null)
   const sending = useRef(false)
+  const confirming = useRef(false)
   const formAlertRef = useRef<HTMLDivElement>(null)
-  const approvalSectionRef = useRef<HTMLDivElement>(null)
 
   const { methods, schema, initial, initialModalityFee, modalityFeeOf } = useProtocolCorrectionForm(protocol)
   const watchedValues = useWatch({ control: methods.control })
@@ -226,87 +228,86 @@ function AssessmentWizard({
   const chosenIds = buildAssessmentIds(split, selectedOptional)
   const selectionComplete = isAssessmentComplete(pendingRequiredIds, chosenIds)
 
+  const structureActive = decision === 'ACCEPTED' && editStructure
+
   const visibleStepIds: WizardStepId[] = useMemo(() => {
-    if (decision === 'ACCEPTED' && editStructure) {
-      return ['aprobacion', 'expediente', 'equipoInstitucion', 'pagoTecnicas', 'documentos', 'resumen']
+    if (structureActive) {
+      return ['revisar', 'confirm', ...STRUCTURE_STEPS.map((step) => step.id)]
     }
-    return ['aprobacion', 'resumen']
-  }, [decision, editStructure])
+    return ['revisar', 'confirm']
+  }, [structureActive])
 
-  const effectiveActiveId: WizardStepId = visibleStepIds.includes(activeId) ? activeId : 'aprobacion'
+  const effectiveActiveId: WizardStepId = visibleStepIds.includes(activeId) ? activeId : 'revisar'
   const currentIndex = visibleStepIds.indexOf(effectiveActiveId)
+  /** El resumen final (con la confirmación) vive al final: en «Confirmar» o tras la estructura. */
+  const summaryStepId: WizardStepId = structureActive ? STRUCTURE_STEPS[STRUCTURE_STEPS.length - 1].id : 'confirm'
 
-  const reviewStepError = (() => {
-    if (!selectionComplete || chosenIds.length === 0) return 'Debes incluir todas las observaciones requeridas del envío.'
-    if (!decision) return 'Selecciona el resultado de la evaluación.'
-    if (decision === 'REJECTED' && !detail.trim()) return 'Escribe un comentario para rechazar el envío.'
-    if (reportFile) return validateProtocolFile(reportFile, 'attachment')
-    return null
-  })()
+  const selectionError = !selectionComplete || chosenIds.length === 0 ? SELECTION_REQUIRED_MESSAGE : null
+  const reportError = reportFile ? validateProtocolFile(reportFile, 'attachment') : null
+  /** Motivo de bloqueo para entrar a «Confirmar» o a la estructura desde las pestañas del stepper. */
+  const reviewBlockMessage = selectionError ?? (decision === '' ? DECISION_REQUIRED_MESSAGE : null)
+  /** Falta algo en «Confirmar»: comentario obligatorio al rechazar o informe inválido. */
+  const confirmBlockMessage = selectionError
+    ?? (decision === '' ? DECISION_REQUIRED_MESSAGE : null)
+    ?? (decision === 'REJECTED' && !detail.trim() ? COMMENT_REQUIRED_MESSAGE : null)
+    ?? reportError
 
-  /**
-   * Errores de campo derivados del intento de avance: viven bajo su control y desaparecen
-   * en cuanto el campo deja de estar incompleto.
-   */
-  const resultError = formError === RESULT_REQUIRED_MESSAGE && !decision ? RESULT_REQUIRED_MESSAGE : null
-  const commentError = decision === 'REJECTED' && COMMENT_REQUIRED_MESSAGES.includes(formError) && !detail.trim() ? formError : null
-  const effectiveDetail = detail.trim() || (decision === 'ACCEPTED' ? DEFAULT_ACCEPTED_DETAIL : '')
-
-  /**
-   * Error vigente del banner, derivado en render para no limpiar el estado dentro de un efecto:
-   * un mensaje de validación solo se muestra mientras siga siendo el problema actual del paso,
-   * y los errores de campo nunca llegan al banner.
-   */
-  const lingeringError = formError && VALIDATION_MESSAGES.includes(formError) && formError !== reviewStepError
-    ? null
-    : formError
-  const visibleError = lingeringError && FIELD_ERROR_MESSAGES.includes(lingeringError) ? null : lingeringError
+  const blockEntering = (target: WizardStepId): string | null => {
+    const index = visibleStepIds.indexOf(target)
+    return index > 0 ? reviewBlockMessage : null
+  }
 
   useEffect(() => {
-    const section = approvalSectionRef.current
-    // C5: el foco va al primer campo con error; si el error es del paso, al banner.
-    if (resultError) {
-      section?.querySelector<HTMLInputElement>('input[type="radio"]')?.focus()
-      return
-    }
-    if (commentError) {
-      section?.querySelector<HTMLTextAreaElement>('textarea')?.focus()
-      return
-    }
-    if (!visibleError || !VALIDATION_MESSAGES.includes(visibleError)) return
+    if (!formError) return
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     formAlertRef.current?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' })
     formAlertRef.current?.focus({ preventScroll: true })
-  }, [resultError, commentError, visibleError])
+  }, [formError])
 
   const rawPatch = useMemo(() => {
-    if (decision !== 'ACCEPTED' || !editStructure) return undefined
+    if (!structureActive) return undefined
     return stripEmptyProtocolPatch(toUpdateProtocolInput({
       values: formValuesSnapshot,
       initial,
       modalityFee: modalityFeeOf(formValuesSnapshot.modalityId),
       initialModalityFee,
     }))
-  }, [decision, editStructure, formValuesSnapshot, initial, initialModalityFee, modalityFeeOf])
+  }, [structureActive, formValuesSnapshot, initial, initialModalityFee, modalityFeeOf])
 
   const validation = schema.safeParse(formValuesSnapshot)
 
+  /**
+   * Estados del stepper con el patrón de `reviewStepperStates`: el paso actual es `current`,
+   * los no visitados `pending`, el error del servidor `error` y el resto según validez.
+   * Un paso no visitado nunca se muestra «Falta completar» ni cuenta como completado.
+   */
   const stepperSteps: FormStepperStep[] = visibleStepIds.map((stepId) => {
     const active = stepId === effectiveActiveId
-    if (stepId === 'aprobacion') {
+    const visited = visitedSteps.has(stepId)
+    const stateOf = (validState: FormStepState): FormStepState => {
+      if (stepId === serverErrorStep) return 'error'
+      if (active) return 'current'
+      if (!visited) return 'pending'
+      return validState
+    }
+
+    if (stepId === 'revisar') {
+      const complete = reviewBlockMessage === null
       return {
-        id: 'aprobacion',
-        label: 'Evaluación',
-        completed: reviewStepError === null,
-        state: active ? 'current' : reviewStepError === null ? 'complete' : 'incomplete',
+        id: 'revisar',
+        label: REVIEW_STEP_LABEL,
+        completed: visited && complete,
+        state: stateOf(complete ? 'complete' : 'incomplete'),
       }
     }
-    if (stepId === 'resumen') {
+    if (stepId === 'confirm') {
+      const complete = confirmBlockMessage === null
       return {
-        id: 'resumen',
-        label: 'Resumen y confirmación',
-        isSummary: true,
-        state: active ? 'current' : 'pending',
+        id: 'confirm',
+        label: CONFIRM_STEP_LABEL,
+        completed: visited && complete,
+        isSummary: summaryStepId === 'confirm',
+        state: stateOf(complete ? 'complete' : 'incomplete'),
       }
     }
     const meta = STRUCTURE_STEPS.find((item) => item.id === stepId)!
@@ -317,8 +318,9 @@ function AssessmentWizard({
     return {
       id: stepId,
       label: meta.label,
-      completed: !hasError && !hasSchemaIssue,
-      state: hasError ? 'error' : active ? 'current' : hasSchemaIssue ? 'incomplete' : 'complete',
+      completed: visited && !hasError && !hasSchemaIssue,
+      isSummary: summaryStepId === stepId,
+      state: stateOf(hasError ? 'error' : hasSchemaIssue ? 'incomplete' : 'complete'),
     }
   })
 
@@ -334,42 +336,65 @@ function AssessmentWizard({
     setExitOpen(true)
   }
 
-  /** Un paso de destino deja la evaluación cuando aparece después de 'aprobacion'. */
-  const leavesReviewStep = (targetId: WizardStepId) =>
-    visibleStepIds.indexOf(targetId) > visibleStepIds.indexOf('aprobacion')
+  const goToStep = (target: WizardStepId) => {
+    setActiveId(target)
+    setServerErrorStep(null)
+    setVisitedSteps((previous) => {
+      if (previous.has(target)) return previous
+      const next = new Set(previous)
+      next.add(target)
+      return next
+    })
+  }
+
+  const chooseDecision = (next: 'ACCEPTED' | 'REJECTED') => {
+    if (busy || selectionError) return
+    setDecision(next)
+    if (next === 'REJECTED') setEditStructure(false)
+    setFormError('')
+    goToStep('confirm')
+  }
 
   const goNext = () => {
     const next = visibleStepIds[currentIndex + 1]
-    if (next && reviewStepError && leavesReviewStep(next)) {
-      setFormError(reviewStepError)
+    if (!next) return
+    const blocked = blockEntering(next)
+    if (blocked) {
+      setFormError(blocked)
       return
     }
     setFormError('')
-    if (next) setActiveId(next)
+    goToStep(next)
   }
 
   const goPrevious = () => {
     setFormError('')
     const prev = visibleStepIds[currentIndex - 1]
-    if (prev) setActiveId(prev)
+    if (prev) goToStep(prev)
   }
 
   const submitAssessment = async (validatedPatch?: ReturnType<typeof stripEmptyProtocolPatch>) => {
     if (sending.current || busy) return
-    if (reviewStepError || !decision) {
-      setFormError(reviewStepError ?? 'Selecciona el resultado de la evaluación.')
-      setActiveId('aprobacion')
+    if (reviewBlockMessage || !decision) {
+      setFormError(reviewBlockMessage ?? DECISION_REQUIRED_MESSAGE)
+      goToStep('revisar')
+      return
+    }
+    if (confirmBlockMessage) {
+      setFormError(confirmBlockMessage)
+      goToStep(confirmBlockMessage === SELECTION_REQUIRED_MESSAGE ? 'revisar' : 'confirm')
       return
     }
     sending.current = true
     setFormError('')
+    setServerErrorStep(null)
     try {
       const shared = {
         submissionId: submission.id,
         decision,
-        detail: effectiveDetail,
+        detail: detail.trim() || (decision === 'ACCEPTED' ? DEFAULT_ACCEPTED_DETAIL : ''),
         file: reportFile ?? undefined,
-        protocolPatch: decision === 'ACCEPTED' && editStructure ? validatedPatch : undefined,
+        protocolPatch: structureActive ? validatedPatch : undefined,
       }
       if (chosenIds.length >= 2) {
         await groupMutation.mutateAsync({ ...shared, observationIds: chosenIds })
@@ -379,6 +404,7 @@ function AssessmentWizard({
       navigate(`${detailPath}?pestana=observaciones`, { replace: true })
     } catch (failure) {
       setFormError(getProtocolErrorMessage(failure))
+      setServerErrorStep('confirm')
     } finally {
       sending.current = false
     }
@@ -388,7 +414,7 @@ function AssessmentWizard({
     setFormError('Revisa los campos marcados en la estructura del protocolo antes de confirmar.')
     const step = STRUCTURE_STEPS.find((item) => item.fields.some((field) => errors[field]))
     if (step) {
-      setActiveId(step.id)
+      goToStep(step.id)
       const field = step.fields.find((name) => errors[name])
       let focusField: Path<ProtocolCorrectionFormValues> | undefined = field
       if (field === 'attachedDocuments') {
@@ -406,42 +432,104 @@ function AssessmentWizard({
   }
 
   const handleConfirm = async () => {
+    if (sending.current || confirming.current || busy) return
     setFormError('')
-    if (reviewStepError || !decision) {
-      setFormError(reviewStepError ?? 'Selecciona el resultado de la evaluación.')
-      setActiveId('aprobacion')
+    if (reviewBlockMessage || !decision) {
+      setFormError(reviewBlockMessage ?? DECISION_REQUIRED_MESSAGE)
+      goToStep('revisar')
       return
     }
-    if (decision === 'ACCEPTED' && editStructure) {
-      await methods.handleSubmit((validatedValues) => {
-        const patch = stripEmptyProtocolPatch(toUpdateProtocolInput({
-          values: validatedValues,
-          initial,
-          modalityFee: modalityFeeOf(validatedValues.modalityId),
-          initialModalityFee,
-        }))
-        return submitAssessment(patch)
-      }, onStructureInvalid)()
+    if (confirmBlockMessage) {
+      setFormError(confirmBlockMessage)
+      if (confirmBlockMessage === SELECTION_REQUIRED_MESSAGE) goToStep('revisar')
       return
     }
-    await submitAssessment(undefined)
+    confirming.current = true
+    try {
+      if (structureActive) {
+        await methods.handleSubmit((validatedValues) => {
+          const patch = stripEmptyProtocolPatch(toUpdateProtocolInput({
+            values: validatedValues,
+            initial,
+            modalityFee: modalityFeeOf(validatedValues.modalityId),
+            initialModalityFee,
+          }))
+          return submitAssessment(patch)
+        }, onStructureInvalid)()
+        return
+      }
+      await submitAssessment(undefined)
+    } finally {
+      confirming.current = false
+    }
   }
 
-  const selectedObservationItems = observations.filter((o) => chosenIds.includes(o.id))
-  const currentStepTitle = stepperSteps.find((s) => s.id === effectiveActiveId)?.label ?? 'Evaluar subsanación'
+  const header = stepHeader(effectiveActiveId)
+  const nextStepId = visibleStepIds[currentIndex + 1]
+  const bannerMessages = Array.from(new Set([
+    effectiveActiveId === 'revisar' ? selectionError : null,
+    formError || null,
+  ].filter((message): message is string => Boolean(message))))
 
-  const chosenCount = chosenIds.length
-  const chosenNoun = chosenCount === 1 ? 'observación' : 'observaciones'
-  const confirmDescription = (
-    <>
-      <p>
-        {decision === 'ACCEPTED'
-          ? `Se registrará la aceptación de ${chosenCount} ${chosenNoun}. Los archivos del envío se promoverán como versión vigente.`
-          : `Se registrará el rechazo de ${chosenCount} ${chosenNoun}. El investigador deberá presentar una nueva corrección y ningún archivo se aplicará.`}
-      </p>
-      <p>Se notificará al investigador.</p>
-    </>
-  )
+  const renderFooter = () => {
+    if (effectiveActiveId === 'revisar') {
+      const blocked = selectionError
+      return (
+        <WizardFooter>
+          <Stack direction="row" gap={2} style={{ flex: '1 1 100%', minInlineSize: 0 }}>
+            <Button
+              type="button"
+              tone="danger"
+              style={{ flex: '1 1 0' }}
+              disabled={busy || Boolean(blocked)}
+              onClick={() => chooseDecision('REJECTED')}
+            >
+              Rechazar
+            </Button>
+            <Button
+              type="button"
+              tone="cta"
+              style={{ flex: '1 1 0' }}
+              disabled={busy || Boolean(blocked)}
+              onClick={() => chooseDecision('ACCEPTED')}
+            >
+              Aceptar
+            </Button>
+          </Stack>
+        </WizardFooter>
+      )
+    }
+
+    if (effectiveActiveId === summaryStepId) {
+      return (
+        <WizardFooter onPrevious={goPrevious} previousDisabled={busy}>
+          <Button
+            type="button"
+            tone="cta"
+            loading={busy}
+            loadingText="Confirmando evaluación"
+            disabled={busy || Boolean(confirmBlockMessage)}
+            onClick={() => void handleConfirm()}
+          >
+            Confirmar evaluación
+          </Button>
+        </WizardFooter>
+      )
+    }
+
+    return (
+      <WizardFooter onPrevious={goPrevious} previousDisabled={busy}>
+        <Button
+          type="button"
+          tone="cta"
+          onClick={goNext}
+          disabled={busy || Boolean(nextStepId && blockEntering(nextStepId))}
+        >
+          {nextStepId ? `Continuar: ${stepHeader(nextStepId).title}` : 'Siguiente'} <Icon name="sh-chevron" />
+        </Button>
+      </WizardFooter>
+    )
+  }
 
   return (
     <ProtocolEditingContext.Provider value>
@@ -460,52 +548,45 @@ function AssessmentWizard({
               steps={stepperSteps}
               onSelect={(nextId) => {
                 const target = nextId as WizardStepId
-                if (reviewStepError && leavesReviewStep(target)) {
-                  setFormError(reviewStepError)
+                const blocked = blockEntering(target)
+                if (blocked) {
+                  setFormError(blocked)
                   return
                 }
                 setFormError('')
-                setActiveId(target)
+                goToStep(target)
               }}
             />
           }
-          footer={
-            <WizardFooter onPrevious={goPrevious} previousDisabled={busy || currentIndex === 0}>
-              {effectiveActiveId !== 'resumen' ? (
-                <Button type="button" tone="cta" onClick={goNext} disabled={busy}>
-                  Siguiente <Icon name="sh-chevron" />
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  tone="cta"
-                  loading={busy}
-                  loadingText="Confirmando evaluación"
-                  disabled={busy}
-                  onClick={() => setConfirmOpen(true)}
-                >
-                  Confirmar evaluación
-                </Button>
-              )}
-            </WizardFooter>
-          }
+          footer={renderFooter()}
         >
           <form onSubmit={(event) => event.preventDefault()} noValidate className="ex-wizard-edit ex-wizard-edit__form ex-assessment__form">
             <h1 className="ex-wizard-edit__title ex-protocolo-sr-only">Evaluar subsanación</h1>
 
-            {effectiveActiveId !== 'aprobacion' && (
-              <h2 className="ex-wizard-edit__step-title">{currentStepTitle}</h2>
-            )}
+            {/* En «Revisar» y «Confirmar» el encabezado es solo para lectores de pantalla:
+                la primera tarjeta es el primer elemento visible. Los pasos de estructura lo muestran. */}
+            <header
+              className={cx(
+                'ex-review-page__step-header',
+                !STRUCTURE_STEPS.some((step) => step.id === effectiveActiveId) && 'ex-protocolo-sr-only',
+              )}
+            >
+              <h2 className="ex-review-page__title">{header.title}</h2>
+              <p className="ex-review-page__description">{header.description}</p>
+            </header>
 
-            {visibleError && (
+            {bannerMessages.length > 0 && (
               <div ref={formAlertRef} tabIndex={-1}>
-                <FormAlert>{visibleError}</FormAlert>
+                <Stack gap={2}>
+                  {bannerMessages.map((message) => <FormAlert key={message}>{message}</FormAlert>)}
+                </Stack>
               </div>
             )}
 
-            <div ref={approvalSectionRef} hidden={effectiveActiveId !== 'aprobacion'}>
+            <div hidden={effectiveActiveId !== 'revisar'}>
               <AssessmentReviewStep
-                protocolId={protocol.id}
+                protocol={protocol}
+                reviews={reviews}
                 submission={submission}
                 observations={observations}
                 split={split}
@@ -518,57 +599,53 @@ function AssessmentWizard({
                     return next
                   })
                 }}
-                decision={decision}
-                onDecisionChange={(next) => {
-                  setDecision(next)
-                  if (next === 'REJECTED') setEditStructure(false)
-                }}
-                detail={detail}
-                onDetailChange={setDetail}
-                reportFile={reportFile}
-                onReportFileChange={setReportFile}
-                editStructure={editStructure}
-                onEditStructureChange={setEditStructure}
-                resultError={resultError}
-                commentError={commentError}
                 busy={busy}
               />
             </div>
 
-            {decision === 'ACCEPTED' && editStructure && STRUCTURE_STEPS.map(({ id, description, Component }) => (
+            <div hidden={effectiveActiveId !== 'confirm'}>
+              {decision !== '' && (
+                <AssessmentConfirmStep
+                  decision={decision}
+                  observationCount={chosenIds.length}
+                  isDischarge={submission.kind === 'DISCHARGE'}
+                  hasFiles={submission.files.length > 0}
+                  detail={detail}
+                  onDetailChange={(next) => {
+                    setDetail(next)
+                    setFormError('')
+                  }}
+                  reportFile={reportFile}
+                  onReportFileChange={setReportFile}
+                  reportError={reportError}
+                  editStructure={editStructure}
+                  onEditStructureChange={setEditStructure}
+                  active={effectiveActiveId === 'confirm'}
+                  busy={busy}
+                />
+              )}
+            </div>
+
+            {structureActive && STRUCTURE_STEPS.map(({ id, Component }) => (
               <div key={id} hidden={effectiveActiveId !== id}>
-                <Stack gap={3}>
-                  <p className="ex-correction-muted">{description}</p>
-                  <Component />
-                </Stack>
+                <Component />
               </div>
             ))}
 
-            <div hidden={effectiveActiveId !== 'resumen'}>
-              <AssessmentSummaryStep
-                protocol={protocol}
-                submission={submission}
-                selectedObservations={selectedObservationItems}
-                decision={decision}
-                detail={effectiveDetail}
-                reportFile={reportFile}
-                editStructure={editStructure}
-                initial={initial}
-                protocolPatch={rawPatch}
-              />
-            </div>
+            {structureActive && (
+              <div hidden={effectiveActiveId !== summaryStepId}>
+                <AssessmentSummaryStep
+                  protocol={protocol}
+                  decision="ACCEPTED"
+                  detail={detail}
+                  reportFileName={reportFile?.name ?? null}
+                  initial={initial}
+                  protocolPatch={rawPatch}
+                />
+              </div>
+            )}
           </form>
 
-          <ConfirmDialog
-            open={confirmOpen}
-            onClose={() => setConfirmOpen(false)}
-            onConfirm={() => { setConfirmOpen(false); void handleConfirm() }}
-            title="Confirmar evaluación"
-            confirmLabel="Registrar evaluación"
-            tone="brand"
-            loading={busy}
-            description={confirmDescription}
-          />
           <ConfirmDialog
             open={exitOpen}
             onClose={() => setExitOpen(false)}

@@ -1,10 +1,6 @@
-import { Badge, Button, Icon, Stack, type BadgeTone } from '@hrl/core-ui'
-import { downloadProtocolFile, type ProtocolFilesScope } from '@/api/protocol-files'
-import { FileVisual } from '@/components/shared/FileVisual'
-import { formatInstant } from '@/lib/date-format'
-import { useProtocolFileDownload } from '../hooks/useProtocolFileDownload'
-import { FilePreviewButton, FileViewButton } from './FilePreviewButton'
-import { formatFileSize } from './protocol-file-rules'
+import { Badge, Stack, type BadgeTone } from '@hrl/core-ui'
+import type { ProtocolFilesScope } from '@/api/protocol-files'
+import { SubmissionFileRow } from './SubmissionFileRow'
 import { submissionItemView, type SubmissionItemView } from './document-version-history'
 import type { ProtocolFile, SubmissionFile } from '@/types/entities'
 
@@ -43,21 +39,20 @@ export function SubmissionFilesReview({ protocolId, scope, files }: {
   scope: ProtocolFilesScope
   files: readonly SubmissionFile[]
 }) {
-  const { download, downloading } = useProtocolFileDownload(protocolId, scope)
   if (files.length === 0) return null
 
   function renderFileSlot({
     label,
     tone,
     file,
+    openLabel,
     downloadLabel,
-    viewNode,
   }: {
     label: string
     tone: 'old' | 'new'
     file: ProtocolFile
+    openLabel: string
     downloadLabel: string
-    viewNode: React.ReactNode
   }) {
     return (
       <Stack
@@ -67,25 +62,13 @@ export function SubmissionFilesReview({ protocolId, scope, files }: {
         <span className={`ex-protocolo-submission__slot-label ex-protocolo-submission__slot-label--${tone}`}>
           {label}
         </span>
-        <div className="ex-protocolo-files__file">
-          <div className="ex-protocolo-files__file-head">
-            <FileVisual name={file.originalName} />
-            <Stack gap={1} className="ex-protocolo-files__body">
-              <p className="ex-protocolo-files__name">{file.originalName}</p>
-              <p className="ex-protocolo-files__meta">{formatFileSize(file.sizeBytes)} · {formatInstant(file.createdAt, 'date')}</p>
-            </Stack>
-          </div>
-          <div className="ex-protocolo-files__file-toolbar">
-            <Stack direction="row" wrap align="center" gap={2} className="ex-protocolo-files__actions">
-              {viewNode}
-              <Button data-slot="button" type="button" tone="ghost" size="sm" className="ex-protocolo-files__action"
-                aria-label={downloadLabel} title={downloadLabel} disabled={downloading !== null}
-                onClick={() => void download(file)}>
-                <Icon name="sh-export" />Descargar
-              </Button>
-            </Stack>
-          </div>
-        </div>
+        <SubmissionFileRow
+          protocolId={protocolId}
+          scope={scope}
+          file={file}
+          openLabel={openLabel}
+          downloadLabel={downloadLabel}
+        />
       </Stack>
     )
   }
@@ -116,24 +99,15 @@ export function SubmissionFilesReview({ protocolId, scope, files }: {
             label: oldSlotHeading(entry),
             tone: 'old',
             file: replaces,
+            openLabel: `Abrir archivo actual ${replaces.originalName}`,
             downloadLabel: `Descargar archivo actual ${replaces.originalName}`,
-            viewNode: (
-              <FileViewButton
-                name={replaces.originalName}
-                load={() => downloadProtocolFile(protocolId, replaces.id, scope)}
-                variant="outline"
-                ariaLabel={`Ver ${replaces.originalName}`}
-              />
-            ),
           })}
           {renderFileSlot({
             label: newSlotHeading(entry),
             tone: 'new',
             file: entry.file,
+            openLabel: `Abrir archivo ${entry.file.originalName}`,
             downloadLabel: `Descargar ${entry.file.originalName}`,
-            viewNode: (
-              <FilePreviewButton protocolId={protocolId} scope={scope} file={entry.file} variant="outline" ariaLabel={`Ver ${entry.file.originalName}`} />
-            ),
           })}
         </div>
       </Stack>

@@ -18,6 +18,11 @@ export function normalizeDocumentType(value: string | null | undefined): string 
   return collapsed.toLocaleUpperCase('es-PE')
 }
 
+/** `true` cuando el tipo tiene texto tras normalizar (trim incluido). */
+export function hasDocumentType(value: string | null | undefined): boolean {
+  return normalizeDocumentType(value) !== null
+}
+
 /**
  * Construye la lista normalizada y sin duplicados de tipos de documento para el
  * Combobox. Si existe un valor vigente que aún no figura en el catálogo (por

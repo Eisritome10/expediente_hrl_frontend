@@ -120,12 +120,12 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
   const stepperStates = reviewStepperStates({ current, maxStep: state.maxStep, validity, serverErrorStep })
 
   /**
-   * Mensaje del banner: en Observaciones y Documentos solo entran los requisitos del paso, porque el
-   * detalle por observación se muestra bajo su campo. En Resumen no hay campos visibles y se conserva completo.
+   * Mensaje del banner: los requisitos que no se ven con el asterisco ni con el campo vacío
+   * (nombres bloqueados o repetidos y límites de cantidad) se muestran siempre, porque el botón
+   * principal queda deshabilitado mientras existan. En Resumen no hay campos visibles y se
+   * conserva el detalle completo.
    */
-  const stepIssueMessage = (step: ReviewStepId): string | null =>
-    step === 'observations' || step === 'requests' ? stepRequirementsError : observationsError
-  const stepError = showErrors ? stepIssueMessage(current) : null
+  const stepError = current === 'summary' ? observationsError : stepRequirementsError
   const bannerError = formError ?? stepError
 
   useEffect(() => {
@@ -297,11 +297,11 @@ function ReviewWizard({ source, backTo }: { source: ReviewWizardSource; backTo: 
         if (step && REVIEW_STEP_ORDER.indexOf(step) <= maxIndex) goTo(step)
       }} />}
     footer={<WizardFooter onPrevious={prev !== null ? () => goTo(prev) : undefined} previousDisabled={locked}>
-      {next !== null && <Button type="button" tone="cta" disabled={locked} onClick={handleNext}>
+      {next !== null && <Button type="button" tone="cta" disabled={locked || validity[current] === 'invalid'} onClick={handleNext}>
         <span>Continuar: {REVIEW_STEP_LABELS[next]}</span><Icon name="sh-chevron" />
       </Button>}
       {current === 'summary' && <Button type="button" tone="cta" loading={submitting} loadingText="Revisar y registrar"
-        disabled={locked} onClick={openSubmit}>Revisar y registrar</Button>}
+        disabled={locked || validity.summary === 'invalid'} onClick={openSubmit}>Revisar y registrar</Button>}
     </WizardFooter>}>
     <Stack data-slot="review-wizard-content" gap={4} onKeyDown={handleKeyDown}>
       {types.isError || (!state.hydrated && state.draftQuery.isError) ? <Alert tone="error"

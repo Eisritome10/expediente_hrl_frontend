@@ -2,6 +2,13 @@ import { ApiError } from '@/types/common'
 import { PROTOCOL_FILE_TOO_LARGE_MESSAGE } from '@/features/protocolos/components/protocol-file-rules'
 import { correctionErrorMessage } from './correction-submission-files'
 
+export const PROTOCOL_FILE_DOCUMENT_TYPE_REQUIRED_MESSAGE = 'El tipo de documento es obligatorio para los adjuntos.'
+
+/** `true` cuando el backend rechazó la operación por falta de tipo de documento en un adjunto. */
+export function isDocumentTypeRequiredError(error: unknown): boolean {
+  return error instanceof ApiError && error.body?.code === 'PROTOCOL_FILE_DOCUMENT_TYPE_REQUIRED'
+}
+
 export function getProtocolErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 413 && !error.body?.code) return PROTOCOL_FILE_TOO_LARGE_MESSAGE
@@ -38,6 +45,8 @@ export function getProtocolErrorMessage(error: unknown): string {
         return 'Selecciona un archivo para continuar.'
       case 'PROTOCOL_FILE_DOCUMENT_NAME_UNKNOWN':
         return 'El nombre del adjunto ya no está incluido en los documentos del protocolo. Actualiza la página.'
+      case 'PROTOCOL_FILE_DOCUMENT_TYPE_REQUIRED':
+        return PROTOCOL_FILE_DOCUMENT_TYPE_REQUIRED_MESSAGE
       case 'PROTOCOL_FILE_INVALID_TYPE':
         return 'El archivo debe ser JPG, PNG, WebP, PDF, DOCX o TXT UTF-8 y su contenido debe corresponder a su extensión.'
       case 'PROTOCOL_FILE_NAME_INVALID':
@@ -62,6 +71,8 @@ export function getProtocolErrorMessage(error: unknown): string {
         return 'Solo se pueden enviar o registrar subsanaciones cuando el protocolo está observado y se cuenta con los permisos correspondientes.'
       case 'CORRECTION_SUBMISSION_OBSERVATION_INVALID':
         return 'Selecciona observaciones pendientes de este protocolo y del comité actual, sin duplicados.'
+      case 'CORRECTION_SUBMISSION_OBSERVATION_NOT_FOUND':
+        return 'La observación no pertenece a esta subsanación.'
       case 'PROTOCOL_EXPEDIENT_NUMBER_ALREADY_EXISTS':
         return 'Ya existe un protocolo registrado con ese número de expediente.'
       case 'PROTOCOL_NOT_FOUND':

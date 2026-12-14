@@ -52,10 +52,13 @@ export function ObservationDocumentSelect({
       checked={isExisting} onCheckedChange={(checked) => changeMode('EXISTING', checked)}
       summary={selectedLabel ?? 'Sin documento elegido'}
       error={nameError ?? undefined} hasStoredContent={isExisting && Boolean(value.fileId)}>
+      <label className="ex-form-label" htmlFor={id}>
+        Documento a modificar<span data-slot="form-required" aria-hidden="true" className="ex-form-required"> *</span>
+      </label>
       <Combobox id={id} label="Documento a modificar" options={documents}
         value={isExisting ? value.fileId : ''}
         onChange={(fileId) => onChange(fileId ? { mode: 'EXISTING', fileId } : GENERAL_LINK)}
-        loading={loading} disabled={disabled}
+        loading={loading} disabled={disabled} aria-required="true"
         emptyMessage="El protocolo no tiene documentos vigentes para vincular." />
       {loading ? <p className={HINT_CLASS}>Cargando documentos…</p>
         : documents.length === 0 ? <p className={HINT_CLASS}>El protocolo no tiene documentos vigentes para vincular.</p> : null}
@@ -65,9 +68,12 @@ export function ObservationDocumentSelect({
       checked={isNew} onCheckedChange={(checked) => changeMode('NEW', checked)}
       summary={documentName || 'Documento nuevo'}
       error={nameError ?? undefined} hasStoredContent={isNew && Boolean(documentName)}>
+      <label className="ex-form-label" htmlFor={`${id}-new`}>
+        Documento a agregar<span data-slot="form-required" aria-hidden="true" className="ex-form-required"> *</span>
+      </label>
       <RequestedDocumentsEditor id={`${id}-new`} value={documentName ? [documentName] : []}
         onChange={(list) => onChange({ mode: 'NEW', fileId: '', ...(list[0] ? { documentName: list[0] } : {}) })}
-        suggestions={[]} showError={Boolean(nameError)} disabled={disabled} maxItems={1}
+        suggestions={[]} showError={Boolean(nameError)} disabled={disabled} maxItems={1} required
         existing={existing} pendingNames={pendingNames} />
     </ReviewRequestCard>
   </Stack>

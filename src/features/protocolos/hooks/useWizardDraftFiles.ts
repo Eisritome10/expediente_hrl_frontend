@@ -9,6 +9,7 @@ import {
   unadoptedDraftAttachments,
 } from '@/features/protocolos/components/protocol-draft-files'
 import { documentNameUpperCase } from '@/features/protocolos/components/document-name'
+import { hasDocumentType } from '@/features/protocolos/components/document-type-field'
 import { findRepeatedDocument, type RepeatableDocument } from '@/features/protocolos/components/document-repeat'
 import { getProtocolErrorMessage } from '@/features/protocolos/components/protocol-error-messages'
 import { notify } from '@/lib/notify'
@@ -165,6 +166,7 @@ export function useWizardDraftFiles(methods: UseFormReturn<ProtocolFormValues>, 
   const confirmEdit = async (name: string, documentType: string | null = null) => {
     const target = editing ?? reviewQueue[0] ?? null
     if (!target) return
+    if (target.kind === 'ATTACHMENT' && !hasDocumentType(documentType)) return
     const fromEditing = editing !== null
     const upperName = documentNameUpperCase(name)
     setSaving(true)
