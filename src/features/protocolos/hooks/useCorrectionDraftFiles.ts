@@ -26,6 +26,27 @@ export function useCorrectionDraftFiles({ protocolId, scope, files, currentFiles
     return () => window.removeEventListener('beforeunload', handler)
   }, [busy])
 
+  const runLocked = async (
+    task: () => Promise<void>,
+    networkFallback = true,
+  ): Promise<string | null> => {
+    if (lock.current) return 'Espera a que termine la operación actual.'
+    lock.current = true
+    setBusy(true)
+    try {
+      await task()
+      return null
+    } catch (error) {
+      if (networkFallback && error instanceof TypeError) {
+        return 'No se pudo conectar con el servidor.'
+      }
+      return getProtocolErrorMessage(error)
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+
   const uploadToSlot = async (file: File, item: CorrectionDraftItemInput): Promise<string | null> => {
     if (lock.current) return 'Espera a que termine la operación actual.'
     const error = validateCorrectionEntries({
@@ -39,37 +60,16 @@ export function useCorrectionDraftFiles({ protocolId, scope, files, currentFiles
       currentFiles, attachedDocuments: [...attachedDocuments], reservations,
     })
     if (error) return error
-    lock.current = true
-    setBusy(true)
-    try {
+    return runLocked(async () => {
       await mutations.uploadFile.mutateAsync({ file, item })
-      return null
-    } catch (error) {
-      return error instanceof TypeError ? 'No se pudo conectar con el servidor.' : getProtocolErrorMessage(error)
-    } finally {
-      lock.current = false
-      setBusy(false)
-    }
+    })
   }
-  const updateDocumentType = async (file: CorrectionDraftFile, documentType: string | null): Promise<string | null> => {
-    if (lock.current) return 'Espera a que termine la operación actual.'
-    lock.current = true
-    setBusy(true)
-    try {
+  const updateDocumentType = (file: CorrectionDraftFile, documentType: string | null): Promise<string | null> =>
+    runLocked(async () => {
       await mutations.updateFile.mutateAsync({ fileId: file.id, item: { action: 'ADD', documentType } })
-      return null
-    } catch (error) {
-      return error instanceof TypeError ? 'No se pudo conectar con el servidor.' : getProtocolErrorMessage(error)
-    } finally {
-      lock.current = false
-      setBusy(false)
-    }
-  }
-  const renameFile = async (file: CorrectionDraftFile, originalName: string): Promise<string | null> => {
-    if (lock.current) return 'Espera a que termine la operación actual.'
-    lock.current = true
-    setBusy(true)
-    try {
+    })
+  const renameFile = (file: CorrectionDraftFile, originalName: string): Promise<string | null> =>
+    runLocked(async () => {
       await mutations.updateFile.mutateAsync({
         fileId: file.id,
         item: {
@@ -81,28 +81,26 @@ export function useCorrectionDraftFiles({ protocolId, scope, files, currentFiles
         },
         originalName,
       })
-      return null
-    } catch (error) {
-      return error instanceof TypeError ? 'No se pudo conectar con el servidor.' : getProtocolErrorMessage(error)
-    } finally {
-      lock.current = false
-      setBusy(false)
-    }
-  }
-  const removeFile = async (fileId: string): Promise<string | null> => {
-    if (lock.current) return 'Espera a que termine la operación actual.'
-    lock.current = true
-    setBusy(true)
-    try {
+    })
+  const updateAddFile = (
+    file: CorrectionDraftFile,
+    input: { originalName: string; documentName: string; documentType: string | null },
+  ): Promise<string | null> =>
+    runLocked(async () => {
+      await mutations.updateFile.mutateAsync({
+        fileId: file.id,
+        item: {
+          action: 'ADD',
+          documentName: input.documentName,
+          documentType: input.documentType,
+        },
+        originalName: input.originalName,
+      })
+    })
+  const removeFile = (fileId: string): Promise<string | null> =>
+    runLocked(async () => {
       await mutations.removeFile.mutateAsync(fileId)
-      return null
-    } catch (error) {
-      return getProtocolErrorMessage(error)
-    } finally {
-      lock.current = false
-      setBusy(false)
-    }
-  }
-  return { busy, uploadToSlot, updateDocumentType, renameFile, removeFile,
+    }, false)
+  return { busy, uploadToSlot, updateDocumentType, renameFile, updateAddFile, removeFile,
     loadFile: (file: CorrectionDraftFile) => () => downloadCorrectionDraftFile(protocolId, scope, file.id) }
 }

@@ -1,6 +1,6 @@
 import { ignoreNonUserBlur } from '@/lib/field-blur'
 import { createContext, type ReactNode, useMemo, useState } from 'react'
-import { Button, Icon, Stack } from '@hrl/core-ui'
+import { Button, cx, Icon, Stack } from '@hrl/core-ui'
 import { Link } from 'react-router-dom'
 import type { Crumb } from '@/lib/navigation'
 import { useTheme } from '@/lib/theme'
@@ -60,7 +60,7 @@ export function FocusLayout({ breadcrumbs, onNavigateCrumb, status, onExit, exit
 
   return (
     <FocusBackContext.Provider value={backContext}>
-      <Stack gap={1} data-slot="focus-layout" onBlurCapture={ignoreNonUserBlur} className="ex-focus">
+      <Stack gap={1} data-slot="focus-layout" onBlurCapture={ignoreNonUserBlur} className={cx('ex-focus', aside == null && 'ex-focus--single')}>
         <Stack as="header" direction="row" align="center" gap={1} data-slot="focus-header" className="ex-focus__header">
           {back !== null && (
             // hrl-nativo: la flecha de retroceso es un botón de icono propio de la barra superior.

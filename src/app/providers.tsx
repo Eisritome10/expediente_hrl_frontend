@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { IconSprite } from '@hrl/core-ui'
 import { OperationConfirmationHost } from '@/components/shared/OperationConfirmationHost'
 import { NotifyHost } from '@/components/shared/NotifyHost'
+import { FileDragOverlayHost } from '@/features/protocolos/components/FileDragOverlayHost'
 import { DownloadProvider } from '@/app/download-provider'
 import { AuthProvider } from '@/hooks/useAuth'
 
@@ -25,6 +26,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         </AuthProvider>
         <NotifyHost />
         <OperationConfirmationHost />
+        <FileDragOverlayHost />
       </QueryClientProvider>
     </div>
   )

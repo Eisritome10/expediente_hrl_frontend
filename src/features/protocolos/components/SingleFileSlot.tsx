@@ -21,6 +21,7 @@ type SingleFileSlotProps = {
   value: SingleFileValue | null
   disabled?: boolean
   uploading?: boolean
+  pageDragging?: boolean
   error?: string | null
   hint?: string
   removeLabel?: string
@@ -70,14 +71,14 @@ function RemoteFileActions({ name, load }: { name: string; load: () => Promise<B
 }
 
 /** Un archivo por sección: zona de carga vacía o tarjeta del archivo seleccionado. */
-export function SingleFileSlot({ slot, label, prompt, description, limitMessage, value, disabled = false, uploading = false,
+export function SingleFileSlot({ slot, label, prompt, description, limitMessage, value, disabled = false, uploading = false, pageDragging,
   error, hint, removeLabel, removeText = 'Quitar', onFiles, onRemove, onEdit }: SingleFileSlotProps) {
   const inactive = disabled || uploading
   const name = value?.kind === 'local' ? value.file.name : value?.name ?? ''
   const sizeBytes = value?.kind === 'local' ? value.file.size : value?.sizeBytes ?? 0
 
   return <Stack as="section" gap={2} aria-label={label} aria-busy={uploading} className="ex-protocolo-files__slot">
-    {value === null ? <FileDropZone slot={slot} multiple={false} remainingSlots={1} disabled={inactive}
+    {value === null ? <FileDropZone slot={slot} multiple={false} remainingSlots={1} disabled={inactive} pageDragging={pageDragging}
       label={label} prompt={prompt} description={description} limitMessage={limitMessage} onFiles={onFiles} />
       : <div className="ex-protocolo-files__file">
         <div className="ex-protocolo-files__file-head">

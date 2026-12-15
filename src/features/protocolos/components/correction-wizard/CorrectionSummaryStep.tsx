@@ -1,8 +1,8 @@
-import { useId } from 'react'
 import { Alert, Icon, Stack, cx, type IconName } from '@hrl/core-ui'
 import type { CorrectionDraftFile } from '@/types/entities'
 import { RadioCardGroup, type RadioCardOption } from '@/components/shared/RadioCardGroup'
 import { FileVisual } from '@/components/shared/FileVisual'
+import { CorrectionDetailField } from '@/features/protocolos/components/correction-wizard/CorrectionDetailField'
 import { COMMITTEE_COLOR_CLASSES } from '../committee-colors'
 import type { DataChangeRow, UncoveredTask } from '../correction-wizard-payload'
 import { groupWizardObservations, wizardChangeSections, type ChangeSection, type WizardObservation } from '../correction-wizard-tasks'
@@ -53,11 +53,6 @@ export function CorrectionSummaryStep({
   onResolutionChange: (value: 'IN_REVIEW' | 'ACCEPTED') => void
   disabled?: boolean
 }) {
-  const baseId = useId()
-  const detailId = `${baseId}-detail`
-  const detailHintId = `${baseId}-detail-hint`
-  const counterId = `${baseId}-counter`
-  const tooLong = detail.trim().length > detailMaxLength
   const resolutionOptions: RadioCardOption<'IN_REVIEW' | 'ACCEPTED'>[] = canAccept
     ? [
         { value: 'IN_REVIEW', label: 'Dejar en revisión' },
@@ -73,7 +68,7 @@ export function CorrectionSummaryStep({
   })))
   const orderedFiles = [...files].sort((a, b) => a.order - b.order)
   const groups = groupWizardObservations(observations)
-  const detailHint = 'Opcional. Describe qué corregiste y por qué. Máximo 2000 caracteres.'
+  const requiresDetailOpen = groups.every((group) => group.general) && dataRows.length === 0
   const groupFiles = (group: (typeof groups)[number]) => orderedFiles.filter((file) => (file.action === 'REPLACE'
     ? file.targetFileId !== null && group.replaceDocuments.some((document) => document.fileId === file.targetFileId)
     : group.addDocuments.some((name) => normalizeDocumentName(name) === normalizeDocumentName(file.documentName ?? ''))))
@@ -145,22 +140,13 @@ export function CorrectionSummaryStep({
       </Stack>
     </Stack>
 
-    <Stack as="div" gap={2} className="ex-correction-section">
-      <label htmlFor={detailId} className="ex-correction-heading">Detalle de la corrección (opcional)</label>
-      <p id={detailHintId} className="ex-correction-detail__hint">{detailHint}</p>
-      {/* hrl-nativo: el kit no tiene textarea; conserva id, maxLength y aria-describedby. */}
-      <textarea data-slot="textarea" className="ex-textarea ex-correction-detail"
-        id={detailId}
-        value={detail}
-        onChange={(event) => onDetailChange(event.target.value)}
-        maxLength={detailMaxLength}
-        rows={5}
-        disabled={disabled}
-        aria-describedby={`${detailHintId} ${counterId}`}
-      />
-      <p id={counterId} className="ex-correction-muted ex-correction-detail__counter">{detail.length}/{detailMaxLength}</p>
-      {tooLong && <p role="alert" className="ex-correction-error">El detalle admite como máximo {detailMaxLength} caracteres.</p>}
-    </Stack>
+    <CorrectionDetailField
+      detail={detail}
+      onDetailChange={onDetailChange}
+      detailMaxLength={detailMaxLength}
+      requiresDetailOpen={requiresDetailOpen}
+      disabled={disabled}
+    />
 
     {dataRows.length > 0 && <Stack as="section" gap={2} aria-label="Datos modificados" className="ex-correction-section">
       <h2 className="ex-correction-heading">Datos modificados</h2>

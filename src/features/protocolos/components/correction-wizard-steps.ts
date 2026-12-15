@@ -49,9 +49,19 @@ export function visibleCorrectionSteps(
   scope: 'staff' | 'mine' = 'mine',
 ): CorrectionStepId[] {
   const hasTarget = selected.length > 0
-  return CORRECTION_STEP_ORDER.filter((step) => (
+  const steps = CORRECTION_STEP_ORDER.filter((step) => (
     step === 'selection' ? !hasTarget : stepApplies(step, hasTarget ? selected : allCorrectable, scope)
   ))
+  if (
+    scope === 'mine'
+    && hasTarget
+    && steps.length === 2
+    && (steps[0] === 'add' || steps[0] === 'replace')
+    && steps[1] === 'summary'
+  ) {
+    return [steps[0]]
+  }
+  return steps
 }
 
 /** Etiqueta de avance con el paso de destino. */

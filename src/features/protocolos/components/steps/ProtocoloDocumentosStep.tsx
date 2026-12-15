@@ -8,7 +8,6 @@ import { DraftFileDialog } from '@/features/protocolos/components/DraftFileDialo
 import { UploadLoadingBanner } from '@/features/protocolos/components/UploadLoadingBanner'
 import { documentNameUpperCase } from '@/features/protocolos/components/document-name'
 import { splitFileName } from '@/features/protocolos/components/protocol-file-rules'
-import { useFileDragActive } from '@/features/protocolos/hooks/useFileDragActive'
 import { ATTACHED_DOCUMENTS_MAX, ATTACHED_DOCUMENT_MAX_LENGTH, type ProtocolFormValues } from '@/features/protocolos/schemas/protocol.schema'
 import type { useWizardDraftFiles } from '@/features/protocolos/hooks/useWizardDraftFiles'
 import type { ProtocolDraftFile } from '@/types/entities'
@@ -40,14 +39,13 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
   const zonesDisabled = wizardFiles.loading || wizardFiles.loadFailed || wizardFiles.uploading !== null
   const uploadLabel = wizardFiles.uploading ? `Subiendo «${wizardFiles.uploading.name}»…` : undefined
   const reviewing = wizardFiles.reviewing
-  const dragging = useFileDragActive(!reviewing && !wizardFiles.uploading && !wizardFiles.loading)
+  const pageDragging = !reviewing && removingIndex === null && !wizardFiles.uploading && !wizardFiles.loading ? undefined : false
   const attachmentRows = fields.flatMap((field, index) => {
     const file = wizardFiles.files.attachments[index]
     return file ? [{ file, documentName: documentNameUpperCase(file.documentName ?? field.value) }] : []
   })
 
   return <Stack gap={5} className="ex-wizard-documents">
-    {dragging && <div aria-hidden="true" className="ex-wizard-drag-overlay" />}
     <p role="note" className="ex-wizard-draft-note">
       Los archivos se guardan como borrador en el servidor y se conservan 30 días sin actividad. Al registrar el protocolo pasan a su ubicación definitiva.
     </p>
@@ -69,7 +67,7 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
         requireDocumentType
         disabled={zonesDisabled || fields.length >= ATTACHED_DOCUMENTS_MAX}
         uploading={wizardFiles.uploading}
-        pageDragging={dragging} busy={wizardFiles.busy} description={ATTACHMENT_DESCRIPTION}
+        pageDragging={pageDragging} busy={wizardFiles.busy} description={ATTACHMENT_DESCRIPTION}
         onFiles={(files) => wizardFiles.enqueue(files)}
         onOpen={(file) => wizardFiles.startEdit(file)}
         onRemove={(file) => {
@@ -99,7 +97,7 @@ export function ProtocoloDocumentosStep({ wizardFiles }: { wizardFiles: ReturnTy
             </p>
             <FileDropZone slot="attachment" multiple={false} remainingSlots={1} disabled={zonesDisabled}
               uploading={wizardFiles.uploading !== null} uploadingLabel={uploadLabel}
-              pageDragging={dragging}
+              pageDragging={pageDragging}
               label={`Archivo del documento ${index + 1}`} description={ATTACHMENT_DESCRIPTION}
               onFiles={([f]) => wizardFiles.enqueue([f], index)} />
           </Stack>

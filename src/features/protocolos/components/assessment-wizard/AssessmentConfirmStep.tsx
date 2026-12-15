@@ -161,6 +161,7 @@ export function AssessmentConfirmStep({
               description="JPG, PNG, WebP, PDF, DOCX o TXT, hasta 20 MB."
               value={reportFile ? { kind: 'local', file: reportFile } : null}
               uploading={busy}
+              pageDragging={active && reportExpanded ? undefined : false}
               onFiles={([next]) => onReportFileChange(next ?? null)}
               onRemove={() => onReportFileChange(null)}
             />

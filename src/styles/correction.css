@@ -96,6 +96,16 @@
   font-size: var(--text-sm);
 }
 .ex-correction-detail { min-inline-size: 0; }
+.ex-correction-detail-toggle.hrl-btn {
+  align-self: flex-start;
+  min-block-size: 44px;
+}
+.ex-correction-detail__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
 
 .ex-correction-page, .ex-correction-page__form, .ex-correction-page__step {
   min-inline-size: 0;
@@ -103,6 +113,11 @@
 .ex-correction-page__form {
   display: grid;
   gap: var(--space-4);
+}
+.ex-correction-page__panel {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
 }
 .ex-correction-page__hint {
   max-inline-size: 72rem;
@@ -166,6 +181,13 @@
 }
 
 .ex-correction-documents { margin-block-start: 0; }
+.ex-correction-observations-summary {
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--primary);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
 .ex-correction-documents__header { min-inline-size: 0; margin-block-start: 0; }
 .ex-correction-documents__hint { max-inline-size: 60ch; }
 .ex-correction-documents__progress { margin-inline-start: auto; }
@@ -276,6 +298,114 @@
   block-size: 1.5rem;
 }
 .ex-correction-document__unassigned { min-inline-size: 0; }
+.ex-correction-checklist {
+  min-inline-size: 0;
+}
+.ex-correction-checklist__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+.ex-correction-checklist__item {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
+}
+.ex-correction-checklist__item--clickable:hover {
+  border-color: color-mix(in srgb, var(--success) 55%, var(--border));
+}
+.ex-correction-checklist__item[data-state='ok'] {
+  border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+  background: color-mix(in srgb, var(--success-soft) 45%, var(--surface));
+}
+.ex-correction-checklist__item[data-state='crit'] {
+  border-color: color-mix(in srgb, var(--destructive) 35%, var(--border));
+}
+.ex-correction-checklist__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.ex-correction-checklist__trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ex-correction-checklist__trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.ex-correction-checklist__trigger:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.ex-correction-checklist__direct {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+  font-weight: var(--weight-medium);
+}
+.ex-correction-checklist__indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  color: var(--muted-foreground);
+}
+.ex-correction-checklist__indicator[data-state='ok'] {
+  color: var(--success-text);
+}
+.ex-correction-checklist__indicator[data-state='crit'] {
+  color: var(--destructive-text);
+}
+.ex-correction-checklist__title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+.ex-correction-checklist__file {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  transition: border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
+}
+.ex-correction-checklist__file .ex-protocolo-file-row.hrl-stack {
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+}
+.ex-correction-checklist__file .ex-protocolo-file-row__open.hrl-btn {
+  min-height: 36px;
+}
+.ex-correction-checklist__file .ex-file-visual {
+  inline-size: 2.25rem;
+  min-block-size: 2.5rem;
+  padding: var(--space-1);
+}
 .ex-correction-remove { color: var(--destructive-text); }
 .ex-correction-remove:hover { background: var(--destructive-soft); color: var(--destructive-text); }
 
@@ -331,7 +461,8 @@
 @media (prefers-reduced-motion: reduce) {
   .ex-correction-action, .ex-correction-remove,
   .ex-correction-document__input, .ex-correction-detail,
-  .ex-correction-page__back { transition: none; }
+  .ex-correction-page__back, .ex-correction-checklist__item,
+  .ex-correction-checklist__file { transition: none; }
 }
 
 /* Contiene los elementos absolutos (.ex-protocolo-files__sr) para que no extiendan el documento. */

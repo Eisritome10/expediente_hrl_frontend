@@ -70,13 +70,12 @@ test('visibleCorrectionSteps ignora pedidos antiguos de datos en mine', () => {
 test('visibleCorrectionSteps con solo documento incluye replace', () => {
   assert.deepEqual(visibleCorrectionSteps([obs({ document: DOCUMENT })]), [
     'replace',
-    'summary',
   ])
 })
 
 test('un documento retirado cambia el reemplazo por un documento nuevo', () => {
   const removed = { ...DOCUMENT, removed: true }
-  assert.deepEqual(visibleCorrectionSteps([obs({ document: removed })]), ['add', 'summary'])
+  assert.deepEqual(visibleCorrectionSteps([obs({ document: removed })]), ['add'])
   assert.equal(stepApplies('replace', [obs({ document: removed })]), false)
   assert.equal(stepApplies('add', [obs({ document: removed })]), true)
   assert.equal(stepApplies('add', [obs({ document: DOCUMENT })]), false)
@@ -85,7 +84,6 @@ test('un documento retirado cambia el reemplazo por un documento nuevo', () => {
 test('visibleCorrectionSteps con requiresNewDocument incluye replace', () => {
   assert.deepEqual(visibleCorrectionSteps([obs({ requiresNewDocument: true })]), [
     'add',
-    'summary',
   ])
 })
 
@@ -96,7 +94,7 @@ test('visibleCorrectionSteps con observación general incluye replace', () => {
 test('visibleCorrectionSteps con campos antiguos y documento muestra solo reemplazo y resumen', () => {
   assert.deepEqual(
     visibleCorrectionSteps([obs({ editableFields: ['title'], document: DOCUMENT })]),
-    ['replace', 'summary'],
+    ['replace'],
   )
 })
 
@@ -584,7 +582,7 @@ test('sin objetivo y con varias corregibles mantiene selection', () => {
   const observations = [obs({ id: 'data', editableFields: ['title'] }), obs({ id: 'file', document: DOCUMENT })]
   assert.deepEqual(applyUrlObservation([], null, observations), [])
   assert.deepEqual(visibleCorrectionSteps(observations, []), ['selection', 'replace', 'summary'])
-  assert.deepEqual(visibleCorrectionSteps(observations, [observations[1]]), ['replace', 'summary'])
+  assert.deepEqual(visibleCorrectionSteps(observations, [observations[1]]), ['replace'])
 })
 
 test('selection y summary rechazan una selección múltiple', () => {
@@ -644,9 +642,9 @@ test('el objetivo del borrador oculta selection y conserva el avance aplicable a
     step: 'documents', maxStep: 'summary',
   }, { observations, original: {} })
   const visible = visibleCorrectionSteps(observations, observations.filter((o) => restored.observationIds.includes(o.id)))
-  assert.deepEqual(visible, ['replace', 'summary'])
+  assert.deepEqual(visible, ['replace'])
   assert.equal(clampStep(restored.step, visible), 'replace')
-  assert.equal(clampStep(restored.maxStep, visible), 'summary')
+  assert.equal(clampStep(restored.maxStep, visible), 'replace')
 })
 
 for (const data of [false, true]) {
@@ -654,9 +652,12 @@ for (const data of [false, true]) {
     for (const add of [false, true]) {
       test(`pasos aplicables: datos=${data}, reemplazo=${replace}, agregado=${add}`, () => {
         const observation = obs({ editableFields: data ? ['title'] : [], document: replace ? DOCUMENT : null, requiresNewDocument: add })
-        assert.deepEqual(visibleCorrectionSteps([observation]), [
-          ...(replace ? ['replace'] : []), ...(add ? ['add'] : []), 'summary',
-        ])
+        const expected = replace && !add
+          ? ['replace']
+          : !replace && add
+            ? ['add']
+            : [...(replace ? ['replace'] : []), ...(add ? ['add'] : []), 'summary']
+        assert.deepEqual(visibleCorrectionSteps([observation]), expected)
       })
     }
   }
@@ -690,7 +691,7 @@ for (const scope of ['staff', 'mine']) {
         assert.equal(steps.includes('data'), scope === 'staff')
         assert.equal(steps.includes('replace'), document !== null)
         assert.equal(steps.includes('selection'), false)
-        assert.equal(steps.at(-1), 'summary')
+        assert.equal(steps.at(-1), scope === 'mine' && document !== null ? 'replace' : 'summary')
         assert.equal(visibleCorrectionSteps([], [], scope).includes('data'), scope === 'staff')
       })
     }

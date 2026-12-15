@@ -45,6 +45,7 @@ import { getProtocolErrorMessage } from '@/features/protocolos/components/protoc
 import { CorrectionTasksStep } from '@/features/protocolos/components/correction-wizard/CorrectionTasksStep'
 import { CorrectionDataStep } from '@/features/protocolos/components/correction-wizard/CorrectionDataStep'
 import { CorrectionDocumentsStep } from '@/features/protocolos/components/correction-wizard/CorrectionDocumentsStep'
+import { CorrectionDetailField } from '@/features/protocolos/components/correction-wizard/CorrectionDetailField'
 import { CorrectionSummaryStep } from '@/features/protocolos/components/correction-wizard/CorrectionSummaryStep'
 import { CorrectionWizardExitDialog } from '@/features/protocolos/components/correction-wizard/CorrectionWizardExitDialog'
 import { readCorrectionDraft } from '@/features/protocolos/components/protocol-correction-draft'
@@ -172,7 +173,10 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
     add: 'valid',
     summary: 'valid',
   }
-  for (const step of state.visibleSteps) {
+  const stepsToValidate = state.visibleSteps.includes('summary')
+    ? state.visibleSteps
+    : ([...state.visibleSteps, 'summary'] as const)
+  for (const step of stepsToValidate) {
     const action = step === 'replace' ? 'REPLACE' : step === 'add' ? 'ADD' : null
     const stepFiles = action ? draftFiles.filter((file) => file.action === action) : draftFiles
     const stepDocumentsError = action ? validateCorrectionEntries({
@@ -211,27 +215,33 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
   const index = state.visibleSteps.indexOf(current)
   const total = state.visibleSteps.length
   const maxIndex = state.visibleSteps.indexOf(clampStep(state.maxStep, state.visibleSteps))
-  const isLast = current === 'summary'
   const next = nextStep(current, state.visibleSteps)
+  const isLast = next === null
   const prev = prevStep(current, state.visibleSteps)
   const busy = submitting || exiting || draftFilesBusy
 
   // Motivo puntual del botón deshabilitado; se oculta cuando el paso es válido.
   const hintId = useId()
-  const stepHint: { text: string; count?: number } | null = (() => {
+  const missingDocumentHint = (): string | null => {
+    if (current !== 'replace' && current !== 'add') return null
+    const missing = current === 'replace'
+      ? slots.replace.filter((s) => s.file === null).length
+      : slots.add.filter((s) => s.file === null).length
+    if (missing === 0) return null
+    return missing === 1
+      ? 'Falta 1 documento por cargar'
+      : `Faltan ${missing} documentos por cargar`
+  }
+  const stepHint: string | null = (() => {
     if (busy) return null
     if (isLast) {
+      const missingHint = missingDocumentHint()
+      if (missingHint) return missingHint
       if (validity.summary === 'valid') return null
-      return summaryReason ? { text: summaryReason } : null
+      return summaryReason ?? null
     }
     if (next === null || validity[current] === 'valid') return null
-    if (current === 'replace' || current === 'add') {
-      const missing = current === 'replace' ? uncoveredReplace : uncoveredAdd
-      if (missing > 0) {
-        return { text: 'Carga el archivo corregido de cada documento para continuar.', count: missing }
-      }
-    }
-    return null
+    return missingDocumentHint()
   })()
 
   // El paso de documentos eleva su estado de ocupado; el aviso del navegador
@@ -295,13 +305,21 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
 
   const openSubmit = () => {
     if (submitLock.current || busy) return
-    for (const step of state.visibleSteps) {
+    const stepsToValidate = state.visibleSteps.includes('summary')
+    ? state.visibleSteps
+    : ([...state.visibleSteps, 'summary'] as const)
+  for (const step of stepsToValidate) {
       if (validity[step] === 'invalid') {
         setFormError(stepErrorMessage(step))
         setServerErrorStep(null)
         state.goTo(step)
         return
       }
+    }
+    if (state.visibleSteps.length === 1 && validity.summary === 'invalid') {
+      setFormError(summaryReason ?? stepErrorMessage(current))
+      setServerErrorStep(null)
+      return
     }
     if (!stepApplies('replace', state.selected) && !stepApplies('add', state.selected) && (documentsError !== null || staleIds.length > 0)) {
       setFormError(stepErrorMessage('replace'))
@@ -415,7 +433,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
       onExit={() => openExit()}
       exitDisabled={busy}
       status={<AutosaveBadge savedAt={state.savedAt ? state.savedAt.toISOString() : null} storageFailed={state.saveFailed} paused={false} />}
-      aside={<FormStepper
+      aside={state.visibleSteps.length > 1 ? <FormStepper
         label="Pasos de la subsanación"
         percent={correctionProgress({ current, visible: state.visibleSteps, currentValidity: validity[current] })}
         steps={stepperStates.map((step, visibleIndex) => ({
@@ -434,18 +452,13 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
             state.goTo(state.visibleSteps[targetIndex])
           }
         }}
-      />}
+      /> : undefined}
       footer={
         <div data-slot="correction-wizard-footer">
           <WizardFooter
             onPrevious={prev === null ? undefined : handlePrev}
             previousDisabled={busy}
-            hint={stepHint ? (
-              <span id={hintId}>
-                {stepHint.text}
-                {stepHint.count !== undefined && <> <span className="ex-correction-page__hint-count">Faltan {stepHint.count}</span></>}
-              </span>
-            ) : undefined}
+            hint={stepHint ? <span id={hintId}>{stepHint}</span> : undefined}
           >
             <Stack direction="row" wrap align="center" gap={2} data-slot="correction-wizard-actions">
               {!isLast && next !== null && (
@@ -495,7 +508,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
               {formError && <FormAlert>{formError}</FormAlert>}
               {scope === 'staff' && current === 'selection' && <p className="ex-correction-metadata">Registras una corrección recibida del investigador por correo u otro medio.</p>}
               {legacyDraft && current === 'selection' && <p className="ex-correction-metadata">Se recuperaron el comentario y los datos compatibles de la edición. Revisa los cambios de datos en el paso Datos.</p>}
-              <div ref={panelRef}>
+              <div ref={panelRef} className="ex-correction-page__panel">
                 {!applies && <p className="ex-correction-muted">No aplica a lo seleccionado</p>}
                 {current === 'selection' && <CorrectionTasksStep
                   observations={state.observations}
@@ -517,6 +530,7 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                 {((current === 'replace' || current === 'add') && applies || current === 'summary' && slots.unassigned.length > 0) && <CorrectionDocumentsStep
                   key={`${state.selectedIds.join('-')}-${current}`}
                   mode={current === 'replace' ? 'replace' : 'add'}
+                  unassignedOnly={current === 'summary'}
                   protocolId={source.protocolId}
                   scope={scope}
                   files={draftFiles}
@@ -526,6 +540,12 @@ function CorrectionWizard({ source, scope, committee, urlObservationId }: {
                   observations={state.selected}
                   disabled={busy}
                   onBusyChange={setDraftFilesBusy}
+                />}
+                {isLast && (current === 'add' || current === 'replace') && applies && <CorrectionDetailField
+                  detail={state.detail}
+                  onDetailChange={state.setDetail}
+                  requiresDetailOpen={false}
+                  disabled={busy}
                 />}
                 {current === 'summary' && documentsError && <p role="alert" className="ex-correction-error">{documentsError}</p>}
                 {current === 'summary' && <CorrectionSummaryStep

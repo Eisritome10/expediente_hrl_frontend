@@ -91,25 +91,41 @@ h5.ex-protocolo-expediente__reset { font-size: inherit; }
   font-size: var(--text-base);
 }
 .ex-protocolo-files__drop-border {
-  border: 2px dashed var(--border);
+  border: 2px dashed color-mix(in srgb, var(--input-border) 60%, var(--border));
   border-radius: var(--radius-lg);
-  transition: background-color 150ms, border-color 150ms;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, outline-color 150ms ease;
 }
-.ex-protocolo-files__idle,
+.ex-protocolo-files__idle {
+  background: color-mix(in srgb, var(--surface) 80%, var(--muted));
+}
 .ex-protocolo-files__file { background: color-mix(in srgb, var(--muted) 40%, transparent); }
+.ex-protocolo-files__drop-border.ex-protocolo-files__drop:not(.ex-protocolo-files__disabled):not(.ex-protocolo-files__uploading):not(.ex-protocolo-files__dragging):not(.ex-dropzone--pulse):hover,
+.ex-protocolo-files__drop-border:not(.ex-protocolo-files__dragging):not(.ex-dropzone--pulse):has(> .ex-protocolo-files__drop:not(.ex-protocolo-files__disabled):not(.ex-protocolo-files__uploading):hover) {
+  border-color: color-mix(in srgb, var(--primary) 60%, var(--input-border));
+  background: color-mix(in srgb, var(--primary) 4%, var(--surface));
+}
 .ex-protocolo-files__dragging {
   border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 5%, transparent);
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+  outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent);
+  outline-offset: 2px;
 }
 .ex-dropzone--pulse {
   position: relative;
   z-index: 50;
   border-color: var(--primary);
-  background: var(--background);
+  background: var(--surface);
   animation: ex-dropzone-pulse 1.4s ease-out infinite;
 }
-.ex-protocolo-files__ring { outline: 2px solid var(--primary); }
-.ex-protocolo-files__ring--active { outline: 4px solid var(--primary); }
+.ex-protocolo-files__ring {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.ex-protocolo-files__ring--active {
+  outline: 4px solid var(--primary);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+}
 @keyframes ex-dropzone-pulse {
   from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent); }
   to { box-shadow: 0 0 0 var(--space-3) transparent; }
@@ -123,7 +139,21 @@ h5.ex-protocolo-expediente__reset { font-size: inherit; }
   outline-offset: 2px;
 }
 .ex-protocolo-files__disabled { cursor: not-allowed; opacity: .6; }
-.ex-protocolo-files__upload { flex-shrink: 0; color: var(--muted-foreground); }
+.ex-protocolo-files__upload {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  transition: color 150ms ease, transform 150ms ease;
+}
+.ex-protocolo-files__drop-border:not(.ex-protocolo-files__dragging):not(.ex-protocolo-files__ring--active) .ex-protocolo-files__drop:not(.ex-protocolo-files__disabled):not(.ex-protocolo-files__uploading):hover .ex-protocolo-files__upload,
+.ex-protocolo-files__drop-border.ex-protocolo-files__drop:not(.ex-protocolo-files__disabled):not(.ex-protocolo-files__uploading):not(.ex-protocolo-files__dragging):not(.ex-protocolo-files__ring--active):hover .ex-protocolo-files__upload {
+  color: var(--primary);
+  transform: translateY(-2px);
+}
+.ex-protocolo-files__dragging .ex-protocolo-files__upload,
+.ex-protocolo-files__ring--active .ex-protocolo-files__upload {
+  color: var(--primary);
+  transform: scale(1.08);
+}
 .ex-protocolo-files__label,
 .ex-protocolo-files__name { font-weight: var(--weight-medium); }
 .ex-protocolo-files__name { overflow-wrap: anywhere; }
@@ -243,7 +273,12 @@ fieldset.ex-protocolo-files__min { margin: 0; padding: 0; border: 0; }
   .ex-dropzone--pulse { animation: none; }
   .ex-upload-spinner { animation: none; }
   .ex-protocolo-files__drop-border,
+  .ex-protocolo-files__upload,
   .ex-protocolo-files__protocol.hrl-btn { transition: none; }
+  .ex-protocolo-files__drop-border:not(.ex-protocolo-files__dragging):not(.ex-protocolo-files__ring--active) .ex-protocolo-files__drop:not(.ex-protocolo-files__disabled):not(.ex-protocolo-files__uploading):hover .ex-protocolo-files__upload,
+  .ex-protocolo-files__drop-border.ex-protocolo-files__drop:not(.ex-protocolo-files__disabled):not(.ex-protocolo-files__uploading):not(.ex-protocolo-files__dragging):not(.ex-protocolo-files__ring--active):hover .ex-protocolo-files__upload,
+  .ex-protocolo-files__dragging .ex-protocolo-files__upload,
+  .ex-protocolo-files__ring--active .ex-protocolo-files__upload { transform: none; }
 }
 
 /* T22: diálogos, visor y filas. El contenido generado por docx-preview queda aislado. */

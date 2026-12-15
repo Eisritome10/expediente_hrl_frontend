@@ -4,7 +4,7 @@ import { FileVisual } from '@/components/shared/FileVisual'
 import { FormAlert } from '@/components/shared/FormAlert'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { DocumentTypeField } from './DocumentTypeField'
-import { hasDocumentType } from './document-type-field'
+import { hasDocumentType, normalizeDocumentType } from './document-type-field'
 import { documentNameUpperCase } from './document-name'
 import { UploadLoadingBanner } from './UploadLoadingBanner'
 import { fileTypeLabel, formatFileSize, splitFileName, validateFileBaseName } from './protocol-file-rules'
@@ -31,8 +31,12 @@ export function AttachmentUploadDialog({
   showDocumentType = true,
   showNameHint = true,
   submitLabel = 'Guardar',
+  cancelLabel = 'Cancelar',
   requireChange = false,
   loadingLabel = 'Subiendo documento…',
+  initialDocumentType = null,
+  documentTypeOptions,
+  documentTypeHint,
 }: {
   file?: File
   existingName?: string
@@ -47,21 +51,28 @@ export function AttachmentUploadDialog({
   showDocumentType?: boolean
   showNameHint?: boolean
   submitLabel?: string
+  cancelLabel?: string
   requireChange?: boolean
   loadingLabel?: string
+  initialDocumentType?: string | null
+  documentTypeOptions?: readonly string[]
+  documentTypeHint?: string
 }) {
   const fileName = file?.name ?? existingName ?? ''
   const fileSize = file?.size ?? existingSizeBytes ?? 0
   const { base, extension } = splitFileName(fileName)
   const initialName = documentNameUpperCase(base)
+  const initialNormalizedType = normalizeDocumentType(initialDocumentType)
   const [name, setName] = useState(initialName)
-  const [documentType, setDocumentType] = useState<string | null>(null)
+  const [documentType, setDocumentType] = useState<string | null>(initialNormalizedType)
   const inputId = useId()
   const errorId = `${inputId}-error`
   const trimmedName = name.trim()
   const validationError = validateFileBaseName(name)
   const hasType = hasDocumentType(documentType)
-  const unchanged = requireChange && trimmedName === initialName.trim()
+  const unchanged = requireChange
+    && trimmedName === initialName.trim()
+    && (!showDocumentType || normalizeDocumentType(documentType) === initialNormalizedType)
   const canSubmit = !saving && validationError === null && (!showDocumentType || hasType) && !unchanged
   const previewName = `${trimmedName || base}${extension}`
   const dialogDescription = description ?? (progress ? `Archivo ${progress.current} de ${progress.total}` : undefined)
@@ -75,7 +86,7 @@ export function AttachmentUploadDialog({
     <>
       <Button data-slot="button" data-form-dismiss type="button" tone="ghost"
         className="ex-protocolo-file-dialog__button" disabled={saving} onClick={onCancel}>
-        Cancelar
+        {cancelLabel}
       </Button>
       <Button data-slot="button" type="button" className="ex-protocolo-file-dialog__button"
         loading={saving} loadingText={submitLabel} disabled={!canSubmit} onClick={submit}>
@@ -133,8 +144,13 @@ export function AttachmentUploadDialog({
               value={documentType}
               onChange={setDocumentType}
               disabled={saving}
+              options={documentTypeOptions}
               required
-              hint="Si falta un tipo en el catálogo, puedes crearlo desde el selector."
+              hint={documentTypeHint ?? (
+                documentTypeOptions === undefined
+                  ? 'Si falta un tipo en el catálogo, puedes crearlo desde el selector.'
+                  : 'Solo puedes elegir entre los documentos solicitados.'
+              )}
             />
           )}
         </Stack>

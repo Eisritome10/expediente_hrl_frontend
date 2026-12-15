@@ -177,7 +177,7 @@ export function ProtocolFilesCard({ protocolId, scope, attachedDocuments, status
                   : editable
                     ? <EmptyAttachmentSlot
                       documentName={documentNameUpperCase(documentName)}
-                      disabled={attachmentBusy}
+                      disabled={attachmentBusy || pendingAttachments.length > 0}
                       onUpload={async (selected, documentType) => {
                         const repeatedLabel = findRepeatedDocument({ name: documentName, type: documentType }, existingDocuments)
                         if (repeatedLabel && !(await repeated.confirmRepeated(repeatedLabel, 'file'))) return
