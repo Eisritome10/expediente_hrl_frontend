@@ -34,10 +34,11 @@ function newSlotHeading(entry: Pick<SubmissionFile, 'action' | 'state' | 'toVers
 }
 
 /** Revisión de los archivos de un intento: qué reemplaza o agrega y su estado, con comparación explícita. */
-export function SubmissionFilesReview({ protocolId, scope, files }: {
+export function SubmissionFilesReview({ protocolId, scope, files, showStatus = true }: {
   protocolId: string
   scope: ProtocolFilesScope
   files: readonly SubmissionFile[]
+  showStatus?: boolean
 }) {
   if (files.length === 0) return null
 
@@ -92,7 +93,7 @@ export function SubmissionFilesReview({ protocolId, scope, files }: {
             {!hideDocumentLabel && <span className="ex-protocolo-submission__document-label">{view.documentLabel}</span>}
             {versionChangeLabel && <span className="ex-protocolo-submission__version">{versionChangeLabel}</span>}
           </Stack>
-          <Badge tone={STATUS_TONES[view.statusTone]} label={view.statusLabel} />
+          {showStatus && <Badge tone={STATUS_TONES[view.statusTone]} label={view.statusLabel} />}
         </Stack>
         <div className={replaces ? 'ex-protocolo-submission__compare' : 'ex-protocolo-submission__single'}>
           {replaces && renderFileSlot({

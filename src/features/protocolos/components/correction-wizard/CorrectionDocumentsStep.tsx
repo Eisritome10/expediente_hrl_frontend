@@ -12,6 +12,7 @@ import { CORRECTION_MAX_FILES, validateCorrectionEntries } from '../correction-s
 import { groupWizardObservations, wizardDocumentSlots, type WizardObservation } from '../correction-wizard-tasks'
 import { AttachmentUploadDialog } from '../AttachmentUploadDialog'
 import {
+  formatSentenceCase,
   GENERIC_ADD_DOCUMENT_NAME,
   pendingRequestedDocumentTypes,
   resolveAddSubmissionMeta,
@@ -294,6 +295,7 @@ export function CorrectionDocumentsStep({
       const name = original?.documentName
         ? displayNames.get(original.id) ?? original.documentName
         : baseName
+      const displayTitle = formatSentenceCase(name)
       const fileError = file ? getFileError(file) : null
       const slotError = errors[slot.key] ?? fileError
       const state = blocked || slotError ? 'crit' : file ? 'ok' : 'none'
@@ -301,12 +303,12 @@ export function CorrectionDocumentsStep({
       return <Stack as="section" gap={2} key={slot.key} aria-label={name} aria-busy={uploadingKey === slot.key} className={file === null ? 'ex-surface ex-correction-document' : 'ex-correction-document'}>
         {file === null && <Stack as="div" gap={2} direction="row" align="center" className="ex-correction-document__header">
           <FileVisual name={name} className="ex-correction-document__visual" />
-          <h3 className="ex-correction-heading ex-correction-document__title">{name}</h3>
+          <h3 className="ex-correction-heading ex-correction-document__title">{displayTitle}</h3>
           <span className="ex-correction-document__version">v{slot.document.version}</span>
           <span className="ex-correction-document__state"><Badge label={stateLabel} tone={state} /></span>
         </Stack>}
         <Stack as="div" gap={2} direction="row" align="center" justify="between" className="ex-correction-document__original">
-          <p className="ex-correction-metadata ex-correction-document__original-label">Documento a reemplazar</p>
+          <p className="ex-correction-metadata ex-correction-document__original-label" title={original?.originalName}>{original ? `Vigente: ${original.originalName}` : 'Archivo vigente'}</p>
           {original && <FileViewButton label="Ver original" ariaLabel={`Ver original de ${slot.document.name}`} name={original.originalName} variant="ghost" className="ex-correction-document__view" load={() => downloadProtocolFile(protocolId, original.id, scope)} />}
         </Stack>
         {blocked && <p role="alert" className="ex-correction-error">El documento original ya no está vigente. No se puede reemplazar; solicita revisar la observación.</p>}
@@ -314,7 +316,7 @@ export function CorrectionDocumentsStep({
           ? <div aria-live="polite">
             <CorrectionFileRow
               file={file}
-              caption={`${name} · v${slot.document.version}`}
+              caption={`${displayTitle} · v${slot.document.version}`}
               metadata={<>
                 {state === 'crit' && <Badge label={stateLabel} tone={state} />}
                 <span className="ex-protocolo-file-dialog__wrap">{formatFileSize(file.sizeBytes)}</span>
@@ -331,7 +333,7 @@ export function CorrectionDocumentsStep({
           : <FileDropZone slot="attachment" multiple={false} remainingSlots={1}
             disabled={inactive || blocked || files.length >= CORRECTION_MAX_FILES || pending !== null}
             uploading={uploadingKey === slot.key}
-            uploadingLabel={`Subiendo «${name}»…`}
+            uploadingLabel={`Subiendo «${displayTitle}»…`}
             pageDragging={pageDragging}
             label={`Cargar ${name}`}
             prompt="Arrastra el archivo corregido o haz clic"

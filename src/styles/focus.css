@@ -249,6 +249,7 @@
     border-right: 1px solid var(--border);
   }
   .ex-focus__main { padding: var(--space-6) var(--space-6); }
+  .ex-focus__content { max-width: 48rem; max-inline-size: 48rem; }
   .ex-stepper, .ex-stepper.hrl-stack { flex: 1; min-height: 100%; gap: 0; }
   .ex-stepper__header {
     padding: var(--space-4);
@@ -265,7 +266,7 @@
 .ex-wizard-footer {
   box-sizing: border-box;
   inline-size: 100%;
-  max-inline-size: 62rem;
+  max-inline-size: 48rem;
   margin-inline: auto;
 }
 .ex-wizard-footer .hrl-btn {
@@ -282,6 +283,14 @@
   color: var(--muted-foreground);
   font-size: var(--text-xs);
   line-height: var(--leading-normal);
+}
+@media (min-width: 1024px) {
+  .ex-wizard-footer:has(> .ex-wizard-footer__spacer) > .ex-wizard-footer__spacer { display: none; }
+  .ex-wizard-footer:has(> .ex-wizard-footer__spacer) > .ex-wizard-footer__hint {
+    order: -1;
+    flex: 1 1 0;
+    margin: 0;
+  }
 }
 /* Pie de los asistentes en móvil y tablet (<1024 px, mismo breakpoint que el stepper
    compacto): una sola fila. «Anterior» queda como botón de solo icono de 44 px a la

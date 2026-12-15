@@ -219,9 +219,8 @@
 .ex-correction-document__title {
   flex: 1 1 auto;
   min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ex-correction-document__version {
   flex-shrink: 0;
@@ -454,6 +453,10 @@
   overflow-wrap: anywhere;
 }
 
+@media (max-width: 639px) {
+  .ex-correction-document__header { flex-wrap: wrap; }
+}
+
 @media (min-width: 640px) {
   .ex-correction-exit__actions { flex-direction: row; justify-content: space-between; }
 }
@@ -467,3 +470,30 @@
 
 /* Contiene los elementos absolutos (.ex-protocolo-files__sr) para que no extiendan el documento. */
 .ex-assessment__form { position: relative; }
+.ex-assessment__decision-actions { min-inline-size: 0; }
+@media (max-width: 1023px) {
+  .ex-assessment__decision-actions { inline-size: 100%; }
+  .ex-assessment__decision-actions > .hrl-btn { flex: 1 1 0; }
+}
+
+/* Tarjeta unificada de reemplazo en evaluación: agrupa la versión nueva, el pie de control y la versión anterior. */
+.ex-assessment-replace-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.ex-assessment-replace-card > .ex-protocolo-file-row.hrl-stack {
+  border: 0;
+  border-radius: 0;
+}
+.ex-assessment-replace-card__footer {
+  padding: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+.ex-assessment-replace-card__previous {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--surface-sunken);
+}

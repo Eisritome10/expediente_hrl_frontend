@@ -78,15 +78,21 @@ const STRUCTURE_STEPS: EditSectionStep[] = [
   },
 ]
 
-type WizardStepId = 'revisar' | 'confirm' | EditSectionStep['id']
+type WizardStepId = 'revisar' | 'reemplazos' | 'agregados' | 'confirm' | EditSectionStep['id']
 
 const REVIEW_STEP_LABEL = 'Revisar'
 const CONFIRM_STEP_LABEL = 'Confirmar'
 
-/** Cabecera de cada paso: mismo patrón `ex-review-page__step-header` en los cuatro tipos. */
+/** Cabecera de cada paso: mismo patrón `ex-review-page__step-header` en todos los tipos. */
 function stepHeader(stepId: WizardStepId): { title: string; description: string } {
   if (stepId === 'revisar') {
     return { title: REVIEW_STEP_LABEL, description: 'Comprueba lo que se pidió y lo que envió el investigador.' }
+  }
+  if (stepId === 'reemplazos') {
+    return { title: 'Archivos a reemplazar', description: 'Revisa los documentos que actualizan archivos existentes.' }
+  }
+  if (stepId === 'agregados') {
+    return { title: 'Archivos agregados', description: 'Revisa los nuevos documentos adjuntados y decide la evaluación.' }
   }
   if (stepId === 'confirm') {
     return { title: CONFIRM_STEP_LABEL, description: 'Revisa antes de registrar la evaluación.' }
@@ -201,16 +207,23 @@ function AssessmentWizard({
     [submission, reviews],
   )
 
+  const isDischarge = submission.kind === 'DISCHARGE'
+  const hasReplacedFiles = !isDischarge && submission.files.some((file) => file.action === 'REPLACE')
+  const hasAddedFiles = !isDischarge && submission.files.some((file) => file.action === 'ADD')
+  const splitFileReviewSteps = hasReplacedFiles && hasAddedFiles
+
   const [selectedOptional, setSelectedOptional] = useState<ReadonlySet<string>>(() => new Set(split.optional))
   const [decision, setDecision] = useState<'ACCEPTED' | 'REJECTED' | ''>('')
   const [detail, setDetail] = useState('')
   const [commentAttempted, setCommentAttempted] = useState(false)
   const [reportFile, setReportFile] = useState<File | null>(null)
   const [editStructure, setEditStructure] = useState(false)
-  const [activeId, setActiveId] = useState<WizardStepId>('revisar')
+  const [activeId, setActiveId] = useState<WizardStepId>(
+    () => (hasReplacedFiles && hasAddedFiles ? 'reemplazos' : 'revisar'),
+  )
   /** Pasos ya visitados: solo lo visitado puede mostrarse «Falta completar» o completado. */
   const [visitedSteps, setVisitedSteps] = useState<ReadonlySet<WizardStepId>>(
-    () => new Set<WizardStepId>(['revisar']),
+    () => new Set<WizardStepId>([hasReplacedFiles && hasAddedFiles ? 'reemplazos' : 'revisar']),
   )
   const [serverErrorStep, setServerErrorStep] = useState<WizardStepId | null>(null)
   const [formError, setFormError] = useState('')
@@ -232,13 +245,16 @@ function AssessmentWizard({
   const structureActive = decision === 'ACCEPTED' && editStructure
 
   const visibleStepIds: WizardStepId[] = useMemo(() => {
+    const reviewSteps: WizardStepId[] = splitFileReviewSteps ? ['reemplazos', 'agregados'] : ['revisar']
     if (structureActive) {
-      return ['revisar', 'confirm', ...STRUCTURE_STEPS.map((step) => step.id)]
+      return [...reviewSteps, 'confirm', ...STRUCTURE_STEPS.map((step) => step.id)]
     }
-    return ['revisar', 'confirm']
-  }, [structureActive])
+    return [...reviewSteps, 'confirm']
+  }, [splitFileReviewSteps, structureActive])
 
-  const effectiveActiveId: WizardStepId = visibleStepIds.includes(activeId) ? activeId : 'revisar'
+  const firstReviewStepId = visibleStepIds[0]
+  const decisionStepId: WizardStepId = splitFileReviewSteps ? 'agregados' : 'revisar'
+  const effectiveActiveId: WizardStepId = visibleStepIds.includes(activeId) ? activeId : firstReviewStepId
   const currentIndex = visibleStepIds.indexOf(effectiveActiveId)
   /** El resumen final (con la confirmación) vive al final: en «Confirmar» o tras la estructura. */
   const summaryStepId: WizardStepId = structureActive ? STRUCTURE_STEPS[STRUCTURE_STEPS.length - 1].id : 'confirm'
@@ -254,8 +270,9 @@ function AssessmentWizard({
     ?? reportError
 
   const blockEntering = (target: WizardStepId): string | null => {
-    const index = visibleStepIds.indexOf(target)
-    return index > 0 ? reviewBlockMessage : null
+    if (target === 'agregados') return selectionError
+    if (target === 'reemplazos' || target === 'revisar') return null
+    return reviewBlockMessage
   }
 
   useEffect(() => {
@@ -292,11 +309,20 @@ function AssessmentWizard({
       return validState
     }
 
-    if (stepId === 'revisar') {
+    if (stepId === 'reemplazos') {
+      const complete = selectionError === null
+      return {
+        id: 'reemplazos',
+        label: stepHeader('reemplazos').title,
+        completed: visited && complete,
+        state: stateOf(complete ? 'complete' : 'incomplete'),
+      }
+    }
+    if (stepId === 'agregados' || stepId === 'revisar') {
       const complete = reviewBlockMessage === null
       return {
-        id: 'revisar',
-        label: REVIEW_STEP_LABEL,
+        id: stepId,
+        label: stepHeader(stepId).title,
         completed: visited && complete,
         state: stateOf(complete ? 'complete' : 'incomplete'),
       }
@@ -377,14 +403,19 @@ function AssessmentWizard({
 
   const submitAssessment = async (validatedPatch?: ReturnType<typeof stripEmptyProtocolPatch>) => {
     if (sending.current || busy) return
-    if (reviewBlockMessage || !decision) {
-      setFormError(reviewBlockMessage ?? DECISION_REQUIRED_MESSAGE)
-      goToStep('revisar')
+    if (selectionError) {
+      setFormError(selectionError)
+      goToStep(firstReviewStepId)
+      return
+    }
+    if (!decision) {
+      setFormError(DECISION_REQUIRED_MESSAGE)
+      goToStep(decisionStepId)
       return
     }
     if (confirmBlockMessage) {
       setFormError(confirmBlockMessage)
-      goToStep(confirmBlockMessage === SELECTION_REQUIRED_MESSAGE ? 'revisar' : 'confirm')
+      goToStep(confirmBlockMessage === SELECTION_REQUIRED_MESSAGE ? firstReviewStepId : 'confirm')
       return
     }
     sending.current = true
@@ -436,9 +467,14 @@ function AssessmentWizard({
   const handleConfirm = async () => {
     if (sending.current || confirming.current || busy) return
     setFormError('')
-    if (reviewBlockMessage || !decision) {
-      setFormError(reviewBlockMessage ?? DECISION_REQUIRED_MESSAGE)
-      goToStep('revisar')
+    if (selectionError) {
+      setFormError(selectionError)
+      goToStep(firstReviewStepId)
+      return
+    }
+    if (!decision) {
+      setFormError(DECISION_REQUIRED_MESSAGE)
+      goToStep(decisionStepId)
       return
     }
     if (decision === 'REJECTED' && !detail.trim()) {
@@ -448,7 +484,7 @@ function AssessmentWizard({
     }
     if (confirmBlockMessage) {
       setFormError(confirmBlockMessage)
-      if (confirmBlockMessage === SELECTION_REQUIRED_MESSAGE) goToStep('revisar')
+      if (confirmBlockMessage === SELECTION_REQUIRED_MESSAGE) goToStep(firstReviewStepId)
       return
     }
     confirming.current = true
@@ -474,20 +510,38 @@ function AssessmentWizard({
   const header = stepHeader(effectiveActiveId)
   const nextStepId = visibleStepIds[currentIndex + 1]
   const bannerMessages = Array.from(new Set([
-    effectiveActiveId === 'revisar' ? selectionError : null,
+    effectiveActiveId === firstReviewStepId || effectiveActiveId === decisionStepId ? selectionError : null,
     formError || null,
   ].filter((message): message is string => Boolean(message))))
 
+  const handleToggleOptional = (observationId: string, checked: boolean) => {
+    setSelectedOptional((previous) => {
+      const next = new Set(previous)
+      if (checked) next.add(observationId)
+      else next.delete(observationId)
+      return next
+    })
+  }
+
   const renderFooter = () => {
-    if (effectiveActiveId === 'revisar') {
-      const blocked = selectionError
+    if (effectiveActiveId === 'reemplazos') {
       return (
         <WizardFooter>
-          <Stack direction="row" gap={2} style={{ flex: '1 1 100%', minInlineSize: 0 }}>
+          <Button type="button" tone="cta" onClick={goNext} disabled={busy || Boolean(selectionError)}>
+            Continuar: Archivos agregados <Icon name="sh-chevron" />
+          </Button>
+        </WizardFooter>
+      )
+    }
+
+    if (effectiveActiveId === decisionStepId) {
+      const blocked = selectionError
+      return (
+        <WizardFooter onPrevious={currentIndex > 0 ? goPrevious : undefined} previousDisabled={busy}>
+          <Stack direction="row" gap={2} className="ex-assessment__decision-actions">
             <Button
               type="button"
               tone="danger"
-              style={{ flex: '1 1 0' }}
               disabled={busy || Boolean(blocked)}
               onClick={() => chooseDecision('REJECTED')}
             >
@@ -496,7 +550,6 @@ function AssessmentWizard({
             <Button
               type="button"
               tone="cta"
-              style={{ flex: '1 1 0' }}
               disabled={busy || Boolean(blocked)}
               onClick={() => chooseDecision('ACCEPTED')}
             >
@@ -590,25 +643,27 @@ function AssessmentWizard({
               </div>
             )}
 
-            <div hidden={effectiveActiveId !== 'revisar'}>
-              <AssessmentReviewStep
-                protocol={protocol}
-                reviews={reviews}
-                submission={submission}
-                observations={observations}
-                split={split}
-                selectedOptional={selectedOptional}
-                onToggleOptional={(id, checked) => {
-                  setSelectedOptional((previous) => {
-                    const next = new Set(previous)
-                    if (checked) next.add(id)
-                    else next.delete(id)
-                    return next
-                  })
-                }}
-                busy={busy}
-              />
-            </div>
+            {(splitFileReviewSteps
+              ? [
+                  { stepId: 'reemplazos' as const, fileSection: 'replace' as const },
+                  { stepId: 'agregados' as const, fileSection: 'add' as const },
+                ]
+              : [{ stepId: 'revisar' as const, fileSection: 'all' as const }]
+            ).map(({ stepId, fileSection }) => (
+              <div key={stepId} hidden={effectiveActiveId !== stepId}>
+                <AssessmentReviewStep
+                  fileSection={fileSection}
+                  protocol={protocol}
+                  reviews={reviews}
+                  submission={submission}
+                  observations={observations}
+                  split={split}
+                  selectedOptional={selectedOptional}
+                  onToggleOptional={handleToggleOptional}
+                  busy={busy}
+                />
+              </div>
+            ))}
 
             <div hidden={effectiveActiveId !== 'confirm'}>
               {decision !== '' && (
