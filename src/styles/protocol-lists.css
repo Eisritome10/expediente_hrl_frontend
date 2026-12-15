@@ -92,6 +92,11 @@
 .ex-protocolo-reviewed.hrl-tema,
 .ex-protocolo-filter .hrl-select-mini,
 .ex-protocolo-filter-fields .hrl-field__control { min-block-size: 44px; }
+.ex-protocolo-filter-fields select.hrl-field__control {
+  block-size: 44px;
+  padding-block: 0;
+  line-height: 42px;
+}
 .ex-list-toolbar--panel .ex-list-toolbar__icon-button.ex-protocolo-button.hrl-btn {
   width: var(--touch-target);
   min-width: var(--touch-target);

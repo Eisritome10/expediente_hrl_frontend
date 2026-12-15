@@ -1,10 +1,9 @@
-import { Stack, Grid } from '@hrl/core-ui'
+import { Stack } from '@hrl/core-ui'
 import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { ColumnDef } from '@tanstack/react-table'
-import { ProtocolFilters } from './ProtocolFilters'
 import { MyProtocolFiltersPanel } from './MyProtocolFiltersPanel'
-import { DataTable, DataTableToolbar } from '@/components/shared/data-table'
+import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { InfiniteList } from '@/components/shared/list/InfiniteList'
 import { ListToolbar } from '@/components/shared/list/ListToolbar'
@@ -17,13 +16,13 @@ import { useResetScrollOnChange } from '@/hooks/useResetScrollOnChange'
 import { useMyProtocolsList } from '@/features/protocolos/hooks/useProtocols'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { PROTOCOL_STAGE_CONFIG, RESEARCHER_STAGE_HINT } from '@/features/protocolos/components/protocol-status'
+import { ProtocolCommitteeBadge } from '@/features/protocolos/components/ProtocolCommitteeBadge'
 import { ProtocolStatusBadge } from '@/features/protocolos/components/ProtocolStatusBadge'
 import { MyProtocolCard, MyProtocolCardSkeleton } from '@/features/protocolos/components/MyProtocolCard'
 import { ApiError } from '@/types/common'
 import { formatDateOnly } from '@/lib/date-format'
 import type { Committee, ProtocolStage, ProtocolSummary } from '@/types/entities'
 
-const PAGE_SIZE = 8
 const FETCH_ALL_LIMIT = 100
 
 function normalize(value: string) {
@@ -51,6 +50,7 @@ export function MyProtocolsPage() {
   const searchRef = useRef<HTMLInputElement>(null)
   useSlashFocus(searchRef)
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(8)
   const [searchInput, setSearchInput] = useState('')
   const [committee, setCommittee] = useState<Committee | ''>('')
   const [stage, setStage] = useState<ProtocolStage | ''>('')
@@ -66,7 +66,7 @@ export function MyProtocolsPage() {
   // Los filtros y la paginación van al servidor; solo la búsqueda se realiza en cliente (hasta 100).
   const { data, isPending, isError, error } = useMyProtocolsList({
     page: isSearching ? 1 : page,
-    limit: isSearching ? FETCH_ALL_LIMIT : PAGE_SIZE,
+    limit: isSearching ? FETCH_ALL_LIMIT : limit,
     ...filters,
   })
 
@@ -87,43 +87,95 @@ export function MyProtocolsPage() {
   })
   useResetScrollOnChange(resetKey)
 
-  const visible = isSearching ? filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : (data?.data ?? [])
-  const meta = isSearching ? { page, limit: PAGE_SIZE, total: filtered.length } : data?.meta
+  const visible = isSearching ? filtered.slice((page - 1) * limit, page * limit) : (data?.data ?? [])
+  const meta = isSearching ? { page, limit, total: filtered.length } : data?.meta
 
   const resetPage = () => setPage(1)
   const isNotLinked = error instanceof ApiError && error.body?.code === 'RESEARCHER_ACCOUNT_NOT_LINKED'
 
+  const activeFilterCount = (committee ? 1 : 0) + (stage ? 1 : 0)
+  const chips = [
+    ...(committee ? [{ key: 'committee' as const, label: committee }] : []),
+    ...(stage ? [{ key: 'stage' as const, label: PROTOCOL_STAGE_CONFIG[stage].label }] : []),
+  ]
+  const onRemoveChip = (key: 'committee' | 'stage') => {
+    if (key === 'committee') setCommittee('')
+    else setStage('')
+    resetPage()
+  }
+
   const columns: ColumnDef<ProtocolSummary>[] = [
     {
-      accessorKey: 'expedientNumber', meta: { label: 'Expediente', mono: true },
+      accessorKey: 'expedientNumber',
+      enableHiding: false,
+      meta: { label: 'Expediente', width: '1%', className: 'ex-protocolo-col--compact' },
       cell: ({ row: { original: protocol } }) => (
-        <Link data-slot="protocol-expedient-link" className="ex-protocolo-link ex-protocolo-link--strong" to={`/mis-protocolos/${protocol.id}`}
-          aria-label={`Ver protocolo ${protocol.expedientNumber}`}
-          onKeyDown={(event) => {
-            if (event.key === ' ') { event.preventDefault(); event.currentTarget.click() }
-          }}>
+        <Link data-slot="protocol-expedient-link" className="ex-protocolo-link" to={`/mis-protocolos/${protocol.id}`}>
           {protocol.expedientNumber}
         </Link>
       ),
     },
     {
-      accessorKey: 'title', meta: { label: 'Título' },
-      cell: ({ row: { original: protocol } }) => <span data-slot="protocol-title" className="ex-protocolo-title-cell">{protocol.title}</span>,
+      accessorKey: 'title',
+      enableHiding: false,
+      meta: { label: 'Título', className: 'ex-protocolo-col--title' },
+      cell: ({ row: { original: protocol }, table }) => {
+        const committeeHidden = table.getColumn('currentCommittee')?.getIsVisible() === false
+        return (
+          <div className="ex-protocolo-title-wrap">
+            <span data-slot="protocol-title" className="ex-protocolo-title-truncated">{protocol.title}</span>
+            {committeeHidden && (
+              <span className="ex-protocolo-title-meta">{protocol.currentCommittee}</span>
+            )}
+          </div>
+        )
+      },
     },
     {
-      accessorKey: 'stage', meta: { label: 'Estado' },
+      accessorKey: 'stage',
+      meta: { label: 'Estado', width: '1%', className: 'ex-protocolo-col--compact' },
       cell: ({ row: { original: protocol } }) => (
-        <Stack align="start" gap={1} data-slot="protocol-status" className="ex-protocolo-status">
+        <span title={RESEARCHER_STAGE_HINT[protocol.stage]}>
           <ProtocolStatusBadge stage={protocol.stage} />
-          <span data-slot="protocol-status-hint" className="ex-protocolo-status-hint">{RESEARCHER_STAGE_HINT[protocol.stage]}</span>
-        </Stack>
+        </span>
       ),
     },
     {
-      accessorKey: 'principalInvestigator', meta: { label: 'Investigador principal' },
-      cell: ({ row: { original: protocol } }) => `${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`,
+      accessorKey: 'currentCommittee',
+      meta: { label: 'Comité', width: '1%', className: 'ex-protocolo-col--compact' },
+      cell: ({ row: { original: protocol } }) => (
+        <ProtocolCommitteeBadge currentCommittee={protocol.currentCommittee} />
+      ),
     },
-    { accessorKey: 'receptionDate', meta: { label: 'Recepción', mono: true }, cell: ({ row: { original: protocol } }) => formatDateOnly(protocol.receptionDate) },
+    {
+      id: 'principalInvestigator',
+      meta: { label: 'Investigador' },
+      cell: ({ row: { original: protocol } }) => (
+        <span className="ex-protocolo-investigator">
+          {`${protocol.principalInvestigator.firstName} ${protocol.principalInvestigator.lastName}`}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'receptionDate',
+      meta: { label: 'Recepción', width: '1%', className: 'ex-protocolo-col--compact' },
+      cell: ({ row: { original: protocol } }) => formatDateOnly(protocol.receptionDate),
+    },
+    {
+      id: 'actions',
+      meta: { label: 'Acciones', align: 'right', width: '1%', className: 'ex-protocolo-col--compact' },
+      cell: ({ row: { original: protocol } }) => (
+        <DataTableRowActions
+          label={`Acciones de ${protocol.expedientNumber}`}
+          actions={[
+            { label: 'Ver detalle', icon: 'sh-eye', onSelect: () => navigate(`/mis-protocolos/${protocol.id}`) },
+            ...(protocol.stage === 'OBSERVED'
+              ? [{ label: 'Subsanar', icon: 'sh-pencil' as const, onSelect: () => navigate(`/mis-protocolos/${protocol.id}/subsanar`) }]
+              : []),
+          ]}
+        />
+      ),
+    },
   ]
 
   const empty = isFiltering ? (
@@ -134,51 +186,69 @@ export function MyProtocolsPage() {
       description="Cuando la oficina de investigación te registre como parte de un protocolo, aparecerá en esta lista con su estado." />
   )
 
+  const filterControl = (iconOnly: boolean) => (
+    <MyProtocolFiltersPanel
+      value={{ committee, stage }}
+      activeCount={activeFilterCount}
+      iconOnly={iconOnly}
+      onApply={(next) => { setCommittee(next.committee); setStage(next.stage); resetPage() }}
+    />
+  )
+
+  const desktopToolbar = (
+    <ListToolbar
+      searchRef={searchRef}
+      search={searchInput}
+      onSearchChange={(value) => { setSearchInput(value); resetPage() }}
+      searchLabel="Buscar protocolo"
+      placeholder="Expediente, título o investigador"
+      filters={filterControl(false)}
+      chips={chips}
+      onRemoveChip={onRemoveChip}
+    />
+  )
+
   return (
-    <Grid columns={1} gap={5} data-slot="my-protocols" className="ex-protocolo-page">
+    <Stack gap={4} data-slot="my-protocols" className="ex-protocolo-content">
       {isNotLinked ? (
         <EmptyState data-slot="protocol-empty" title="Tu cuenta aún no está vinculada a un investigador"
           description="Comunícate con la oficina de investigación para que vinculen tu cuenta a tu registro de investigador (persona)." />
       ) : (
         <>
-          {isDesktop ? (
-            <DataTableToolbar search={{
-              inputRef: searchRef, value: searchInput,
-              onChange: (value) => { setSearchInput(value); resetPage() },
-              label: 'Buscar protocolo', placeholder: 'Buscar por expediente, título o investigador',
-            }}>
-              <ProtocolFilters committee={committee} stage={stage} onChange={(nextCommittee, nextStage) => {
-                setCommittee(nextCommittee); setStage(nextStage); resetPage()
-              }} />
-            </DataTableToolbar>
-          ) : (
+          {!isDesktop && (
             <ListToolbar variant="panel" searchRef={searchRef} search={searchInput}
               onSearchChange={(value) => { setSearchInput(value); resetPage() }}
-              searchLabel="Buscar protocolo" placeholder="Buscar por expediente, título o investigador"
+              searchLabel="Buscar protocolo" placeholder="Expediente, título o investigador"
               count={{ total: isSearching ? searchList.total : infinite.total, singular: 'protocolo', plural: 'protocolos' }}
-              filters={<MyProtocolFiltersPanel value={{ committee, stage }}
-                activeCount={(committee ? 1 : 0) + (stage ? 1 : 0)} iconOnly
-                onApply={(next) => { setCommittee(next.committee); setStage(next.stage); resetPage() }} />}
+              filters={filterControl(true)}
               onClearAll={() => { setSearchInput(''); setCommittee(''); setStage(''); resetPage() }}
               hasActiveFilters={Boolean(searchInput || committee || stage)}
-              chips={[
-                ...(committee ? [{ key: 'committee' as const, label: committee }] : []),
-                ...(stage ? [{ key: 'stage' as const, label: PROTOCOL_STAGE_CONFIG[stage].label }] : []),
-              ]}
-              onRemoveChip={(key) => {
-                if (key === 'committee') setCommittee('')
-                else setStage('')
-                resetPage()
-              }} />
+              chips={chips}
+              onRemoveChip={onRemoveChip} />
           )}
 
           {isDesktop ? (
-            <DataTable title="Listado" columns={columns} data={visible} getRowId={(protocol) => protocol.id}
-              loading={isPending}
-              error={isError ? 'No se pudo cargar tu lista de protocolos. Verifica tu conexión e intenta nuevamente.' : undefined}
-              onRowClick={(protocol) => navigate(`/mis-protocolos/${protocol.id}`)}
-              empty={empty}
-              pagination={meta ? { meta, onPageChange: setPage } : undefined} />
+            <div className="ex-protocolo-table">
+              <DataTable
+                title="Listado"
+                hideHeaderTitle
+                columns={columns}
+                data={visible}
+                getRowId={(protocol) => protocol.id}
+                loading={isPending}
+                error={isError ? 'No se pudo cargar tu lista de protocolos. Verifica tu conexión e intenta nuevamente.' : undefined}
+                onRowClick={(protocol) => navigate(`/mis-protocolos/${protocol.id}`)}
+                empty={empty}
+                enableColumnVisibility
+                toolbar={desktopToolbar}
+                pagination={meta ? {
+                  meta,
+                  onPageChange: setPage,
+                  onPerPageChange: (nextLimit) => { setLimit(nextLimit); setPage(1) },
+                  pageSizes: [8, 15, 25, 50],
+                } : undefined}
+              />
+            </div>
           ) : (
             <div className="ex-protocolo-mobile-list">
               <InfiniteList list={isSearching ? searchList : infinite}
@@ -192,6 +262,6 @@ export function MyProtocolsPage() {
           )}
         </>
       )}
-    </Grid>
+    </Stack>
   )
 }
