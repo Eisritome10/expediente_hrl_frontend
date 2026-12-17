@@ -4,6 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Button, Grid, Stack } from '@hrl/core-ui'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { FormInput } from '@/components/shared/form/FormInput'
+import { FormSelect } from '@/components/shared/form/FormSelect'
+import { DESTINATION_TYPES, DESTINATION_TYPE_LABELS } from '@/pages/destinations/destination-types'
 import { useCreateDestination, useUpdateDestination } from '@/hooks/useDestinations'
 import { destinationFormSchema, type DestinationFormValues } from '@/schemas/destination.schema'
 import { getDestinationErrorMessage } from '@/pages/destinations/destination-error-messages'
@@ -51,15 +53,16 @@ function DestinationFormFields({
     defaultValues: {
       description: destination?.description ?? '',
       departmentHead: destination?.departmentHead ?? '',
+      type: destination?.type ?? '',
     },
   })
 
-  const { handleSubmit, formState: { isSubmitting } } = methods
+  const { control, handleSubmit, formState: { isSubmitting } } = methods
 
   const onSubmit = async (values: DestinationFormValues) => {
     setFormError(null)
     const departmentHead = values.departmentHead?.trim() ? values.departmentHead : null
-    const payload: CreateDestinationInput = { description: values.description, departmentHead }
+    const payload: CreateDestinationInput = { description: values.description, departmentHead, type: values.type || null }
     try {
       if (isEditing && destination) {
         const updatePayload: UpdateDestinationInput = payload
@@ -79,6 +82,8 @@ function DestinationFormFields({
       <Grid as="form" columns={1} gap={4} data-slot="catalog-form" className="ex-admin__form" onSubmit={handleSubmit(onSubmit)} {...{ noValidate: true }}>
         <FormInput name="description" label="Descripción" required autoFocus placeholder="Comité de Ética" />
         <FormInput name="departmentHead" label="Jefe de departamento" placeholder="Dr. Juan Pérez" />
+        <FormSelect control={control} name="type" id="destination-type" label="Tipo" placeholder="Sin tipo"
+          options={DESTINATION_TYPES.map((value) => ({ value, label: DESTINATION_TYPE_LABELS[value] }))} />
 
         {formError && <FormAlert>{formError}</FormAlert>}
 

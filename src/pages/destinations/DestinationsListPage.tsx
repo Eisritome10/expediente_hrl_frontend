@@ -10,11 +10,13 @@ import { InfiniteList } from '@/components/shared/list/InfiniteList'
 import { ListHeading } from '@/components/shared/list/ListHeading'
 import { ListToolbar } from '@/components/shared/list/ListToolbar'
 import { NewEntityButton } from '@/components/shared/list/NewEntityButton'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { useDeleteDestination, useInfiniteDestinationsList, usePagedDestinationsList } from '@/hooks/useDestinations'
 import { useListSearch } from '@/hooks/useListSearch'
 import { useResetScrollOnChange } from '@/hooks/useResetScrollOnChange'
 import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { DestinationFormDialog } from '@/pages/destinations/DestinationFormDialog'
+import { DESTINATION_TYPE_LABELS } from '@/pages/destinations/destination-types'
 import type { Destination } from '@/types/entities'
 
 export function DestinationsListPage() {
@@ -57,6 +59,10 @@ export function DestinationsListPage() {
     {
       accessorKey: 'departmentHead', meta: { label: 'Jefe de departamento' },
       cell: ({ row }) => row.original.departmentHead || '—',
+    },
+    {
+      accessorKey: 'type', meta: { label: 'Tipo' },
+      cell: ({ row }) => (row.original.type ? DESTINATION_TYPE_LABELS[row.original.type] : '—'),
     },
     {
       id: 'actions', meta: { label: 'Acciones', align: 'right' },
@@ -140,21 +146,31 @@ function MobileDestinations({ search, onEdit, onDelete, empty }: {
   useResetScrollOnChange(JSON.stringify({ search }))
   return <>
     <ListHeading total={list.total} />
-    <InfiniteList list={list}
-      renderItem={(destination) => (
-        <EntityCard kind="Descripción" title={destination.description} onOpen={() => onEdit(destination)}
-          actionsLabel={`Acciones de ${destination.description}`} actions={[
-            { label: 'Editar', icon: 'sh-pencil', onSelect: () => onEdit(destination) },
-            { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => onDelete(destination) },
-          ]} details={[
-            { label: 'Jefe de departamento', value: destination.departmentHead || '—', wide: true },
-          ]} />
-      )}
-      renderSkeleton={() => <EntityCardSkeleton />}
-      noun="destinos" loadingLabel="Cargando destinos…"
-      errorMessage="No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente."
-      nextErrorMessage="No se pudieron cargar más destinos."
-      empty={empty}
-    />
+    <div className="ex-destinations__mobile">
+      <InfiniteList list={list}
+        renderItem={(destination) => (
+          <EntityCard kind="Descripción" title={destination.description} onOpen={() => onEdit(destination)}
+            actionsLabel={`Acciones de ${destination.description}`} actions={[
+              { label: 'Editar', icon: 'sh-pencil', onSelect: () => onEdit(destination) },
+              { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => onDelete(destination) },
+            ]}
+            badge={destination.type && (
+              <StatusBadge tone="neutral"><span className="hrl-oculto-visual">Tipo: </span>{DESTINATION_TYPE_LABELS[destination.type]}</StatusBadge>
+            )}>
+            <Stack as="dl" direction="row" align="baseline" wrap gap={1} className="ex-destinations__meta">
+              <div className="ex-destinations__meta-item">
+                <dt className="ex-destinations__meta-label">Jefe de departamento</dt>
+                <dd className="ex-destinations__meta-value">{destination.departmentHead || '—'}</dd>
+              </div>
+            </Stack>
+          </EntityCard>
+        )}
+        renderSkeleton={() => <EntityCardSkeleton />}
+        noun="destinos" loadingLabel="Cargando destinos…"
+        errorMessage="No se pudo cargar la lista de destinos. Verifica tu conexión e intenta nuevamente."
+        nextErrorMessage="No se pudieron cargar más destinos."
+        empty={empty}
+      />
+    </div>
   </>
 }

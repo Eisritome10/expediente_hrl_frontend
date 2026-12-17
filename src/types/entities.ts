@@ -51,10 +51,13 @@ export interface CreateInstitutionFacultyInput {
   name: string
 }
 
+export type DestinationType = 'DEPARTAMENTO' | 'SERVICIO' | 'OFICINA' | 'OTRAS_DEPENDENCIAS_Y_PROGRAMAS'
+
 export interface Destination {
   id: string
   description: string
   departmentHead?: string | null
+  type?: DestinationType | null
   createdAt: string
   updatedAt: string
 }
@@ -62,6 +65,7 @@ export interface Destination {
 export interface CreateDestinationInput {
   description: string
   departmentHead?: string | null
+  type?: DestinationType | null
 }
 
 export type UpdateDestinationInput = Partial<CreateDestinationInput>
