@@ -1,5 +1,8 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { usePagedList } from '@/hooks/usePagedList'
+import { useInfiniteList } from '@/hooks/useInfiniteList'
+import { notify } from '@/lib/notify'
 import {
   createResearchLine,
   deleteResearchLine,
@@ -12,18 +15,26 @@ import type { CreateResearchLineInput, LineType, UpdateResearchLineInput } from 
 
 const CATALOG_FETCH_LIMIT = 100
 
-export function useResearchLinesByType(type: LineType) {
+export function useResearchLinesByType(type: LineType, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['research-lines', 'list', type],
     queryFn: () => listResearchLines({ type, page: 1, limit: CATALOG_FETCH_LIMIT }),
+    enabled: options.enabled ?? true,
   })
 }
 
-export function useResearchLinesList(params: { page: number; limit: number }) {
-  return useQuery({
-    queryKey: ['research-lines', 'list', 'all', params.page, params.limit],
-    queryFn: () => listResearchLines(params),
-    placeholderData: (previous) => previous,
+export function usePagedResearchLinesList(filters: { search?: string; type?: LineType }) {
+  return usePagedList({
+    queryKey: ['research-lines', 'list'],
+    filtersKey: JSON.stringify(filters),
+    fetchPage: (pagination) => listResearchLines({ ...filters, ...pagination }),
+  })
+}
+
+export function useInfiniteResearchLinesList(filters: { search?: string; type?: LineType }) {
+  return useInfiniteList({
+    queryKey: ['research-lines', 'list', 'infinite', filters],
+    fetchPage: ({ page, limit }) => listResearchLines({ ...filters, page, limit }),
   })
 }
 
@@ -41,7 +52,7 @@ export function useCreateResearchLine() {
     mutationFn: (payload: CreateResearchLineInput) => createResearchLine(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['research-lines'] })
-      toast.success('Línea de investigación creada', { description: created.name })
+      notify.success('Línea de investigación creada', { description: created.name })
     },
   })
 }
@@ -52,7 +63,7 @@ export function useUpdateResearchLine() {
     mutationFn: ({ id, payload }: { id: string; payload: UpdateResearchLineInput }) => updateResearchLine(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['research-lines'] })
-      toast.success('Línea de investigación actualizada')
+      notify.success('Línea de investigación actualizada')
     },
   })
 }
@@ -63,8 +74,8 @@ export function useDeleteResearchLine() {
     mutationFn: (id: string) => deleteResearchLine(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['research-lines'] })
-      toast.success('Línea de investigación eliminada')
+      notify.success('Línea de investigación eliminada')
     },
-    onError: (error) => toast.error(getResearchLineErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getResearchLineErrorMessage(error)) },
   })
 }

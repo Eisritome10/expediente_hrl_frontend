@@ -1,49 +1,59 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { FormProvider, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Dialog } from '@/components/ui/Dialog'
-import { Button } from '@/components/ui/Button'
-import { Input, FormField } from '@/components/ui/Input'
+import { Button, Grid, Stack } from '@hrl/core-ui'
+import { FormDialog } from '@/components/shared/FormDialog'
+import { FormInput } from '@/components/shared/form/FormInput'
 import { useCreateAgreement, useUpdateAgreement } from '@/hooks/useAgreements'
 import { agreementFormSchema, type AgreementFormValues } from '@/schemas/agreement.schema'
 import { getAgreementErrorMessage } from '@/pages/agreements/agreement-error-messages'
 import type { Agreement } from '@/types/entities'
-import { FormAlert } from '@/components/ui/FormAlert'
+import { FormAlert } from '@/components/shared/FormAlert'
 
 export function AgreementFormDialog({
   open,
   onClose,
   agreement,
+  variant = 'sheet',
+  onCreated,
 }: {
   open: boolean
   onClose: () => void
   agreement: Agreement | null
+  variant?: 'dialog' | 'sheet'
+  onCreated?: (agreement: Agreement) => void
 }) {
+  if (!open) return null
+
   return (
-    <Dialog open={open} onClose={onClose} title={agreement ? 'Editar convenio' : 'Nuevo convenio'}>
-      {open && <AgreementFormFields key={agreement?.id ?? 'new'} agreement={agreement} onClose={onClose} />}
-    </Dialog>
+    <FormDialog variant={variant} onClose={onClose} title={agreement ? 'Editar convenio' : 'Nuevo convenio'}>
+      <AgreementFormFields key={agreement?.id ?? 'new'} agreement={agreement} onClose={onClose} onCreated={onCreated} />
+    </FormDialog>
   )
 }
 
-function AgreementFormFields({ agreement, onClose }: { agreement: Agreement | null; onClose: () => void }) {
+function AgreementFormFields({
+  agreement,
+  onClose,
+  onCreated,
+}: {
+  agreement: Agreement | null
+  onClose: () => void
+  onCreated?: (agreement: Agreement) => void
+}) {
   const isEditing = Boolean(agreement)
   const [formError, setFormError] = useState<string | null>(null)
   const createAgreement = useCreateAgreement()
   const updateAgreement = useUpdateAgreement()
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<AgreementFormValues>({
+  const methods = useForm<AgreementFormValues>({ mode: 'onTouched', reValidateMode: 'onChange',
     resolver: zodResolver(agreementFormSchema),
-    mode: 'onBlur',
-    reValidateMode: 'onChange',
     defaultValues: {
       name: agreement?.name ?? '',
     },
   })
+
+  const { handleSubmit, formState: { isSubmitting } } = methods
 
   const onSubmit = async (values: AgreementFormValues) => {
     setFormError(null)
@@ -51,7 +61,8 @@ function AgreementFormFields({ agreement, onClose }: { agreement: Agreement | nu
       if (isEditing && agreement) {
         await updateAgreement.mutateAsync({ id: agreement.id, payload: values })
       } else {
-        await createAgreement.mutateAsync(values)
+        const created = await createAgreement.mutateAsync(values)
+        onCreated?.(created)
       }
       onClose()
     } catch (error) {
@@ -60,29 +71,18 @@ function AgreementFormFields({ agreement, onClose }: { agreement: Agreement | nu
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-      <FormField label="Nombre del convenio" htmlFor="name" error={errors.name?.message} required>
-        <Input
-          id="name"
-          autoFocus
-          placeholder="Convenio Marco Instituto Nacional de Salud - HRL"
-          error={errors.name?.message}
-          {...register('name')}
-        />
-      </FormField>
+    <FormProvider {...methods}>
+      <Grid as="form" columns={1} gap={4} data-slot="catalog-form" className="ex-admin__form" onSubmit={handleSubmit(onSubmit)} {...{ noValidate: true }}>
+        <FormInput name="name" label="Nombre del convenio" required autoFocus
+          placeholder="Convenio Marco Instituto Nacional de Salud - HRL" />
 
-      {formError && (
-        <FormAlert>{formError}</FormAlert>
-      )}
+        {formError && <FormAlert>{formError}</FormAlert>}
 
-      <div className="mt-1 flex justify-end gap-2 border-t border-border pt-4">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="submit" loading={isSubmitting}>
-          Guardar
-        </Button>
-      </div>
-    </form>
+        <Stack direction="row" wrap justify="end" gap={2} data-slot="catalog-form-actions" className="ex-admin__form-actions">
+          <Button data-slot="button" data-form-dismiss type="button" tone="plain" onClick={onClose}>Cancelar</Button>
+          <Button data-slot="button" type="submit" loading={isSubmitting} loadingText="Guardar">Guardar</Button>
+        </Stack>
+      </Grid>
+    </FormProvider>
   )
 }

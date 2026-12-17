@@ -1,5 +1,8 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { usePagedList } from '@/hooks/usePagedList'
+import { useInfiniteList } from '@/hooks/useInfiniteList'
+import { notify } from '@/lib/notify'
 import {
   createDestination,
   deleteDestination,
@@ -9,6 +12,21 @@ import {
 } from '@/api/destinations'
 import { getDestinationErrorMessage } from '@/pages/destinations/destination-error-messages'
 import type { CreateDestinationInput, UpdateDestinationInput } from '@/types/entities'
+
+export function usePagedDestinationsList(filters: { search?: string }) {
+  return usePagedList({
+    queryKey: ['destinations', 'list'],
+    filtersKey: JSON.stringify(filters),
+    fetchPage: (pagination) => listDestinations({ ...filters, ...pagination }),
+  })
+}
+
+export function useInfiniteDestinationsList(filters: { search?: string }) {
+  return useInfiniteList({
+    queryKey: ['destinations', 'list', 'infinite', filters],
+    fetchPage: ({ page, limit }) => listDestinations({ ...filters, page, limit }),
+  })
+}
 
 export function useDestinationsList(params: { page: number; limit: number }) {
   return useQuery({
@@ -32,7 +50,7 @@ export function useCreateDestination() {
     mutationFn: (payload: CreateDestinationInput) => createDestination(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['destinations'] })
-      toast.success('Destino creado', { description: created.description })
+      notify.success('Destino creado', { description: created.description })
     },
   })
 }
@@ -43,7 +61,7 @@ export function useUpdateDestination() {
     mutationFn: ({ id, payload }: { id: string; payload: UpdateDestinationInput }) => updateDestination(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['destinations'] })
-      toast.success('Destino actualizado')
+      notify.success('Destino actualizado')
     },
   })
 }
@@ -54,8 +72,8 @@ export function useDeleteDestination() {
     mutationFn: (id: string) => deleteDestination(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['destinations'] })
-      toast.success('Destino eliminado')
+      notify.success('Destino eliminado')
     },
-    onError: (error) => toast.error(getDestinationErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getDestinationErrorMessage(error)) },
   })
 }

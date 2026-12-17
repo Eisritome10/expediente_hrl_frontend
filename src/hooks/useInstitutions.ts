@@ -1,5 +1,8 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { usePagedList } from '@/hooks/usePagedList'
+import { useInfiniteList } from '@/hooks/useInfiniteList'
+import { notify } from '@/lib/notify'
 import {
   createInstitution,
   createInstitutionFaculty,
@@ -9,13 +12,34 @@ import {
   listInstitutionFaculties,
   listInstitutions,
   updateInstitution,
+  updateInstitutionFaculty,
 } from '@/api/institutions'
 import { getInstitutionErrorMessage } from '@/pages/institutions/institution-error-messages'
-import type { CreateInstitutionFacultyInput, CreateInstitutionInput, UpdateInstitutionInput } from '@/types/entities'
+import type {
+  CreateInstitutionFacultyInput,
+  CreateInstitutionInput,
+  InstitutionType,
+  UpdateInstitutionInput,
+} from '@/types/entities'
 
-export function useInstitutionsList(params: { page: number; limit: number }) {
+export function usePagedInstitutionsList(filters: { search?: string; type?: InstitutionType }) {
+  return usePagedList({
+    queryKey: ['institutions', 'list'],
+    filtersKey: JSON.stringify(filters),
+    fetchPage: (pagination) => listInstitutions({ ...filters, ...pagination }),
+  })
+}
+
+export function useInfiniteInstitutionsList(filters: { search?: string; type?: InstitutionType }) {
+  return useInfiniteList({
+    queryKey: ['institutions', 'list', 'infinite', filters],
+    fetchPage: ({ page, limit }) => listInstitutions({ ...filters, page, limit }),
+  })
+}
+
+export function useInstitutionsList(params: { page: number; limit: number; type?: InstitutionType; search?: string }) {
   return useQuery({
-    queryKey: ['institutions', 'list', params.page, params.limit],
+    queryKey: ['institutions', 'list', params.page, params.limit, params.type ?? null, params.search ?? null],
     queryFn: () => listInstitutions(params),
     placeholderData: (previous) => previous,
   })
@@ -35,7 +59,7 @@ export function useCreateInstitution() {
     mutationFn: (payload: CreateInstitutionInput) => createInstitution(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['institutions'] })
-      toast.success('Institución creada', { description: created.name })
+      notify.success('Institución creada', { description: created.name })
     },
   })
 }
@@ -47,7 +71,7 @@ export function useUpdateInstitution() {
       updateInstitution(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['institutions'] })
-      toast.success('Institución actualizada')
+      notify.success('Institución actualizada')
     },
   })
 }
@@ -58,9 +82,9 @@ export function useDeleteInstitution() {
     mutationFn: (id: string) => deleteInstitution(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['institutions'] })
-      toast.success('Institución eliminada')
+      notify.success('Institución eliminada')
     },
-    onError: (error) => toast.error(getInstitutionErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getInstitutionErrorMessage(error)) },
   })
 }
 
@@ -80,7 +104,20 @@ export function useCreateInstitutionFaculty() {
       createInstitutionFaculty(institutionId, payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['institutions', 'faculties'] })
-      toast.success('Facultad agregada', { description: created.name })
+      notify.success('Facultad agregada', { description: created.name })
+    },
+  })
+}
+
+export function useUpdateInstitutionFaculty() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ institutionId, facultyId, payload }: {
+      institutionId: string; facultyId: string; payload: CreateInstitutionFacultyInput
+    }) => updateInstitutionFaculty(institutionId, facultyId, payload),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ['institutions', 'faculties'] })
+      notify.success('Facultad actualizada', { description: updated.name })
     },
   })
 }
@@ -92,8 +129,8 @@ export function useDeleteInstitutionFaculty() {
       deleteInstitutionFaculty(institutionId, facultyId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['institutions', 'faculties'] })
-      toast.success('Facultad eliminada')
+      notify.success('Facultad eliminada')
     },
-    onError: (error) => toast.error(getInstitutionErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getInstitutionErrorMessage(error)) },
   })
 }

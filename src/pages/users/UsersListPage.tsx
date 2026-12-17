@@ -1,54 +1,45 @@
-import { useMemo, useState } from 'react'
-import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { IconButton } from '@/components/ui/IconButton'
-import { Pagination } from '@/components/ui/Pagination'
-import { SearchInput } from '@/components/ui/SearchInput'
-import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
-import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useDeleteUser, useUsersList } from '@/hooks/useUsers'
+import { Button, Badge, Stack } from '@hrl/core-ui'
+import { useRef, useState, type ReactNode } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
+import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
+import { useIsDesktop } from '@/hooks/useIsDesktop'
+import { StatusBadge } from '@/components/shared/status-badge'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { EmptyState } from '@/components/shared/EmptyState'
+import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
+import { InfiniteList } from '@/components/shared/list/InfiniteList'
+import { ListHeading } from '@/components/shared/list/ListHeading'
+import { ListToolbar } from '@/components/shared/list/ListToolbar'
+import { NewEntityButton } from '@/components/shared/list/NewEntityButton'
+import { SingleSelectListFilter } from '@/components/shared/list/SingleSelectListFilter'
+import { useListSearch } from '@/hooks/useListSearch'
+import { useResetScrollOnChange } from '@/hooks/useResetScrollOnChange'
+import { useDeleteUser, useInfiniteUsersList, usePagedUsersList } from '@/hooks/useUsers'
+import { useAuth } from '@/hooks/useAuth'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { UserFormDialog } from '@/pages/users/UserFormDialog'
-import { matchesUserSearch } from '@/pages/users/user-search'
+import { LinkResearcherDialog } from '@/pages/users/LinkResearcherDialog'
+import { FILTERABLE_USER_ROLES, USER_ROLE_LABELS } from '@/pages/users/user-roles'
+import type { UserRole } from '@/types/auth'
 import type { User } from '@/types/entities'
 
-const PAGE_SIZE = 6
-const SEARCH_FETCH_LIMIT = 100
-
 export function UsersListPage() {
-  const [page, setPage] = useState(1)
-  const [searchPage, setSearchPage] = useState(1)
+  const { user: currentUser } = useAuth()
+  const canManageUsers = currentUser?.role === 'SUPERADMIN'
+  const isDesktop = useIsDesktop()
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const [searchInput, setSearchInput] = useState('')
+  const [selectedRole, setSelectedRole] = useState<UserRole | ''>('')
   const [formOpen, setFormOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<User | null>(null)
   const [deletingUser, setDeletingUser] = useState<User | null>(null)
+  const [linkingUser, setLinkingUser] = useState<User | null>(null)
 
-  const searchTerm = useDebouncedValue(searchInput, 300)
-  const isSearching = searchTerm.trim().length > 0
-
-  const handleSearchChange = (value: string) => {
-    setSearchInput(value)
-    setSearchPage(1)
-  }
-
-  const { data, isPending, isError } = useUsersList(
-    isSearching ? { page: 1, limit: SEARCH_FETCH_LIMIT } : { page, limit: PAGE_SIZE },
-  )
+  const search = useListSearch(searchInput)
+  const filters = { search, role: selectedRole || undefined }
+  const hasCriteria = Boolean(search || selectedRole)
   const deleteUser = useDeleteUser()
-
-  const filteredUsers = useMemo(
-    () => (isSearching && data ? data.data.filter((user) => matchesUserSearch(user, searchTerm)) : null),
-    [isSearching, data, searchTerm],
-  )
-
-  const visibleUsers = isSearching
-    ? (filteredUsers ?? []).slice((searchPage - 1) * PAGE_SIZE, searchPage * PAGE_SIZE)
-    : (data?.data ?? [])
-
-  const paginationMeta = isSearching
-    ? { page: searchPage, limit: PAGE_SIZE, total: filteredUsers?.length ?? 0 }
-    : data?.meta
 
   const openCreateDialog = () => {
     setEditingUser(null)
@@ -66,122 +57,146 @@ export function UsersListPage() {
     setDeletingUser(null)
   }
 
+  const empty = <EmptyState data-slot="user-list-empty"
+    title={hasCriteria
+      ? 'No se encontraron usuarios con los filtros aplicados.'
+      : 'Aún no hay usuarios registrados.'}
+    action={!hasCriteria && (
+      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar el primero</Button>
+    )} />
+
+  const columns: ColumnDef<User>[] = [
+    { accessorKey: 'username', meta: { label: 'Usuario', mono: true, className: 'ex-admin__user-small' } },
+    { accessorKey: 'fullName', meta: { label: 'Nombre completo' } },
+    { id: 'role', meta: { label: 'Rol' }, cell: ({ row: { original: user } }) => (
+      <UserRoles user={user} />
+    ) },
+    { accessorKey: 'status', meta: { label: 'Estado' }, cell: ({ row: { original: user } }) => (
+      <StatusBadge tone={user.status === 'ACTIVE' ? 'success' : 'danger'}>{user.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}</StatusBadge>
+    ) },
+    ...(canManageUsers ? [{ id: 'actions', meta: { label: 'Acciones', align: 'right' as const }, cell: ({ row: { original: user } }: { row: { original: User } }) => (
+      <DataTableRowActions label={`Acciones de ${user.username}`} actions={[
+        ...(!user.profileId ? [{ label: 'Vincular con perfil', icon: 'sh-people' as const, onSelect: () => setLinkingUser(user) }] : []),
+        { label: 'Editar usuario', icon: 'sh-pencil' as const, onSelect: () => openEditDialog(user) },
+        ...(!(user.hasProtocols && user.roles?.includes('INVESTIGADOR'))
+          ? [{ label: 'Eliminar usuario', icon: 'sh-trash' as const, destructive: true, onSelect: () => setDeletingUser(user) }] : []),
+      ]} />
+    ) }] : []),
+  ]
+
+  const roleFilter = (
+    <SingleSelectListFilter<UserRole> value={selectedRole} onApply={setSelectedRole} iconOnly={!isDesktop}
+      label="Rol" allLabel="Todos los roles" ariaLabel="Filtrar por rol"
+      description="Filtra por rol." options={FILTERABLE_USER_ROLES.map((role) => ({ value: role, label: USER_ROLE_LABELS[role] }))} />
+  )
+  const toolbarProps = {
+    searchRef, search: searchInput, onSearchChange: setSearchInput,
+    searchLabel: 'Buscar usuario', placeholder: 'Buscar por usuario, nombre o correo...',
+    filters: roleFilter,
+    chips: selectedRole ? [{ key: 'role', label: USER_ROLE_LABELS[selectedRole] }] : [],
+    onRemoveChip: () => setSelectedRole(''),
+    onClearAll: () => { setSearchInput(''); setSelectedRole('') },
+    hasActiveFilters: hasCriteria,
+  }
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-text">Usuarios</h1>
-          <p className="text-sm text-text-muted">Cuentas de acceso al panel administrativo.</p>
-        </div>
-        <Button onClick={openCreateDialog}>
-          <PlusIcon size={16} />
-          Nuevo usuario
-        </Button>
-      </div>
-
-      <SearchInput
-        value={searchInput}
-        onChange={(event) => handleSearchChange(event.target.value)}
-        onClear={() => handleSearchChange('')}
-        placeholder="Buscar por usuario, nombre o correo..."
-        aria-label="Buscar usuario"
-      />
-
-      {isError ? (
-        <div className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          <WarningCircleIcon size={18} className="shrink-0" />
-          No se pudo cargar la lista de usuarios. Verifica tu conexión e intenta nuevamente.
-        </div>
-      ) : (
+    <Stack data-slot="user-list" gap={3} className="ex-admin__page">
+      <Stack direction="row" justify="end" className="ex-admin__new-row">
+        <NewEntityButton shortLabel="Nuevo" label="Nuevo usuario" onClick={openCreateDialog} />
+      </Stack>
+      {isDesktop ? (
         <>
-          <Table>
-            <TableHead>
-              <TableTh>Usuario</TableTh>
-              <TableTh>Nombre completo</TableTh>
-              <TableTh>Rol</TableTh>
-              <TableTh>Estado</TableTh>
-              <TableTh className="text-right">Acciones</TableTh>
-            </TableHead>
-            <TableBody>
-              {isPending ? (
-                <TableSkeletonRows rows={PAGE_SIZE} columns={5} />
-              ) : visibleUsers.length > 0 ? (
-                visibleUsers.map((user) => (
-                  <TableRow key={user.id}>
-                    <TableTd className="font-mono text-xs">{user.username}</TableTd>
-                    <TableTd>{user.fullName}</TableTd>
-                    <TableTd>
-                      {user.role === 'ADMIN' ? (
-                        <Badge tone="brand">Administrador</Badge>
-                      ) : (
-                        <Badge tone="neutral">Investigador</Badge>
-                      )}
-                    </TableTd>
-                    <TableTd>
-                      {user.status === 'ACTIVE' ? (
-                        <Badge tone="success">Activo</Badge>
-                      ) : (
-                        <Badge tone="danger">Inactivo</Badge>
-                      )}
-                    </TableTd>
-                    <TableTd>
-                      <div className="flex justify-end gap-1.5">
-                        <IconButton onClick={() => openEditDialog(user)} aria-label={`Editar ${user.username}`}>
-                          <PencilSimpleIcon size={16} />
-                        </IconButton>
-                        {!(user.personId || user.researcherId) && (
-                          <IconButton
-                            tone="danger"
-                            onClick={() => setDeletingUser(user)}
-                            aria-label={`Eliminar ${user.username}`}
-                          >
-                            <TrashIcon size={16} />
-                          </IconButton>
-                        )}
-                      </div>
-                    </TableTd>
-                  </TableRow>
-                ))
-              ) : isSearching ? (
-                <TableEmptyState colSpan={5} message="No se encontraron usuarios para esa búsqueda." />
-              ) : (
-                <TableEmptyState
-                  colSpan={5}
-                  message="Aún no hay usuarios registrados."
-                  action={
-                    <Button variant="secondary" onClick={openCreateDialog}>
-                      <PlusIcon size={16} />
-                      Registrar el primero
-                    </Button>
-                  }
-                />
-              )}
-            </TableBody>
-          </Table>
-
-          {paginationMeta && paginationMeta.total > 0 && (
-            <Pagination meta={paginationMeta} onPageChange={isSearching ? setSearchPage : setPage} />
-          )}
+          <ListToolbar {...toolbarProps} />
+          <DesktopUsers filters={filters} columns={columns} onEdit={canManageUsers ? openEditDialog : undefined} empty={empty} />
         </>
+      ) : (
+        <MobileUsers filters={filters} onEdit={openEditDialog} onDelete={setDeletingUser} empty={empty} canManageUsers={canManageUsers} onLink={setLinkingUser}
+          toolbar={(total) => <ListToolbar {...toolbarProps} variant="panel" count={{ total, singular: 'usuario', plural: 'usuarios' }} />} />
       )}
 
-      <UserFormDialog open={formOpen} onClose={() => setFormOpen(false)} user={editingUser} />
+      {formOpen && <UserFormDialog open={formOpen} onClose={() => setFormOpen(false)} user={editingUser} />}
+      {linkingUser && <LinkResearcherDialog open onClose={() => setLinkingUser(null)} user={linkingUser} />}
 
-      <ConfirmDialog
-        open={Boolean(deletingUser)}
-        onClose={() => setDeletingUser(null)}
-        onConfirm={confirmDelete}
-        loading={deleteUser.isPending}
-        title="Eliminar usuario"
-        description={
-          deletingUser && (
-            <>
-              ¿Seguro que deseas eliminar la cuenta <strong>{deletingUser.username}</strong>? Esta acción no se puede
-              deshacer.
-            </>
-          )
-        }
-      />
+      <ConfirmDialog open={Boolean(deletingUser)} onClose={() => setDeletingUser(null)}
+        onConfirm={confirmDelete} loading={deleteUser.isPending} title="Eliminar usuario"
+        description={deletingUser && (
+          <>
+            ¿Seguro que deseas eliminar la cuenta <strong>{deletingUser.username}</strong>? Esta acción no se puede
+            deshacer.
+          </>
+        )} />
+    </Stack>
+  )
+}
+
+type UsersFilters = { search?: string; role?: UserRole }
+
+function DesktopUsers({ filters, columns, onEdit, empty }: {
+  filters: UsersFilters
+  columns: ColumnDef<User>[]
+  onEdit?(item: User): void
+  empty: ReactNode
+}) {
+  const list = usePagedUsersList(filters)
+  return <>
+    <ListHeading total={list.meta?.total} />
+    <div className="ex-admin__table" onClickCapture={(event) => {
+      const target = event.target
+      if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
+        target.closest('tr')?.focus()
+      }
+    }}>
+      <DataTable title="Listado" columns={columns} data={list.items}
+        getRowId={(item) => item.id} loading={list.isPending}
+        error={list.isError ? 'No se pudo cargar la lista de usuarios. Verifica tu conexión e intenta nuevamente.' : undefined}
+        onRowClick={onEdit} empty={empty}
+        pagination={list.meta && { meta: list.meta, onPageChange: list.setPage, onPerPageChange: list.setLimit }} />
     </div>
+  </>
+}
+
+function MobileUsers({ filters, onEdit, onDelete, empty, canManageUsers, onLink, toolbar }: {
+  filters: UsersFilters
+  onEdit(item: User): void
+  onDelete(item: User): void
+  empty: ReactNode
+  canManageUsers: boolean
+  onLink(item: User): void
+  toolbar(total: number | undefined): ReactNode
+}) {
+  const list = useInfiniteUsersList(filters)
+  useResetScrollOnChange(JSON.stringify(filters))
+  return <>
+    {toolbar(list.total)}
+    <InfiniteList list={list}
+      renderItem={(user) => (
+        <EntityCard kind="Nombre completo" title={user.fullName} onOpen={canManageUsers ? () => onEdit(user) : undefined}
+          actionsLabel={`Acciones de ${user.username}`} actions={canManageUsers ? [
+            ...(!user.profileId ? [{ label: 'Vincular con perfil', icon: 'sh-people' as const, onSelect: () => onLink(user) }] : []),
+            { label: 'Editar usuario', icon: 'sh-pencil' as const, onSelect: () => onEdit(user) },
+            ...(!(user.hasProtocols && user.roles?.includes('INVESTIGADOR'))
+              ? [{ label: 'Eliminar usuario', icon: 'sh-trash' as const, destructive: true, onSelect: () => onDelete(user) }] : []),
+          ] : []} details={[
+            { label: 'Usuario', wide: true, value: <span className="ex-admin__mono ex-admin__user-small">{user.username}</span> },
+            { label: 'Rol', wide: true, value: <UserRoles user={user} /> },
+            { label: 'Estado', value: <StatusBadge tone={user.status === 'ACTIVE' ? 'success' : 'danger'}>{user.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}</StatusBadge> },
+          ]} />
+      )}
+      renderSkeleton={() => <EntityCardSkeleton />}
+      noun="usuarios" loadingLabel="Cargando usuarios…"
+      errorMessage="No se pudo cargar la lista de usuarios. Verifica tu conexión e intenta nuevamente."
+      nextErrorMessage="No se pudieron cargar más usuarios."
+      empty={empty} />
+  </>
+}
+
+function UserRoles({ user }: { user: User }) {
+  return (
+      <Stack data-slot="user-roles" gap={1} align="start">
+        {(user.roles ?? []).map((role) => role === 'CIC' || role === 'CIEI'
+          ? <span key={role} data-slot="badge"><Badge tone={role === 'CIC' ? 'info' : 'warn'} label={USER_ROLE_LABELS[role]} /></span>
+          : <StatusBadge key={role} tone={role === 'SUPERADMIN' ? 'info' : 'neutral'}>{USER_ROLE_LABELS[role]}</StatusBadge>)}
+        {!user.roles?.length && <StatusBadge tone="neutral">Sin rol</StatusBadge>}
+      </Stack>
   )
 }

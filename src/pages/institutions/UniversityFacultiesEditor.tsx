@@ -1,169 +1,254 @@
-import { useState } from 'react'
-import { PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
-import { Skeleton } from '@/components/ui/Skeleton'
+import { useId, useRef, useState } from 'react'
+import { Button, Grid, IconButton, Skeleton, Stack } from '@hrl/core-ui'
+import { FormAlert } from '@/components/shared/FormAlert'
 import {
   useCreateInstitutionFaculty,
   useDeleteInstitutionFaculty,
   useInstitutionFaculties,
+  useUpdateInstitutionFaculty,
 } from '@/hooks/useInstitutions'
 import { getInstitutionErrorMessage } from '@/pages/institutions/institution-error-messages'
+import { compareAlphabetical } from '@/lib/sort'
 
-/**
- * Facultades de una universidad, cargadas a mano. Cada universidad tiene las suyas: se guardan como registros
- * independientes (la misma facultad puede existir en varias universidades).
- *
- * - Universidad nueva (`institutionId` nulo): los nombres son un borrador que el formulario guarda después de crearla.
- * - Universidad existente: cada alta o baja se guarda al instante.
- */
+const SEARCH_THRESHOLD = 6
+
+/** Borradores al crear; altas, cambios de nombre y bajas inmediatas al editar. */
 export function UniversityFacultiesEditor({
   institutionId,
   drafts,
   onDraftsChange,
+  pendingName,
+  onPendingNameChange,
 }: {
   institutionId: string | null
   drafts: string[]
   onDraftsChange: (names: string[]) => void
+  pendingName?: string
+  onPendingNameChange?: (name: string) => void
 }) {
-  const [name, setName] = useState('')
+  const nameId = useId()
+  const searchId = useId()
+  const editId = useId()
+  const addInput = useRef<HTMLInputElement>(null)
+  const [localName, setLocalName] = useState('')
+  const name = pendingName ?? localName
+  const setName = (next: string) => {
+    if (onPendingNameChange) onPendingNameChange(next)
+    else setLocalName(next)
+  }
+  const [search, setSearch] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [editError, setEditError] = useState<string | null>(null)
+  const [editing, setEditing] = useState<{ key: string; name: string } | null>(null)
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
 
   const faculties = useInstitutionFaculties(institutionId)
   const createFaculty = useCreateInstitutionFaculty()
+  const updateFaculty = useUpdateInstitutionFaculty()
   const deleteFaculty = useDeleteInstitutionFaculty()
+  const busy = createFaculty.isPending || updateFaculty.isPending || deleteFaculty.isPending
 
   const persisted = institutionId ? (faculties.data ?? []) : []
-  const existingNames = [...persisted.map((faculty) => faculty.name), ...drafts].map((value) => value.trim().toUpperCase())
+  const rows = [
+    ...drafts.map((draft, index) => ({ key: `draft-${index}`, name: draft, draftIndex: index, facultyId: null as string | null })),
+    ...persisted.map((faculty) => ({ key: faculty.id, name: faculty.name, draftIndex: null, facultyId: faculty.id })),
+  ].sort((a, b) => compareAlphabetical(a.name, b.name))
+  const showSearch = rows.length >= SEARCH_THRESHOLD
+  const activeSearch = showSearch ? search : ''
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+  const matches = (value: string) => normalize(value).includes(normalize(activeSearch))
+  const duplicate = (value: string, except?: string) => rows.some((row) =>
+    row.key !== except && row.name.trim().toUpperCase() === value.toUpperCase())
+
+  const restoreFocus = () => {
+    addInput.current?.focus({ preventScroll: true })
+    requestAnimationFrame(() => addInput.current?.focus({ preventScroll: true }))
+  }
+  const finishEditing = () => {
+    setEditing(null)
+    setEditError(null)
+    restoreFocus()
+  }
 
   const add = async () => {
+    if (busy) return
     const trimmed = name.trim()
     if (!trimmed) return
-    if (existingNames.includes(trimmed.toUpperCase())) {
+    if (duplicate(trimmed)) {
       setError('Esa facultad ya está en la lista de esta universidad.')
       return
     }
     setError(null)
-
     if (!institutionId) {
       onDraftsChange([...drafts, trimmed])
       setName('')
+      restoreFocus()
       return
     }
-
     try {
       await createFaculty.mutateAsync({ institutionId, payload: { name: trimmed } })
       setName('')
+      restoreFocus()
     } catch (e) {
       setError(getInstitutionErrorMessage(e))
     }
   }
 
-  const removeDraft = (index: number) => onDraftsChange(drafts.filter((_, current) => current !== index))
+  const saveEdit = async () => {
+    if (!editing || busy) return
+    const trimmed = editing.name.trim()
+    if (!trimmed) {
+      setEditError('Ingresa el nombre de la facultad.')
+      return
+    }
+    if (duplicate(trimmed, editing.key)) {
+      setEditError('Esa facultad ya está en la lista de esta universidad.')
+      return
+    }
+    const row = rows.find((item) => item.key === editing.key)
+    if (!row) return
+    setEditError(null)
+    if (row.draftIndex !== null) {
+      onDraftsChange(drafts.map((draft, index) => index === row.draftIndex ? trimmed : draft))
+      finishEditing()
+      return
+    }
+    if (!institutionId || !row.facultyId) return
+    try {
+      await updateFaculty.mutateAsync({ institutionId, facultyId: row.facultyId, payload: { name: trimmed } })
+      finishEditing()
+    } catch (e) {
+      setEditError(getInstitutionErrorMessage(e))
+    }
+  }
 
   const removePersisted = async (facultyId: string) => {
-    if (!institutionId) return
+    if (!institutionId || busy) return
     try {
       await deleteFaculty.mutateAsync({ institutionId, facultyId })
     } catch {
-      // El error ya se muestra con un aviso (onError del hook).
+      // El hook muestra el mensaje de dominio.
     } finally {
       setConfirmingId(null)
+      restoreFocus()
     }
   }
 
   return (
-    <fieldset className="flex flex-col gap-3 rounded-lg border border-border bg-surface-muted/60 p-4">
-      <legend className="px-1 text-sm font-semibold text-text">Facultades de la universidad</legend>
-      <p className="text-xs text-text-muted">
-        Cada universidad tiene sus propias facultades. Escribe el nombre y agrégala; puedes dejar la lista vacía y
-        completarla después.
-      </p>
-
-      <div className="flex gap-2">
-        <Input
-          aria-label="Nombre de la facultad"
-          placeholder="Ej. Medicina Humana"
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value)
-            setError(null)
-          }}
-          onKeyDown={(event) => {
-            // Enter agrega la facultad sin enviar el formulario de la institución.
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              void add()
-            }
-          }}
-          error={error ?? undefined}
-        />
-        <Button type="button" variant="secondary" onClick={() => void add()} loading={createFaculty.isPending} className="shrink-0">
-          <PlusIcon size={16} />
-          Agregar
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
-
-      {institutionId && faculties.isPending ? (
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-2/3" />
+    <fieldset data-slot="university-faculties" disabled={busy} className="ex-admin__faculties"
+      onKeyDown={(event) => {
+        // Los botones conservan su activación con Enter; ningún control envía el formulario padre.
+        if (event.key === 'Enter') {
+          event.stopPropagation()
+          if (event.target instanceof HTMLInputElement) event.preventDefault()
+        }
+      }}>
+      <legend data-slot="university-faculties-legend" className="hrl-oculto-visual">Facultades</legend>
+      <Grid columns={1} gap={3} data-slot="university-faculties-content" className="ex-admin__faculty-content">
+        <div className="ex-admin__faculty-head">
+          <h3 data-slot="university-faculties-title" className="ex-admin__faculty-title">Facultades (opcional)</h3>
+          <p data-slot="university-faculties-hint" className="ex-admin__faculty-hint">
+            Agrega las facultades ahora o complétalas más adelante.
+          </p>
         </div>
-      ) : persisted.length === 0 && drafts.length === 0 ? (
-        <p className="text-sm text-text-muted">Aún no hay facultades registradas para esta universidad.</p>
-      ) : (
-        <ul className="flex max-h-48 flex-col gap-1.5 overflow-y-auto">
-          {drafts.map((draft, index) => (
-            <li key={`draft-${draft}-${index}`} className="flex items-center justify-between gap-2 rounded-md bg-surface px-3 py-1.5 text-sm">
-              <span>{draft}</span>
-              <button
-                type="button"
-                onClick={() => removeDraft(index)}
-                aria-label={`Quitar ${draft}`}
-                className="flex size-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-muted hover:text-red-700"
-              >
-                <XIcon size={14} />
-              </button>
-            </li>
-          ))}
-          {persisted.map((faculty) => (
-            <li key={faculty.id} className="flex items-center justify-between gap-2 rounded-md bg-surface px-3 py-1.5 text-sm">
-              <span>{faculty.name}</span>
-              {confirmingId === faculty.id ? (
-                <span className="flex items-center gap-1.5">
-                  <span className="text-xs text-text-muted">¿Eliminar?</span>
-                  <Button type="button" variant="ghost" className="px-2 py-1 text-xs" onClick={() => setConfirmingId(null)}>
-                    No
-                  </Button>
-                  <Button
-                    type="button"
-                    className="bg-danger px-2 py-1 text-xs hover:bg-danger-hover"
-                    loading={deleteFaculty.isPending}
-                    onClick={() => void removePersisted(faculty.id)}
-                  >
-                    Sí
-                  </Button>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmingId(faculty.id)}
-                  aria-label={`Eliminar ${faculty.name}`}
-                  className="flex size-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-muted hover:text-red-700"
-                >
-                  <TrashIcon size={14} />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+        <div data-slot="faculty-add" className="ex-admin__faculty-add">
+          <Grid columns={1} gap={1} data-slot="faculty-name-input" className="ex-admin__faculty-add-field">
+            <label data-slot="label" className="ex-form-label" htmlFor={nameId}>Nueva facultad</label>
+            {/* hrl-nativo: Input del kit no reenvía ref, id ni atributos de validación. */}
+            <input data-slot="input" className="ex-admin__faculty-input" ref={addInput} id={nameId} value={name} placeholder="Ej. Medicina Humana"
+              aria-invalid={Boolean(error)} aria-describedby={error ? `${nameId}-error` : undefined}
+              onChange={(event) => { setName(event.target.value); setError(null) }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  void add()
+                }
+              }} />
+          </Grid>
+          <Button data-slot="button" type="button" tone="ghost" icon="sh-plus" className="ex-admin__faculty-add-btn"
+            onClick={() => void add()} loading={createFaculty.isPending} loadingText="Agregando…">
+            Agregar
+          </Button>
+        </div>
+        {error && <div data-slot="faculty-add-error" id={`${nameId}-error`}><FormAlert>{error}</FormAlert></div>}
+        {showSearch && (
+          <Grid columns={1} gap={1} data-slot="faculty-search">
+            <label data-slot="label" className="ex-form-label" htmlFor={searchId}>Buscar facultad</label>
+            {/* hrl-nativo: Input del kit no reenvía el id asociado a la etiqueta. */}
+            <input data-slot="input" className="ex-admin__faculty-input" id={searchId} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filtrar lista de facultades..." />
+          </Grid>
+        )}
+        {institutionId && faculties.isError && <FormAlert>No se pudieron cargar las facultades.</FormAlert>}
+        {institutionId && faculties.isPending ? (
+          <Grid columns={1} gap={2} data-slot="faculty-loading">
+            <Skeleton height={32} /><Skeleton height={32} width="66.666667%" />
+          </Grid>
+        ) : rows.length === 0 ? (
+          <p data-slot="faculty-empty" className="ex-admin__faculty-empty">Aún no hay facultades agregadas.</p>
+        ) : !rows.some((row) => matches(row.name) || editing?.key === row.key) ? (
+          <p data-slot="faculty-empty" className="ex-admin__faculty-empty">No se encontraron facultades para esa búsqueda.</p>
+        ) : (
+          <Grid as="ul" columns={1} gap={2} data-slot="faculty-list" className="ex-admin__faculty-list">
+            {rows.filter((row) => matches(row.name) || editing?.key === row.key).map((row) => (
+              <Stack as="li" direction="row" wrap align="center" justify="between" gap={2} data-slot="faculty-item" key={row.key} className="ex-admin__faculty-item">
+                {editing?.key === row.key ? (
+                  <Grid columns={1} gap={2} data-slot="faculty-edit" data-faculty-editing className="ex-admin__faculty-edit"
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        event.preventDefault()
+                        event.stopPropagation()
+                        if (!busy) finishEditing()
+                      }
+                    }}>
+                    <label data-slot="label" className="ex-form-label" htmlFor={editId}>Editar nombre de facultad</label>
+                    {/* hrl-nativo: Input del kit no reenvía id ni atributos de validación. */}
+                    <input data-slot="input" className="ex-admin__faculty-input" id={editId} autoFocus value={editing.name} aria-invalid={Boolean(editError)}
+                      aria-describedby={editError ? `${editId}-error` : undefined}
+                      onChange={(event) => { setEditing({ ...editing, name: event.target.value }); setEditError(null) }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                          event.preventDefault()
+                          event.stopPropagation()
+                          void saveEdit()
+                        }
+                      }} />
+                    {editError && <div data-slot="faculty-edit-error" id={`${editId}-error`}><FormAlert>{editError}</FormAlert></div>}
+                    <Stack direction="row" wrap gap={2} data-slot="faculty-edit-actions">
+                      <Button data-slot="button" type="button" size="sm" onClick={() => void saveEdit()} loading={updateFaculty.isPending} loadingText="Aplicar">Aplicar</Button>
+                      <Button data-slot="button" data-form-dismiss type="button" tone="ghost" size="sm" onClick={finishEditing}>Descartar</Button>
+                    </Stack>
+                  </Grid>
+                ) : (
+                  <>
+                    <span data-slot="faculty-name" className="ex-admin__faculty-name">{row.name}</span>
+                    {confirmingId === row.facultyId && row.facultyId ? (
+                      <Stack direction="row" wrap align="center" gap={2} data-slot="faculty-delete-confirmation">
+                        <span data-slot="faculty-delete-hint" className="ex-admin__muted">¿Eliminar?</span>
+                        <Button data-slot="button" type="button" tone="plain" size="sm" onClick={() => setConfirmingId(null)}>No</Button>
+                        <Button data-slot="button" type="button" tone="danger" size="sm" loading={deleteFaculty.isPending} loadingText="Sí"
+                          onClick={() => void removePersisted(row.facultyId!)}>Sí</Button>
+                      </Stack>
+                    ) : (
+                      <Stack direction="row" gap={1} data-slot="faculty-row-actions">
+                        <IconButton data-slot="button" type="button" icon="sh-pencil" disabled={Boolean(editing)}
+                          onClick={() => { setEditing({ key: row.key, name: row.name }); setEditError(null); setConfirmingId(null) }}
+                          aria-label={`Editar ${row.name}`} />
+                        <IconButton data-slot="button" type="button" icon={row.facultyId ? 'sh-trash' : 'sh-close'} disabled={Boolean(editing)}
+                          className={row.facultyId ? 'ex-admin__faculty-danger' : undefined}
+                          onClick={() => {
+                            if (row.facultyId) setConfirmingId(row.facultyId)
+                            else { onDraftsChange(drafts.filter((_, index) => index !== row.draftIndex)); restoreFocus() }
+                          }} aria-label={`${row.facultyId ? 'Eliminar' : 'Quitar'} ${row.name}`} />
+                      </Stack>
+                    )}
+                  </>
+                )}
+              </Stack>
+            ))}
+          </Grid>
+        )}
+      </Grid>
     </fieldset>
   )
 }

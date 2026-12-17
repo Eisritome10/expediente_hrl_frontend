@@ -6,6 +6,12 @@ export const INSTITUTION_TYPE_LABELS: Record<InstitutionType, string> = {
   OTHER: 'Otra',
 }
 
+export const INSTITUTION_TYPE_LABELS_PLURAL: Record<InstitutionType, string> = {
+  HOSPITAL: 'hospitales',
+  UNIVERSITY: 'universidades',
+  OTHER: 'otras',
+}
+
 export const INSTITUTION_TYPE_DESCRIPTIONS: Record<InstitutionType, string> = {
   HOSPITAL: 'Solo se registra el nombre.',
   UNIVERSITY: 'Tiene facultades propias, que se registran a mano para cada universidad.',

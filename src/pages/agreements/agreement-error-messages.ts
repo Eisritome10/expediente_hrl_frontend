@@ -1,8 +1,10 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { ApiError } from '@/types/common'
 
 export function getAgreementErrorMessage(error: unknown): string {
+  if (error instanceof ConfirmationCancelledError) return ''
   if (error instanceof ApiError) {
-    switch (error.body?.errorCode) {
+    switch (error.body?.code) {
       case 'AGREEMENT_NAME_ALREADY_EXISTS':
         return 'Ya existe un convenio registrado con ese nombre.'
       case 'AGREEMENT_NOT_FOUND':

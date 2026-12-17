@@ -1,44 +1,43 @@
-import type { ComponentType } from 'react'
-import { Card } from '@/components/ui/Card'
-import { Skeleton } from '@/components/ui/Skeleton'
-import { Badge } from '@/components/ui/Badge'
-import { cn } from '@/lib/cn'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { StatCard as KitStatCard } from '@hrl/core-ui'
 
-interface StatCardProps {
+type TrendPoint = { label: string; value: number; title?: string }
+
+type StatCardProps = {
   label: string
-  value?: number
-  loading?: boolean
-  error?: boolean
-  icon: ComponentType<{ size?: number; weight?: 'regular' | 'bold' }>
-  tone?: 'brand' | 'neutral' | 'warning'
-  isMock?: boolean
+  value: ReactNode
+  note?: ReactNode
+  info?: string
+  tone?: 'neutral' | 'success' | 'warning' | 'muted'
+  percent?: number
+  trend?: TrendPoint[]
 }
 
-const toneClasses = {
-  brand: 'bg-brand-50 text-brand-700',
-  neutral: 'bg-wash text-text-muted',
-  warning: 'bg-amber-50 text-amber-700',
-}
-
-export function StatCard({ label, value, loading, error, icon: Icon, tone = 'brand', isMock }: StatCardProps) {
+export function StatCard({ label, value, note, info, tone = 'neutral', percent, trend }: StatCardProps) {
+  const container = useRef<HTMLDivElement>(null)
+  // Preserve the existing styling/test slots on the kit's equivalent elements.
+  useLayoutEffect(() => {
+    const slots = {
+      '.hrl-stat__top': 'stat-heading', '.hrl-stat__label': 'stat-label',
+      '.hrl-stat__cuerpo': 'stat-body', '.hrl-stat__value': 'stat-value',
+      '.hrl-stat__note': 'stat-note', '.hrl-stat__track': 'stat-track',
+      '.hrl-stat__bar': 'stat-bar', '.hrl-stat__tendencia': 'stat-trend',
+      '.hrl-stat__tendencia-hueco': 'stat-trend-empty',
+      '.hrl-stat__tendencia-barra': 'stat-trend-bar',
+      '.hrl-stat__tendencia-mes': 'stat-trend-label',
+    }
+    if (!container.current?.querySelector('.hrl-stat__cuerpo')) {
+      container.current?.querySelector('.hrl-stat')?.setAttribute('data-slot', 'stat-body')
+    }
+    for (const [selector, slot] of Object.entries(slots)) {
+      container.current?.querySelectorAll(selector).forEach((element) => element.setAttribute('data-slot', slot))
+    }
+  }, [label, value, note, info, percent, trend])
+  const severity = { neutral: 'neutral', success: 'normal', warning: 'suspect', muted: 'nodata' } as const
   return (
-    <Card className="flex items-center gap-4 p-4">
-      <div className={cn('flex size-11 shrink-0 items-center justify-center rounded-lg', toneClasses[tone])}>
-        <Icon size={22} weight="bold" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <p className="text-xs font-medium leading-tight text-text-muted">{label}</p>
-          {isMock && <Badge tone="warning">mock</Badge>}
-        </div>
-        {loading ? (
-          <Skeleton className="mt-1.5 h-6 w-16" />
-        ) : error ? (
-          <p className="mt-0.5 text-sm font-medium text-red-600">No disponible</p>
-        ) : (
-          <p className="mt-0.5 text-2xl font-semibold text-text">{value?.toLocaleString('es-PE') ?? '—'}</p>
-        )}
-      </div>
-    </Card>
+    <div ref={container} className={`ex-stat ex-stat--${tone}`} data-slot="stat-card">
+      <KitStatCard label={label} value={value} note={note} info={info} severity={severity[tone]}
+        percent={percent} trend={trend && trend.length >= 2 ? { points: trend, label: 'Tendencia' } : undefined} />
+    </div>
   )
 }

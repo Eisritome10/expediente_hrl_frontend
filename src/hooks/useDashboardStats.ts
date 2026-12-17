@@ -1,21 +1,31 @@
 import { useQuery } from '@tanstack/react-query'
-import { listResearchers } from '@/api/researchers'
+import { getResearcherStats } from '@/api/researchers'
 import { listInstitutions } from '@/api/institutions'
 import { getDashboardReport } from '@/api/protocols'
+import { INSTITUTION_TYPES } from '@/pages/institutions/institution-types'
+import type { InstitutionType } from '@/types/entities'
 
-export function useResearcherCount() {
+export function useResearcherStats() {
   return useQuery({
-    queryKey: ['researchers', 'count'],
-    queryFn: () => listResearchers({ limit: 1 }),
-    select: (result) => result.meta.total,
+    queryKey: ['researchers', 'stats'],
+    queryFn: () => getResearcherStats(),
   })
 }
 
-export function useInstitutionCount() {
+export function useInstitutionStats() {
   return useQuery({
-    queryKey: ['institutions', 'count'],
-    queryFn: () => listInstitutions({ limit: 1 }),
-    select: (result) => result.meta.total,
+    queryKey: ['institutions', 'stats'],
+    queryFn: async () => {
+      const [total, ...byTypeResults] = await Promise.all([
+        listInstitutions({ limit: 1 }),
+        ...INSTITUTION_TYPES.map((type) => listInstitutions({ limit: 1, type })),
+      ])
+      const byType = INSTITUTION_TYPES.reduce((result, type, index) => {
+        result[type] = byTypeResults[index].meta.total
+        return result
+      }, {} as Record<InstitutionType, number>)
+      return { total: total.meta.total, byType }
+    },
   })
 }
 
@@ -23,10 +33,11 @@ export function useDashboardReport(
   from?: string,
   to?: string,
   enabled = true,
+  all = false,
 ) {
   return useQuery({
-    queryKey: ['dashboard', 'report', from ?? null, to ?? null],
-    queryFn: () => getDashboardReport({ from, to }),
+    queryKey: ['dashboard', 'report', from ?? null, to ?? null, all],
+    queryFn: () => getDashboardReport({ from, to, all }),
     retry: false,
     enabled,
   })

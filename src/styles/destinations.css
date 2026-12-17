@@ -1,0 +1,102 @@
+/* Lista móvil/tableta de Destinos: tarjetas en grilla (1, 2 y 3 columnas). */
+.ex-destinations__mobile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .ex-destinations__mobile { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1024px) {
+  .ex-destinations__mobile { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Estados no tarjeta (error, estado vacío, aviso de paginación) ocupan todo el ancho;
+   los esqueletos quedan en una celda de la grilla. */
+.ex-destinations__mobile > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.ex-destinations__mobile > [data-slot="entity-card-skeleton"] { grid-column: auto; }
+
+/* La lista hereda las columnas de la grilla contenedora para que el scroll infinito conserve la rejilla. */
+.ex-destinations__mobile > .ex-list__items {
+  display: grid;
+  grid-template-columns: subgrid;
+  gap: inherit;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cabecera de la tarjeta: el título ocupa el ancho disponible con la acción ⋯ a la derecha;
+   el badge de Tipo va en su propia fila bajo el título y nunca lo comprime. */
+.ex-destinations__mobile .ex-entity-card > .ex-list__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ex-destinations__mobile .ex-entity-card__title {
+  grid-column: 1;
+  grid-row: 1;
+  overflow-wrap: break-word;
+}
+
+.ex-destinations__mobile .ex-entity-card__actions {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.ex-destinations__mobile .ex-entity-card__badge {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ex-destinations__mobile .ex-entity-card__badge .ex-status-badge {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.ex-destinations__meta {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.ex-destinations__meta-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.ex-destinations__meta-label,
+.ex-destinations__meta-value {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-xs);
+}
+
+.ex-destinations__meta-label {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+
+.ex-destinations__meta-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--foreground);
+}

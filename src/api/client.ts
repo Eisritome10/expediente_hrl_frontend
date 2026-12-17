@@ -1,4 +1,5 @@
 import { ApiError, type ApiErrorBody } from '@/types/common'
+import { confirmOperation } from '@/lib/operation-confirmation'
 import { tokenStorage } from '@/api/token-storage'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1'
@@ -6,6 +7,8 @@ const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1'
 interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown
   auth?: boolean
+  /** La pantalla ya muestra su propia confirmación (p. ej. ConfirmDialog de eliminar): evita duplicarla. */
+  skipConfirm?: boolean
 }
 
 let refreshPromise: Promise<boolean> | null = null
@@ -26,11 +29,13 @@ async function refreshSession(): Promise<boolean> {
 }
 
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, auth = true, headers, ...rest } = options
+  const { body, auth = true, headers, skipConfirm, ...rest } = options
+  if (!skipConfirm) await confirmOperation(path, rest.method ?? 'GET', body)
 
   const doFetch = () => {
     const finalHeaders = new Headers(headers)
-    finalHeaders.set('Content-Type', 'application/json')
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+    if (!isFormData) finalHeaders.set('Content-Type', 'application/json')
     if (auth) {
       const accessToken = tokenStorage.getAccessToken()
       if (accessToken) finalHeaders.set('Authorization', `Bearer ${accessToken}`)
@@ -38,7 +43,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     return fetch(`${API_URL}${path}`, {
       ...rest,
       headers: finalHeaders,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
     })
   }
 
@@ -63,6 +68,12 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+export function apiAssetUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path
+  const origin = API_URL.replace(/\/api\/v1\/?$/, '')
+  return `${origin}${path.startsWith('/') ? path : `/${path}`}`
 }
 
 export async function apiFetchBlob(path: string): Promise<Blob> {

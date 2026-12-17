@@ -1,53 +1,34 @@
-import { useMemo, useState } from 'react'
-import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { Button } from '@/components/ui/Button'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { IconButton } from '@/components/ui/IconButton'
-import { Pagination } from '@/components/ui/Pagination'
-import { SearchInput } from '@/components/ui/SearchInput'
-import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
-import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useDeleteModality, useModalitiesList } from '@/hooks/useModalities'
+import { useRef, useState, type ReactNode } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Button, Stack } from '@hrl/core-ui'
+import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
+import { useIsDesktop } from '@/hooks/useIsDesktop'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { EmptyState } from '@/components/shared/EmptyState'
+import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
+import { InfiniteList } from '@/components/shared/list/InfiniteList'
+import { ListHeading } from '@/components/shared/list/ListHeading'
+import { ListToolbar } from '@/components/shared/list/ListToolbar'
+import { NewEntityButton } from '@/components/shared/list/NewEntityButton'
+import { useDeleteModality, useInfiniteModalitiesList, usePagedModalitiesList } from '@/hooks/useModalities'
+import { useListSearch } from '@/hooks/useListSearch'
+import { useResetScrollOnChange } from '@/hooks/useResetScrollOnChange'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { ModalityFormDialog } from '@/pages/modalities/ModalityFormDialog'
-import { matchesModalitySearch } from '@/pages/modalities/modality-search'
 import type { Modality } from '@/types/entities'
 
-const PAGE_SIZE = 6
-const SEARCH_FETCH_LIMIT = 100
-
 export function ModalitiesListPage() {
-  const [page, setPage] = useState(1)
-  const [searchPage, setSearchPage] = useState(1)
+  const isDesktop = useIsDesktop()
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const [searchInput, setSearchInput] = useState('')
   const [formOpen, setFormOpen] = useState(false)
   const [editingModality, setEditingModality] = useState<Modality | null>(null)
   const [deletingModality, setDeletingModality] = useState<Modality | null>(null)
 
-  const searchTerm = useDebouncedValue(searchInput, 300)
-  const isSearching = searchTerm.trim().length > 0
-
-  const handleSearchChange = (value: string) => {
-    setSearchInput(value)
-    setSearchPage(1)
-  }
-
-  const { data, isPending, isError } = useModalitiesList(
-    isSearching ? { page: 1, limit: SEARCH_FETCH_LIMIT } : { page, limit: PAGE_SIZE },
-  )
+  const search = useListSearch(searchInput)
+  const hasCriteria = Boolean(search)
   const deleteModality = useDeleteModality()
-
-  const filteredModalities = useMemo(
-    () => (isSearching && data ? data.data.filter((modality) => matchesModalitySearch(modality, searchTerm)) : null),
-    [isSearching, data, searchTerm],
-  )
-
-  const visibleModalities = isSearching
-    ? (filteredModalities ?? []).slice((searchPage - 1) * PAGE_SIZE, searchPage * PAGE_SIZE)
-    : (data?.data ?? [])
-
-  const paginationMeta = isSearching
-    ? { page: searchPage, limit: PAGE_SIZE, total: filteredModalities?.length ?? 0 }
-    : data?.meta
 
   const openCreateDialog = () => {
     setEditingModality(null)
@@ -65,88 +46,45 @@ export function ModalitiesListPage() {
     setDeletingModality(null)
   }
 
+  const empty = <EmptyState data-slot="modality-list-empty"
+    title={hasCriteria ? 'No se encontraron modalidades para esa búsqueda.' : 'Aún no hay modalidades registradas.'}
+    action={!hasCriteria && (
+      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar la primera</Button>
+    )} />
+
+  const columns: ColumnDef<Modality>[] = [
+    { accessorKey: 'name', meta: { label: 'Nombre' } },
+    {
+      accessorKey: 'fee', meta: { label: 'Costo', mono: true, className: 'ex-admin__muted' },
+      cell: ({ row }) => row.original.fee.toFixed(2),
+    },
+    {
+      id: 'actions', meta: { label: 'Acciones', align: 'right' },
+      cell: ({ row: { original: modality } }) => (
+        <DataTableRowActions label={`Acciones de ${modality.name}`} actions={[
+          { label: 'Editar', icon: 'sh-pencil', onSelect: () => openEditDialog(modality) },
+          { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => setDeletingModality(modality) },
+        ]} />
+      ),
+    },
+  ]
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-text">Modalidades</h1>
-          <p className="text-sm text-text-muted">Catálogo de modalidades registradas en el sistema.</p>
-        </div>
-        <Button onClick={openCreateDialog}>
-          <PlusIcon size={16} />
-          Nueva modalidad
-        </Button>
-      </div>
-
-      <SearchInput
-        value={searchInput}
-        onChange={(event) => handleSearchChange(event.target.value)}
-        onClear={() => handleSearchChange('')}
-        placeholder="Buscar por nombre..."
-        aria-label="Buscar modalidad"
-      />
-
-      {isError ? (
-        <div className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          <WarningCircleIcon size={18} className="shrink-0" />
-          No se pudo cargar la lista de modalidades. Verifica tu conexión e intenta nuevamente.
-        </div>
+    <Stack gap={3} data-slot="modality-list" className="ex-admin__page">
+      <Stack direction="row" justify="end" className="ex-admin__new-row">
+        <NewEntityButton shortLabel="Nueva" label="Nueva modalidad" onClick={openCreateDialog} />
+      </Stack>
+      <ListToolbar searchRef={searchRef} search={searchInput} onSearchChange={setSearchInput}
+        searchLabel="Buscar modalidad" placeholder="Buscar por nombre..." />
+      {isDesktop ? (
+        <DesktopModalities search={search} columns={columns} onEdit={openEditDialog} empty={empty} />
       ) : (
-        <>
-          <Table>
-            <TableHead>
-              <TableTh>Nombre</TableTh>
-              <TableTh>Costo</TableTh>
-              <TableTh className="text-right">Acciones</TableTh>
-            </TableHead>
-            <TableBody>
-              {isPending ? (
-                <TableSkeletonRows rows={PAGE_SIZE} columns={3} />
-              ) : visibleModalities.length > 0 ? (
-                visibleModalities.map((modality) => (
-                  <TableRow key={modality.id}>
-                    <TableTd>{modality.name}</TableTd>
-                    <TableTd className="font-mono text-xs text-text-muted">{modality.fee.toFixed(2)}</TableTd>
-                    <TableTd>
-                      <div className="flex justify-end gap-1.5">
-                        <IconButton onClick={() => openEditDialog(modality)} aria-label={`Editar ${modality.name}`}>
-                          <PencilSimpleIcon size={16} />
-                        </IconButton>
-                        <IconButton
-                          tone="danger"
-                          onClick={() => setDeletingModality(modality)}
-                          aria-label={`Eliminar ${modality.name}`}
-                        >
-                          <TrashIcon size={16} />
-                        </IconButton>
-                      </div>
-                    </TableTd>
-                  </TableRow>
-                ))
-              ) : isSearching ? (
-                <TableEmptyState colSpan={3} message="No se encontraron modalidades para esa búsqueda." />
-              ) : (
-                <TableEmptyState
-                  colSpan={3}
-                  message="Aún no hay modalidades registradas."
-                  action={
-                    <Button variant="secondary" onClick={openCreateDialog}>
-                      <PlusIcon size={16} />
-                      Registrar la primera
-                    </Button>
-                  }
-                />
-              )}
-            </TableBody>
-          </Table>
-
-          {paginationMeta && paginationMeta.total > 0 && (
-            <Pagination meta={paginationMeta} onPageChange={isSearching ? setSearchPage : setPage} />
-          )}
-        </>
+        <MobileModalities search={search} onEdit={openEditDialog} onDelete={setDeletingModality} empty={empty} />
       )}
 
-      <ModalityFormDialog open={formOpen} onClose={() => setFormOpen(false)} modality={editingModality} />
+      {formOpen && (
+        <ModalityFormDialog open={formOpen} onClose={() => setFormOpen(false)} modality={editingModality} />
+      )}
 
       <ConfirmDialog
         open={Boolean(deletingModality)}
@@ -162,6 +100,60 @@ export function ModalitiesListPage() {
           )
         }
       />
-    </div>
+    </Stack>
   )
+}
+
+function DesktopModalities({ search, columns, onEdit, empty }: {
+  search?: string
+  columns: ColumnDef<Modality>[]
+  onEdit(item: Modality): void
+  empty: ReactNode
+}) {
+  const list = usePagedModalitiesList({ search })
+  return <>
+    <ListHeading total={list.meta?.total} />
+    <div className="ex-admin__table" onClickCapture={(event) => {
+      // Focus the clicked row so the dialog can restore focus when it closes.
+      const target = event.target
+      if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
+        target.closest('tr')?.focus()
+      }
+    }}>
+      <DataTable title="Listado" columns={columns} data={list.items}
+        getRowId={(item) => item.id} loading={list.isPending}
+        error={list.isError ? 'No se pudo cargar la lista de modalidades. Verifica tu conexión e intenta nuevamente.' : undefined}
+        onRowClick={onEdit} empty={empty}
+        pagination={list.meta && { meta: list.meta, onPageChange: list.setPage, onPerPageChange: list.setLimit }} />
+    </div>
+  </>
+}
+
+function MobileModalities({ search, onEdit, onDelete, empty }: {
+  search?: string
+  onEdit(item: Modality): void
+  onDelete(item: Modality): void
+  empty: ReactNode
+}) {
+  const list = useInfiniteModalitiesList({ search })
+  useResetScrollOnChange(JSON.stringify({ search }))
+  return <>
+    <ListHeading total={list.total} />
+    <InfiniteList list={list}
+      renderItem={(modality) => (
+        <EntityCard kind="Nombre" title={modality.name} onOpen={() => onEdit(modality)}
+          actionsLabel={`Acciones de ${modality.name}`} actions={[
+            { label: 'Editar', icon: 'sh-pencil', onSelect: () => onEdit(modality) },
+            { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => onDelete(modality) },
+          ]} details={[
+            { label: 'Costo', value: <span className="ex-admin__muted ex-admin__mono">{modality.fee.toFixed(2)}</span> },
+          ]} />
+      )}
+      renderSkeleton={() => <EntityCardSkeleton />}
+      noun="modalidades" loadingLabel="Cargando modalidades…"
+      errorMessage="No se pudo cargar la lista de modalidades. Verifica tu conexión e intenta nuevamente."
+      nextErrorMessage="No se pudieron cargar más modalidades."
+      empty={empty}
+    />
+  </>
 }

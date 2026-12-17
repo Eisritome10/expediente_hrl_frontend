@@ -1,8 +1,26 @@
+import { ConfirmationCancelledError } from '@/lib/operation-confirmation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { usePagedList } from '@/hooks/usePagedList'
+import { useInfiniteList } from '@/hooks/useInfiniteList'
+import { notify } from '@/lib/notify'
 import { createModality, deleteModality, getModalityById, listModalities, updateModality } from '@/api/modalities'
 import { getModalityErrorMessage } from '@/pages/modalities/modality-error-messages'
 import type { CreateModalityInput, UpdateModalityInput } from '@/types/entities'
+
+export function usePagedModalitiesList(filters: { search?: string }) {
+  return usePagedList({
+    queryKey: ['modalities', 'list'],
+    filtersKey: JSON.stringify(filters),
+    fetchPage: (pagination) => listModalities({ ...filters, ...pagination }),
+  })
+}
+
+export function useInfiniteModalitiesList(filters: { search?: string }) {
+  return useInfiniteList({
+    queryKey: ['modalities', 'list', 'infinite', filters],
+    fetchPage: ({ page, limit }) => listModalities({ ...filters, page, limit }),
+  })
+}
 
 export function useModalitiesList(params: { page: number; limit: number }) {
   return useQuery({
@@ -26,7 +44,7 @@ export function useCreateModality() {
     mutationFn: (payload: CreateModalityInput) => createModality(payload),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['modalities'] })
-      toast.success('Modalidad creada', { description: created.name })
+      notify.success('Modalidad creada', { description: created.name })
     },
   })
 }
@@ -37,7 +55,7 @@ export function useUpdateModality() {
     mutationFn: ({ id, payload }: { id: string; payload: UpdateModalityInput }) => updateModality(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['modalities'] })
-      toast.success('Modalidad actualizada')
+      notify.success('Modalidad actualizada')
     },
   })
 }
@@ -48,8 +66,8 @@ export function useDeleteModality() {
     mutationFn: (id: string) => deleteModality(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['modalities'] })
-      toast.success('Modalidad eliminada')
+      notify.success('Modalidad eliminada')
     },
-    onError: (error) => toast.error(getModalityErrorMessage(error)),
+    onError: (error) => { if (!(error instanceof ConfirmationCancelledError)) notify.error(getModalityErrorMessage(error)) },
   })
 }

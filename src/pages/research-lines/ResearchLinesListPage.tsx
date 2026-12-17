@@ -1,57 +1,39 @@
-import { useMemo, useState } from 'react'
-import { PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { IconButton } from '@/components/ui/IconButton'
-import { Pagination } from '@/components/ui/Pagination'
-import { SearchInput } from '@/components/ui/SearchInput'
-import { Table, TableBody, TableEmptyState, TableHead, TableRow, TableSkeletonRows, TableTd, TableTh } from '@/components/ui/Table'
-import { useDebouncedValue } from '@/hooks/useDebouncedValue'
-import { useDeleteResearchLine, useResearchLinesList } from '@/hooks/useResearchLines'
+import { useRef, useState, type ReactNode } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
+import { Button, Stack } from '@hrl/core-ui'
+import { DataTable, DataTableRowActions } from '@/components/shared/data-table'
+import { useIsDesktop } from '@/hooks/useIsDesktop'
+import { StatusBadge } from '@/components/shared/status-badge'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { EmptyState } from '@/components/shared/EmptyState'
+import { EntityCard, EntityCardSkeleton } from '@/components/shared/list/EntityCard'
+import { InfiniteList } from '@/components/shared/list/InfiniteList'
+import { ListHeading } from '@/components/shared/list/ListHeading'
+import { ListToolbar } from '@/components/shared/list/ListToolbar'
+import { NewEntityButton } from '@/components/shared/list/NewEntityButton'
+import { SingleSelectListFilter } from '@/components/shared/list/SingleSelectListFilter'
+import { useListSearch } from '@/hooks/useListSearch'
+import { useResetScrollOnChange } from '@/hooks/useResetScrollOnChange'
+import { useDeleteResearchLine, useInfiniteResearchLinesList, usePagedResearchLinesList } from '@/hooks/useResearchLines'
+import { useSlashFocus } from '@/hooks/useSlashFocus'
 import { ResearchLineFormDialog } from '@/pages/research-lines/ResearchLineFormDialog'
-import { lineTypeLabels, matchesResearchLineSearch } from '@/pages/research-lines/research-line-search'
-import type { ResearchLine } from '@/types/entities'
-
-const PAGE_SIZE = 6
-const SEARCH_FETCH_LIMIT = 100
+import { lineTypeLabels } from '@/pages/research-lines/research-line-types'
+import type { LineType, ResearchLine } from '@/types/entities'
 
 export function ResearchLinesListPage() {
-  const [page, setPage] = useState(1)
-  const [searchPage, setSearchPage] = useState(1)
+  const isDesktop = useIsDesktop()
+  const searchRef = useRef<HTMLInputElement>(null)
+  useSlashFocus(searchRef)
   const [searchInput, setSearchInput] = useState('')
+  const [selectedType, setSelectedType] = useState<LineType | ''>('')
   const [formOpen, setFormOpen] = useState(false)
   const [editingResearchLine, setEditingResearchLine] = useState<ResearchLine | null>(null)
   const [deletingResearchLine, setDeletingResearchLine] = useState<ResearchLine | null>(null)
 
-  const searchTerm = useDebouncedValue(searchInput, 300)
-  const isSearching = searchTerm.trim().length > 0
-
-  const handleSearchChange = (value: string) => {
-    setSearchInput(value)
-    setSearchPage(1)
-  }
-
-  const { data, isPending, isError } = useResearchLinesList(
-    isSearching ? { page: 1, limit: SEARCH_FETCH_LIMIT } : { page, limit: PAGE_SIZE },
-  )
+  const search = useListSearch(searchInput)
+  const filters = { search, type: selectedType || undefined }
+  const hasCriteria = Boolean(search || selectedType)
   const deleteResearchLine = useDeleteResearchLine()
-
-  const filteredResearchLines = useMemo(
-    () =>
-      isSearching && data
-        ? data.data.filter((researchLine) => matchesResearchLineSearch(researchLine, searchTerm))
-        : null,
-    [isSearching, data, searchTerm],
-  )
-
-  const visibleResearchLines = isSearching
-    ? (filteredResearchLines ?? []).slice((searchPage - 1) * PAGE_SIZE, searchPage * PAGE_SIZE)
-    : (data?.data ?? [])
-
-  const paginationMeta = isSearching
-    ? { page: searchPage, limit: PAGE_SIZE, total: filteredResearchLines?.length ?? 0 }
-    : data?.meta
 
   const openCreateDialog = () => {
     setEditingResearchLine(null)
@@ -69,99 +51,64 @@ export function ResearchLinesListPage() {
     setDeletingResearchLine(null)
   }
 
+  const empty = <EmptyState data-slot="research-line-list-empty"
+    title={hasCriteria ? 'No se encontraron líneas de investigación con los filtros aplicados.' : 'Aún no hay líneas de investigación registradas.'}
+    action={!hasCriteria && (
+      <Button data-slot="button" type="button" tone="plain" icon="sh-plus" onClick={openCreateDialog}>Registrar la primera</Button>
+    )} />
+
+  const columns: ColumnDef<ResearchLine>[] = [
+    { accessorKey: 'name', meta: { label: 'Nombre' } },
+    {
+      accessorKey: 'type', meta: { label: 'Tipo' },
+      cell: ({ row: { original: researchLine } }) => (
+        <StatusBadge tone={researchLine.type === 'HRL' ? 'neutral' : 'info'}>{lineTypeLabels[researchLine.type]}</StatusBadge>
+      ),
+    },
+    {
+      id: 'actions', meta: { label: 'Acciones', align: 'right' },
+      cell: ({ row: { original: researchLine } }) => (
+        <DataTableRowActions label={`Acciones de ${researchLine.name}`} actions={[
+          { label: 'Editar', icon: 'sh-pencil', onSelect: () => openEditDialog(researchLine) },
+          { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => setDeletingResearchLine(researchLine) },
+        ]} />
+      ),
+    },
+  ]
+
+  const typeFilter = (
+    <SingleSelectListFilter<LineType> value={selectedType} onApply={setSelectedType} iconOnly={!isDesktop}
+      label="Tipo" allLabel="Todos los tipos" ariaLabel="Filtrar por tipo"
+      description="Filtra por tipo." options={(Object.keys(lineTypeLabels) as LineType[]).map((type) => ({ value: type, label: lineTypeLabels[type] }))} />
+  )
+  const toolbarProps = {
+    searchRef, search: searchInput, onSearchChange: setSearchInput,
+    searchLabel: 'Buscar línea de investigación', placeholder: 'Buscar por nombre o tipo...',
+    filters: typeFilter,
+    chips: selectedType ? [{ key: 'type', label: lineTypeLabels[selectedType] }] : [],
+    onRemoveChip: () => setSelectedType(''),
+    onClearAll: () => { setSearchInput(''); setSelectedType('') },
+    hasActiveFilters: hasCriteria,
+  }
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-text">Líneas de investigación</h1>
-          <p className="text-sm text-text-muted">Catálogo de líneas de investigación registradas en el sistema.</p>
-        </div>
-        <Button onClick={openCreateDialog}>
-          <PlusIcon size={16} />
-          Nueva línea
-        </Button>
-      </div>
-
-      <SearchInput
-        value={searchInput}
-        onChange={(event) => handleSearchChange(event.target.value)}
-        onClear={() => handleSearchChange('')}
-        placeholder="Buscar por nombre o tipo..."
-        aria-label="Buscar línea de investigación"
-      />
-
-      {isError ? (
-        <div className="flex items-center gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          <WarningCircleIcon size={18} className="shrink-0" />
-          No se pudo cargar la lista de líneas de investigación. Verifica tu conexión e intenta nuevamente.
-        </div>
-      ) : (
+    <Stack gap={3} data-slot="research-line-list" className="ex-admin__page">
+      <Stack direction="row" justify="end" className="ex-admin__new-row">
+        <NewEntityButton shortLabel="Nueva" label="Nueva línea" onClick={openCreateDialog} />
+      </Stack>
+      {isDesktop ? (
         <>
-          <Table>
-            <TableHead>
-              <TableTh>Nombre</TableTh>
-              <TableTh>Tipo</TableTh>
-              <TableTh className="text-right">Acciones</TableTh>
-            </TableHead>
-            <TableBody>
-              {isPending ? (
-                <TableSkeletonRows rows={PAGE_SIZE} columns={3} />
-              ) : visibleResearchLines.length > 0 ? (
-                visibleResearchLines.map((researchLine) => (
-                  <TableRow key={researchLine.id}>
-                    <TableTd>{researchLine.name}</TableTd>
-                    <TableTd>
-                      <Badge tone={researchLine.type === 'HRL' ? 'brand' : 'info'}>
-                        {lineTypeLabels[researchLine.type]}
-                      </Badge>
-                    </TableTd>
-                    <TableTd>
-                      <div className="flex justify-end gap-1.5">
-                        <IconButton
-                          onClick={() => openEditDialog(researchLine)}
-                          aria-label={`Editar ${researchLine.name}`}
-                        >
-                          <PencilSimpleIcon size={16} />
-                        </IconButton>
-                        <IconButton
-                          tone="danger"
-                          onClick={() => setDeletingResearchLine(researchLine)}
-                          aria-label={`Eliminar ${researchLine.name}`}
-                        >
-                          <TrashIcon size={16} />
-                        </IconButton>
-                      </div>
-                    </TableTd>
-                  </TableRow>
-                ))
-              ) : isSearching ? (
-                <TableEmptyState colSpan={3} message="No se encontraron líneas de investigación para esa búsqueda." />
-              ) : (
-                <TableEmptyState
-                  colSpan={3}
-                  message="Aún no hay líneas de investigación registradas."
-                  action={
-                    <Button variant="secondary" onClick={openCreateDialog}>
-                      <PlusIcon size={16} />
-                      Registrar la primera
-                    </Button>
-                  }
-                />
-              )}
-            </TableBody>
-          </Table>
-
-          {paginationMeta && paginationMeta.total > 0 && (
-            <Pagination meta={paginationMeta} onPageChange={isSearching ? setSearchPage : setPage} />
-          )}
+          <ListToolbar {...toolbarProps} />
+          <DesktopResearchLines filters={filters} columns={columns} onEdit={openEditDialog} empty={empty} />
         </>
+      ) : (
+        <MobileResearchLines filters={filters} onEdit={openEditDialog} onDelete={setDeletingResearchLine} empty={empty}
+          toolbar={(total) => <ListToolbar {...toolbarProps} variant="panel" count={{ total, singular: 'línea', plural: 'líneas' }} />} />
       )}
 
-      <ResearchLineFormDialog
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        researchLine={editingResearchLine}
-      />
+      {formOpen && (
+        <ResearchLineFormDialog open={formOpen} onClose={() => setFormOpen(false)} researchLine={editingResearchLine} />
+      )}
 
       <ConfirmDialog
         open={Boolean(deletingResearchLine)}
@@ -178,6 +125,61 @@ export function ResearchLinesListPage() {
           )
         }
       />
-    </div>
+    </Stack>
   )
+}
+
+type ResearchLinesFilters = { search?: string; type?: LineType }
+
+function DesktopResearchLines({ filters, columns, onEdit, empty }: {
+  filters: ResearchLinesFilters
+  columns: ColumnDef<ResearchLine>[]
+  onEdit?(item: ResearchLine): void
+  empty: ReactNode
+}) {
+  const list = usePagedResearchLinesList(filters)
+  return <>
+    <ListHeading total={list.meta?.total} />
+    <div className="ex-admin__table" onClickCapture={(event) => {
+      const target = event.target
+      if (target instanceof Element && !target.closest('button, a, input, select, textarea, [role="button"]')) {
+        target.closest('tr')?.focus()
+      }
+    }}>
+      <DataTable title="Listado" columns={columns} data={list.items}
+        getRowId={(item) => item.id} loading={list.isPending}
+        error={list.isError ? 'No se pudo cargar la lista de líneas de investigación. Verifica tu conexión e intenta nuevamente.' : undefined}
+        onRowClick={onEdit} empty={empty}
+        pagination={list.meta && { meta: list.meta, onPageChange: list.setPage, onPerPageChange: list.setLimit }} />
+    </div>
+  </>
+}
+
+function MobileResearchLines({ filters, onEdit, onDelete, empty, toolbar }: {
+  filters: ResearchLinesFilters
+  onEdit(item: ResearchLine): void
+  onDelete(item: ResearchLine): void
+  empty: ReactNode
+  toolbar(total: number | undefined): ReactNode
+}) {
+  const list = useInfiniteResearchLinesList(filters)
+  useResetScrollOnChange(JSON.stringify(filters))
+  return <>
+    {toolbar(list.total)}
+    <InfiniteList list={list}
+      renderItem={(researchLine) => (
+        <EntityCard kind="Nombre" title={researchLine.name} onOpen={() => onEdit(researchLine)}
+          actionsLabel={`Acciones de ${researchLine.name}`} actions={[
+            { label: 'Editar', icon: 'sh-pencil', onSelect: () => onEdit(researchLine) },
+            { label: 'Eliminar', icon: 'sh-trash', destructive: true, onSelect: () => onDelete(researchLine) },
+          ]} details={[
+            { label: 'Tipo', wide: true, value: <StatusBadge tone={researchLine.type === 'HRL' ? 'neutral' : 'info'}>{lineTypeLabels[researchLine.type]}</StatusBadge> },
+          ]} />
+      )}
+      renderSkeleton={() => <EntityCardSkeleton />}
+      noun="líneas de investigación" loadingLabel="Cargando líneas de investigación…"
+      errorMessage="No se pudo cargar la lista de líneas de investigación. Verifica tu conexión e intenta nuevamente."
+      nextErrorMessage="No se pudieron cargar más líneas de investigación."
+      empty={empty} />
+  </>
 }

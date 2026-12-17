@@ -3,6 +3,9 @@
 # ---- build: Vite incrusta VITE_API_URL en tiempo de build ----
 FROM node:22-alpine AS build
 WORKDIR /app
+RUN apk add --no-cache git \
+ && git config --global url."https://github.com/".insteadOf "ssh://git@github.com/" \
+ && git config --global --add url."https://github.com/".insteadOf "git@github.com:"
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .

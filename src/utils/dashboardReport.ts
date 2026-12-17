@@ -1,31 +1,6 @@
 import type { DashboardReport } from '@/api/protocols'
-import type { ProtocolStatus } from '@/types/entities'
-
-const statusLabels: Record<ProtocolStatus, string> = {
-  CREATED: 'Creado',
-  CIC_OBSERVED: 'Observado por comité CIC',
-  CIC_CORRECTED: 'Corregido por comité CIC',
-  CIEI_OBSERVED: 'Observado por comité CIEI',
-  CIEI_CORRECTED: 'Corregido por comité CIEI',
-  FINALIZED: 'Finalizado',
-}
-
-const statusOrder: ProtocolStatus[] = [
-  'CREATED',
-  'CIC_OBSERVED',
-  'CIC_CORRECTED',
-  'CIEI_OBSERVED',
-  'CIEI_CORRECTED',
-  'FINALIZED',
-]
-
-// Agrupación por etapa del proceso, para leer el reporte de un vistazo.
-const stages: { label: string; statuses: ProtocolStatus[] }[] = [
-  { label: 'Recibidos (sin revisión)', statuses: ['CREATED'] },
-  { label: 'En revisión CIC', statuses: ['CIC_OBSERVED', 'CIC_CORRECTED'] },
-  { label: 'En revisión CIEI', statuses: ['CIEI_OBSERVED', 'CIEI_CORRECTED'] },
-  { label: 'Finalizados', statuses: ['FINALIZED'] },
-]
+import { PROTOCOL_STAGE_CONFIG, PROTOCOL_STAGES } from '@/features/protocolos/components/protocol-status'
+import { DETAIL_COLUMNS, MONEY_HEADERS } from '@/utils/dashboardReportColumns'
 
 const BRAND = 'FF146C43'
 const BRAND_DARK = 'FF0F4C29'
@@ -79,9 +54,9 @@ export async function downloadDashboardReport(report: DashboardReport) {
 
   // Datos generales
   const meta: [string, string | number][] = [
-    ['Periodo del reporte', `${formatDate(report.from)} al ${formatDate(report.to)}`],
+    ['Periodo del reporte', report.from && report.to ? `${formatDate(report.from)} al ${formatDate(report.to)}` : 'Todas las fechas'],
     ['Fecha de generación', new Date().toLocaleDateString('es-PE')],
-    ['Total de protocolos', report.total],
+    ['Total de protocolos', report.protocols.length],
   ]
 
   meta.forEach(([label, value], index) => {
@@ -95,7 +70,7 @@ export async function downloadDashboardReport(report: DashboardReport) {
   })
 
   // Tabla genérica con encabezado verde, filas alternadas, % del total y fila de total
-  const percentOf = (count: number) => (report.total > 0 ? count / report.total : 0)
+  const percentOf = (count: number) => (report.protocols.length > 0 ? count / report.protocols.length : 0)
 
   function writeTable(startRow: number, heading: string, rows: { label: string; count: number }[]): number {
     const header = sheet.getRow(startRow)
@@ -143,29 +118,55 @@ export async function downloadDashboardReport(report: DashboardReport) {
     return totalRowIndex
   }
 
-  const statusRows = statusOrder.map((status) => ({
-    label: statusLabels[status],
-    count: report.byStatus[status] ?? 0,
-  }))
-  const stageRows = stages.map((stage) => ({
-    label: stage.label,
-    count: stage.statuses.reduce((sum, status) => sum + (report.byStatus[status] ?? 0), 0),
+  const statusRows = PROTOCOL_STAGES.map((stage) => ({
+    label: PROTOCOL_STAGE_CONFIG[stage].label,
+    count: report.protocols.filter((protocol) => protocol.stage === stage).length,
   }))
 
-  sheet.getCell('A8').value = 'Resumen por etapa del proceso'
+  sheet.getCell('A8').value = 'Resumen por estado'
   sheet.getCell('A8').font = { name: 'Calibri', size: 12, bold: true, color: { argb: BRAND_DARK } }
-  const stageEnd = writeTable(9, 'Etapa', stageRows)
-
-  const detailTitleRow = stageEnd + 2
-  sheet.getCell(`A${detailTitleRow}`).value = 'Detalle por estado'
-  sheet.getCell(`A${detailTitleRow}`).font = { name: 'Calibri', size: 12, bold: true, color: { argb: BRAND_DARK } }
-  const detailEnd = writeTable(detailTitleRow + 1, 'Estado', statusRows)
+  const detailEnd = writeTable(9, 'Estado', statusRows)
 
   sheet.mergeCells(`A${detailEnd + 2}:C${detailEnd + 2}`)
   const note = sheet.getCell(`A${detailEnd + 2}`)
   note.value = 'Los protocolos se cuentan según su fecha de recepción dentro del periodo indicado.'
   note.font = { name: 'Calibri', size: 9, italic: true, color: { argb: MUTED } }
   note.alignment = { wrapText: true, vertical: 'top' }
+
+  // Hoja de detalle: una fila por protocolo, con la secuencia de columnas del registro manual de Investigación.
+  const detail = workbook.addWorksheet('Detalle de protocolos', {
+    views: [{ state: 'frozen', ySplit: 1, showGridLines: true }],
+    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
+  })
+
+  detail.columns = DETAIL_COLUMNS.map((column) => ({ width: column.width }))
+
+  const detailHeader = detail.getRow(1)
+  DETAIL_COLUMNS.forEach((column, index) => {
+    const cell = detailHeader.getCell(index + 1)
+    cell.value = column.header
+    cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } }
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND } }
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+    cell.border = thinBorder
+  })
+  detailHeader.height = 36
+
+  // `?? []`: un backend aún sin el detalle no debe romper la descarga del resumen.
+  ;(report.protocols ?? []).forEach((protocol, rowIndex) => {
+    const row = detail.getRow(rowIndex + 2)
+    DETAIL_COLUMNS.forEach((column, index) => {
+      const cell = row.getCell(index + 1)
+      // Sin dato en el sistema: la celda queda vacía, pero la columna se mantiene.
+      cell.value = column.value(protocol)
+      cell.font = { name: 'Calibri', size: 10 }
+      cell.border = thinBorder
+      cell.alignment = { vertical: 'top', wrapText: true }
+      if (MONEY_HEADERS.has(column.header)) cell.numFmt = '0.00'
+    })
+  })
+
+  detail.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: DETAIL_COLUMNS.length } }
 
   const buffer = await workbook.xlsx.writeBuffer()
   const blob = new Blob([buffer], {
@@ -174,7 +175,7 @@ export async function downloadDashboardReport(report: DashboardReport) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `reporte-dashboard-${report.from}-${report.to}.xlsx`
+  link.download = `reporte-protocolos-${report.from && report.to ? `${report.from}-${report.to}` : 'todos'}.xlsx`
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

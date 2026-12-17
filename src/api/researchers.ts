@@ -1,6 +1,6 @@
 import { apiFetch } from '@/api/client'
 import type { Paginated } from '@/types/common'
-import type { CreateResearcherInput, Researcher, UpdateResearcherInput } from '@/types/entities'
+import type { LinkUserResearcherInput, Researcher } from '@/types/entities'
 
 export function listResearchers(params: { page?: number; limit?: number } = {}) {
   const query = new URLSearchParams()
@@ -14,16 +14,18 @@ export function getResearcherById(id: string) {
   return apiFetch<Researcher>(`/researchers/${id}`)
 }
 
-export function createResearcher(payload: CreateResearcherInput) {
-  return apiFetch<Researcher>('/researchers', { method: 'POST', body: payload })
+export interface ResearcherStats {
+  total: number
+  quarterGrowth: { current: number; previous: number }
 }
 
-export function updateResearcher(id: string, payload: UpdateResearcherInput) {
-  return apiFetch<Researcher>(`/researchers/${id}`, { method: 'PATCH', body: payload })
+// Total de investigadores y su crecimiento trimestre actual vs. anterior, para el Dashboard.
+export function getResearcherStats() {
+  return apiFetch<ResearcherStats>('/researchers/stats')
 }
 
-export function deleteResearcher(id: string) {
-  return apiFetch<void>(`/researchers/${id}`, { method: 'DELETE' })
+export function linkUserAsResearcher(userId: string, payload: LinkUserResearcherInput) {
+  return apiFetch<Researcher>(`/researchers/from-user/${userId}`, { method: 'POST', body: payload })
 }
 
 export interface ReniecPerson {

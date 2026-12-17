@@ -1,282 +1,143 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { Alert, Grid, Icon, Skeleton, Stack } from '@hrl/core-ui'
+import { StatCard } from '@/components/dashboard/StatCard'
+import { PageActions } from '@/components/shared/page-header'
 import {
-  FlaskIcon,
-  UsersIcon,
-  BuildingsIcon,
-  DownloadSimpleIcon,
-} from '@phosphor-icons/react'
-import {
-  useResearcherCount,
-  useInstitutionCount,
+  useResearcherStats,
+  useInstitutionStats,
   useDashboardReport,
 } from '@/hooks/useDashboardStats'
-import { Button } from '@/components/ui/Button'
-import { StatCard } from '@/components/dashboard/StatCard'
-import { Card } from '@/components/ui/Card'
-import { downloadDashboardReport } from '@/utils/dashboardReport'
-import type { ProtocolStatus } from '@/types/entities'
+import { INSTITUTION_TYPES, INSTITUTION_TYPE_LABELS, INSTITUTION_TYPE_LABELS_PLURAL } from '@/pages/institutions/institution-types'
+import { DateRangeFilter, type DateRangeValue } from '@/components/shared/DateRangeFilter'
 
-const statusLabels: Record<ProtocolStatus, string> = {
-  CREATED: 'Creado',
-  CIC_OBSERVED: 'Observado por comité CIC',
-  CIC_CORRECTED: 'Corregido por comité CIC',
-  CIEI_OBSERVED: 'Observado por comité CIEI',
-  CIEI_CORRECTED: 'Corregido por comité CIEI',
-  FINALIZED: 'Finalizado',
-}
-
-const statusOrder: ProtocolStatus[] = [
-  'CREATED',
-  'CIC_OBSERVED',
-  'CIC_CORRECTED',
-  'CIEI_OBSERVED',
-  'CIEI_CORRECTED',
-  'FINALIZED',
-]
-
-export function DashboardPage() {
-  const researcherCount = useResearcherCount()
-  const institutionCount = useInstitutionCount()
-
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [customRange, setCustomRange] = useState(false)
-  const [downloadError, setDownloadError] = useState('')
-  const [isExporting, setIsExporting] = useState(false)
-
-  // Reporte del trimestre actual.
-  const quarterlyReport = useDashboardReport()
-
-  // Reporte personalizado. Solo consultara la API si se ha activado la opcion y seleccionado ambas fechas.
-  const customReport = useDashboardReport(
-    from || undefined,
-    to || undefined,
-    customRange && Boolean(from) && Boolean(to),
+const ProtocolStatusOverview = lazy(() =>
+  import('@/components/dashboard/ProtocolStatusOverview').then((m) => ({ default: m.ProtocolStatusOverview })),
 )
 
-  async function exportReport(report: Parameters<typeof downloadDashboardReport>[0]) {
-    setIsExporting(true)
-    try {
-      await downloadDashboardReport(report)
-    } catch {
-      setDownloadError('No se pudo generar el archivo Excel. Intenta nuevamente.')
-    } finally {
-      setIsExporting(false)
-    }
+/** Texto corto del incremento trimestral; sin el trimestre anterior como base, no hay % que calcular. */
+function quarterGrowthNote(current: number, previous: number): string {
+  if (previous === 0) {
+    if (current <= 0) return 'Sin cambios este trimestre'
+    return `+${current.toLocaleString('es-PE')} ${current === 1 ? 'nuevo' : 'nuevos'} este trimestre`
   }
+  const diff = current - previous
+  const percent = Math.round((diff / previous) * 100)
+  if (diff === 0) return 'Igual que el trimestre anterior'
+  return `${diff > 0 ? '+' : ''}${percent}% vs. trimestre anterior`
+}
 
-  function handleQuarterlyDownload() {
-    setDownloadError('')
+/** "2 universidades · 1 hospital · 0 otras"; el tipo con una sola institución va en singular. */
+function institutionBreakdownNote(byType: Record<string, number>): string {
+  return INSTITUTION_TYPES
+    .map((type) => `${byType[type] ?? 0} ${byType[type] === 1 ? INSTITUTION_TYPE_LABELS[type].toLowerCase() : INSTITUTION_TYPE_LABELS_PLURAL[type]}`)
+    .join(' · ')
+}
 
-    if (quarterlyReport.isPending) {
-      setDownloadError('Espera a que se carguen los datos del reporte.')
-      return
-    }
+export function DashboardPage() {
+  const researcherStats = useResearcherStats()
+  const institutionStats = useInstitutionStats()
 
-    if (quarterlyReport.isError || !quarterlyReport.data) {
-      setDownloadError('No se pudo obtener el reporte trimestral.')
-      return
-    }
+  const [range, setRange] = useState<DateRangeValue>({ from: '', to: '' })
+  const hasRange = Boolean(range.from && range.to)
+  const report = useDashboardReport(
+    hasRange ? range.from : undefined,
+    hasRange ? range.to : undefined,
+    true,
+    range.all,
+  )
 
-    void exportReport(quarterlyReport.data)
-  }
-
-  function handleCustomDownload() {
-    setDownloadError('')
-
-    if (!from || !to) {
-      setDownloadError('Selecciona la fecha inicial y la fecha final.')
-      return
-    }
-
-    if (from > to) {
-      setDownloadError(
-        'La fecha inicial no puede ser posterior a la fecha final.',
-      )
-      return
-    }
-
-    if (customReport.isFetching) {
-      setDownloadError(
-        'Espera a que se carguen los datos del rango seleccionado.',
-      )
-      return
-    }
-
-    if (customReport.isError || !customReport.data) {
-      setDownloadError(
-        'No se pudo obtener el reporte. Inténtalo nuevamente.',
-      )
-      return
-    }
-
-    if (
-      customReport.data.from !== from ||
-      customReport.data.to !== to
-    ) {
-      setDownloadError(
-        'El reporte recibido no corresponde al rango seleccionado.',
-      )
-      return
-    }
-
-    void exportReport(customReport.data)
-  }
+  const totalCount = report.data?.total ?? 0
+  const finalizedCount = report.data?.byStatus.FINALIZED ?? 0
+  const finalizedPercent = totalCount > 0 ? Math.round((finalizedCount / totalCount) * 100) : 0
+  // Necesitó al menos una corrección del CIC o del CIEI en algún momento (no el estado actual).
+  const observedCount = report.data?.protocols.filter((p) => p.cicObserved || p.cieiObserved).length ?? 0
+  const observedPercent = totalCount > 0 ? Math.round((observedCount / totalCount) * 100) : 0
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-lg font-semibold text-text">Dashboard</h1>
-        <p className="text-sm text-text-muted">
-          Resumen general de la actividad del sistema.
-        </p>
-      </div>
-
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <Stack data-slot="dashboard" className="ex-dashboard" gap={4}>
+      <PageActions>
+        <DateRangeFilter allowAll value={range} onChange={setRange} />
+      </PageActions>
+      <Grid as="section" data-slot="dashboard-kpis" aria-label="Resumen general" className="ex-dashboard__kpis" gap={4}>
         <StatCard
-          label="Protocolos de investigación"
-          value={quarterlyReport.data?.total}
-          loading={quarterlyReport.isPending}
-          error={quarterlyReport.isError}
-          icon={FlaskIcon}
+          label="Total de protocolos"
+          value={report.isPending ? <Skeleton height="1.5rem" width="2rem" />
+            : report.isError ? 'No disponible' : totalCount.toLocaleString('es-PE')}
+          tone={report.isError ? 'muted' : 'neutral'}
+          info={'Protocolos de investigación registrados en el periodo seleccionado, sin importar en qué paso del proceso estén.'}
+          note={report.data
+            ? quarterGrowthNote(report.data.quarterGrowth.current, report.data.quarterGrowth.previous)
+            : <Icon name="sh-flask" size={22} aria-hidden="true" />}
         />
 
         <StatCard
-          label="Comunidad Científica"
-          value={researcherCount.data}
-          loading={researcherCount.isPending}
-          error={researcherCount.isError}
-          icon={UsersIcon}
+          label="Comunidad científica"
+          value={researcherStats.isPending ? <Skeleton height="1.5rem" width="2rem" />
+            : researcherStats.isError ? 'No disponible' : researcherStats.data?.total.toLocaleString('es-PE') ?? '—'}
+          tone={researcherStats.isError ? 'muted' : 'neutral'}
+          info={'Investigadores activos con cuenta en el sistema, sean o no principales de un protocolo.'}
+          note={researcherStats.data
+            ? quarterGrowthNote(researcherStats.data.quarterGrowth.current, researcherStats.data.quarterGrowth.previous)
+            : <Icon name="sh-people" size={22} aria-hidden="true" />}
         />
 
         <StatCard
-          label="Instituciones Aliadas"
-          value={institutionCount.data}
-          loading={institutionCount.isPending}
-          error={institutionCount.isError}
-          icon={BuildingsIcon}
+          label="Instituciones aliadas"
+          value={institutionStats.isPending ? <Skeleton height="1.5rem" width="2rem" />
+            : institutionStats.isError ? 'No disponible' : institutionStats.data?.total.toLocaleString('es-PE') ?? '—'}
+          tone={institutionStats.isError ? 'muted' : 'neutral'}
+          info={'Instituciones externas registradas en el catálogo (hospitales, universidades y otras), con las que se vinculan los protocolos.'}
+          note={institutionStats.data ? institutionBreakdownNote(institutionStats.data.byType) : undefined}
         />
-      </section>
 
-      <section>
-        <Card className="p-5">
-          <div className="mb-4">
-            <h2 className="text-sm font-semibold text-text">
-              Estado Situacional
-            </h2>
+        <StatCard
+          label="Aprobados por ambos comités"
+          value={report.isPending ? <Skeleton height="1.5rem" width="2rem" />
+            : report.isError ? 'No disponible' : finalizedCount.toLocaleString('es-PE')}
+          percent={report.data ? finalizedPercent : undefined}
+          tone={report.isError ? 'muted' : 'success'}
+          info={'Protocolos ya aprobados tanto por el CIC como por el CIEI (estado Finalizado), sobre el total del periodo.'}
+          note={report.data ? `${finalizedPercent}% de ${totalCount.toLocaleString('es-PE')} ${totalCount === 1 ? 'protocolo' : 'protocolos'}` : undefined}
+        />
 
-            <p className="mt-1 text-xs text-text-muted">
-              Protocolos recibidos entre{' '}
-              {quarterlyReport.data?.from ?? '...'} y{' '}
-              {quarterlyReport.data?.to ?? '...'}
-            </p>
-          </div>
+        <StatCard
+          label="Protocolos observados"
+          value={report.isPending ? <Skeleton height="1.5rem" width="2rem" />
+            : report.isError ? 'No disponible' : observedCount.toLocaleString('es-PE')}
+          percent={report.data ? observedPercent : undefined}
+          tone={report.isError ? 'muted' : 'warning'}
+          info={'Protocolos que recibieron al menos una observación del CIC o del CIEI, ya corregida o aún pendiente.'}
+          note={report.data ? `${observedPercent}% necesitó alguna corrección` : undefined}
+        />
+      </Grid>
 
-          {quarterlyReport.isError && (
-            <p className="mb-4 text-sm text-danger">
+      <Stack as="section" aria-label="Estadísticas de protocolos" className="hrl-section ex-dashboard__distribution" gap={3}>
+        <Stack className="ex-dashboard__header" gap={1}>
+          <h2 data-slot="dashboard-title" className="ex-dashboard__title">Distribución de protocolos</h2>
+          <p data-slot="dashboard-help" className="ex-dashboard__help">
+            Por comité actual (CIC y CIEI), porcentajes sobre el total del periodo, {range.all ? 'todas las fechas' : <span data-slot="dashboard-dates" className="ex-dashboard__dates">{`entre ${report.data?.from ?? '...'} y ${report.data?.to ?? '...'}`}</span>}
+          </p>
+        </Stack>
+        <Stack gap={3}>
+          {report.isError && (
+            <Alert tone="error">
               No se pudieron cargar las estadísticas de protocolos.
-            </p>
+            </Alert>
           )}
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {statusOrder.map((status) => (
-              <div
-                key={status}
-                className="rounded-lg border border-border p-3.5"
-              >
-                <p className="text-2xl font-semibold text-text">
-                  {quarterlyReport.data?.byStatus[status] ?? '—'}
-                </p>
-
-                <p className="mt-1 text-xs text-text-muted">
-                  {statusLabels[status]}
-                </p>
-              </div>
-            ))}
-          </div>
-        </Card>
-      </section>
-
-      <section>
-        <Card className="flex flex-col gap-4 p-5">
-          <div>
-            <h2 className="text-sm font-semibold text-text">
-              Descargar reporte Excel
-            </h2>
-
-            <p className="mt-1 text-sm text-text-muted">
-              Descarga las estadísticas del trimestre actual o selecciona un
-              rango personalizado.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <Button
-              onClick={handleQuarterlyDownload}
-              disabled={
-                quarterlyReport.isPending ||
-                quarterlyReport.isError ||
-                !quarterlyReport.data
-              }
-              loading={isExporting}
-            >
-              <DownloadSimpleIcon size={18} />
-              Descargar reporte trimestral
-            </Button>
-
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setCustomRange(true)
-                setDownloadError('')
-              }}
-            >
-              Personalizar fechas
-            </Button>
-          </div>
-
-          {customRange && (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <label className="flex flex-col gap-1 text-sm text-text">
-                Fecha inicial
-                <input
-                  type="date"
-                  value={from}
-                  onChange={(event) => {
-                    setFrom(event.target.value)
-                    setDownloadError('')
-                  }}
-                  className="rounded-lg border border-border bg-transparent px-3 py-2"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1 text-sm text-text">
-                Fecha final
-                <input
-                  type="date"
-                  value={to}
-                  onChange={(event) => {
-                    setTo(event.target.value)
-                    setDownloadError('')
-                  }}
-                  className="rounded-lg border border-border bg-transparent px-3 py-2"
-                />
-              </label>
-
-              <Button onClick={handleCustomDownload} loading={customReport.isFetching || isExporting}>
-                <DownloadSimpleIcon size={18} />
-                Descargar Excel personalizado
-              </Button>
-            </div>
-          )}
-
-          {downloadError && (
-            <p role="alert" className="text-sm text-danger">
-              {downloadError}
-            </p>
-          )}
-        </Card>
-      </section>
-    </div>
+          {report.isPending ? (
+            <Skeleton height="14rem" />
+          ) : report.data ? (
+            report.data.total === 0 ? <div data-slot="dashboard-empty" className="ex-dashboard__empty">No hay protocolos en este periodo.</div> :
+            <Suspense fallback={<Skeleton height="14rem" />}>
+              <ProtocolStatusOverview
+                byStatus={report.data.byStatus}
+                total={report.data.total}
+              />
+            </Suspense>
+          ) : null}
+        </Stack>
+      </Stack>
+    </Stack>
   )
 }

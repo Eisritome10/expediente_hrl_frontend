@@ -2,9 +2,10 @@ import { apiFetch } from '@/api/client'
 import type { Paginated } from '@/types/common'
 import type { CreateResearchLineInput, LineType, ResearchLine, UpdateResearchLineInput } from '@/types/entities'
 
-export function listResearchLines(params: { type?: LineType; page?: number; limit?: number } = {}) {
+export function listResearchLines(params: { type?: LineType; page?: number; limit?: number; search?: string } = {}) {
   const query = new URLSearchParams()
   if (params.type) query.set('type', params.type)
+  if (params.search) query.set('search', params.search)
   if (params.page) query.set('page', String(params.page))
   if (params.limit) query.set('limit', String(params.limit))
   const qs = query.toString()
@@ -24,5 +25,5 @@ export function updateResearchLine(id: string, payload: UpdateResearchLineInput)
 }
 
 export function deleteResearchLine(id: string) {
-  return apiFetch<void>(`/research-lines/${id}`, { method: 'DELETE' })
+  return apiFetch<void>(`/research-lines/${id}`, { method: 'DELETE', skipConfirm: true })
 }

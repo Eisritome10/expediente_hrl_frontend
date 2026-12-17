@@ -1,0 +1,56 @@
+.ex-form-dialog-host { display: contents; }
+.hrl-modal-overlay:has(> .hrl-modal > .hrl-modal__body > .ex-form-dialog) {
+  animation-duration: 150ms;
+}
+.hrl-modal:has(> .hrl-modal__body > .ex-form-dialog) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+  background: var(--surface);
+  animation-duration: 150ms;
+}
+.hrl-modal:has(> .hrl-modal__body > .ex-form-dialog--sm) { width: min(24rem, 100%); }
+.hrl-modal:has(> .hrl-modal__body > .ex-form-dialog--md) { width: min(32rem, 100%); }
+.hrl-modal:has(> .hrl-modal__body > .ex-form-dialog--lg) { width: min(48rem, 100%); }
+.hrl-modal:has(> .hrl-modal__body > .ex-form-dialog--xl) { width: min(64rem, 100%); }
+.hrl-modal:has(> .hrl-modal__body > .ex-form-dialog) > .hrl-modal__head,
+.hrl-modal:has(> .hrl-modal__body > .ex-form-dialog) > .hrl-modal__foot { flex-shrink: 0; }
+.hrl-modal:has(> .hrl-modal__body > .ex-form-dialog) > .hrl-modal__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.ex-form-dialog { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.ex-form-dialog__description { padding: var(--space-4); flex-shrink: 0; color: var(--muted-foreground); font-size: var(--text-sm); }
+@layer components {
+  .ex-form-dialog__body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-4); }
+}
+.hrl-modal-overlay:has(> .hrl-modal > .hrl-modal__body > .ex-sheet-marker) {
+  padding: 0;
+  justify-content: flex-end;
+}
+.hrl-modal:has(> .hrl-modal__body > .ex-sheet-marker) {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+.hrl-modal:has(> .hrl-modal__body > .ex-dialog-body) > .hrl-modal__foot { flex-wrap: wrap; }
+.ex-operation-confirm__count, .ex-download-elapsed { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.ex-download-elapsed { margin: 0; padding: 0; font-size: var(--text-xs); color: var(--muted-foreground); }
+.ex-download-description { margin: 0; padding: 0; font-size: var(--text-sm); color: var(--muted-foreground); }
+@media (max-width: 639px) {
+  .hrl-modal-overlay:has(> .hrl-modal > .hrl-modal__body > .ex-form-dialog) { padding: var(--space-3); }
+  .hrl-modal:has(> .hrl-modal__body > .ex-sheet-marker) { width: 100%; }
+  .hrl-modal:has(> .hrl-modal__body > .ex-dialog-body) > .hrl-modal__foot button,
+  .ex-dialog-actions button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hrl-modal-overlay:has(> .hrl-modal > .hrl-modal__body > .ex-dialog-body),
+  .hrl-modal:has(> .hrl-modal__body > .ex-dialog-body),
+  .ex-dialog-body .hrl-cargando__aro { animation: none; transition: none; }
+}
